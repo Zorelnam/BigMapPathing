@@ -10,7 +10,7 @@ namespace BigMapPathing;
 /// <summary>
 /// v0.36 rate log. The trims that check things less often scale their effects up to keep the same
 /// rates. This counts the real outcomes per game day (snow, rain washing filth, fires, game-condition
-/// effects, shamblers raised, eggs, wild plants, wool/milk on wild animals) and writes one line per
+/// effects, shamblers raised, eggs, wild plants) and writes one line per
 /// game day to rates.csv, with the settings in effect. Play a few days with an option on and a few with
 /// it off: the per-day numbers should match (within normal randomness).
 /// Installed only when switched on at startup; each counter is one addition.
@@ -25,7 +25,7 @@ public static class RateLog
     public static bool Installed;
 
     public static string FilePath => Path.Combine(Path.GetDirectoryName(Stats.FilePath)!, "rates.csv");
-    private const string Header = "time,gameTick,ticks,groundWeatherFactor,wildlifeLod,lodInterval,cellVisits,snowAddedPerDay,snowMeltedPerDay,filthWashedPerDay,firesPerDay,conditionEffectsPerDay,shamblersRaisedPerDay,wildEggsPerDay,tameEggsPerDay,wildPlantsGrownPerDay,plantsThinnedPerDay,wildWoolMilkFullnessAvg";
+    private const string Header = "time,gameTick,ticks,groundWeatherFactor,wildlifeLod,lodInterval,cellVisits,snowAddedPerDay,snowMeltedPerDay,filthWashedPerDay,firesPerDay,conditionEffectsPerDay,shamblersRaisedPerDay,wildEggsPerDay,tameEggsPerDay,wildPlantsGrownPerDay,plantsThinnedPerDay";
 
     public static void Apply(Harmony h)
     {
@@ -88,10 +88,10 @@ public static class RateLog
         double f = (double)GenDate.TicksPerDay / ticks;
         var s = BigMapPathingMod.Settings;
         var inv = CultureInfo.InvariantCulture;
-        string line = string.Format(inv, "{0:yyyy-MM-dd HH:mm:ss},{1},{2},{3},{4},{5},{6},{7:F1},{8:F1},{9:F1},{10:F2},{11:F1},{12:F2},{13:F2},{14:F2},{15:F1},{16:F1},{17}\n",
+        string line = string.Format(inv, "{0:yyyy-MM-dd HH:mm:ss},{1},{2},{3},{4},{5},{6},{7:F1},{8:F1},{9:F1},{10:F2},{11:F1},{12:F2},{13:F2},{14:F2},{15:F1},{16:F1}\n",
             DateTime.Now, gameTick, ticks, s.groundWeatherFactor, s.wildlifeLod, s.lodInterval, cells,
             snowAdded * f, snowMelted * f, filth * f, fires * f, conditions * f, shamblers * f, wildEggs * f, tameEggs * f, plants * f,
-            (WorldTrims.PlantsThinned - thinnedAtStart) * f, WildFullness());
+            (WorldTrims.PlantsThinned - thinnedAtStart) * f);
         try
         {
             Stats.CreateDir();
@@ -109,19 +109,5 @@ public static class RateLog
         cells = filth = fires = conditions = shamblers = wildEggs = tameEggs = plants = 0;
         snowAdded = snowMelted = 0;
         thinnedAtStart = WorldTrims.PlantsThinned;
-    }
-
-    private static string WildFullness()
-    {
-        double sum = 0; int n = 0;
-        foreach (Map map in Find.Maps)
-            foreach (Pawn p in map.mapPawns.AllPawnsSpawned)
-            {
-                if (p.Faction != null || !p.RaceProps.Animal) continue;
-                var comps = p.AllComps;
-                for (int i = 0; i < comps.Count; i++)
-                    if (comps[i] is CompHasGatherableBodyResource g) { sum += g.Fullness; n++; }
-            }
-        return n == 0 ? "" : (sum / n).ToString("F3", CultureInfo.InvariantCulture);
     }
 }

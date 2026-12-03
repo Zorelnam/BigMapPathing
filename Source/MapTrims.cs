@@ -137,14 +137,18 @@ public static class MapTrims
         if (groundScale > 1 && __result > 0f) __result = Mathf.Min(1f, __result * groundScale);
     }
 
+    // The map's condition manager passes each visit on to its parent (the world's manager), which is the
+    // same patched method. v0.36.1: the outermost call runs the whole chain k times and skips the original;
+    // nested calls (the k runs and their parent calls) run once each. Before, the world-level conditions
+    // ran 7 times per visit instead of 4 (found by the rate log).
     public static bool Conditions_Prefix(GameConditionManager __instance, IntVec3 c, Map map, bool __runOriginal)
     {
         if (!__runOriginal) return false;
         if (groundScale <= 1 || inConditionRepeat) return true;
         inConditionRepeat = true;
-        try { for (int i = 1; i < groundScale; i++) __instance.DoSteadyEffects(c, map); }
+        try { for (int i = 0; i < groundScale; i++) __instance.DoSteadyEffects(c, map); }
         finally { inConditionRepeat = false; }
-        return true; // the original runs once more: k in total
+        return false;
     }
 
     public static bool ThinFilth_Prefix(Filth __instance, bool __runOriginal)
@@ -152,9 +156,9 @@ public static class MapTrims
         if (!__runOriginal) return false;
         if (groundScale <= 1 || inFilthRepeat) return true;
         inFilthRepeat = true;
-        try { for (int i = 1; i < groundScale && !__instance.Destroyed; i++) __instance.ThinFilth(); }
+        try { for (int i = 0; i < groundScale && !__instance.Destroyed; i++) __instance.ThinFilth(); }
         finally { inFilthRepeat = false; }
-        return !__instance.Destroyed;
+        return false;
     }
 
     // Inside a scaled pass the gas effects are left to GasSweep, which runs at vanilla's rate.

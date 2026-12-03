@@ -176,7 +176,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.36.0";
+    public const string ModVersion = "0.36.1";
     private static Vector2 scroll, scroll2;
     private static float viewHeight = 3000f, viewHeight2 = 1500f;
     private static int tab; // v0.35: 0 optimizations, 1 profiling & logs
@@ -485,7 +485,7 @@ public class BigMapPathingMod : Mod
         if (s.verifyMode != vBefore || s.verifyRate != rBefore) Verify.Configure(s.verifyMode, s.verifyRate);
         l.Label("  " + Verify.Summary());
         foreach (string line in Verify.Lines()) l.Label("    " + line);
-        l.CheckboxLabeled("Rate log: real outcomes per game day (rates.csv: snow, rain on filth, fires, fallout, shamblers, eggs, plants, wool/milk)", ref s.rateLog,
+        l.CheckboxLabeled("Rate log: real outcomes per game day (rates.csv: snow, rain on filth, fires, fallout, shamblers, eggs, plants)", ref s.rateLog,
             "For checking that the options which work less often keep vanilla's rates: play a few game days with an option on and a few with it off and compare the per-day numbers. Restart required.");
         if (s.rateLog && !RateLog.Installed) l.Label("  Restart the game to start the rate log.");
 

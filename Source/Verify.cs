@@ -116,9 +116,26 @@ public static class Verify
         catch (Exception e) { Bad("ice tracker", "check failed: " + e.Message); }
     }
 
-    // Main thread, from Stats.MaybeFlush.
+    public static string SummaryPath => Path.Combine(Path.GetDirectoryName(Stats.FilePath)!, "paranoid_summary.csv");
+    private static int flushes;
+
+    // Main thread, from Stats.MaybeFlush (~every 5 s). The summary is rewritten about once a minute.
     public static void Flush()
     {
+        if (On && checks.Count > 0 && ++flushes % 12 == 0)
+        {
+            try
+            {
+                var sum = new StringBuilder("time,check,checked,mismatched,lastMismatch\n");
+                string now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+                foreach (var kv in checks.OrderBy(k => k.Key, StringComparer.Ordinal))
+                    sum.Append(now).Append(",\"").Append(kv.Key).Append("\",").Append(kv.Value.checks).Append(',').Append(kv.Value.mismatches)
+                       .Append(",\"").Append(kv.Value.last.Replace("\"", "'")).Append("\"\n");
+                Stats.CreateDir();
+                File.WriteAllText(SummaryPath, sum.ToString());
+            }
+            catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] paranoid_summary.csv: {e.Message}", 77140434); }
+        }
         if (rows.IsEmpty) return;
         var sb = new StringBuilder();
         while (rows.TryDequeue(out var r)) sb.Append(r);
