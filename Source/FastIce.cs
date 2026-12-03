@@ -120,7 +120,9 @@ public static class FastIce
     }
 
     /// <summary>Self-test: water/freezable/ice cells, and how many are missing from the candidate set.</summary>
-    public static (int cells, int missing, bool built) Coverage(Map map)
+    /// <param name="permanentOnly">Only water and freezable ground; temporary ice that formed since the last
+    /// rebuild pass joins the set on the next pass (a few hundred ticks), so it isn't counted as missing.</param>
+    public static (int cells, int missing, bool built) Coverage(Map map, bool permanentOnly = false)
     {
         var tm = map.tempTerrain;
         if (tm == null || !states.TryGetValue(tm, out var st) || !st.built) return (0, 0, false);
@@ -130,7 +132,7 @@ public static class FastIce
         {
             IntVec3 c = ci.IndexToCell(i);
             TerrainDef t = c.GetTerrain(map);
-            if (!(t.IsWater || t.canFreeze || map.terrainGrid.TempTerrainAt(c) != null)) continue;
+            if (!(t.IsWater || t.canFreeze || (!permanentOnly && map.terrainGrid.TempTerrainAt(c) != null))) continue;
             n++;
             int r = st.scan.Rank[i];
             if ((st.scan.Bits[r >> 6] & (1UL << (r & 63))) == 0) missing++;

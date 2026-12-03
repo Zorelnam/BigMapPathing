@@ -13,8 +13,8 @@ namespace BigMapPathing;
 /// v0.36 paranoid mode. While it's on, a small random sample of the mod's fast answers (1 in N) is checked
 /// against vanilla: the same question is asked again with the fast paths switched off (Vanilla = true) and
 /// the two answers are compared. Disagreements go to mismatches.csv (at most 25 rows per check per session)
-/// and are counted in the settings. Every few thousand ticks the gas and ice trackers are also checked
-/// against the whole map.
+/// and are counted in the settings. Every 20000 ticks the gas and ice trackers are also checked against
+/// the whole map.
 /// Cost while off: one static bool read per fast answer. While on: about 1/N of the vanilla cost on top.
 /// </summary>
 public static class Verify
@@ -93,7 +93,7 @@ public static class Verify
     public static void MapTick(Map map)
     {
         if (!On) return;
-        if ((Find.TickManager.TicksGame + map.uniqueID * 7) % 5000 != 0) return;
+        if ((Find.TickManager.TicksGame + map.uniqueID * 7) % 20000 != 0) return; // a full-map scan: ~1/3 game day apart
         try
         {
             var (gas, missing, built) = FastGas.Coverage(map);
@@ -106,7 +106,7 @@ public static class Verify
         catch (Exception e) { Bad("gas tracker", "check failed: " + e.Message); }
         try
         {
-            var (cells, missing, built) = FastIce.Coverage(map);
+            var (cells, missing, built) = FastIce.Coverage(map, permanentOnly: true);
             if (built && BigMapPathingMod.Settings.freezeWaterOnly)
             {
                 if (missing > 0) Bad("ice tracker", $"map {map.uniqueID}: {missing} of {cells} water/ice cells were not tracked");

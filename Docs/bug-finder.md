@@ -5,7 +5,8 @@ Four tools, from cheapest to most thorough. All except the game update watcher a
 ## Game update watcher (in game, on by default)
 Keeps a fingerprint of every game method this mod patches in `gamewatch.txt` (in the mod's output folder).
 When RimWorld updates, the fingerprints are compared. Methods that changed are listed in the log and in the
-settings (Profiling & logs tab) until a new version of the mod is installed. References inside the code are
+settings (Profiling & logs tab) until a new version of the mod is installed. A new mod version starts from a fresh
+baseline, since it was checked against a current game. References inside the code are
 compared by name, so a rebuild of the game that leaves a method alone doesn't count as a change.
 Cost: one small file read at startup; fingerprints are only computed when the game or mod version changed.
 
@@ -13,7 +14,8 @@ Cost: one small file read at startup; fingerprints are only computed when the ga
 Takes 1 in N of the mod's fast answers, asks vanilla the same question with the fast paths switched off, and
 writes any difference to `mismatches.csv` (25 rows per check per session; totals in the settings).
 Checked: reservation index and CanReserve, full storage cells, beauty cache, region move skip, text size and
-height caches, near-cell search. Every 5000 ticks the gas and ice trackers are also checked against the whole map.
+height caches, near-cell search. Every 20000 ticks (about a third of a game day) the gas and ice trackers are also
+checked against the whole map (a full-map scan, a few milliseconds).
 - N = 64, 256, 1024 (default) or 4096. Cost is about 1/N of the vanilla price on top, nothing while off.
 - Expected noise: the beauty cache may lag up to 500 ticks by design (only clear differences are reported);
   "near-cell search (vanilla found more)" can happen because vanilla's region walk passes doors a pawn may only end at.

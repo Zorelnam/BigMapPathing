@@ -141,10 +141,10 @@ public static class ThingProfiler
     // Main thread, from Stats.MaybeFlush (~every 5 s).
     public static void Flush(int gameTick)
     {
-        if (lastTick < 0 || gameTick <= lastTick) { lastTick = gameTick; acc.Clear(); return; }
+        if (lastTick < 0 || gameTick <= lastTick) { lastTick = gameTick; acc.Clear(); compAcc.Clear(); return; }
         int ticks = gameTick - lastTick;
         lastTick = gameTick;
-        if (acc.Count == 0) return;
+        if (acc.Count == 0) { compAcc.Clear(); return; }
         AllocBias.EnsureMeasured();
         foreach (var a0 in acc.Values) a0.alloc = AllocBias.CorrectThing(a0.alloc, a0.calls, a0.nT, a0.nM, a0.childPairs);
         foreach (var c0 in compAcc.Values) c0.alloc = AllocBias.CorrectTimer(c0.alloc, c0.calls, c0.nT, c0.nM);

@@ -367,7 +367,11 @@ public static class Profiler
     {
         lock (scope.Slots)
         {
-            foreach (var s in scope.Slots) { Interlocked.Exchange(ref s.Calls, 0); Interlocked.Exchange(ref s.Ticks, 0); }
+            foreach (var s in scope.Slots)
+            {
+                Interlocked.Exchange(ref s.Calls, 0); Interlocked.Exchange(ref s.Ticks, 0); Interlocked.Exchange(ref s.Alloc, 0);
+                Interlocked.Exchange(ref s.NestThing, 0); Interlocked.Exchange(ref s.NestTimer, 0); Interlocked.Exchange(ref s.NestIdle, 0);
+            }
         }
     }
 }

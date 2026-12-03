@@ -68,9 +68,11 @@ public static class GameWatch
             }
 
             bool gameChanged = oldGame != null && oldGame != game;
-            // Warnings carry over while the mod version stays the same; a new mod version starts clean.
-            if (oldMod == modVersion) Changed.AddRange(oldChanged);
-            if (gameChanged)
+            bool sameMod = oldMod == modVersion;
+            // Warnings carry over while the mod version stays the same. A new mod version was checked against a
+            // current game, so it starts from a fresh baseline instead of being compared with the old one.
+            if (sameMod) Changed.AddRange(oldChanged);
+            if (gameChanged && sameMod)
             {
                 foreach (var kv in hashes)
                     if (oldHashes.TryGetValue(kv.Key, out string? before) && before != kv.Value && !Changed.Contains(kv.Key))
@@ -85,12 +87,12 @@ public static class GameWatch
             Stats.CreateDir();
             File.WriteAllText(FilePath, sb.ToString());
 
-            if (oldGame == null) Status = $"game {game}: fingerprints of {hashes.Count} patched methods recorded";
+            if (oldGame == null || !sameMod) Status = $"game {game}: fingerprints of {hashes.Count} patched methods recorded for v{modVersion}";
             else if (Changed.Count == 0) Status = gameChanged
                 ? $"game updated {oldGame} -> {game}: none of the {hashes.Count} patched methods changed"
                 : $"game {game}: {hashes.Count} patched methods recorded for this mod version";
             else Status = $"game {game}: {Changed.Count} patched methods changed after a game update (see the log)";
-            if (gameChanged || Changed.Count > 0) Log.Message("[BigMapPathing] Game update watcher: " + Status);
+            if ((gameChanged && sameMod) || Changed.Count > 0) Log.Message("[BigMapPathing] Game update watcher: " + Status);
             if (Changed.Count > 0) Warn(game);
         }
         catch (Exception e)
