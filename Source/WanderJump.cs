@@ -56,6 +56,7 @@ public static class WanderJump
         if (bypass || !S.wanderJump || !HerdLod.HooksOk || patherPawn == null) return true;
         Pawn p = patherPawn(__instance);
         if (p == null || p.Faction != null || !p.Spawned || !p.RaceProps.Animal) return true;
+        if (HerdLod.Any && HerdLod.IsFollower(p)) return true; // followers don't travel on their own
         try
         {
             Job? job = p.CurJob;

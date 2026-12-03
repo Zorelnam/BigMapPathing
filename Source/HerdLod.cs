@@ -77,6 +77,7 @@ public static class HerdLod
     private static void TakeOff(Pawn f, int now)
     {
         if (!CanTakeOff || !f.Spawned || f.Destroyed || !off.Add(f)) return;
+        if (WanderJump.Any) WanderJump.Remove(f); // v0.47.1: a follower mid-trip stays where it is (its arrival would start a job and wake the herd)
         // A follower that was eating stops (and frees the food it reserved); it eats when its leader does.
         if (f.CurJobDef == JobDefOf.Ingest)
         {
