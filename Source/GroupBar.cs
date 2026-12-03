@@ -233,7 +233,7 @@ public static class GroupBar
     // so clicking, shift-clicking and double-clicking work exactly like on the normal bar.
     public static void TryGetEntryAt_Postfix(Vector2 pos, ref ColonistBar.Entry entry, ref bool __result)
     {
-        if (__result || !On || boxes.Count == 0) return;
+        if (__result || !On || boxes.Count == 0 || !BarVisible) return;
         Pawn? p = PawnAtBoxes(pos, out Map? map);
         if (p == null) return;
         entry = new ColonistBar.Entry(p, map, -1);
@@ -348,12 +348,13 @@ public static class GroupBar
 
     // ---------------- clicks ----------------
     private static int lastDrawnFrame = -100;
+    private static bool BarVisible => UI.screenWidth >= 800 && UI.screenHeight >= 500 && !Find.TilePicker.Active;
 
     public static void OnGUI_Prefix()
     {
         if (!On || Event.current == null) return;
         // if another mod replaced the colonist bar, our boxes aren't drawn: don't answer clicks for invisible boxes
-        if (Time.frameCount - lastDrawnFrame > 3 && Event.current.type != EventType.Repaint && Event.current.type != EventType.Layout) return;
+        if (!BarVisible || (Time.frameCount - lastDrawnFrame > 3 && Event.current.type != EventType.Repaint && Event.current.type != EventType.Layout)) return;
         if (layoutScreenW != UI.screenWidth) Layout();
         var ev = Event.current;
         Vector2 mouse = UI.MousePositionOnUIInverted;
@@ -404,6 +405,7 @@ public static class GroupBar
     public static void OnGUI_Postfix(bool __runOriginal)
     {
         if (!__runOriginal || !On || Event.current.type != EventType.Repaint) return;
+        if (!BarVisible) return; // same rule as the game's bar (tiny screen, picking a world tile)
         lastDrawnFrame = Time.frameCount;
         DrawCollapsedRows();
         if (boxes.Count == 0) return;
