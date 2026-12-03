@@ -33,21 +33,39 @@ public static class Stubs
         return id;
     }
 
-    /// <summary>A static method with handler's parameters minus the leading int id, forwarding (id, args...) to handler.</summary>
-    public static MethodInfo Make(MethodInfo handler, int id)
+    /// <summary>
+    /// v0.38.2: Harmony shares __state only between patches declared in the same class. A prefix in one class and a
+    /// finalizer in a generated stub class never saw each other's state (the finalizer always got an empty one), so
+    /// since v0.35 the tick-phase timers recorded nonsense and the inner/category timers recorded nothing.
+    /// Pair builds the prefix and finalizer forwarders in ONE generated class, so they share __state again.
+    /// A handler whose first parameter is "int id" receives the id; any other handler is forwarded unchanged.
+    /// </summary>
+    public static (MethodInfo pre, MethodInfo fin) Pair(MethodInfo prefix, MethodInfo finalizer, int id)
     {
-        if (made.TryGetValue((handler, id), out var done)) return done;
-        var hp = handler.GetParameters();
-        if (hp.Length == 0 || hp[0].ParameterType != typeof(int)) throw new ArgumentException("handler must start with int id: " + handler.Name);
+        if (pairs.TryGetValue((prefix, finalizer, id), out var done)) return done;
         module ??= AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("BigMapPathing.TimerStubs"), AssemblyBuilderAccess.Run)
             .DefineDynamicModule("BigMapPathing.TimerStubs");
-        var ps = hp.Skip(1).ToArray();
         var tb = module.DefineType("Stub" + (typeCount++), TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed | TypeAttributes.Class);
-        var mb = tb.DefineMethod(handler.Name, MethodAttributes.Public | MethodAttributes.Static, handler.ReturnType, ps.Select(p => p.ParameterType).ToArray());
+        Forward(tb, "Prefix", prefix, id);
+        Forward(tb, "Finalizer", finalizer, id);
+        var t = tb.CreateType()!;
+        var r = (t.GetMethod("Prefix", BindingFlags.Public | BindingFlags.Static)!, t.GetMethod("Finalizer", BindingFlags.Public | BindingFlags.Static)!);
+        pairs[(prefix, finalizer, id)] = r;
+        return r;
+    }
+
+    private static readonly Dictionary<(MethodInfo, MethodInfo, int), (MethodInfo, MethodInfo)> pairs = new();
+
+    private static void Forward(TypeBuilder tb, string name, MethodInfo handler, int id)
+    {
+        var hp = handler.GetParameters();
+        bool takesId = hp.Length > 0 && hp[0].ParameterType == typeof(int) && hp[0].Name == "id";
+        var ps = takesId ? hp.Skip(1).ToArray() : hp;
+        var mb = tb.DefineMethod(name, MethodAttributes.Public | MethodAttributes.Static, handler.ReturnType, ps.Select(p => p.ParameterType).ToArray());
         for (int i = 0; i < ps.Length; i++)
             mb.DefineParameter(i + 1, ps[i].IsOut ? ParameterAttributes.Out : ParameterAttributes.None, ps[i].Name);
         var il = mb.GetILGenerator();
-        il.Emit(OpCodes.Ldc_I4, id);
+        if (takesId) il.Emit(OpCodes.Ldc_I4, id);
         for (int i = 0; i < ps.Length; i++)
         {
             if (i == 0) il.Emit(OpCodes.Ldarg_0);
@@ -58,9 +76,5 @@ public static class Stubs
         }
         il.Emit(OpCodes.Call, handler);
         il.Emit(OpCodes.Ret);
-        var t = tb.CreateType()!;
-        var mi = t.GetMethod(handler.Name, BindingFlags.Public | BindingFlags.Static)!;
-        made[(handler, id)] = mi;
-        return mi;
     }
 }

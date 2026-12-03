@@ -45,8 +45,8 @@ public static class TickPhases
         {
             if (m == null) { Log.Warning($"[BigMapPathing] tick phases: {label} not found"); return; }
             slots[m] = Profiler.Manual(s, 1, label);
-            h.Patch(m, prefix: new HarmonyMethod(typeof(TickPhases), nameof(StartA)) { priority = Priority.First },
-                finalizer: new HarmonyMethod(Stubs.Make(AccessTools.Method(typeof(TickPhases), nameof(Phase_Finalizer)), Stubs.IdOf(m))) { priority = Priority.Last });
+            var (pre, fin) = Stubs.Pair(AccessTools.Method(typeof(TickPhases), nameof(StartA)), AccessTools.Method(typeof(TickPhases), nameof(Phase_Finalizer)), Stubs.IdOf(m));
+            h.Patch(m, prefix: new HarmonyMethod(pre) { priority = Priority.First }, finalizer: new HarmonyMethod(fin) { priority = Priority.Last });
         }
         P(AccessTools.Method(typeof(DateNotifier), nameof(DateNotifier.DateNotifierTick)), "DateNotifier.DateNotifierTick");
         P(AccessTools.Method(typeof(Scenario), nameof(Scenario.TickScenario)), "Scenario.TickScenario");
@@ -91,7 +91,7 @@ public static class TickPhases
     public static Exception? Phase_Finalizer(int id, Profiler.St __state, Exception? __exception)
     {
         MethodBase __originalMethod = Stubs.Methods[id];
-        if (slots.TryGetValue(__originalMethod, out var slot))
+        if (__state.T != 0 && slots.TryGetValue(__originalMethod, out var slot))
         {
             Profiler.Record(slot, Stopwatch.GetTimestamp() - __state.T);
             Profiler.RecordAlloc(slot, GC.GetAllocatedBytesForCurrentThread() - __state.A);

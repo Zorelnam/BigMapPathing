@@ -109,9 +109,8 @@ public static class Profiler
         try
         {
             roots[m] = new RootInfo { Scope = scope, Label = label, Category = category, InnerFilter = innerFilter };
-            h.Patch(m,
-                prefix: new HarmonyMethod(Stubs.Make(AccessTools.Method(typeof(Profiler), nameof(Root_Prefix)), Stubs.IdOf(m))) { priority = Priority.First },
-                finalizer: new HarmonyMethod(Stubs.Make(AccessTools.Method(typeof(Profiler), nameof(Root_Finalizer)), Stubs.IdOf(m))) { priority = Priority.Last });
+            var (pre, fin) = Stubs.Pair(AccessTools.Method(typeof(Profiler), nameof(Root_Prefix)), AccessTools.Method(typeof(Profiler), nameof(Root_Finalizer)), Stubs.IdOf(m));
+            h.Patch(m, prefix: new HarmonyMethod(pre) { priority = Priority.First }, finalizer: new HarmonyMethod(fin) { priority = Priority.Last });
             scope.ok++;
         }
         catch (Exception e)
@@ -132,9 +131,8 @@ public static class Profiler
             scope.Slots.Add(slot);
             if (innerPatched.Add(m))
             {
-                h.Patch(m,
-                    prefix: new HarmonyMethod(typeof(Profiler), nameof(Inner_Prefix)) { priority = Priority.First + 1 },
-                    finalizer: new HarmonyMethod(Stubs.Make(AccessTools.Method(typeof(Profiler), nameof(Inner_Finalizer)), Stubs.IdOf(m))) { priority = Priority.Last });
+                var (pre, fin) = Stubs.Pair(AccessTools.Method(typeof(Profiler), nameof(Inner_Prefix)), AccessTools.Method(typeof(Profiler), nameof(Inner_Finalizer)), Stubs.IdOf(m));
+                h.Patch(m, prefix: new HarmonyMethod(pre) { priority = Priority.First + 1 }, finalizer: new HarmonyMethod(fin) { priority = Priority.Last });
             }
             scope.ok++;
         }

@@ -40,10 +40,11 @@ public static class AllocBias
         try
         {
             var t = new CalibThing();
+            var calib = Stubs.Pair(AccessTools.Method(typeof(ThingProfiler), nameof(ThingProfiler.CompPre)), AccessTools.Method(typeof(ThingProfiler), nameof(ThingProfiler.CompFin)), Stubs.IdOf(AccessTools.Method(typeof(CalibThing), nameof(CalibThing.RunTimer))));
             h.Patch(AccessTools.Method(typeof(CalibThing), nameof(CalibThing.RunThing)),
                 prefix: new HarmonyMethod(typeof(ThingProfiler), nameof(ThingProfiler.Pre)), finalizer: new HarmonyMethod(typeof(ThingProfiler), nameof(ThingProfiler.Fin)));
             h.Patch(AccessTools.Method(typeof(CalibThing), nameof(CalibThing.RunTimer)),
-                prefix: new HarmonyMethod(typeof(ThingProfiler), nameof(ThingProfiler.CompPre)), finalizer: new HarmonyMethod(Stubs.Make(AccessTools.Method(typeof(ThingProfiler), nameof(ThingProfiler.CompFin)), Stubs.IdOf(AccessTools.Method(typeof(CalibThing), nameof(CalibThing.RunTimer))))));
+                prefix: new HarmonyMethod(calib.pre), finalizer: new HarmonyMethod(calib.fin));
             const int n = 2000;
             for (int i = 0; i < 200; i++) { t.RunThing(); t.RunTimer(); t.RunPlain(); } // JIT warm-up
 

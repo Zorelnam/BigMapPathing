@@ -2,6 +2,7 @@
 
 All versions were tested on a 1000×1000 map in RimWorld 1.7 beta (Waylith) with ~96 mods.
 
+- **v0.38.2** — Profiler fix. Since v0.35 each timer's start and stop handlers lived in different classes, and Harmony only shares the start time between handlers of the same class. Result: tick-phase timers (profile_ticks.csv) wrote huge nonsense values, and root/inner timers (map, world, combat, spike, pawn categories and per-method rows) and comp timers wrote nothing. Start and stop are now generated together in one class. Thing and stat profilers were not affected. No gameplay change.
 - **v0.38.1** — Diagnostics ("diag" profiler) also writes `herds.csv` every ~5 s: herd setting, live followers, herds formed, releases, follower ticks per tick, wild-animal job starts per tick, plant batch size, batched plant runs and skipped plant ticks per tick.
 - **v0.38.0** — Experimental, off by default (Optimizations tab, "Off-screen nature in groups"):
   - Herd simulation (HerdLod): off-screen calm wild animals of one kind within the herd radius form herds every 250 ticks. Followers skip Pawn.Tick work and job decisions (JobTrackerTickInterval) and get their slow update every 600 ticks (time-scaled: needs, age, health). Woken at once by: coming near the screen, selection, damage, designations, any job targeting them, mental states, despawning, low food or rest, their leader dying/leaving/wandering 2x the radius away. Herds never form near non-wild or non-calm pawns. Paranoid mode checks released animals.

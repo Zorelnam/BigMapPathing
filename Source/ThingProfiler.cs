@@ -76,7 +76,6 @@ public static class ThingProfiler
         // v0.32: every comp's tick methods, by comp type (inclusive time and allocation; already part of their
         // thing's line). Finds e.g. why 282 doors allocate ~100 bytes each per tick.
         int comps = 0;
-        var cpre = new HarmonyMethod(typeof(ThingProfiler), nameof(CompPre)) { priority = Priority.First };
         foreach (var t in GenTypes.AllTypes)
         {
             if (!typeof(ThingComp).IsAssignableFrom(t) || t.IsAbstract || t.IsGenericTypeDefinition) continue;
@@ -84,7 +83,7 @@ public static class ThingProfiler
             {
                 var m = t.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly).FirstOrDefault(x => x.Name == name);
                 if (m == null || m.IsAbstract || m.GetMethodBody() == null) continue;
-                try { compKey[m] = t.Name + "." + name + (t.Assembly == typeof(Thing).Assembly ? "" : " [" + t.Assembly.GetName().Name + "]"); h.Patch(m, prefix: cpre, finalizer: new HarmonyMethod(Stubs.Make(AccessTools.Method(typeof(ThingProfiler), nameof(CompFin)), Stubs.IdOf(m))) { priority = Priority.Last }); comps++; }
+                try { compKey[m] = t.Name + "." + name + (t.Assembly == typeof(Thing).Assembly ? "" : " [" + t.Assembly.GetName().Name + "]"); var (pre, fin) = Stubs.Pair(AccessTools.Method(typeof(ThingProfiler), nameof(CompPre)), AccessTools.Method(typeof(ThingProfiler), nameof(CompFin)), Stubs.IdOf(m)); h.Patch(m, prefix: new HarmonyMethod(pre) { priority = Priority.First }, finalizer: new HarmonyMethod(fin) { priority = Priority.Last }); comps++; }
                 catch (Exception e) { Log.Warning($"[BigMapPathing] thing timer: {t.Name}.{name}: {e.Message}"); }
             }
         }
