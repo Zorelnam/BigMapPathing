@@ -29,6 +29,18 @@ public static class HerdLod
 
     public static long FollowerTicks, Releases, HerdsFormed, WildJobsStarted;
     public static int LiveFollowers => leaderOf.Count;
+    public static int OffTickList => off.Count;
+
+    // v0.39: followers are taken off the game's tick list, so the game does not call them at all (each call
+    // through Pawn.Tick and every mod's patch on it cost ~2 us even when we skipped the work). We drive them
+    // from MapPostTick instead: wake check every 30 ticks, comps/rare tick on their 250 beat, health if hurt,
+    // and the interval update (needs, age...) every FollowerInterval ticks with the real elapsed time.
+    // off = pawns we deregistered; lastInterval = tick of their last interval update.
+    private static readonly HashSet<Pawn> off = new();
+    private static readonly Dictionary<Pawn, int> lastInterval = new();
+    private static readonly List<Pawn> driveBuf = new();
+    private static AccessTools.FieldRef<Thing, int>? tickDeltaRef;
+    private static Action<Thing, int>? tickInterval;
 
     // follower -> leader, leader -> followers
     private static readonly Dictionary<Pawn, Pawn> leaderOf = new();
@@ -49,10 +61,69 @@ public static class HerdLod
 
     public static void MapTick(Map map)
     {
-        if (!ReferenceEquals(game, Current.Game)) { leaderOf.Clear(); herdOf.Clear(); game = Current.Game; }
-        if (!S.herdLod || !HooksOk) { if (leaderOf.Count != 0) ReleaseAll(); return; } // no herds without the wake-up hooks
+        if (!ReferenceEquals(game, Current.Game)) { leaderOf.Clear(); herdOf.Clear(); off.Clear(); lastInterval.Clear(); game = Current.Game; }
+        if (!S.herdLod || !HooksOk) { if (leaderOf.Count != 0 || off.Count != 0) ReleaseAll(); return; } // no herds without the wake-up hooks
+        if (off.Count != 0) Drive(map);
         if ((Find.TickManager.TicksGame + map.uniqueID * 37) % RebuildInterval != 0) return;
         Rebuild(map);
+        SyncTickList(map);
+    }
+
+    // ---------------- tick list ----------------
+    private static bool CanTakeOff => tickDeltaRef != null && tickInterval != null;
+
+    private static void TakeOff(Pawn f, int now)
+    {
+        if (!CanTakeOff || !f.Spawned || f.Destroyed || !off.Add(f)) return;
+        Find.TickManager.DeRegisterAllTickabilityFor(f);
+        lastInterval[f] = now - tickDeltaRef!(f); // time it had already gathered towards its next interval update
+        tickDeltaRef!(f) = 0;
+    }
+
+    private static void PutBack(Pawn f)
+    {
+        if (!off.Remove(f)) return;
+        int pending = lastInterval.TryGetValue(f, out int t) ? Find.TickManager.TicksGame - t : 0;
+        lastInterval.Remove(f);
+        if (f.Destroyed || !f.Spawned) return; // despawning deregisters it anyway; spawning registers it again
+        tickDeltaRef!(f) = Math.Max(0, pending); // its next normal tick does the interval update with the time it missed
+        Find.TickManager.RegisterAllTickabilityFor(f);
+    }
+
+    // After a rebuild: followers go off the tick list, everything else we took off goes back.
+    private static void SyncTickList(Map map)
+    {
+        int now = Find.TickManager.TicksGame;
+        driveBuf.Clear(); driveBuf.AddRange(off);
+        foreach (Pawn p in driveBuf) if (!leaderOf.ContainsKey(p)) PutBack(p);
+        foreach (Pawn f in leaderOf.Keys) if (f.MapHeld == map) TakeOff(f, now);
+        driveBuf.Clear();
+    }
+
+    private static void Drive(Map map)
+    {
+        int now = Find.TickManager.TicksGame;
+        driveBuf.Clear();
+        foreach (Pawn p in off) if (p.MapHeld == map || !p.Spawned) driveBuf.Add(p);
+        for (int i = 0; i < driveBuf.Count; i++)
+        {
+            Pawn p = driveBuf[i];
+            if (!off.Contains(p)) continue; // released by an earlier one in this loop
+            if (p.Destroyed || !p.Spawned || !leaderOf.ContainsKey(p)) { leaderOf.Remove(p); PutBack(p); continue; }
+            if (!FollowerTick(p)) continue; // woke up: FollowerTick released it (and put it back on the tick list)
+            if (p.Destroyed || !p.Spawned) continue;
+            if ((now + p.thingIDNumber) % FollowerInterval == 0 && lastInterval.TryGetValue(p, out int last))
+            {
+                int delta = now - last;
+                lastInterval[p] = now;
+                if (delta > 0)
+                {
+                    try { tickInterval!(p, delta); }
+                    catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Herd follower update failed for {p}, releasing it: {e.Message}", 77140441); ReleaseHerdOf(p); }
+                }
+            }
+        }
+        driveBuf.Clear();
     }
 
     private static void Rebuild(Map map)
@@ -60,7 +131,7 @@ public static class HerdLod
         // Release this map's herds; the ones that still qualify are formed again right away.
         var toRelease = new List<Pawn>();
         foreach (var kv in herdOf) if (kv.Key.MapHeld == map || !kv.Key.Spawned) toRelease.Add(kv.Key);
-        foreach (Pawn leader in toRelease) ReleaseHerdOfLeader(leader, count: false);
+        foreach (Pawn leader in toRelease) ReleaseHerdOfLeader(leader, count: false, putBack: false); // SyncTickList puts back the ones not re-formed
 
         candidates.Clear(); busy.Clear();
         foreach (Pawn p in map.mapPawns.AllPawnsSpawned)
@@ -231,13 +302,14 @@ public static class HerdLod
         else if (herdOf.ContainsKey(p)) ReleaseHerdOfLeader(p, count: true);
     }
 
-    private static void ReleaseHerdOfLeader(Pawn leader, bool count)
+    private static void ReleaseHerdOfLeader(Pawn leader, bool count, bool putBack = true)
     {
         if (!herdOf.TryGetValue(leader, out var herd)) return;
         herdOf.Remove(leader);
         foreach (Pawn f in herd)
         {
             leaderOf.Remove(f);
+            if (putBack) PutBack(f);
             if (count) Releases++;
             if (Verify.Sample()) CheckReleased(f);
         }
@@ -247,6 +319,10 @@ public static class HerdLod
     {
         leaderOf.Clear();
         herdOf.Clear();
+        driveBuf.Clear(); driveBuf.AddRange(off);
+        foreach (Pawn p in driveBuf) PutBack(p);
+        driveBuf.Clear();
+        off.Clear(); lastInterval.Clear();
     }
 
     // Paranoid mode: a released follower must be a normal, valid animal.
@@ -270,6 +346,12 @@ public static class HerdLod
     {
         mentalPawn = AccessTools.FieldRefAccess<MentalStateHandler, Pawn>("pawn");
         jobsPawn = AccessTools.FieldRefAccess<Pawn_JobTracker, Pawn>("pawn");
+        try
+        {
+            tickDeltaRef = AccessTools.FieldRefAccess<Thing, int>("tickDelta");
+            tickInterval = AccessTools.MethodDelegate<Action<Thing, int>>(AccessTools.Method(typeof(Thing), "TickInterval", new[] { typeof(int) }), null, virtualCall: true);
+        }
+        catch (Exception e) { tickDeltaRef = null; tickInterval = null; Log.Warning($"[BigMapPathing] Herds: can't take followers off the tick list ({e.Message}); they stay on it."); }
         h.Patch(AccessTools.Method(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.StartJob)),
             postfix: new HarmonyMethod(typeof(HerdLod), nameof(StartJob_Postfix)));
         h.Patch(AccessTools.Method(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.JobTrackerTickInterval)),
