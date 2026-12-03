@@ -345,6 +345,7 @@ public static class Profiler
         }
         try
         {
+            Stats.CreateDir();
             if (!scope.headerWritten)
             {
                 scope.headerWritten = true;

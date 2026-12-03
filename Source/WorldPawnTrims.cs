@@ -168,6 +168,7 @@ public static class WorldPawnTrims
             }
             sb.Append(string.Format(CultureInfo.InvariantCulture, "{0:yyyy-MM-dd HH:mm:ss},{1},{2},{3},{4},{5},{6},\"{7}\",\"{8}\"\n",
                 DateTime.Now, gameTick, alive.Count, moth, dead, wouldAggressive, ExtraMothballed, Top(why), Top(blockers)));
+            Stats.CreateDir();
             File.AppendAllText(CensusPath, sb.ToString());
         }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] world pawn census failed: {e.Message}", 77140403); }

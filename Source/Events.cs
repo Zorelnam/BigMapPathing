@@ -87,6 +87,7 @@ public static class Events
         while (lines.TryDequeue(out var l)) sb.Append(l);
         try
         {
+            Stats.CreateDir();
             if (!File.Exists(FilePath)) File.AppendAllText(FilePath, "time,gameTick,type,detail\n");
             File.AppendAllText(FilePath, sb.ToString());
         }

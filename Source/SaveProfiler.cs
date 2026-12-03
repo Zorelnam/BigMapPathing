@@ -189,6 +189,7 @@ public static class SaveProfiler
                 time, tick, saves, kv.Key.Replace("\"", "'"), a.mod.Replace("\"", "'"), a.count, a.ticks * f, a.ticks * f / Math.Max(1, a.count)));
         }
         if (restN > 0) sb.Append(string.Format(inv, "{0},{1},{2},\"  thing: (other kinds)\",,{3},{4:F1},{5:F3}\n", time, tick, saves, restN, restT * f, restT * f / restN));
+        Stats.CreateDir();
         File.AppendAllText(path, sb.ToString());
         acc.Clear();
     }

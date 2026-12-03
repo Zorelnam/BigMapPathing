@@ -110,6 +110,7 @@ public static class SlowPathLog
         }
         try
         {
+            Stats.CreateDir();
             if (!headerWritten)
             {
                 headerWritten = true;

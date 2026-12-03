@@ -111,6 +111,7 @@ public static class Hitches
         while (lines.TryDequeue(out var l)) sb.Append(l);
         try
         {
+            Stats.CreateDir();
             if (!File.Exists(FilePath))
                 File.AppendAllText(FilePath, "time,frameMs,ticksInFrame,simMs,slowestTickMs,gcGen0,gcGen1,gcGen2,allocatedMB,speed,topTimers (profiler: timer=ms; only profilers that are on)\n");
             File.AppendAllText(FilePath, sb.ToString());

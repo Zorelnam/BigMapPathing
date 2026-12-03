@@ -101,6 +101,7 @@ public static class SpeedTrims
             var line = string.Format(inv, "{0:yyyy-MM-dd HH:mm:ss},{1},{2:F0},{3:F0},{4:F1},{5:F1},{6:F2},{7:F3},{8:F0},{9:F2}\n",
                 DateTime.Now, tm.CurTimeSpeed, mult, mult * 60f, tps, f / wall, f > 0 ? tf / (double)f : 0,
                 t > 0 ? simMs / t : 0, 100.0 * simMs / 1000.0 / wall, f > 0 ? (wall * 1000.0 - simMs) / f : 0);
+            Stats.CreateDir();
             if (!header)
             {
                 header = true;

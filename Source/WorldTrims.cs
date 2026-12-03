@@ -307,13 +307,17 @@ public static class WorldTrims
     // Pawn.UpdateRateTicks (animals: 15) decides how often TickInterval runs; MaxTickIntervalRate caps it (15).
     public static void UpdateRate_Postfix(Pawn __instance, ref int __result)
     {
-        int deep = (int)(BigMapPathingMod.Settings.deepWildInterval * Adaptive.DeepFactor);
+        int baseInterval = BigMapPathingMod.Settings.deepWildInterval;
+        if (baseInterval <= 15) return;
+        int deep = (int)(baseInterval * Adaptive.DeepFactor);
         if (deep > __result && DeepEligible(__instance)) __result = deep;
     }
 
     public static void MaxRate_Postfix(Thing __instance, ref int __result)
     {
-        int deep = (int)(BigMapPathingMod.Settings.deepWildInterval * Adaptive.DeepFactor);
+        int baseInterval = BigMapPathingMod.Settings.deepWildInterval;
+        if (baseInterval <= 15) return;
+        int deep = (int)(baseInterval * Adaptive.DeepFactor);
         if (deep > __result && __instance is Pawn p && DeepEligible(p)) __result = deep;
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using RimWorld;
 using Verse;
@@ -142,7 +143,7 @@ public static class ColonyFast
         public byte[] store = null!; public int[] storeAt = null!, storeTick = null!; // store: 1 = blocked for every item, 2 = not
     }
 
-    private static readonly Dictionary<int, Cells> cellsByMap = new();
+    private static readonly ConditionalWeakTable<Map, Cells> cellsByMap = new();
     private static AccessTools.FieldRef<ThingGrid, Map> thingGridMap = null!;
     private static AccessTools.FieldRef<TerrainGrid, Map> terrainGridMap = null!;
     private static AccessTools.FieldRef<RoofGrid, Map> roofGridMap = null!;
@@ -150,10 +151,10 @@ public static class ColonyFast
 
     private static Cells For(Map map)
     {
-        if (cellsByMap.TryGetValue(map.uniqueID, out var c) && c.stamp.Length == map.cellIndices.NumGridCells) return c;
+        if (cellsByMap.TryGetValue(map, out var c) && c.stamp.Length == map.cellIndices.NumGridCells) return c;
         int n = map.cellIndices.NumGridCells;
         c = new Cells { stamp = new int[n], beauty = new float[n], beautyAt = new int[n], beautyTick = new int[n], store = new byte[n], storeAt = new int[n], storeTick = new int[n] };
-        cellsByMap[map.uniqueID] = c;
+        cellsByMap.AddOrUpdate(map, c);
         return c;
     }
 
@@ -172,7 +173,7 @@ public static class ColonyFast
     }
 
     private static bool Fresh(Cells cs, int idx, int at, int tick, int maxAge) =>
-        at != 0 && cs.stamp[idx] <= at && cs.global <= at && Find.TickManager.TicksGame - tick < maxAge;
+        at != 0 && cs.stamp[idx] <= at && cs.global <= at && (uint)(Find.TickManager.TicksGame - tick) < (uint)maxAge;
 
     public static void GridCell_Postfix(ThingGrid __instance, IntVec3 c) => Bump(thingGridMap(__instance), c);
 
@@ -277,7 +278,7 @@ public static class ColonyFast
         if (__result || !S.fastStorageCells || map == null) return;
         var cs = For(map);
         int idx = map.cellIndices.CellToIndex(c);
-        if (cs.store[idx] == 1 && Fresh(cs, idx, cs.storeAt[idx], cs.storeTick[idx], StoreMaxAge)) return;
+        if (cs.store[idx] != 0 && Fresh(cs, idx, cs.storeAt[idx], cs.storeTick[idx], StoreMaxAge)) return;
         cs.store[idx] = BlockedForEverything(c, map) ? (byte)1 : (byte)2;
         cs.storeAt[idx] = cs.counter;
         cs.storeTick[idx] = Find.TickManager.TicksGame;

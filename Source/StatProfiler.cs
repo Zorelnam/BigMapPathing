@@ -136,6 +136,7 @@ public static class StatProfiler
         }
         try
         {
+            Stats.CreateDir();
             if (!headerWritten)
             {
                 headerWritten = true;

@@ -51,6 +51,12 @@ public static class Stats
         }
     }
 
+    public static void CreateDir()
+    {
+        string? dir = Path.GetDirectoryName(FilePath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+    }
+
     public static void AddSearch(long ticks, int pathLength, bool fast)
     {
         Interlocked.Increment(ref searches);
@@ -147,7 +153,7 @@ public static class Stats
                 Ms(gt) / seconds,                    // ms per second in GatherData
                 gj);                                 // full-map cost-grid jobs scheduled
 
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            CreateDir();
             if (!headerWritten)
             {
                 headerWritten = true;

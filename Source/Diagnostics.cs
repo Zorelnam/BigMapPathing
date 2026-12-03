@@ -196,6 +196,7 @@ public static class Diagnostics
             rebuilds, rebuildTicks * f / ticks, rebuildCells);
         try
         {
+            Stats.CreateDir();
             string p = Path.Combine(Dir, "diag.csv");
             if (!diagHeader)
             {

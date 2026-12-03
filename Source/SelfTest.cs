@@ -65,7 +65,7 @@ public static class SelfTest
     {
         LastSummary = $"Self-test: {r.pass} passed, {r.fail} failed ({DateTime.Now:HH:mm:ss}). Details: selftest.txt";
         r.sb.AppendLine(LastSummary);
-        try { File.WriteAllText(FilePath, r.sb.ToString()); } catch { }
+        try { Stats.CreateDir(); File.WriteAllText(FilePath, r.sb.ToString()); } catch { }
         Log.Message("[BigMapPathing] " + LastSummary + "\n" + r.sb);
         return LastSummary;
     }

@@ -199,7 +199,7 @@ public static class ThingProfiler
         if (restCalls > 0)
             sb.Append(string.Format(inv, "{0},{1},\"(other kinds)\",,,,{2:F2},{3:F2},,{4:F4},{5:F2}\n", time, ticks, restCalls / (double)ticks, restTicks * f * 1000 / restCalls, restTicks * f / ticks, restAlloc / kb));
         acc.Clear();
-        try { File.AppendAllText(path, sb.ToString()); }
+        try { Stats.CreateDir(); File.AppendAllText(path, sb.ToString()); }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] thing timer: {e.Message}", 77140420); }
     }
 }
