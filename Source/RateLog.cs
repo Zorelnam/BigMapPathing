@@ -66,9 +66,10 @@ public static class RateLog
         return __exception;
     }
 
-    public static void Filth_Postfix() { if (inSteady) filth++; }
+    // __runOriginal: the ground-weather option runs the repeats itself and skips the outer call; count real runs only.
+    public static void Filth_Postfix(bool __runOriginal) { if (inSteady && __runOriginal) filth++; }
     public static void Fire_Postfix(bool __result) { if (inSteady && __result) fires++; }
-    public static void Condition_Postfix() { if (inSteady) conditions++; }
+    public static void Condition_Postfix(bool __runOriginal) { if (inSteady && __runOriginal) conditions++; }
     public static void Shambler_Postfix() => shamblers++;
     public static void Egg_Postfix(CompEggLayer __instance) { if (__instance.parent?.Faction == null) wildEggs++; else tameEggs++; }
     public static void Plant_Postfix(bool __result) { if (__result) plants++; }

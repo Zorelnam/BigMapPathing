@@ -2,6 +2,7 @@
 
 All versions were tested on a 1000×1000 map in RimWorld 1.7 beta (Waylith) with ~96 mods.
 
+- **v0.36.2** — Rate log: the ground weather option skips the outer call after running the repeats itself, and the counter still counted it (9 condition calls per visit instead of the real 8). Counts only calls that actually ran. No gameplay change.
 - **v0.36.1** — Found with the rate log in the first test session:
   - Ground weather option: the map's condition manager hands each cell visit to the world's manager (the same method). The repeat ran the world-level conditions (toxic fallout, etc.) 7 times per visit instead of 4 at factor 4. The outermost call now runs the whole chain exactly k times.
   - Paranoid mode writes `paranoid_summary.csv` (checks and mismatches per check, about once a minute).
