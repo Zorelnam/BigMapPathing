@@ -2,6 +2,7 @@
 
 All versions were tested on a 1000×1000 map in RimWorld 1.7 beta (Waylith) with ~96 mods.
 
+- **v0.38.1** — Diagnostics ("diag" profiler) also writes `herds.csv` every ~5 s: herd setting, live followers, herds formed, releases, follower ticks per tick, wild-animal job starts per tick, plant batch size, batched plant runs and skipped plant ticks per tick.
 - **v0.38.0** — Experimental, off by default (Optimizations tab, "Off-screen nature in groups"):
   - Herd simulation (HerdLod): off-screen calm wild animals of one kind within the herd radius form herds every 250 ticks. Followers skip Pawn.Tick work and job decisions (JobTrackerTickInterval) and get their slow update every 600 ticks (time-scaled: needs, age, health). Woken at once by: coming near the screen, selection, damage, designations, any job targeting them, mental states, despawning, low food or rest, their leader dying/leaving/wandering 2x the radius away. Herds never form near non-wild or non-calm pawns. Paranoid mode checks released animals.
   - Wild plant batching (PlantBatch): wild plants (not crops or cultivated) do their 2000-tick update once every N turns, with growth, dying damage, age and unlit time scaled by N.

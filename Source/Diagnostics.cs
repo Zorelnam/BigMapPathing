@@ -139,7 +139,8 @@ public static class Diagnostics
     private static int lastGc0, lastGc1, lastGc2, lastTick = -1;
     private static double lastPause;
     private static long lastWild, lastWildMoving, lastHostile, lastDowned;
-    private static bool diagHeader, workHeader, modHeader;
+    private static bool diagHeader, workHeader, modHeader, herdHeader;
+    private static long lastFollowerTicks, lastReleases, lastFormed, lastWildJobs, lastPlantRun, lastPlantSkip;
     private static string Dir => Path.GetDirectoryName(Stats.FilePath)!;
 
     // Main thread, from Stats.MaybeFlush (~every 5 s).
@@ -155,6 +156,7 @@ public static class Diagnostics
         {
             lastTs = now; lastTick = tick; lastAlloc = alloc; lastGc0 = g0; lastGc1 = g1; lastGc2 = g2; lastPause = pause;
             lastWild = wild; lastWildMoving = wildMov; lastHostile = host; lastDowned = down;
+            SyncHerdCounters();
             rebuilds = rebuildTicks = rebuildCells = 0; work.Clear(); modCost.Clear();
             return;
         }
@@ -207,6 +209,21 @@ public static class Diagnostics
             }
             File.AppendAllText(p, line);
 
+            // Herds and plant batching: what they actually take off the tick.
+            {
+                string hp = Path.Combine(Dir, "herds.csv");
+                var sb = new StringBuilder();
+                if (!herdHeader) { herdHeader = true; if (!File.Exists(hp)) sb.Append("time,gameTicks,herdLod,followers,herdsFormed,releases,followerTicksPerTick,wildJobsStartedPerTick,plantBatch,batchedPlantRunsPerTick,skippedPlantTicksPerTick\n"); }
+                var st = BigMapPathingMod.Settings;
+                sb.Append(string.Format(inv, "{0},{1},{2},{3},{4},{5},{6:F1},{7:F2},{8},{9:F2},{10:F2}\n",
+                    time, ticks, st.herdLod ? 1 : 0, HerdLod.LiveFollowers,
+                    HerdLod.HerdsFormed - lastFormed, HerdLod.Releases - lastReleases,
+                    (HerdLod.FollowerTicks - lastFollowerTicks) / (double)ticks,
+                    (HerdLod.WildJobsStarted - lastWildJobs) / (double)ticks,
+                    st.plantBatch, (PlantBatch.Batched - lastPlantRun) / (double)ticks, (PlantBatch.Skipped - lastPlantSkip) / (double)ticks));
+                File.AppendAllText(hp, sb.ToString());
+            }
+
             if (work.Count > 0)
             {
                 string wp = Path.Combine(Dir, "work_searches.csv");
@@ -232,6 +249,13 @@ public static class Diagnostics
 
         lastTs = now; lastTick = tick; lastAlloc = alloc; lastGc0 = g0; lastGc1 = g1; lastGc2 = g2; lastPause = pause;
         lastWild = wild; lastWildMoving = wildMov; lastHostile = host; lastDowned = down;
+        SyncHerdCounters();
         rebuilds = rebuildTicks = rebuildCells = 0; work.Clear(); modCost.Clear();
+    }
+
+    private static void SyncHerdCounters()
+    {
+        lastFollowerTicks = HerdLod.FollowerTicks; lastReleases = HerdLod.Releases; lastFormed = HerdLod.HerdsFormed;
+        lastWildJobs = HerdLod.WildJobsStarted; lastPlantRun = PlantBatch.Batched; lastPlantSkip = PlantBatch.Skipped;
     }
 }

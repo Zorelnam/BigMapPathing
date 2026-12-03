@@ -27,7 +27,7 @@ public static class HerdLod
     public const int FollowerInterval = 600;
     private const int RebuildInterval = 250, WakeCheckInterval = 30, MaxFollowers = 8, ScreenMargin = 15;
 
-    public static long FollowerTicks, Releases, HerdsFormed;
+    public static long FollowerTicks, Releases, HerdsFormed, WildJobsStarted;
     public static int LiveFollowers => leaderOf.Count;
 
     // follower -> leader, leader -> followers
@@ -294,7 +294,9 @@ public static class HerdLod
 
     public static void StartJob_Postfix(Pawn_JobTracker __instance, Job newJob)
     {
-        if (leaderOf.Count == 0 || newJob == null) return;
+        if (newJob == null) return;
+        if (BigMapPathingMod.Settings.profileDiag && jobsPawn != null) { Pawn w = jobsPawn(__instance); if (w != null && w.Faction == null && w.RaceProps.Animal) WildJobsStarted++; }
+        if (leaderOf.Count == 0) return;
         Touch(newJob.targetA.Thing); Touch(newJob.targetB.Thing); Touch(newJob.targetC.Thing);
         if (jobsPawn != null) { Pawn self = jobsPawn(__instance); if (self != null && leaderOf.ContainsKey(self)) ReleaseHerdOf(self); }
     }
