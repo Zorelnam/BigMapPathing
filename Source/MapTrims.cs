@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using RimWorld;
 using UnityEngine;
@@ -166,7 +167,12 @@ public static class MapTrims
 
     // ---------------- Freezing ----------------
     private static AccessTools.FieldRef<FreezeManager, Map>? freezeMapRef;
-    private static readonly Dictionary<int, (int tick, bool any)> anyTempTerrain = new();
+    // v0.35.3: keyed by the Map object (map numbers repeat between saves) with an unsigned age check
+    // (loading an older save moves the clock backwards). The last map is remembered for the hot path.
+    private sealed class TempTerrainState { public bool valid; public int tick; public bool any; }
+    private static readonly ConditionalWeakTable<Map, TempTerrainState> anyTempTerrain = new();
+    private static Map? lastTempMap;
+    private static TempTerrainState? lastTempState;
 
     public static void InitFreeze()
     {
@@ -176,7 +182,10 @@ public static class MapTrims
     private static bool MapHasTempTerrain(Map map)
     {
         int now = Find.TickManager.TicksGame;
-        if (anyTempTerrain.TryGetValue(map.uniqueID, out var e) && now - e.tick < 2500) return e.any;
+        TempTerrainState e;
+        if (ReferenceEquals(map, lastTempMap) && lastTempState != null) e = lastTempState;
+        else { e = anyTempTerrain.GetValue(map, _ => new TempTerrainState()); lastTempMap = map; lastTempState = e; }
+        if (e.valid && (uint)(now - e.tick) < 2500u) return e.any;
         bool any = false;
         var tg = map.terrainGrid;
         int n = map.cellIndices.NumGridCells;
@@ -184,7 +193,7 @@ public static class MapTrims
         {
             if (tg.TempTerrainAt(i) != null) { any = true; break; }
         }
-        anyTempTerrain[map.uniqueID] = (now, any);
+        e.valid = true; e.tick = now; e.any = any;
         return any;
     }
 

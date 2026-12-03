@@ -21,6 +21,7 @@ public static class IdeoTrims
     public static long Skipped;
     private static readonly HashSet<Ideo> live = new();
     private static int builtAt = -99999;
+    private static Game? builtFor; // v0.35.3: rebuild at once after another save is loaded
 
     public static void Apply(Harmony h)
     {
@@ -32,7 +33,7 @@ public static class IdeoTrims
         if (!BigMapPathingMod.Settings.idleIdeoSkip || !UnityData.IsInMainThread) return true;
         int now = Find.TickManager.TicksGame;
         if (now % 2000 == 0) return true;
-        if (now - builtAt >= 250 || now < builtAt) Rebuild(now);
+        if (now - builtAt >= 250 || now < builtAt || !ReferenceEquals(builtFor, Current.Game)) Rebuild(now);
         if (live.Contains(__instance)) return true;
         Skipped++;
         return false;
@@ -41,6 +42,7 @@ public static class IdeoTrims
     private static void Rebuild(int now)
     {
         builtAt = now;
+        builtFor = Current.Game;
         live.Clear();
         var player = Faction.OfPlayerSilentFail;
         if (player?.ideos != null) foreach (var i in player.ideos.AllIdeos) live.Add(i);

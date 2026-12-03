@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using RimWorld;
 using Verse;
@@ -133,7 +134,9 @@ public static class WorldTrims
     }
 
     private sealed class ThinState { public int cursor; public int ring; public int lastCheckTick = -99999; public bool active; public int passRemoved; public int idleUntil; }
-    private static readonly Dictionary<int, ThinState> thin = new();
+    // v0.35.3: keyed by the Map object; map numbers repeat between saves, which carried an old save's
+    // schedule (in its tick numbers) into the loaded one and could pause thinning for a long time.
+    private static readonly ConditionalWeakTable<Map, ThinState> thin = new();
     public static long PlantsThinned;
     public static string ThinStatus = "idle";
 
@@ -150,7 +153,7 @@ public static class WorldTrims
     {
         var s = BigMapPathingMod.Settings;
         if (!s.thinExistingPlants || s.plantPct >= 100) return;
-        if (!thin.TryGetValue(map.uniqueID, out var st)) thin[map.uniqueID] = st = new ThinState();
+        var st = thin.GetValue(map, _ => new ThinState());
 
         int now = Find.TickManager.TicksGame;
         // v0.25.2: CurrentWholeMapNumDesiredPlants walks every cell of the map (~45 ms on 1000x1000). It ran
