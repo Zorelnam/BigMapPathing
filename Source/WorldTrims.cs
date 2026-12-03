@@ -291,6 +291,8 @@ public static class WorldTrims
         if (Verify.On) Verify.MapTick(__instance);
         try { HerdLod.MapTick(__instance); }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Herd simulation failed, herds released: {e}", 77140441); HerdLod.ReleaseAll(); }
+        try { WanderJump.MapTick(__instance); }
+        catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Wander jumps failed, trips handed back: {e}", 77140463); try { WanderJump.FinishAll(); } catch { } }
     }
 
     // ---------------- Deep wildlife LOD (slower TickInterval off-screen) ----------------

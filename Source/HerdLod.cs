@@ -50,6 +50,7 @@ public static class HerdLod
     private static BigMapPathingSettings S => BigMapPathingMod.Settings;
 
     public static bool Any => leaderOf.Count != 0;
+    public static List<Pawn>? FollowersOf(Pawn leader) => herdOf.Count != 0 && herdOf.TryGetValue(leader, out var h) ? h : null;
     public static bool IsFollower(Pawn p) => leaderOf.Count != 0 && leaderOf.ContainsKey(p);
 
     // ---------------- herd forming (Map.MapPostTick) ----------------
@@ -371,6 +372,7 @@ public static class HerdLod
 
     private static void Touch(Thing? t)
     {
+        if (WanderJump.Any) WanderJump.Touch(t);
         if (t is Pawn p && (leaderOf.ContainsKey(p) || herdOf.ContainsKey(p))) ReleaseHerdOf(p);
     }
 
@@ -378,7 +380,8 @@ public static class HerdLod
     {
         if (newJob == null) return;
         if (BigMapPathingMod.Settings.profileDiag && jobsPawn != null) { Pawn w = jobsPawn(__instance); if (w != null && w.Faction == null && w.RaceProps.Animal) WildJobsStarted++; }
-        if (leaderOf.Count == 0) return;
+        if (WanderJump.Any && jobsPawn != null) { Pawn self = jobsPawn(__instance); if (self != null) WanderJump.JobChanged(self, newJob); }
+        if (leaderOf.Count == 0 && !WanderJump.Any) return;
         Touch(newJob.targetA.Thing); Touch(newJob.targetB.Thing); Touch(newJob.targetC.Thing);
         if (jobsPawn != null) { Pawn self = jobsPawn(__instance); if (self != null && leaderOf.ContainsKey(self)) ReleaseHerdOf(self); }
     }
@@ -391,12 +394,12 @@ public static class HerdLod
         return !leaderOf.ContainsKey(jobsPawn(__instance));
     }
 
-    public static void Touched_Postfix(Thing __instance) { if (leaderOf.Count != 0) Touch(__instance); }
-    public static void Designation_Postfix(Designation newDes) { if (leaderOf.Count != 0 && newDes != null) Touch(newDes.target.Thing); }
-    public static void Select_Postfix(object obj) { if (leaderOf.Count != 0) Touch(obj as Thing); }
+    public static void Touched_Postfix(Thing __instance) { if (leaderOf.Count != 0 || WanderJump.Any) Touch(__instance); }
+    public static void Designation_Postfix(Designation newDes) { if ((leaderOf.Count != 0 || WanderJump.Any) && newDes != null) Touch(newDes.target.Thing); }
+    public static void Select_Postfix(object obj) { if (leaderOf.Count != 0 || WanderJump.Any) Touch(obj as Thing); }
     public static void Mental_Postfix(MentalStateHandler __instance, bool __result)
     {
-        if (__result && leaderOf.Count != 0 && mentalPawn != null) Touch(mentalPawn(__instance));
+        if (__result && (leaderOf.Count != 0 || WanderJump.Any) && mentalPawn != null) Touch(mentalPawn(__instance));
     }
-    public static void DeSpawn_Prefix(Pawn __instance) { if (leaderOf.Count != 0 || herdOf.Count != 0) Touch(__instance); }
+    public static void DeSpawn_Prefix(Pawn __instance) { if (WanderJump.Any) WanderJump.Remove(__instance); if (leaderOf.Count != 0 || herdOf.Count != 0) Touch(__instance); }
 }
