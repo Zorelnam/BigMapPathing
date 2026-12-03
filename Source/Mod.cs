@@ -100,6 +100,10 @@ public class BigMapPathingSettings : ModSettings
     public bool colonyRowCollapsed = false;
     public int barMiniPct = 50, barMiniRows = 2, barMiniWeaponPct = 70, barIconWeaponPct = 55, barBoxSpacing = 25, barBoxPad = 6, barMiniGap = 2;
     public bool barShowWeapons = true, barMoodColors = true, barGroupOutline = true;
+    public bool tidyOn = false, tidyRevealKey = true, tidyRevealZoomedIn = true;
+    public bool tidyHideColonists, tidyHideColonyAnimals, tidyHidePrisoners, tidyHideHostiles, tidyHideVisitors;
+    public bool tidyHideItemLabels, tidyHideBedLabels, tidyHidePowerIcons, tidyHideFuelIcons, tidyHideForbiddenIcons;
+    public List<string> tidyHiddenCats = new();
     public int herdRadius = 10;
     public int herdMaxSize = 9;
     public bool herdMixedSpecies = false;
@@ -204,6 +208,21 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref barShowWeapons, "barShowWeapons", true);
         Scribe_Values.Look(ref barMoodColors, "barMoodColors", true);
         Scribe_Values.Look(ref barGroupOutline, "barGroupOutline", true);
+        Scribe_Values.Look(ref tidyOn, "tidyOn", false);
+        Scribe_Values.Look(ref tidyRevealKey, "tidyRevealKey", true);
+        Scribe_Values.Look(ref tidyRevealZoomedIn, "tidyRevealZoomedIn", true);
+        Scribe_Values.Look(ref tidyHideColonists, "tidyHideColonists", false);
+        Scribe_Values.Look(ref tidyHideColonyAnimals, "tidyHideColonyAnimals", false);
+        Scribe_Values.Look(ref tidyHidePrisoners, "tidyHidePrisoners", false);
+        Scribe_Values.Look(ref tidyHideHostiles, "tidyHideHostiles", false);
+        Scribe_Values.Look(ref tidyHideVisitors, "tidyHideVisitors", false);
+        Scribe_Values.Look(ref tidyHideItemLabels, "tidyHideItemLabels", false);
+        Scribe_Values.Look(ref tidyHideBedLabels, "tidyHideBedLabels", false);
+        Scribe_Values.Look(ref tidyHidePowerIcons, "tidyHidePowerIcons", false);
+        Scribe_Values.Look(ref tidyHideFuelIcons, "tidyHideFuelIcons", false);
+        Scribe_Values.Look(ref tidyHideForbiddenIcons, "tidyHideForbiddenIcons", false);
+        Scribe_Collections.Look(ref tidyHiddenCats, "tidyHiddenCats", LookMode.Value);
+        tidyHiddenCats ??= new List<string>();
         Scribe_Values.Look(ref herdRadius, "herdRadius", 10);
         Scribe_Values.Look(ref herdMaxSize, "herdMaxSize", 9);
         Scribe_Values.Look(ref herdMixedSpecies, "herdMixedSpecies", false);
@@ -218,7 +237,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.47.1";
+    public const string ModVersion = "0.48.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -287,7 +306,7 @@ public class BigMapPathingMod : Mod
     public override string SettingsCategory() => "Big Map Pathing";
 
     // ---------------- settings window (v0.42.1: four tabs, short labels, details in tooltips) ----------------
-    private static readonly string[] TabNames = { "Exact", "Simulation", "World", "Colonist bar", "Tools" };
+    private static readonly string[] TabNames = { "Exact", "Simulation", "World", "Interface", "Tools" };
     private static readonly Vector2[] scrolls = new Vector2[5];
     private static readonly float[] heights = { 2000f, 2000f, 2000f, 2000f, 2000f };
     private static readonly Color Dim = new Color(0.65f, 0.65f, 0.65f);
@@ -554,11 +573,46 @@ public class BigMapPathingMod : Mod
         if (before != after) GroupBar.Relayout();
 
         l.Gap(8f);
-        if (l.ButtonText("Reset sizes to defaults"))
+        if (l.ButtonText("Reset colonist bar sizes to defaults"))
         {
             s.barMiniPct = 50; s.barMiniRows = 2; s.barMiniWeaponPct = 70; s.barIconWeaponPct = 55; s.barBoxSpacing = 25; s.barBoxPad = 6; s.barMiniGap = 2;
             s.barShowWeapons = true; s.barMoodColors = true; s.barGroupOutline = true;
             GroupBar.Relayout();
+        }
+        DrawTidy(l, s);
+    }
+
+    private static void DrawTidy(Listing_Standard l, BigMapPathingSettings s)
+    {
+        Section(l, "Map labels and icons", "Hide clutter on the map. Hidden things come back under the mouse, and optionally while zoomed all the way in or while holding Left Alt. Hiding also skips their drawing work.");
+        Check(l, "Tidy the screen", ref s.tidyOn);
+        if (!s.tidyOn) return;
+        Check(l, "    Show everything while holding Left Alt", ref s.tidyRevealKey);
+        Check(l, "    Show everything when zoomed all the way in", ref s.tidyRevealZoomedIn);
+        Note(l, "Hide names of:");
+        Check(l, "    Colonists", ref s.tidyHideColonists);
+        Check(l, "    Colony animals", ref s.tidyHideColonyAnimals);
+        Check(l, "    Prisoners and slaves", ref s.tidyHidePrisoners);
+        Check(l, "    Hostiles", ref s.tidyHideHostiles);
+        Check(l, "    Visitors, traders and other neutral pawns", ref s.tidyHideVisitors);
+        Note(l, "Hide on things:");
+        Check(l, "    Item labels (stack counts, quality)", ref s.tidyHideItemLabels);
+        Check(l, "    Bed owner labels", ref s.tidyHideBedLabels);
+        Check(l, "    \"No power\" and \"power off\" icons", ref s.tidyHidePowerIcons);
+        Check(l, "    \"Out of fuel\" icons", ref s.tidyHideFuelIcons);
+        Check(l, "    Forbidden marks (red X)", ref s.tidyHideForbiddenIcons);
+
+        Section(l, "Resource list (left side)", "Tick a category to hide it from the resource list. Works in both the categorized and the simple list.");
+        foreach (var (cat, depth) in ScreenTidy.ReadoutCategories())
+        {
+            bool hidden = s.tidyHiddenCats.Contains(cat.defName);
+            bool before = hidden;
+            l.CheckboxLabeled(new string(' ', 4 * depth) + "Hide " + cat.LabelCap, ref hidden);
+            if (hidden != before)
+            {
+                if (hidden) s.tidyHiddenCats.Add(cat.defName); else s.tidyHiddenCats.Remove(cat.defName);
+                ScreenTidy.CatsVersion++;
+            }
         }
     }
 
