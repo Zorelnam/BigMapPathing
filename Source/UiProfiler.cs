@@ -46,6 +46,19 @@ public static class UiProfiler
 
         Profiler.AddRoot(h, s, "UIRoot_Play.UIRootUpdate (interface updates)", AccessTools.Method(typeof(UIRoot_Play), nameof(UIRoot_Play.UIRootUpdate)));
         Profiler.AddAll(h, s, 1, "AlertsReadout", "AlertsReadoutUpdate", "AlertsReadout.AlertsReadoutUpdate (alert checks)");
+        // v0.44.1: each alert's own check, by alert type and mod (vanilla checks 1/24 of all alerts per frame)
+        int alerts = 0;
+        foreach (var t in GenTypes.AllSubclassesNonAbstract(typeof(Alert)))
+        {
+            foreach (string name in new[] { "GetReport", "get_Active" })
+            {
+                var m = AccessTools.DeclaredMethod(t, name);
+                if (m == null || m.IsAbstract) continue;
+                string mod = t.Assembly == typeof(Alert).Assembly ? "" : " [" + t.Assembly.GetName().Name + "]";
+                Profiler.Add(h, s, 2, $"  alert: {t.Name}.{(name == "get_Active" ? "Active" : name)}{mod}", m);
+                alerts++;
+            }
+        }
         Profiler.AddAll(h, s, 1, "MapInterface", "MapInterfaceUpdate");
         Profiler.AddAll(h, s, 1, "WorldInterface", "WorldInterfaceUpdate");
         Profiler.AddAll(h, s, 1, "WindowStack", "WindowsUpdate");
