@@ -176,7 +176,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.36.2";
+    public const string ModVersion = "0.37.0";
     private static Vector2 scroll, scroll2;
     private static float viewHeight = 3000f, viewHeight2 = 1500f;
     private static int tab; // v0.35: 0 optimizations, 1 profiling & logs
@@ -312,7 +312,7 @@ public class BigMapPathingMod : Mod
         l.CheckboxLabeled("Fast mood thought update", ref s.fastMood,
             "Situational mood thoughts were matched by rescanning the pawn's thought list for every possible thought. A set lookup is used instead. Identical result.");
         l.CheckboxLabeled("Map-wide work search: check the job before the path", ref s.fastWorkScans,
-            "When a nearby search for work finds nothing, vanilla scans the whole map and checks whether each candidate is reachable before whether it's even a valid job. Valid-job is checked first, so only real candidates pay for the reachability check. Same result.");
+            "When a nearby search for work finds nothing, vanilla scans the whole map and checks whether each candidate is reachable before whether it's even a valid job. Valid-job is checked first, so only real candidates pay for the reachability check, and each candidate's job check runs once. Same result. Restart needed to switch the map-wide part on or off.");
         s.workSkipTicks = IntSlider(l, s.workSkipTicks == 0 ? "Work search memory: off" : $"Work search memory: skip work types a colonist just found nothing for, for {s.workSkipTicks} ticks (~{s.workSkipTicks / 2500f * 60f:F0} game minutes)", s.workSkipTicks, 0, 2500,
             "One colonist work search costs ~4 ms on a 1000x1000 map: about 50 kinds of work each search the map, and most find nothing. Kinds that just found nothing are skipped in that colonist's next searches for this long. Firefighting, doctoring and patient care are never skipped, and placing designations, blueprints or bills resets the memory so new orders are picked up at once. 0 = off.");
         s.haulRecheckInterval = IntSlider(l, s.haulRecheckInterval <= 1 ? "Stored items: re-check for better storage every tick (vanilla)" : $"Stored items: re-check for better storage every {s.haulRecheckInterval} ticks", s.haulRecheckInterval, 1, 15,

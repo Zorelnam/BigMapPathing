@@ -69,21 +69,25 @@ public static class ColonyFast
                 foreach (MethodInfo m in nested.GetMethods(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly))
                     if (m.Name.Contains("ClosestThingReachable>g__GlobalValidator"))
                     {
-                        gvValidator = nested.GetField("validator", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                                      ?? throw new Exception("validator field not found");
+                        var gv = nested.GetField("validator", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                                 ?? throw new Exception("validator field not found");
+                        // v0.37: compiled field read instead of reflection (FieldInfo.GetValue) on every candidate
+                        var p = System.Linq.Expressions.Expression.Parameter(typeof(object), "c");
+                        gvGet = System.Linq.Expressions.Expression.Lambda<Func<object, Predicate<Thing>?>>(
+                            System.Linq.Expressions.Expression.Field(System.Linq.Expressions.Expression.Convert(p, nested), gv), p).Compile();
                         h.Patch(m, prefix: new HarmonyMethod(typeof(ColonyFast), nameof(GlobalValidator_Prefix)));
                         n++;
                     }
             foreach (MethodInfo m in typeof(GenClosest).GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
                 if (m.Name.Contains("ClosestThing_Global_Reachable>g__ValidateThing"))
                 {
-                    var ps = m.GetParameters();
-                    Type closure = ps[ps.Length - 1].ParameterType.IsByRef ? ps[ps.Length - 1].ParameterType.GetElementType()! : ps[ps.Length - 1].ParameterType;
-                    vtValidator = closure.GetField("validator", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                                  ?? throw new Exception("validator field not found");
-                    vtClosureIndex = ps.Length - 1;
-                    h.Patch(m, prefix: new HarmonyMethod(typeof(ColonyFast), nameof(ValidateThing_Prefix)));
+                    // v0.37: reorder the game's own code (job check, then reachability) instead of a prefix that
+                    // needed every argument packed in an array (a copy of the search's whole closure per candidate).
+                    // Decided at startup: the setting needs a restart for this part.
                     n++;
+                    if (!S.fastWorkScans) continue;
+                    h.Patch(m, transpiler: new HarmonyMethod(typeof(ColonyFast), nameof(ValidateThing_Transpiler)));
+                    if (!ValidateThingReordered) Log.Warning("[BigMapPathing] Map-wide work search: the game's check has a different shape; left as vanilla.");
                 }
             if (n < 2) throw new Exception($"found {n} of 2 local functions");
         });
@@ -375,8 +379,8 @@ public static class ColonyFast
     }
 
     // ================= Work searches =================
-    private static FieldInfo gvValidator = null!, vtValidator = null!;
-    private static int vtClosureIndex;
+    private static Func<object, Predicate<Thing>?> gvGet = null!;
+    public static bool ValidateThingReordered;
 
     // ClosestThingReachable's global fallback: vanilla checks reachability (expensive on big maps) before
     // whether the thing is even a valid job. Check validity first; reachability only for valid ones.
@@ -384,16 +388,62 @@ public static class ColonyFast
     {
         if (!__runOriginal) return false;
         if (!S.fastWorkScans) return true;
-        if (gvValidator.GetValue(__instance) is Predicate<Thing> v && !v(t)) { __result = false; WorkPrechecksRejected++; return false; }
+        if (gvGet(__instance) is Predicate<Thing> v && !v(t)) { __result = false; WorkPrechecksRejected++; return false; }
         return true;
     }
 
-    // bugcheck: ok R3 the last parameter is a compiler-generated closure struct that can't be named here
-    public static bool ValidateThing_Prefix(Thing t, object[] __args, bool __runOriginal)
+    // GenClosest.ClosestThing_Global_Reachable's per-candidate check, vanilla shape:
+    //   A: if (!map.reachability.CanReach(center, t, peMode, traverseParams)) return;
+    //   B: if (validator != null && !validator(t)) return;
+    //   C: priority / distance bookkeeping
+    // Rewritten as B, A, C: the job check runs first and only once, reachability only for valid
+    // candidates. Same result (CanReach changes nothing the job check reads). Any other shape: unchanged.
+    public static IEnumerable<CodeInstruction> ValidateThing_Transpiler(IEnumerable<CodeInstruction> instructions, System.Reflection.Emit.ILGenerator il)
     {
-        if (!__runOriginal) return false;
-        if (!S.fastWorkScans || t == null) return true;
-        if (vtValidator.GetValue(__args[vtClosureIndex]) is Predicate<Thing> v && !v(t)) { WorkPrechecksRejected++; return false; }
-        return true;
+        var code = instructions.ToList();
+        ValidateThingReordered = false;
+        try
+        {
+            static bool IsBrTrue(CodeInstruction c) => c.opcode == System.Reflection.Emit.OpCodes.Brtrue || c.opcode == System.Reflection.Emit.OpCodes.Brtrue_S;
+            static bool IsBrFalse(CodeInstruction c) => c.opcode == System.Reflection.Emit.OpCodes.Brfalse || c.opcode == System.Reflection.Emit.OpCodes.Brfalse_S;
+            var ret = System.Reflection.Emit.OpCodes.Ret;
+            int iReach = code.FindIndex(c => c.operand is MethodInfo mi && mi.DeclaringType == typeof(Reachability) && mi.Name == nameof(Reachability.CanReach));
+            if (iReach < 0 || iReach + 2 >= code.Count || !IsBrTrue(code[iReach + 1]) || code[iReach + 2].opcode != ret)
+                throw new Exception("reachability check not found");
+            int bStart = iReach + 3;
+            if (bStart + 2 >= code.Count || !(code[bStart + 1].operand is FieldInfo f0 && f0.Name == "validator" && IsBrFalse(code[bStart + 2])))
+                throw new Exception("job check not found after it");
+            int iInv = code.FindIndex(bStart, c => c.operand is MethodInfo mi && mi.Name == "Invoke" && mi.DeclaringType == typeof(Predicate<Thing>));
+            if (iInv < 0 || iInv + 2 >= code.Count || !IsBrTrue(code[iInv + 1]) || code[iInv + 2].opcode != ret)
+                throw new Exception("job check call not found");
+            int cStart = iInv + 3;
+            System.Reflection.Emit.Label toB = (System.Reflection.Emit.Label)code[iReach + 1].operand, toC = (System.Reflection.Emit.Label)code[iInv + 1].operand;
+            if (!code[bStart].labels.Contains(toB) || !code[cStart].labels.Contains(toC)) throw new Exception("branch targets differ");
+            var A = code.GetRange(0, bStart);
+            var B = code.GetRange(bStart, cStart - bStart);
+            var C = code.GetRange(cStart, code.Count - cStart);
+            for (int i = 0; i < A.Count; i++)
+                if (A[i].operand is System.Reflection.Emit.Label && i != iReach + 1) throw new Exception("extra branch in the reachability part");
+            foreach (var ins in A.Concat(B)) if (ins.blocks.Count > 0) throw new Exception("exception block");
+            // Nothing outside A may jump into A or B except the start (only toB / toC are used, checked above).
+            foreach (var ins in C)
+                if (ins.operand is System.Reflection.Emit.Label l && (A.Any(x => x.labels.Contains(l)) || B.Any(x => x.labels.Contains(l))))
+                    throw new Exception("jump back into the checks");
+            System.Reflection.Emit.Label aStart = il.DefineLabel();
+            foreach (var ins in B)
+                if (ins.operand is System.Reflection.Emit.Label l) { if (!code[cStart].labels.Contains(l)) throw new Exception("extra branch in the job part"); ins.operand = aStart; }
+            code[iReach + 1].operand = toC;            // A passes straight on to C
+            B[0].labels.Remove(toB);                   // nothing jumps to B any more
+            B[0].labels.AddRange(A[0].labels);         // B is the new start
+            A[0].labels.Clear();
+            A[0].labels.Add(aStart);
+            ValidateThingReordered = true;
+            return B.Concat(A).Concat(C).ToList();
+        }
+        catch (Exception e)
+        {
+            Log.Warning("[BigMapPathing] Map-wide work search reorder not applied (game code differs): " + e.Message);
+            return code;
+        }
     }
 }
