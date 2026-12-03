@@ -410,7 +410,7 @@ public static class GroupBar
             Color c = ColorOf(b.group);
             Widgets.DrawBoxSolid(b.rect, new Color(0.08f, 0.08f, 0.08f, 0.55f));
             GUI.color = new Color(c.r, c.g, c.b, 0.9f);
-            Widgets.DrawBox(b.rect, 1);
+            if (BigMapPathingMod.Settings.barGroupOutline) Widgets.DrawBox(b.rect, 1);
             // header: group name in its color
             Text.Font = GameFont.Tiny; Text.Anchor = TextAnchor.MiddleCenter;
             if (Mouse.IsOver(b.header)) Widgets.DrawBoxSolid(b.header, new Color(c.r, c.g, c.b, 0.2f));
@@ -418,7 +418,7 @@ public static class GroupBar
             Widgets.Label(b.header, Title(b));
             GUI.color = Color.white;
             Text.Anchor = anchor;
-            if (Mouse.IsOver(b.header)) TooltipHandler.TipRegion(b.header, $"{b.group.name}: {b.pawns.Count} colonists.\nClick: select the group. Right-click: rename, color, collapse, add selected, disband.");
+            if (Mouse.IsOver(b.header)) TooltipHandler.TipRegion(b.header, $"{b.group.name}: {b.pawns.Count} colonists.\nClick: select the group. Right-click: rename, color, shrink to its icon, add selected, disband.");
             // icon: the group's first colonist, drawn by the game's own bar drawer
             if (b.pawns.Count > 0)
             {
@@ -512,7 +512,7 @@ public static class GroupBar
             Rect r = new Rect(locs[entry].x + bar.Size.x - 20f, locs[entry].y, 20f, 14f);
             Widgets.DrawBoxSolid(r, new Color(0f, 0f, 0f, 0.7f));
             Widgets.Label(r, "+" + hidden);
-            if (Mouse.IsOver(new Rect(locs[entry], bar.Size))) TooltipHandler.TipRegion(r, $"{hidden} more colonists. Click this badge (or right-click the portrait) to expand the bar.");
+            if (Mouse.IsOver(new Rect(locs[entry], bar.Size))) TooltipHandler.TipRegion(r, $"{hidden} more colonists. Click this badge (or right-click the portrait) to show the whole colonist bar again.");
         }
         Text.Font = font; Text.Anchor = anchor;
     }
@@ -540,7 +540,7 @@ public static class GroupBar
         var o = new List<FloatMenuOption>
         {
             new("Rename", () => Find.WindowStack.Add(new Dialog_NameGroup(g.name, n => { g.name = n; Changed(); }))),
-            new(g.collapsed ? "Expand" : "Collapse", () => { g.collapsed = !g.collapsed; Changed(); }),
+            new(g.collapsed ? $"This group only: show all members of {g.name}" : $"This group only: shrink {g.name} to its icon", () => { g.collapsed = !g.collapsed; Changed(); }),
             new("Color: " + PaletteNames[((g.color % Palette.Length) + Palette.Length) % Palette.Length] + " (click for next)", () => { g.color = (g.color + 1) % Palette.Length; Changed(); }),
         };
         var sel = SelectedColonists();
@@ -557,7 +557,7 @@ public static class GroupBar
         var who = sel.Contains(p) && sel.Count > 1 ? sel : new List<Pawn> { p };
         string whoLabel = who.Count > 1 ? $"{who.Count} selected colonists" : p.LabelShortCap;
         var o = new List<FloatMenuOption>();
-        o.Add(new FloatMenuOption(BigMapPathingMod.Settings.colonyRowCollapsed ? "Expand the colonist bar" : "Collapse the colonist bar (show only the first colonist)", ToggleCollapsed));
+        o.Add(new FloatMenuOption(BigMapPathingMod.Settings.colonyRowCollapsed ? "Whole colonist bar: show everyone again" : "Whole colonist bar: hide everyone except the first colonist", ToggleCollapsed));
         foreach (var g in groups)
         {
             var gg = g;

@@ -99,7 +99,7 @@ public class BigMapPathingSettings : ModSettings
     public bool groupedBar = false;
     public bool colonyRowCollapsed = false;
     public int barMiniPct = 50, barMiniRows = 2, barMiniWeaponPct = 70, barIconWeaponPct = 55, barBoxSpacing = 25, barBoxPad = 6, barMiniGap = 2;
-    public bool barShowWeapons = true, barMoodColors = true;
+    public bool barShowWeapons = true, barMoodColors = true, barGroupOutline = true;
     public int herdRadius = 10;
     public int herdMaxSize = 9;
     public int herdWakeRange = 30;
@@ -202,6 +202,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref barMiniGap, "barMiniGap", 2);
         Scribe_Values.Look(ref barShowWeapons, "barShowWeapons", true);
         Scribe_Values.Look(ref barMoodColors, "barMoodColors", true);
+        Scribe_Values.Look(ref barGroupOutline, "barGroupOutline", true);
         Scribe_Values.Look(ref herdRadius, "herdRadius", 10);
         Scribe_Values.Look(ref herdMaxSize, "herdMaxSize", 9);
         Scribe_Values.Look(ref herdWakeRange, "herdWakeRange", 30);
@@ -215,7 +216,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.46.5";
+    public const string ModVersion = "0.46.6";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -525,7 +526,8 @@ public class BigMapPathingMod : Mod
         Check(l, "Colonist bar groups", ref s.groupedBar,
             "Put colonists in named groups beside the game's own colonist bar. Right-click a portrait to move it (or all selected colonists) to a group or a new one; click a group's name to select the group; right-click the name to rename, recolor, collapse, add selected or disband. Drag portraits to reorder or move them. Groups are kept in the mod's own folder per world, not in your save. Turn off other mods that replace the colonist bar.");
         bool col = s.colonyRowCollapsed;
-        Check(l, "Collapse the whole bar to the first colonist", ref s.colonyRowCollapsed, "Same as the right-click option; click the +N badge to expand.");
+        Check(l, "Whole colonist bar: hide everyone except the first colonist", ref s.colonyRowCollapsed, "Hides the entire bar, all groups included, behind the first colonist with a +N badge (click the badge to show everyone again). Not the same as shrinking a single group to its icon, which is in each group's right-click menu.");
+        Check(l, "Colored outline around each group", ref s.barGroupOutline);
         if (gb != s.groupedBar || col != s.colonyRowCollapsed) GroupBar.MarkDirty();
 
         Section(l, "Sizes");
@@ -551,7 +553,7 @@ public class BigMapPathingMod : Mod
         if (l.ButtonText("Reset sizes to defaults"))
         {
             s.barMiniPct = 50; s.barMiniRows = 2; s.barMiniWeaponPct = 70; s.barIconWeaponPct = 55; s.barBoxSpacing = 25; s.barBoxPad = 6; s.barMiniGap = 2;
-            s.barShowWeapons = true; s.barMoodColors = true;
+            s.barShowWeapons = true; s.barMoodColors = true; s.barGroupOutline = true;
             GroupBar.Relayout();
         }
     }
