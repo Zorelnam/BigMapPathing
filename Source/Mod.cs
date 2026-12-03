@@ -102,6 +102,7 @@ public class BigMapPathingSettings : ModSettings
     public bool barShowWeapons = true, barMoodColors = true, barGroupOutline = true;
     public int herdRadius = 10;
     public int herdMaxSize = 9;
+    public bool herdMixedSpecies = false;
     public int herdWakeRange = 30;
     public int plantBatch = 1;
 
@@ -205,6 +206,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref barGroupOutline, "barGroupOutline", true);
         Scribe_Values.Look(ref herdRadius, "herdRadius", 10);
         Scribe_Values.Look(ref herdMaxSize, "herdMaxSize", 9);
+        Scribe_Values.Look(ref herdMixedSpecies, "herdMixedSpecies", false);
         Scribe_Values.Look(ref herdWakeRange, "herdWakeRange", 30);
         Scribe_Values.Look(ref plantBatch, "plantBatch", 1);
         Scribe_Values.Look(ref verifyMode, "verifyMode", false);
@@ -216,7 +218,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.46.6";
+    public const string ModVersion = "0.47.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -467,6 +469,8 @@ public class BigMapPathingMod : Mod
             s.herdRadius = IntSlider(l, $"    Herd radius: {s.herdRadius} cells", s.herdRadius, 5, 20);
             s.herdMaxSize = IntSlider(l, $"    Herd size: up to {s.herdMaxSize} animals (leader included)", s.herdMaxSize, 3, 40,
                 "Bigger herds mean fewer simulated animals. Followers cost almost nothing: they share the leader's hunger and rest, age every 600 ticks and skip everything else.");
+            Check(l, "    Mixed-species herds", ref s.herdMixedSpecies,
+                "Normally only animals of the same species form a herd, so lone animals of a species never join one (on a varied map that's about half of them). With this on, calm wild animals of different species can share a herd if both are predators or both aren't, and neither is more than 3x the other's body size. Followers are off-screen and share the leader's needs, so this changes nothing you can see.");
             s.herdWakeRange = IntSlider(l, $"    Keep herds {s.herdWakeRange} cells from anything else", s.herdWakeRange, 15, 60,
                 "Animals closer than this to anything that isn't a calm wild animal never join a herd.");
         }

@@ -246,7 +246,7 @@ public static class HerdLod
                     if (x < 0 || z < 0 || !buckets.TryGetValue(z * cols + x, out var l)) continue;
                     foreach (Pawn f in l)
                     {
-                        if (assigned.Contains(f) || f.def != lead.def) continue;
+                        if (assigned.Contains(f) || !SameHerd(lead, f)) continue;
                         int ddx = f.Position.x - lead.Position.x, ddz = f.Position.z - lead.Position.z;
                         if (ddx * ddx + ddz * ddz > r2) continue;
                         herd ??= new List<Pawn>();
@@ -260,6 +260,18 @@ public static class HerdLod
             foreach (Pawn f in herd) leaderOf[f] = lead;
             HerdsFormed++;
         }
+    }
+
+    // v0.47: optionally any calm wild animals of the same kind of eater (predator or not) and similar size can share a herd,
+    // not only the same species: on a mixed-species map most animals have no same-species neighbour close by.
+    private static bool SameHerd(Pawn lead, Pawn f)
+    {
+        if (f.def == lead.def) return true;
+        if (!S.herdMixedSpecies) return false;
+        var a = lead.RaceProps; var b = f.RaceProps;
+        if (a.predator != b.predator) return false;
+        float ra = a.baseBodySize, rb = b.baseBodySize;
+        return ra > 0f && rb > 0f && Math.Max(ra, rb) / Math.Min(ra, rb) <= 3f;
     }
 
     /// <summary>A wild animal (no faction) that isn't fighting, fleeing, hunting or in a mental state.</summary>
