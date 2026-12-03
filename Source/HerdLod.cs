@@ -25,7 +25,8 @@ namespace BigMapPathing;
 public static class HerdLod
 {
     public const int FollowerInterval = 600;
-    private const int RebuildInterval = 250, WakeCheckInterval = 30, MaxFollowers = 8, ScreenMargin = 15;
+    private const int RebuildInterval = 250, WakeCheckInterval = 30, ScreenMargin = 15;
+    private static int MaxFollowers => Math.Max(2, S.herdMaxSize - 1);
 
     public static long FollowerTicks, Releases, HerdsFormed, WildJobsStarted;
     public static int LiveFollowers => leaderOf.Count;
@@ -101,30 +102,81 @@ public static class HerdLod
         driveBuf.Clear();
     }
 
+    // v0.43: followers are driven per herd, not per animal. Every 30 ticks one wake check for the whole herd
+    // (leader state, screen near the leader, followers still together); every 600 ticks the followers age (the
+    // game's own cheap update for frozen pawns), get the leader's needs (hunger, rest... they eat and sleep when
+    // the leader does) and, only if they have any illness or condition, a health update. No comps, no rare tick,
+    // no per-follower checks: everything that touches a follower (damage, selection, designations, jobs
+    // targeting it, despawning) wakes its herd through the hooks.
+    private static readonly List<Pawn> leaderBuf = new();
     private static void Drive(Map map)
     {
         int now = Find.TickManager.TicksGame;
-        driveBuf.Clear();
-        foreach (Pawn p in off) if (p.MapHeld == map || !p.Spawned) driveBuf.Add(p);
-        for (int i = 0; i < driveBuf.Count; i++)
+        leaderBuf.Clear();
+        foreach (Pawn leader in herdOf.Keys) if (leader.MapHeld == map || !leader.Spawned) leaderBuf.Add(leader);
+        for (int i = 0; i < leaderBuf.Count; i++)
         {
-            Pawn p = driveBuf[i];
-            if (!off.Contains(p)) continue; // released by an earlier one in this loop
-            if (p.Destroyed || !p.Spawned || !leaderOf.ContainsKey(p)) { leaderOf.Remove(p); PutBack(p); continue; }
-            if (!FollowerTick(p)) continue; // woke up: FollowerTick released it (and put it back on the tick list)
-            if (p.Destroyed || !p.Spawned) continue;
-            if ((now + p.thingIDNumber) % FollowerInterval == 0 && lastInterval.TryGetValue(p, out int last))
+            Pawn leader = leaderBuf[i];
+            if (!herdOf.TryGetValue(leader, out var herd)) continue;
+            int beat = now + leader.thingIDNumber;
+            if (beat % WakeCheckInterval == 0 && HerdShouldWake(leader, herd)) { ReleaseHerdOfLeader(leader, count: true); continue; }
+            if (beat % FollowerInterval == 0) UpdateFollowers(leader, herd, now);
+        }
+        leaderBuf.Clear();
+    }
+
+    private static bool HerdShouldWake(Pawn leader, List<Pawn> herd)
+    {
+        if (!S.herdLod || leader.Destroyed || !leader.Spawned || leader.Dead || leader.Downed || leader.InMentalState || leader.Faction != null) return true;
+        Map map = leader.Map;
+        int r = Math.Max(3, S.herdRadius), r2 = 4 * r * r;
+        if (WildlifeLod.IsNearScreen(map, leader.Position, ScreenMargin + 2 * r)) return true;
+        IntVec3 lp = leader.Position;
+        for (int i = 0; i < herd.Count; i++)
+        {
+            Pawn f = herd[i];
+            if (f.Destroyed || !f.Spawned || f.Map != map || f.Dead) return true;
+            int dx = f.Position.x - lp.x, dz = f.Position.z - lp.z;
+            if (dx * dx + dz * dz > r2) return true; // the leader walked off: the herd wakes and follows normally
+        }
+        return false;
+    }
+
+    private static void UpdateFollowers(Pawn leader, List<Pawn> herd, int now)
+    {
+        for (int i = 0; i < herd.Count; i++)
+        {
+            Pawn f = herd[i];
+            if (!off.Contains(f) || !lastInterval.TryGetValue(f, out int last)) continue;
+            int delta = now - last;
+            if (delta <= 0) continue;
+            lastInterval[f] = now;
+            try
             {
-                int delta = now - last;
-                lastInterval[p] = now;
-                if (delta > 0)
-                {
-                    try { tickInterval!(p, delta); }
-                    catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Herd follower update failed for {p}, releasing it: {e.Message}", 77140441); ReleaseHerdOf(p); }
-                }
+                f.TickMothballed(delta); // age (and its effects), records
+                CopyNeeds(leader, f);
+                if (f.health.hediffSet.hediffs.Count != 0) f.health.HealthTickInterval(delta); // pregnancy, illness...
+                FollowerTicks++;
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce($"[BigMapPathing] Herd follower update failed for {f}, releasing the herd: {e.Message}", 77140442);
+                ReleaseHerdOfLeader(leader, count: true);
+                return;
             }
         }
-        driveBuf.Clear();
+    }
+
+    private static void CopyNeeds(Pawn leader, Pawn f)
+    {
+        var mine = f.needs?.AllNeeds;
+        if (mine == null || leader.needs == null) return;
+        for (int i = 0; i < mine.Count; i++)
+        {
+            Need n = mine[i];
+            Need? l = leader.needs.TryGetNeed(n.def);
+            if (l != null) n.CurLevelPercentage = l.CurLevelPercentage;
+        }
     }
 
     private static void Rebuild(Map map)

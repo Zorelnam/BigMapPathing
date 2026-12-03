@@ -95,6 +95,7 @@ public class BigMapPathingSettings : ModSettings
     public bool wanderJump = false;
     public bool billsFromStorage = false;
     public int herdRadius = 10;
+    public int herdMaxSize = 9;
     public int herdWakeRange = 30;
     public int plantBatch = 1;
 
@@ -183,6 +184,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref wanderJump, "wanderJump", false);
         Scribe_Values.Look(ref billsFromStorage, "billsFromStorage", false);
         Scribe_Values.Look(ref herdRadius, "herdRadius", 10);
+        Scribe_Values.Look(ref herdMaxSize, "herdMaxSize", 9);
         Scribe_Values.Look(ref herdWakeRange, "herdWakeRange", 30);
         Scribe_Values.Look(ref plantBatch, "plantBatch", 1);
         Scribe_Values.Look(ref verifyMode, "verifyMode", false);
@@ -194,7 +196,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.42.1";
+    public const string ModVersion = "0.43.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -431,10 +433,12 @@ public class BigMapPathingMod : Mod
 
         Section(l, "Off-screen nature (experimental)");
         Check(l, "Herds: one leader simulated, the rest stand still", ref s.herdLod,
-            "Off-screen, calm wild animals of the same kind standing close together form a herd (rebuilt every 250 ticks). The leader is simulated normally; the others stand still, make no job decisions and are taken off the tick list, while their hunger, rest, age and health keep advancing (every 600 ticks, time-scaled). A herd wakes up at once when it comes near the screen, gets selected, hurt, designated, targeted by anyone, panics, gets hungry or tired, or its leader dies or leaves. Animals near colonists, tame animals, visitors, raiders or hunting predators never join a herd. Nothing is saved.");
+            "Off-screen, calm wild animals of the same kind standing close together form a herd (rebuilt every 250 ticks). The leader is simulated normally; the others stand still, make no job decisions and are taken off the tick list. They share the leader's hunger, rest and other needs (they eat and sleep when it does), age every 600 ticks, and only get health updates if they have an illness or condition (pregnancy...). They don't lay eggs or do other per-animal extras while following. A herd wakes up at once when it comes near the screen, gets selected, hurt, designated, targeted by anyone, panics, gets hungry or tired, or its leader dies or leaves. Animals near colonists, tame animals, visitors, raiders or hunting predators never join a herd. Nothing is saved.");
         if (s.herdLod)
         {
             s.herdRadius = IntSlider(l, $"    Herd radius: {s.herdRadius} cells", s.herdRadius, 5, 20);
+            s.herdMaxSize = IntSlider(l, $"    Herd size: up to {s.herdMaxSize} animals (leader included)", s.herdMaxSize, 3, 40,
+                "Bigger herds mean fewer simulated animals. Followers cost almost nothing: they share the leader's hunger and rest, age every 600 ticks and skip everything else.");
             s.herdWakeRange = IntSlider(l, $"    Keep herds {s.herdWakeRange} cells from anything else", s.herdWakeRange, 15, 60,
                 "Animals closer than this to anything that isn't a calm wild animal never join a herd.");
         }
