@@ -18,7 +18,7 @@ public static class ScreenTidy
     private static BigMapPathingSettings S => BigMapPathingMod.Settings;
     private static int mouseFrame = -1;
     private static IntVec3 mouseCell;
-    private static bool revealAll;
+    private static bool revealAll, keyOk = true;
     public static long Hidden;
 
     private static AccessTools.FieldRef<ResourceReadout, Vector2>? scrollRef;
@@ -56,8 +56,13 @@ public static class ScreenTidy
         if (mouseFrame == Time.frameCount) return;
         mouseFrame = Time.frameCount;
         mouseCell = UI.MouseCell();
-        revealAll = (S.tidyRevealKey && Input.GetKey(KeyCode.LeftAlt))
-            || (S.tidyRevealZoomedIn && Find.CameraDriver != null && Find.CameraDriver.CurrentZoom == CameraZoomRange.Closest);
+        bool key = false;
+        if (S.tidyRevealKey && keyOk)
+        {
+            try { key = Input.GetKey(KeyCode.LeftAlt); }
+            catch { keyOk = false; } // the engine layer may not support polling keys: then only hover and zoom reveal
+        }
+        revealAll = key || (S.tidyRevealZoomedIn && Find.CameraDriver != null && Find.CameraDriver.CurrentZoom == CameraZoomRange.Closest);
     }
 
     private static bool Show(Thing t)
