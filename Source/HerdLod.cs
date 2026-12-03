@@ -77,6 +77,11 @@ public static class HerdLod
     private static void TakeOff(Pawn f, int now)
     {
         if (!CanTakeOff || !f.Spawned || f.Destroyed || !off.Add(f)) return;
+        // A follower that was eating stops (and frees the food it reserved); it eats when its leader does.
+        if (f.CurJobDef == JobDefOf.Ingest)
+        {
+            try { f.jobs.EndCurrentJob(JobCondition.InterruptForced, startNewJob: false); } catch { }
+        }
         Find.TickManager.DeRegisterAllTickabilityFor(f);
         lastInterval[f] = now - tickDeltaRef!(f); // time it had already gathered towards its next interval update
         tickDeltaRef!(f) = 0;
@@ -270,7 +275,8 @@ public static class HerdLod
     private static bool CalmJob(Pawn p)
     {
         JobDef? j = p.CurJobDef;
-        if (j == JobDefOf.LayDown) return p.needs?.rest == null || p.needs.rest.CurLevelPercentage < 0.95f;
+        // v0.43.1: grazing/eating and resting animals may join too (a follower shares the leader's needs)
+        if (j == JobDefOf.LayDown || j == JobDefOf.Ingest) return true;
         return j == JobDefOf.GotoWander || j == JobDefOf.Wait_Wander || j == JobDefOf.Wait || j == JobDefOf.Wait_MaintainPosture;
     }
 
@@ -284,10 +290,12 @@ public static class HerdLod
         if (p.GetLord() != null) return false;
         var hs = p.health?.hediffSet;
         if (hs == null || (hs.hediffs.Count != 0 && (hs.BleedRateTotal > 0f || p.health.HasHediffsNeedingTend()))) return false;
-        if (NeedsLow(p)) return false;
+        if (Starving(p)) return false; // v0.43.1: hungry animals may join (followers share the leader's needs)
         if (p.roping != null && p.roping.IsRoped) return false;
         return true;
     }
+
+    private static bool Starving(Pawn p) => p.needs?.food != null && p.needs.food.CurLevelPercentage < 0.05f;
 
     private static bool NeedsLow(Pawn p)
     {
