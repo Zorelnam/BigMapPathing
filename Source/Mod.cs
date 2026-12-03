@@ -96,6 +96,7 @@ public class BigMapPathingSettings : ModSettings
     public bool wanderJump = false;
     public bool billsFromStorage = false;
     public int alertCheckMs = 0;
+    public bool groupedBar = false;
     public int herdRadius = 10;
     public int herdMaxSize = 9;
     public int herdWakeRange = 30;
@@ -187,6 +188,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref wanderJump, "wanderJump", false);
         Scribe_Values.Look(ref billsFromStorage, "billsFromStorage", false);
         Scribe_Values.Look(ref alertCheckMs, "alertCheckMs", 0);
+        Scribe_Values.Look(ref groupedBar, "groupedBar", false);
         Scribe_Values.Look(ref herdRadius, "herdRadius", 10);
         Scribe_Values.Look(ref herdMaxSize, "herdMaxSize", 9);
         Scribe_Values.Look(ref herdWakeRange, "herdWakeRange", 30);
@@ -200,7 +202,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.45.0";
+    public const string ModVersion = "0.46.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -397,6 +399,11 @@ public class BigMapPathingMod : Mod
         Section(l, "Interface");
         s.alertCheckMs = IntSlider(l, s.alertCheckMs == 0 ? "Alert checks: every frame (vanilla)" : $"Alert checks: at most every {s.alertCheckMs} ms", s.alertCheckMs, 0, 1000,
             "Vanilla re-checks 1/24 of all alerts (\"Need warm clothes\", \"Colonist idle\"...) every frame, and some modded alerts scan every animal or item on the map. With a limit, the next batch waits until this much real time has passed, so each alert is refreshed a little less often (at 250 ms, every ~6 seconds instead of every ~1.4 s at Superfast). Alerts on screen stay visible in between. 0 = vanilla.");
+
+        bool gb = s.groupedBar;
+        Check(l, "Colonist bar groups", ref s.groupedBar,
+            "Put colonists in named groups on the game's own colonist bar. Right-click a portrait to move it (or all selected colonists) to a group or a new one; click a group's label to select the group; right-click the label to rename, collapse, add selected or disband. Groups are kept in the mod's own folder per world, not in your save. Turn off other mods that replace the colonist bar.");
+        if (gb != s.groupedBar) GroupBar.MarkDirty();
 
         Section(l, "Pathfinding");
         Check(l, "Speed-aware path estimate", ref s.speedAwareHeuristic,

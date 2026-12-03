@@ -110,6 +110,7 @@ public static class Patches
         Try("Off-screen wander jumps", () => WanderJump.Apply(harmony));
         Try("Bills from storage", () => BillScan.Apply(harmony));
         Try("Alert check limit", () => UiTrims.Apply(harmony));
+        Try("Colonist bar groups", () => GroupBar.Apply(harmony));
         Try("Plant batching", () => PlantBatch.Apply(harmony));
         Try("FreezeManager.DoCellSteadyEffects", () =>
         {
