@@ -49,6 +49,11 @@ public static class WorldPawnTrims
         var sm = AccessTools.Method(typeof(WorldPawns), "ShouldMothball");
         shouldMothball = AccessTools.MethodDelegate<Func<WorldPawns, Pawn, bool>>(sm);
         h.Patch(sm, postfix: new HarmonyMethod(typeof(WorldPawnTrims), nameof(ShouldMothball_Postfix)));
+        // v0.40: early mothballing after big arrivals, and exact aging for pawns mothballed between the game's checks
+        h.Patch(AccessTools.Method(typeof(WorldPawns), nameof(WorldPawns.WorldPawnsTick)),
+            postfix: new HarmonyMethod(typeof(WorldPawnTrims), nameof(WorldPawnsTick_Postfix)));
+        h.Patch(AccessTools.Method(typeof(Pawn), nameof(Pawn.TickMothballed)),
+            prefix: new HarmonyMethod(typeof(WorldPawnTrims), nameof(TickMothballed_Prefix)));
 
         // Profile (only installed when enabled at startup)
         if (!BigMapPathingMod.Settings.profileWorld) return;
@@ -106,14 +111,16 @@ public static class WorldPawnTrims
         catch { }
     }
 
-    /// <summary>Settings button: run the mothball check now instead of waiting up to 15000 ticks.</summary>
+    /// <summary>Run the game's own mothball rule now instead of waiting up to 15000 ticks (settings button, early mothballing).</summary>
     public static int MothballNow()
     {
         var wp = Find.WorldPawns;
         if (wp == null || shouldMothball == null) return 0;
+        ResetIfNewGame();
+        if (mothballedAt.Count > 5000) mothballedAt.Clear(); // pawns discarded before the game's next check
         var alive = aliveRef(wp);
         var moth = mothballedRef(wp);
-        int n = 0;
+        int n = 0, now = Find.TickManager.TicksGame;
         foreach (var p in alive.ToList())
         {
             bool should;
@@ -121,9 +128,47 @@ public static class WorldPawnTrims
             if (!should) continue;
             alive.Remove(p);
             moth.Add(p);
+            mothballedAt[p] = now;
             n++;
         }
         return n;
+    }
+
+    // v0.40 early mothballing. The game only checks every 15000 ticks, so after a big arrival (a map generated,
+    // a raid or caravan leaving) up to ~150 idle pawns were simulated at full rate for up to 15000 ticks
+    // (0.75 ms per tick in the test). Every 250 ticks: if at least 10 more pawns are awake than after our last
+    // pass, run the game's own mothball rule now. The game's next check then ages these pawns by 15000 ticks,
+    // so the TickMothballed prefix gives them only the time that really passed since we mothballed them.
+    private static readonly Dictionary<Pawn, int> mothballedAt = new(); // bugcheck: ok R1 cleared per game
+    private static Game? mothGame;
+    private static int lastAlive;
+    public static long EarlyPasses;
+
+    private static void ResetIfNewGame()
+    {
+        if (ReferenceEquals(mothGame, Current.Game)) return;
+        mothGame = Current.Game; mothballedAt.Clear(); lastAlive = 0;
+    }
+
+    public static void WorldPawnsTick_Postfix(WorldPawns __instance)
+    {
+        if (!BigMapPathingMod.Settings.earlyMothball || shouldMothball == null) return;
+        int now = Find.TickManager.TicksGame;
+        if (now % 250 != 0 || now % 15000 < 250) return; // right after the game's own check there's nothing to do
+        ResetIfNewGame();
+        int alive = aliveRef(__instance).Count;
+        if (alive < lastAlive) lastAlive = alive;
+        if (alive < lastAlive + 10) return;
+        try { MothballNow(); EarlyPasses++; } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] early mothballing: {e.Message}", 77140450); }
+        lastAlive = aliveRef(__instance).Count;
+    }
+
+    public static void TickMothballed_Prefix(Pawn __instance, ref int interval)
+    {
+        if (mothballedAt.Count == 0 || !mothballedAt.TryGetValue(__instance, out int at)) return;
+        mothballedAt.Remove(__instance);
+        int real = Find.TickManager.TicksGame - at;
+        if (real >= 0 && real < interval) interval = Math.Max(1, real);
     }
 
     // Called from Stats.MaybeFlush (main thread). Writes at most once a minute.

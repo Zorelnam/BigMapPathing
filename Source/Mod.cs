@@ -40,6 +40,8 @@ public class BigMapPathingSettings : ModSettings
     public int thinPerTick = 4;
     public int corpseCleanupDays = 0;
     public bool aggressiveMothball = false;
+    public bool earlyMothball = true;
+    public bool prewarmPawnGraphics = true;
     public int superfastMultiplier = 6;
     public int ultrafastMultiplier = 15;
     public bool neverSlowDown = false;
@@ -113,6 +115,8 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref longTripColonist, "longTripColonist", true);
         Scribe_Values.Look(ref fastGas, "fastGas", true);
         Scribe_Values.Look(ref aggressiveMothball, "aggressiveMothball", false);
+        Scribe_Values.Look(ref earlyMothball, "earlyMothball", true);
+        Scribe_Values.Look(ref prewarmPawnGraphics, "prewarmPawnGraphics", true);
         Scribe_Values.Look(ref superfastMultiplier, "superfastMultiplier", 6);
         Scribe_Values.Look(ref ultrafastMultiplier, "ultrafastMultiplier", 15);
         Scribe_Values.Look(ref neverSlowDown, "neverSlowDown", false);
@@ -186,7 +190,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.39.0";
+    public const string ModVersion = "0.40.0";
     private static Vector2 scroll, scroll2;
     private static float viewHeight = 3000f, viewHeight2 = 1500f;
     private static int tab; // v0.35: 0 optimizations, 1 profiling & logs
@@ -419,6 +423,11 @@ public class BigMapPathingMod : Mod
         l.Label($"  Corpses removed so far: {WorldTrims.CorpsesRemoved:N0}");
         l.CheckboxLabeled("Aggressive world pawn mothballing", ref s.aggressiveMothball,
             "Off-map pawns (traders, raiders, visitors who left, faction members) are normally simulated every tick as long as they have any healing injury or illness. With this on, those that don't matter right now are frozen (\"mothballed\") like healthy ones: their wounds stay as they are while off-map. Never applied to faction leaders, kidnapped or player-faction pawns, quest pawns, caravans, transport pods, borrowed, teleporting or pregnant pawns. Applies at the game's next mothball check (every 15000 ticks) or when you press the button.");
+        l.CheckboxLabeled("Put idle world pawns to sleep right after big arrivals", ref s.earlyMothball,
+            "The game checks which off-map pawns can be frozen (\"mothballed\") only every 15000 ticks. After a big event (a new map, a raid or caravan leaving) many idle pawns are simulated at full rate until then. With this on, the game's own check runs as soon as 10 or more new pawns are awake. Frozen pawns still age exactly as long as really passed.");
+        l.CheckboxLabeled("Prepare pawn graphics in the background", ref s.prewarmPawnGraphics,
+            "The game builds a pawn's graphics the first time it is drawn; with hundreds of animals or a big raid coming into view at once, that froze the game for seconds. With this on, pawns on the current map get their graphics built a few at a time (about 1 ms per frame) before they're seen.");
+        l.Label($"  Early mothball passes: {WorldPawnTrims.EarlyPasses:N0}. Pawn graphics prepared ahead: {PawnPrewarm.Prepared:N0}");
         if (Current.ProgramState == ProgramState.Playing && s.aggressiveMothball)
         {
             if (l.ButtonText("Mothball eligible world pawns now"))

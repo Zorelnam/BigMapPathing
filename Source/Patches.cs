@@ -106,6 +106,7 @@ public static class Patches
                 prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.Gas_Prefix)));
         });
         Try("Herd simulation (wake-up hooks)", () => HerdLod.Apply(harmony));
+        Try("Pawn graphics warm-up", () => PawnPrewarm.Apply(harmony));
         Try("Plant batching", () => PlantBatch.Apply(harmony));
         Try("FreezeManager.DoCellSteadyEffects", () =>
         {
