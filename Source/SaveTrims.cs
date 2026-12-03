@@ -111,8 +111,9 @@ public static class SaveTrims
 
     private static bool Saving => BigMapPathingMod.Settings.skipEmptySaveGrids && Scribe.mode == LoadSaveMode.Saving;
 
-    public static bool Vac_Prefix(object __instance)
+    public static bool Vac_Prefix(object __instance, bool __runOriginal)
     {
+        if (!__runOriginal) return false;
         if (!Saving) return true;
         try
         {
@@ -125,8 +126,9 @@ public static class SaveTrims
         catch { return true; }
     }
 
-    public static bool Muzzle_Prefix(object __instance)
+    public static bool Muzzle_Prefix(object __instance, bool __runOriginal)
     {
+        if (!__runOriginal) return false;
         if (!Saving || anyRecentFlash == null) return true;
         try
         {
@@ -138,8 +140,9 @@ public static class SaveTrims
         catch { return true; }
     }
 
-    public static bool Danger_Prefix(object __instance)
+    public static bool Danger_Prefix(object __instance, bool __runOriginal)
     {
+        if (!__runOriginal) return false;
         if (!Saving) return true;
         try
         {

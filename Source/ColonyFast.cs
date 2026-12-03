@@ -47,9 +47,13 @@ public static class ColonyFast
             h.Patch(AccessTools.Method(typeof(BeautyUtility), nameof(BeautyUtility.AverageBeautyPerceptible)),
                 prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Beauty_Prefix))));
         tryPatch("StoreUtility.NoStorageBlockersIn (full storage cells)", () =>
-            h.Patch(AccessTools.Method(typeof(StoreUtility), "NoStorageBlockersIn"),
+        {
+            var m = AccessTools.Method(typeof(StoreUtility), "NoStorageBlockersIn");
+            noStorageBlockersIn = AccessTools.MethodDelegate<Func<IntVec3, Map, Thing, bool>>(m);
+            h.Patch(m,
                 prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Store_Prefix)),
-                postfix: new HarmonyMethod(typeof(ColonyFast), nameof(Store_Postfix))));
+                postfix: new HarmonyMethod(typeof(ColonyFast), nameof(Store_Postfix)));
+        });
         tryPatch("SituationalThoughtHandler.UpdateAllMoodThoughts (mood lookup)", () =>
         {
             thoughtsDirtyRef = AccessTools.FieldRefAccess<SituationalThoughtHandler, bool>("thoughtsDirty");
@@ -131,7 +135,25 @@ public static class ColonyFast
         }
         dirtyMesh(t, map);
         if (t.def.AffectsReachability) map.reachability.ClearCache();
+        if (listable && Verify.Sample()) CheckRegions(t, map);
         return false;
+    }
+
+    // Paranoid mode: after a move the pawn must be listed in exactly the regions vanilla would list it in.
+    private static readonly List<Region> checkTouch = new(), checkNear = new();
+    private static void CheckRegions(Thing t, Map map)
+    {
+        RegionListersUpdater.GetTouchableRegions(t, map, checkTouch);
+        RegionListersUpdater.GetTouchableRegions(t, map, checkNear, allowAdjacentEvenIfCantTouch: true);
+        string? problem = null;
+        foreach (Region r in checkTouch)
+            if (!r.ListerThings.Contains(t)) { problem = $"missing from region {r.id}"; break; }
+        if (problem == null)
+            foreach (Region r in checkNear)
+                if (!checkTouch.Contains(r) && r.ListerThings.Contains(t)) { problem = $"still listed in region {r.id}"; break; }
+        checkTouch.Clear(); checkNear.Clear();
+        if (problem != null) Verify.Bad("region move skip", $"{t} at {t.Position}: {problem}");
+        else Verify.Ok("region move skip");
     }
 
     // ================= Cell change tracking =================
@@ -182,10 +204,7 @@ public static class ColonyFast
         if (__instance.Spawned) Bump(__instance.Map, __instance.Position);
     }
 
-    public static void Terrain_Postfix(TerrainGrid __instance, object[] __args)
-    {
-        if (__args.Length > 0 && __args[0] is IntVec3 c) Bump(terrainGridMap(__instance), c);
-    }
+    public static void Terrain_Postfix(TerrainGrid __instance, IntVec3 c) => Bump(terrainGridMap(__instance), c);
 
     public static void Roof_Postfix(RoofGrid __instance) => BumpAll(roofGridMap(__instance)); // rooms may become (un)roofed
 
@@ -207,11 +226,11 @@ public static class ColonyFast
     public static bool Beauty_Prefix(IntVec3 root, Map map, ref float __result, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!S.fastBeauty || map == null || !root.IsValid || !root.InBounds(map)) return true;
+        if (!S.fastBeauty || Verify.Vanilla || map == null || !root.IsValid || !root.InBounds(map)) return true;
         var cs = For(map);
         var ci = map.cellIndices;
         int now = Find.TickManager.TicksGame;
-        countedThings.Clear();
+        countedThings.Clear(); // bugcheck: ok R6 nothing inside can re-enter the beauty average
         BeautyUtility.FillBeautyRelevantCells(root, map);
         var cells = BeautyUtility.beautyRelevantCells;
         float sum = 0f;
@@ -240,6 +259,14 @@ public static class ColonyFast
         }
         countedThings.Clear();
         __result = n == 0 ? 0f : sum / n;
+        if (Verify.Sample())
+        {
+            float fast = __result;
+            float vanilla = Verify.AsVanilla(() => BeautyUtility.AverageBeautyPerceptible(root, map));
+            // Cached cells may lag up to 500 ticks by design; report clear differences only.
+            if (Math.Abs(vanilla - fast) > 0.05f + 0.02f * Math.Abs(vanilla)) Verify.Bad("beauty cache", $"cell {root}: fast {fast:F3}, vanilla {vanilla:F3}");
+            else Verify.Ok("beauty cache");
+        }
         return false;
     }
 
@@ -258,16 +285,24 @@ public static class ColonyFast
     // ================= Storage cells =================
     private const int StoreMaxAge = 250;
 
+    private static Func<IntVec3, Map, Thing, bool>? noStorageBlockersIn;
+
     // Prefix on private StoreUtility.NoStorageBlockersIn(IntVec3 c, Map map, Thing thing).
-    public static bool Store_Prefix(IntVec3 c, Map map, ref bool __result, bool __runOriginal)
+    public static bool Store_Prefix(IntVec3 c, Map map, Thing thing, ref bool __result, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!S.fastStorageCells || map == null) return true;
+        if (!S.fastStorageCells || Verify.Vanilla || map == null) return true;
         var cs = For(map);
         int idx = map.cellIndices.CellToIndex(c);
         if (cs.store[idx] == 1 && Fresh(cs, idx, cs.storeAt[idx], cs.storeTick[idx], StoreMaxAge))
         {
             __result = false; StoreHits++;
+            if (noStorageBlockersIn != null && Verify.Sample())
+            {
+                bool vanilla = Verify.AsVanilla(() => noStorageBlockersIn(c, map, thing));
+                if (vanilla) Verify.Bad("full storage cells", $"cell {c} remembered as full, but {thing} fits there now");
+                else Verify.Ok("full storage cells");
+            }
             return false;
         }
         return true;
@@ -275,7 +310,7 @@ public static class ColonyFast
 
     public static void Store_Postfix(IntVec3 c, Map map, bool __result)
     {
-        if (__result || !S.fastStorageCells || map == null) return;
+        if (__result || !S.fastStorageCells || Verify.Vanilla || map == null) return;
         var cs = For(map);
         int idx = map.cellIndices.CellToIndex(c);
         if (cs.store[idx] != 0 && Fresh(cs, idx, cs.storeAt[idx], cs.storeTick[idx], StoreMaxAge)) return;
@@ -353,6 +388,7 @@ public static class ColonyFast
         return true;
     }
 
+    // bugcheck: ok R3 the last parameter is a compiler-generated closure struct that can't be named here
     public static bool ValidateThing_Prefix(Thing t, object[] __args, bool __runOriginal)
     {
         if (!__runOriginal) return false;

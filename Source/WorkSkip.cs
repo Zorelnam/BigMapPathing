@@ -17,7 +17,7 @@ namespace BigMapPathing;
 /// </summary>
 public static class WorkSkip
 {
-    private static readonly Dictionary<long, int> until = new();
+    private static readonly Dictionary<long, int> until = new(); // bugcheck: ok R1 cleared when another game is loaded (lastGame)
     private static Game? lastGame;
     [ThreadStatic] private static List<WorkGiver>? evaluated;
     [ThreadStatic] private static Pawn? searchingPawn;
@@ -52,7 +52,7 @@ public static class WorkSkip
 
     public static void Issue_Prefix(JobGiver_Work __instance, Pawn pawn)
     {
-        if (!ReferenceEquals(lastGame, Current.Game)) { lastGame = Current.Game; until.Clear(); }
+        if (!ReferenceEquals(lastGame, Current.Game)) { lastGame = Current.Game; until.Clear(); } // bugcheck: ok R6 reset on game change, not per call
         (evaluated ??= new List<WorkGiver>()).Clear();
         searchingPawn = Active(__instance, pawn) ? pawn : null;
     }
@@ -77,8 +77,9 @@ public static class WorkSkip
         ev.Clear();
     }
 
-    public static bool CanUse_Prefix(Pawn pawn, WorkGiver giver, ref bool __result)
+    public static bool CanUse_Prefix(Pawn pawn, WorkGiver giver, ref bool __result, bool __runOriginal)
     {
+        if (!__runOriginal) return false;
         if (searchingPawn != pawn || Protected(giver)) return true;
         int now = Find.TickManager.TicksGame;
         if (until.TryGetValue(Key(pawn, giver), out int t) && now < t && t - now <= BigMapPathingMod.Settings.workSkipTicks)

@@ -74,7 +74,7 @@ public static class Diagnostics
 
     // ---------- work searches ----------
     private sealed class Work { public string name = ""; public long calls, empty, ticks; }
-    private static readonly Dictionary<int, Work> work = new();
+    private static readonly Dictionary<int, Work> work = new(); // bugcheck: ok R1 diagnostics counters only, emptied every flush
 
     public static void Work_Prefix(out long __state) => __state = Stopwatch.GetTimestamp();
 
@@ -83,6 +83,7 @@ public static class Diagnostics
         try
         {
             if (pawn == null || !pawn.IsColonist) return __exception;
+            // bugcheck: ok R1 diagnostics counters only
             if (!work.TryGetValue(pawn.thingIDNumber, out var w)) work[pawn.thingIDNumber] = w = new Work();
             w.name = pawn.LabelShort;
             w.calls++;

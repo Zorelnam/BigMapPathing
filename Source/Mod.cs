@@ -88,6 +88,12 @@ public class BigMapPathingSettings : ModSettings
     public bool profileDiag = false;
     public int haulRecheckInterval = 4;
 
+    // Bug finder (v0.36)
+    public bool watchGameUpdates = true;
+    public bool verifyMode = false;
+    public int verifyRate = 1024;
+    public bool rateLog = false;
+
     public override void ExposeData()
     {
         Scribe_Values.Look(ref fastReset, "fastReset", true);
@@ -160,12 +166,17 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref profileDetail, "profileDetail", false);
         Scribe_Values.Look(ref detailTarget, "detailTarget", 0);
         Scribe_Values.Look(ref settingsVersion, "settingsVersion", 0);
+        Scribe_Values.Look(ref watchGameUpdates, "watchGameUpdates", true);
+        Scribe_Values.Look(ref verifyMode, "verifyMode", false);
+        Scribe_Values.Look(ref verifyRate, "verifyRate", 1024);
+        Scribe_Values.Look(ref rateLog, "rateLog", false);
     }
 }
 
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
+    public const string ModVersion = "0.36.0";
     private static Vector2 scroll, scroll2;
     private static float viewHeight = 3000f, viewHeight2 = 1500f;
     private static int tab; // v0.35: 0 optimizations, 1 profiling & logs
@@ -221,6 +232,10 @@ public class BigMapPathingMod : Mod
         catch (System.Exception e) { Log.Error($"[BigMapPathing] Diagnostics failed (fixes still active): {e}"); }
         try { WorldPawnTrims.Apply(harmony); }
         catch (System.Exception e) { Log.Error($"[BigMapPathing] World profiler / mothballing failed (other fixes still active): {e}"); }
+        if (Settings.rateLog) try { RateLog.Apply(harmony); }
+        catch (System.Exception e) { Log.Error($"[BigMapPathing] Rate log failed (fixes still active): {e}"); }
+        Verify.Configure(Settings.verifyMode, Settings.verifyRate);
+        GameWatch.Run(harmony, ModVersion); // last: sees every patch made above
         FastSearch.SpeedAware = Settings.speedAwareHeuristic;
         FastSearch.TerrainAware = Settings.terrainAwareHeuristic;
         FastSearch.LongTripColonist = Settings.longTripColonist;
@@ -421,6 +436,8 @@ public class BigMapPathingMod : Mod
             s.writeStats = s.writeSpeed = s.profilePlants = s.profilePawns = s.profileMap = s.profileStats = s.profileWorld = false;
             s.profileFrame = s.profileCombat = s.pathHeatmaps = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = s.profileDetail = false;
             s.slowPathMs = 0; s.hitchMs = 0;
+            s.verifyMode = false; s.rateLog = false;
+            Verify.Configure(false, s.verifyRate);
             Messages.Message("Big Map Pathing: all logging and profilers off. Restart the game to remove the profilers completely.", MessageTypeDefOf.NeutralEvent, false);
         }
         s.slowPathMs = IntSlider(l, s.slowPathMs == 0 ? "Slow path search log: off" : $"Log path searches slower than {s.slowPathMs} ms to slow_paths.csv", s.slowPathMs, 0, 100);
@@ -449,6 +466,28 @@ public class BigMapPathingMod : Mod
         l.CheckboxLabeled("Detailed profiling timers (restart required, slows the game while on)", ref s.profileDetail);
         if (s.profileDetail && l.ButtonText("Detailed timers measure: " + PawnProfiler.TargetName(s.detailTarget) + " (click to change; takes effect at once)"))
             s.detailTarget = (s.detailTarget + 1) % 3;
+
+        Header(l, "Bug finder");
+        l.CheckboxLabeled("Watch for game updates (warns when an update changes game code this mod relies on)", ref s.watchGameUpdates,
+            "Keeps a fingerprint of every game method the mod patches (gamewatch.txt). After a game update it compares them and lists any that changed in the log and here. Costs nothing between updates. Takes effect at the next start.");
+        l.Label("  " + GameWatch.Status);
+        foreach (string c in GameWatch.Changed) l.Label("    changed: " + c);
+        bool vBefore = s.verifyMode; int rBefore = s.verifyRate;
+        l.CheckboxLabeled("Paranoid mode: double-check a sample of the mod's answers against vanilla (mismatches.csv)", ref s.verifyMode,
+            "Takes 1 in N of the mod's fast answers (reservations, storage cells, beauty, region moves, text sizes, near-cell searches), asks vanilla the same question and logs any difference. Every few thousand ticks it also checks the gas and ice trackers against the whole map. Costs about 1/N of vanilla's price on top while on; nothing while off. Takes effect at once.");
+        if (s.verifyMode)
+        {
+            int[] rates = { 64, 256, 1024, 4096 };
+            int idx = System.Array.IndexOf(rates, s.verifyRate); if (idx < 0) idx = 2;
+            idx = IntSlider(l, $"  Check 1 in {rates[idx]} answers" + (idx == 0 ? " (thorough, a bit slower)" : idx == 3 ? " (lightest)" : ""), idx, 0, 3);
+            s.verifyRate = rates[idx];
+        }
+        if (s.verifyMode != vBefore || s.verifyRate != rBefore) Verify.Configure(s.verifyMode, s.verifyRate);
+        l.Label("  " + Verify.Summary());
+        foreach (string line in Verify.Lines()) l.Label("    " + line);
+        l.CheckboxLabeled("Rate log: real outcomes per game day (rates.csv: snow, rain on filth, fires, fallout, shamblers, eggs, plants, wool/milk)", ref s.rateLog,
+            "For checking that the options which work less often keep vanilla's rates: play a few game days with an option on and a few with it off and compare the per-day numbers. Restart required.");
+        if (s.rateLog && !RateLog.Installed) l.Label("  Restart the game to start the rate log.");
 
         l.Label("Output folder: " + System.IO.Path.GetDirectoryName(Stats.FilePath));
         }

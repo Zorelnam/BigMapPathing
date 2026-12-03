@@ -71,8 +71,27 @@ public static class ReservationIndex
         return target.Thing != null ? ix.things.Contains(target.Thing) : ix.cells.Contains(target.Cell);
     }
 
-    private static bool Skip(ReservationManager rm, LocalTargetInfo target, bool runOriginal) =>
-        runOriginal && On && !AnyFor(rm, target);
+    private static bool Skip(ReservationManager rm, LocalTargetInfo target, bool runOriginal)
+    {
+        if (!runOriginal || !On || Verify.Vanilla || AnyFor(rm, target)) return false;
+        if (Verify.Sample()) CheckIndex(rm, target);
+        return true;
+    }
+
+    // Paranoid mode: the index said "nobody reserved this target"; vanilla's own scan must agree.
+    private static void CheckIndex(ReservationManager rm, LocalTargetInfo target)
+    {
+        var list = listRef(rm);
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (list[i].Target == target)
+            {
+                Verify.Bad("reservations: index", $"{target} is reserved by {list[i].Claimant} but the index said it wasn't");
+                return;
+            }
+        }
+        Verify.Ok("reservations: index");
+    }
 
     public static bool IsReserved_Prefix(ReservationManager __instance, LocalTargetInfo target, ref bool __result, bool __runOriginal)
     {
@@ -118,12 +137,24 @@ public static class ReservationIndex
     }
 
     // Vanilla CanReserve with the reservation scans removed, valid only when nobody reserved the target.
-    public static bool CanReserve_Prefix(ReservationManager __instance, Pawn claimant, LocalTargetInfo target, int stackCount, bool ignoreOtherReservations, ref bool __result, bool __runOriginal)
+    public static bool CanReserve_Prefix(ReservationManager __instance, Pawn claimant, LocalTargetInfo target, int maxPawns, int stackCount, ReservationLayerDef layer, bool ignoreOtherReservations, ref bool __result, bool __runOriginal)
     {
         if (claimant == null || !Skip(__instance, target, __runOriginal)) return __runOriginal;
+        __result = CanReserveFast(__instance, claimant, target, stackCount, ignoreOtherReservations);
+        if (Verify.Sample())
+        {
+            var rm = __instance; bool fast = __result;
+            bool vanilla = Verify.AsVanilla(() => rm.CanReserve(claimant, target, maxPawns, stackCount, layer, ignoreOtherReservations));
+            if (vanilla != fast) Verify.Bad("reservations: CanReserve", $"{claimant} -> {target}: fast {fast}, vanilla {vanilla}");
+            else Verify.Ok("reservations: CanReserve");
+        }
+        return false;
+    }
+
+    private static bool CanReserveFast(ReservationManager __instance, Pawn claimant, LocalTargetInfo target, int stackCount, bool ignoreOtherReservations)
+    {
         Map map = mapRef(__instance);
         FastAnswers++;
-        __result = false;
         if (!claimant.Spawned || claimant.Map != map) return false;
         if (!target.IsValid || target.ThingDestroyed) return false;
         if (target.HasThing && target.Thing.SpawnedOrAnyParentSpawned && target.Thing.MapHeld != map) return false;
@@ -145,8 +176,7 @@ public static class ReservationIndex
                 else if (claimant.Map.reservationManager.TryGetReserver(interactionCell, claimant.Faction, out var reserver2) && reserver2.Spawned && reserver2 != claimant) return false;
             }
         }
-        __result = true;
-        return false;
+        return true;
     }
 
     public static bool CanReserveStack_Prefix(ReservationManager __instance, Pawn claimant, LocalTargetInfo target, bool ignoreOtherReservations, ref int __result, bool __runOriginal)

@@ -50,6 +50,19 @@ public static class NearCellFast
         }
         __result = Find(root, targetPos, map, radius, traverseParms, cellValidator, out result);
         FastCalls++;
+        if (Verify.Sample())
+        {
+            bool fast = __result;
+            bool vanilla;
+            Bypass = true;
+            try { vanilla = CellFinder.TryFindRandomReachableCellNearPosition(root, targetPos, map, radius, traverseParms, cellValidator, null!, out _, maxRegions); }
+            finally { Bypass = false; }
+            // Vanilla's region walk also lets the search pass through doors a pawn may only end at, so it can
+            // succeed where the fast version (real reachability) doesn't; the other way round is a bug.
+            if (fast && !vanilla) Verify.Bad("near-cell search", $"{root} -> {targetPos} r{radius}: fast found a cell, vanilla found none");
+            else if (!fast && vanilla) Verify.Bad("near-cell search (vanilla found more)", $"{root} -> {targetPos} r{radius}: vanilla found a cell, fast found none");
+            else Verify.Ok("near-cell search");
+        }
         return false;
     }
 

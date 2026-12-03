@@ -103,6 +103,7 @@ public static class SaveProfiler
 
     public static void PartPre(out long __state) => __state = On ? Stopwatch.GetTimestamp() : 0;
 
+    // bugcheck: ok R5 runs only while saving, with the save breakdown on
     public static Exception? PartFin(MethodBase __originalMethod, long __state, Exception? __exception)
     {
         if (__state != 0 && compLabel.TryGetValue(__originalMethod, out var label))

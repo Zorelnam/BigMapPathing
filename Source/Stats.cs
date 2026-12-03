@@ -126,6 +126,8 @@ public static class Stats
         if (BigMapPathingMod.Settings.profileDiag) try { Diagnostics.Flush(); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] diagnostics: {e.Message}", 77140417); }
         try { SpeedTrims.Flush(tps); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] speed: {e.Message}", 77140406); }
         try { WorldPawnTrims.MaybeCensus(gameTick); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] world census: {e.Message}", 77140404); }
+        try { Verify.Flush(); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] mismatches: {e.Message}", 77140432); }
+        try { RateLog.MaybeWrite(gameTick); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] rates: {e.Message}", 77140433); }
 
         if (!BigMapPathingMod.Settings.writeStats)
         {

@@ -158,7 +158,7 @@ public static class WorldTrims
         // v0.25.2: CurrentWholeMapNumDesiredPlants walks every cell of the map (~45 ms on 1000x1000). It ran
         // every 600 ticks (every ~1.5 s at 450 TPS) and was the "50 ms MapPostTick" hitch. Edge-first mode
         // never uses the answer; even-thinning mode now asks every 5000 ticks.
-        if (!s.plantEdgeFirst && now - st.lastCheckTick >= 5000)
+        if (!s.plantEdgeFirst && now - st.lastCheckTick >= 5000) // bugcheck: ok R2 state belongs to this Map object, whose clock only moves forward
         {
             st.lastCheckTick = now;
             float desired = map.wildPlantSpawner.CurrentWholeMapNumDesiredPlants;
@@ -288,6 +288,7 @@ public static class WorldTrims
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Plant thinning failed: {e}", 77140301); }
         try { CorpseTick(__instance); }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Corpse cleanup failed: {e}", 77140302); }
+        if (Verify.On) Verify.MapTick(__instance);
     }
 
     // ---------------- Deep wildlife LOD (slower TickInterval off-screen) ----------------

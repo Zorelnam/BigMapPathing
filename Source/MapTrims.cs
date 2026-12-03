@@ -187,8 +187,9 @@ public static class MapTrims
     public static Action<SnowGrid, IntVec3, float>? snowAdd;
     public static Action<SandGrid, IntVec3, float>? sandAdd;
 
-    public static bool SnowAddDepth_Prefix(SnowGrid __instance, IntVec3 c, float depthToAdd)
+    public static bool SnowAddDepth_Prefix(SnowGrid __instance, IntVec3 c, float depthToAdd, bool __runOriginal)
     {
+        if (!__runOriginal) return false;
         if (groundScale <= 1 || inDepthRepeat || snowAdd == null) return true;
         inDepthRepeat = true;
         try { for (int i = 0; i < groundScale; i++) snowAdd(__instance, c, depthToAdd); }
@@ -196,8 +197,9 @@ public static class MapTrims
         return false;
     }
 
-    public static bool SandAddDepth_Prefix(SandGrid __instance, IntVec3 c, float depthToAdd)
+    public static bool SandAddDepth_Prefix(SandGrid __instance, IntVec3 c, float depthToAdd, bool __runOriginal)
     {
+        if (!__runOriginal) return false;
         if (groundScale <= 1 || inDepthRepeat || sandAdd == null) return true;
         inDepthRepeat = true;
         try { for (int i = 0; i < groundScale; i++) sandAdd(__instance, c, depthToAdd); }

@@ -1,0 +1,133 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Verse;
+
+namespace BigMapPathing;
+
+/// <summary>
+/// v0.36 paranoid mode. While it's on, a small random sample of the mod's fast answers (1 in N) is checked
+/// against vanilla: the same question is asked again with the fast paths switched off (Vanilla = true) and
+/// the two answers are compared. Disagreements go to mismatches.csv (at most 25 rows per check per session)
+/// and are counted in the settings. Every few thousand ticks the gas and ice trackers are also checked
+/// against the whole map.
+/// Cost while off: one static bool read per fast answer. While on: about 1/N of the vanilla cost on top.
+/// </summary>
+public static class Verify
+{
+    public static volatile bool On;
+    /// <summary>While true (on this thread), the mod's fast paths answer exactly like vanilla.</summary>
+    [ThreadStatic] public static bool Vanilla;
+    public static int Mask = 1023;
+    private static uint state = 2463534242u;
+
+    private sealed class Check { public long checks, mismatches; public int logged; public string last = ""; }
+    private static readonly Dictionary<string, Check> checks = new();
+    private static readonly ConcurrentQueue<string> rows = new();
+    private const int MaxRowsPerCheck = 25;
+
+    public static string FilePath => Path.Combine(Path.GetDirectoryName(Stats.FilePath)!, "mismatches.csv");
+
+    public static void Configure(bool on, int rate)
+    {
+        On = on;
+        int r = 1;
+        while (r < rate && r < (1 << 20)) r <<= 1;
+        Mask = r - 1;
+    }
+
+    /// <summary>True for about 1 in N calls while paranoid mode is on (main thread only).</summary>
+    public static bool Sample()
+    {
+        if (!On || Vanilla || !UnityData.IsInMainThread) return false;
+        uint x = state; x ^= x << 13; x ^= x >> 17; x ^= x << 5; state = x; // xorshift: no game RNG used
+        return (x & (uint)Mask) == 0;
+    }
+
+    private static Check Get(string name)
+    {
+        if (!checks.TryGetValue(name, out var c)) checks[name] = c = new Check();
+        return c;
+    }
+
+    public static void Ok(string name) => Get(name).checks++;
+
+    public static void Bad(string name, string detail)
+    {
+        var c = Get(name);
+        c.checks++;
+        c.mismatches++;
+        c.last = detail;
+        if (c.logged >= MaxRowsPerCheck) return;
+        c.logged++;
+        int tick = Find.TickManager?.TicksGame ?? -1;
+        rows.Enqueue(string.Format(CultureInfo.InvariantCulture, "{0:yyyy-MM-dd HH:mm:ss},{1},\"{2}\",\"{3}\"\n",
+            DateTime.Now, tick, name, detail.Replace("\"", "'")));
+    }
+
+    /// <summary>Runs the vanilla version of a question (fast paths off) and restores the flag.</summary>
+    public static T AsVanilla<T>(Func<T> f)
+    {
+        bool before = Vanilla;
+        Vanilla = true;
+        try { return f(); }
+        finally { Vanilla = before; }
+    }
+
+    public static string Summary()
+    {
+        if (checks.Count == 0) return On ? "nothing sampled yet" : "off";
+        long total = checks.Values.Sum(c => c.checks), bad = checks.Values.Sum(c => c.mismatches);
+        return $"{total:N0} answers double-checked, {bad:N0} mismatches";
+    }
+
+    public static IEnumerable<string> Lines() =>
+        checks.OrderBy(kv => kv.Key, StringComparer.Ordinal)
+              .Select(kv => $"{kv.Key}: {kv.Value.checks:N0} checked, {kv.Value.mismatches:N0} mismatched" + (kv.Value.mismatches > 0 ? $" (last: {kv.Value.last})" : ""));
+
+    // ---------------- whole-map checks (from Map.MapPostTick) ----------------
+    public static void MapTick(Map map)
+    {
+        if (!On) return;
+        if ((Find.TickManager.TicksGame + map.uniqueID * 7) % 5000 != 0) return;
+        try
+        {
+            var (gas, missing, built) = FastGas.Coverage(map);
+            if (built && BigMapPathingMod.Settings.fastGas)
+            {
+                if (missing > 0) Bad("gas tracker", $"map {map.uniqueID}: {missing} of {gas} cells with gas were not tracked");
+                else Ok("gas tracker");
+            }
+        }
+        catch (Exception e) { Bad("gas tracker", "check failed: " + e.Message); }
+        try
+        {
+            var (cells, missing, built) = FastIce.Coverage(map);
+            if (built && BigMapPathingMod.Settings.freezeWaterOnly)
+            {
+                if (missing > 0) Bad("ice tracker", $"map {map.uniqueID}: {missing} of {cells} water/ice cells were not tracked");
+                else Ok("ice tracker");
+            }
+        }
+        catch (Exception e) { Bad("ice tracker", "check failed: " + e.Message); }
+    }
+
+    // Main thread, from Stats.MaybeFlush.
+    public static void Flush()
+    {
+        if (rows.IsEmpty) return;
+        var sb = new StringBuilder();
+        while (rows.TryDequeue(out var r)) sb.Append(r);
+        try
+        {
+            Stats.CreateDir();
+            if (!File.Exists(FilePath)) File.AppendAllText(FilePath, "time,gameTick,check,detail\n");
+            File.AppendAllText(FilePath, sb.ToString());
+        }
+        catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] mismatches.csv: {e.Message}", 77140430); }
+    }
+}

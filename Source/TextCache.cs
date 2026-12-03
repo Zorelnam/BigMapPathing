@@ -46,8 +46,19 @@ public static class TextCache
     {
         __state = false;
         if (!__runOriginal) return false;
-        if (!BigMapPathingMod.Settings.guiTextCache || text == null) return true;
-        if (sizes.TryGetValue(new Key(Text.CurFontStyle, text, -1f), out __result)) { Hits++; return false; }
+        if (!BigMapPathingMod.Settings.guiTextCache || Verify.Vanilla || text == null) return true;
+        if (sizes.TryGetValue(new Key(Text.CurFontStyle, text, -1f), out __result))
+        {
+            Hits++;
+            if (Verify.Sample())
+            {
+                Vector2 fast = __result;
+                Vector2 vanilla = Verify.AsVanilla(() => Text.CalcSize(text));
+                if (Math.Abs(fast.x - vanilla.x) > 0.5f || Math.Abs(fast.y - vanilla.y) > 0.5f) Verify.Bad("text size cache", $"'{Short(text)}': fast {fast}, vanilla {vanilla}");
+                else Verify.Ok("text size cache");
+            }
+            return false;
+        }
         __state = true; Misses++;
         return true;
     }
@@ -63,8 +74,19 @@ public static class TextCache
     {
         __state = false;
         if (!__runOriginal) return false;
-        if (!BigMapPathingMod.Settings.guiTextCache || text == null) return true;
-        if (heights.TryGetValue(new Key(Text.CurFontStyle, text, width), out __result)) { Hits++; return false; }
+        if (!BigMapPathingMod.Settings.guiTextCache || Verify.Vanilla || text == null) return true;
+        if (heights.TryGetValue(new Key(Text.CurFontStyle, text, width), out __result))
+        {
+            Hits++;
+            if (Verify.Sample())
+            {
+                float fast = __result;
+                float vanilla = Verify.AsVanilla(() => Text.CalcHeight(text, width));
+                if (Math.Abs(fast - vanilla) > 0.5f) Verify.Bad("text height cache", $"'{Short(text)}' width {width}: fast {fast}, vanilla {vanilla}");
+                else Verify.Ok("text height cache");
+            }
+            return false;
+        }
         __state = true; Misses++;
         return true;
     }
@@ -77,4 +99,6 @@ public static class TextCache
     }
 
     public static void Clear() { sizes.Clear(); heights.Clear(); }
+
+    private static string Short(string s) => s.Length <= 40 ? s : s.Substring(0, 40) + "...";
 }

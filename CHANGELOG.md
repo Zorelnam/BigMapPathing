@@ -2,6 +2,12 @@
 
 All versions were tested on a 1000×1000 map in RimWorld 1.7 beta (Waylith) with ~96 mods.
 
+- **v0.36.0** — Bug finder (settings, Profiling & logs tab; see Docs/bug-finder.md):
+  - Game update watcher (on by default): fingerprints every game method the mod patches and reports any that a game update changed. Only does work when the game or mod version changes.
+  - Paranoid mode (off by default): double-checks 1 in N of the mod's fast answers against vanilla (reservations, full storage cells, beauty, region moves, text sizes, near-cell searches) and the gas and ice trackers against the whole map; differences go to mismatches.csv.
+  - Rate log (off by default): real outcomes per game day (snow, rain on filth, fires, fallout, shamblers, eggs, wild plants, wool/milk) in rates.csv, to compare options on and off.
+  - Tools/bugcheck.py: pattern checker for known bug patterns, run on every push and pull request.
+  - Small fixes found by the checker: prefixes respect another mod having replaced the call; the terrain-change hook no longer allocates.
 - **v0.35.4** — Fixes from a full code review:
   - Ground weather option (visits cells 1/k as often): fires from very hot rooms and igniting terrain, rain washing filth and game-condition effects (toxic fallout killing plants and rotting corpses) were not scaled up and happened k times less often; now scaled. Deadlife dust raising corpses keeps vanilla's full visit rate through its own sweep.
   - Faster freezing: water in a cold room could not freeze while it was warm outside.

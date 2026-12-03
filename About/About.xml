@@ -3,7 +3,7 @@
   <name>Big Map Pathing (Experimental)</name>
   <author>gabri, Claude</author>
   <packageId>gabri.bigmappathing</packageId>
-  <modVersion>0.35.4</modVersion>
+  <modVersion>0.36.0</modVersion>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
@@ -40,6 +40,7 @@ v0.6:
 - Wildlife LOD: healthy, calm, still, off-screen wild animals get their full per-tick update every N ticks (default 4). On the other ticks their job still runs exactly as vanilla; only movement/combat/health/effects/sounds are skipped. They return to full updates the moment anything changes.
 - v0.7: Wildlife LOD also covers off-screen walking wild animals (movement still updates every tick). New profiles: map systems and mod map components (profile_map.csv), stat lookups per stat (profile_stats.csv).
 - v0.8: map-system trims (wind, ground weather, freezing, fish shadows), deep LOD for off-screen wildlife, and optional world-size sliders (wild animal population, wild plant density with gradual thinning, old corpse cleanup).
+- v0.36.0: bug finder (Profiling &amp; logs tab): game update watcher (on by default, costs nothing between updates), paranoid mode that double-checks a sample of the mod's answers against vanilla, and a per-day rate log.
 - v0.35.4: bug fixes from a full code review: fewer-ground-weather-checks option now also scales fires, rain washing filth and toxic fallout, and keeps deadlife dust at full rate; indoor water in a cold room freezes while it's warm outside; stored animal corpses are never cleaned up; wild animals keep laying eggs and growing wool/milk at the normal rate; edge plant thinning always pauses when done.
 - v0.35.3: more fixes for loading another save: plant thinning no longer pauses, the freezing shortcut no longer reuses another save's answer, ideologies update right after a load.
 - v0.35.2: fixes from a contributor: no stale caches or skipped work after loading another save, wild animal slider at 15 is truly off, log folder recreated if missing.

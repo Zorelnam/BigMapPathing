@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Big Map Pathing pattern checker.
+
+Scans Source/*.cs for code patterns that caused real bugs in this mod (or are known to cause them in
+Harmony mods). It reads text only: no game, no build needed. Run it from the repo root:
+
+    python3 Tools/bugcheck.py            # report, exit code 1 if anything is found
+    python3 Tools/bugcheck.py --list     # list the rules
+
+To accept a finding on purpose, put  // bugcheck: ok R1  (the rule's id, optional reason after it) on the
+same line or the line above.
+"""
+import os
+import re
+import sys
+
+RULES = {
+    "R1": "Data keyed by a map or thing number (uniqueID / thingIDNumber). Those numbers repeat between saves, "
+          "so another save can reuse old entries. Key by the object (ConditionalWeakTable) or clear on game change.",
+    "R2": "Tick-age check that breaks when the clock goes backwards (loading an older save makes 'now - then' "
+          "negative, which counts as fresh). Use (uint)(now - then) < (uint)age, or also check now < then.",
+    "R3": "object[] __args in a Harmony patch allocates an array (and boxes value types) on every call. "
+          "Take the parameters by name instead.",
+    "R4": "Harmony prefix that can skip the original (returns bool) without a __runOriginal parameter: it "
+          "would run even after another mod already replaced the call.",
+    "R5": "__originalMethod in a patch: on this runtime it allocates on every call. Pass an id instead (see Stubs).",
+    "R6": "Static collection cleared at the start of a patch and used afterwards: if the patched method is "
+          "re-entered (a mod calls it again from inside), the outer call's data is wiped. Guard with a depth "
+          "counter or use a local list.",
+}
+
+SUPPRESS = re.compile(r"//\s*bugcheck:\s*ok\s+(R\d+)")
+
+
+def suppressed(lines, i, rule):
+    for j in (i, i - 1):
+        if 0 <= j < len(lines):
+            for m in SUPPRESS.finditer(lines[j]):
+                if m.group(1) == rule:
+                    return True
+    return False
+
+
+def methods(text):
+    """Yield (start_line, signature, body_lines) for each method-like block (rough brace matching)."""
+    lines = text.split("\n")
+    sig_re = re.compile(r"^\s*(public|private|internal|protected)\s+static\s+[\w<>\[\]?,. ]+\s+(\w+)\s*\(([^)]*)\)")
+    i = 0
+    while i < len(lines):
+        m = sig_re.match(lines[i])
+        if not m:
+            i += 1
+            continue
+        sig = lines[i]
+        j = i
+        while "{" not in lines[j] and "=>" not in lines[j] and j < len(lines) - 1:
+            j += 1
+            sig += " " + lines[j].strip()
+        if "=>" in lines[j] and "{" not in lines[j]:
+            yield i, sig, m.group(2), lines[i:j + 1]
+            i = j + 1
+            continue
+        depth, k, started = 0, j, False
+        while k < len(lines):
+            depth += lines[k].count("{") - lines[k].count("}")
+            if "{" in lines[k]:
+                started = True
+            if started and depth <= 0:
+                break
+            k += 1
+        yield i, sig, m.group(2), lines[i:k + 1]
+        i = k + 1
+
+
+def check_file(path):
+    text = open(path, encoding="utf-8").read()
+    lines = text.split("\n")
+    out = []
+
+    def add(rule, i, msg=""):
+        if not suppressed(lines, i, rule):
+            out.append((rule, i + 1, msg or lines[i].strip()))
+
+    for i, line in enumerate(lines):
+        code = line.split("//")[0]
+        # R1: dictionary indexed / looked up with a number that repeats between saves
+        if re.search(r"(TryGetValue|ContainsKey|Remove)\(\s*[\w.]*\.(uniqueID|thingIDNumber)\b", code) or \
+           re.search(r"\w+\[\s*[\w.]*\.(uniqueID|thingIDNumber)\s*\]\s*=", code) or \
+           re.search(r"Dictionary<\s*(int|long)\s*,", code) and re.search(r"static", code):
+            add("R1", i)
+        # R2: signed tick-age comparisons
+        if re.search(r"\b(now|TicksGame|ticksGame)\s*-\s*[\w.\[\]]+\s*(<|>=|<=|>)\s*\w+", code) and "(uint)" not in code \
+                and "Stopwatch" not in code:
+            add("R2", i)
+        # R3
+        if "object[] __args" in code:
+            add("R3", i)
+        # R5
+        if re.search(r"\([^)]*MethodBase __originalMethod", code):
+            add("R5", i)
+
+    for start, sig, name, body in methods(text):
+        is_prefix = name.endswith("_Prefix") or name == "Prefix"
+        if not is_prefix:
+            continue
+        returns_bool = re.search(r"static\s+bool\s+\w+\s*\(", sig) is not None
+        # R4
+        if returns_bool and "__runOriginal" not in sig:
+            add("R4", start, f"{name}: bool prefix without __runOriginal")
+        # R6: static collection .Clear() early in a prefix
+        for k, l in enumerate(body[:12]):
+            m = re.search(r"\b(\w+)\.Clear\(\)", l.split("//")[0])
+            if m and re.search(r"static\s+readonly\s+[\w<>, ]+\s+" + re.escape(m.group(1)) + r"\b", text):
+                if "Depth" not in "\n".join(body) and "depth" not in "\n".join(body):
+                    add("R6", start + k, f"{name}: clears static '{m.group(1)}'")
+                break
+    return out
+
+
+def main():
+    if "--list" in sys.argv:
+        for k, v in RULES.items():
+            print(f"{k}: {v}")
+        return 0
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Source")
+    findings = []
+    for name in sorted(os.listdir(root)):
+        if name.endswith(".cs"):
+            for rule, line, msg in check_file(os.path.join(root, name)):
+                findings.append(f"Source/{name}:{line}: {rule}: {msg}")
+    for f in findings:
+        print(f)
+    if findings:
+        print(f"\n{len(findings)} findings. Rules: python3 Tools/bugcheck.py --list. "
+              "Fix them or mark a deliberate one with  // bugcheck: ok R<n> <reason>")
+        return 1
+    print("bugcheck: no findings")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

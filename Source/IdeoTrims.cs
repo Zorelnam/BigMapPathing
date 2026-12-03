@@ -28,12 +28,14 @@ public static class IdeoTrims
         h.Patch(AccessTools.Method(typeof(Ideo), nameof(Ideo.IdeoTick)), prefix: new HarmonyMethod(typeof(IdeoTrims), nameof(Prefix)));
     }
 
-    public static bool Prefix(Ideo __instance)
+    public static bool Prefix(Ideo __instance, bool __runOriginal)
     {
+        if (!__runOriginal) return false;
         if (!BigMapPathingMod.Settings.idleIdeoSkip || !UnityData.IsInMainThread) return true;
         int now = Find.TickManager.TicksGame;
         if (now % 2000 == 0) return true;
-        if (now - builtAt >= 250 || now < builtAt || !ReferenceEquals(builtFor, Current.Game)) Rebuild(now);
+        if (now - builtAt >= 250 || now < builtAt // bugcheck: ok R2 guarded by now < builtAt
+             || !ReferenceEquals(builtFor, Current.Game)) Rebuild(now);
         if (live.Contains(__instance)) return true;
         Skipped++;
         return false;
