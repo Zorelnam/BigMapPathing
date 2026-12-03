@@ -109,6 +109,7 @@ public static class Patches
         Try("Pawn graphics warm-up", () => PawnPrewarm.Apply(harmony));
         Try("Off-screen wander jumps", () => WanderJump.Apply(harmony));
         Try("Bills from storage", () => BillScan.Apply(harmony));
+        Try("Alert check limit", () => UiTrims.Apply(harmony));
         Try("Plant batching", () => PlantBatch.Apply(harmony));
         Try("FreezeManager.DoCellSteadyEffects", () =>
         {

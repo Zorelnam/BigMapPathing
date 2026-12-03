@@ -95,6 +95,7 @@ public class BigMapPathingSettings : ModSettings
     public bool herdLod = false;
     public bool wanderJump = false;
     public bool billsFromStorage = false;
+    public int alertCheckMs = 0;
     public int herdRadius = 10;
     public int herdMaxSize = 9;
     public int herdWakeRange = 30;
@@ -185,6 +186,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref herdLod, "herdLod", false);
         Scribe_Values.Look(ref wanderJump, "wanderJump", false);
         Scribe_Values.Look(ref billsFromStorage, "billsFromStorage", false);
+        Scribe_Values.Look(ref alertCheckMs, "alertCheckMs", 0);
         Scribe_Values.Look(ref herdRadius, "herdRadius", 10);
         Scribe_Values.Look(ref herdMaxSize, "herdMaxSize", 9);
         Scribe_Values.Look(ref herdWakeRange, "herdWakeRange", 30);
@@ -198,7 +200,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.44.1";
+    public const string ModVersion = "0.45.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -392,6 +394,10 @@ public class BigMapPathingMod : Mod
         s.autosaveRealMinutes = IntSlider(l, s.autosaveRealMinutes == 0 ? "Autosave: vanilla (every N game days)" : $"Autosave: every {s.autosaveRealMinutes} minutes of real play", s.autosaveRealMinutes, 0, 60,
             "Saving this map freezes the game for about 3 seconds. Vanilla autosaves every N game days, and at 450+ TPS a game day only takes about 2 real minutes, so the faster the game runs, the more often it freezes. With this set, the autosave comes every N minutes of unpaused play instead. 0 = vanilla. Permadeath games always use vanilla's rules.");
 
+        Section(l, "Interface");
+        s.alertCheckMs = IntSlider(l, s.alertCheckMs == 0 ? "Alert checks: every frame (vanilla)" : $"Alert checks: at most every {s.alertCheckMs} ms", s.alertCheckMs, 0, 1000,
+            "Vanilla re-checks 1/24 of all alerts (\"Need warm clothes\", \"Colonist idle\"...) every frame, and some modded alerts scan every animal or item on the map. With a limit, the next batch waits until this much real time has passed, so each alert is refreshed a little less often (at 250 ms, every ~6 seconds instead of every ~1.4 s at Superfast). Alerts on screen stay visible in between. 0 = vanilla.");
+
         Section(l, "Pathfinding");
         Check(l, "Speed-aware path estimate", ref s.speedAwareHeuristic,
             "Vanilla's path search guesses the remaining trip at 13 ticks per cell for every pawn. Slower pawns (most animals, walking pace, carrying) really need more, so the search floods most of a huge map: a wild animal leaving a 1000x1000 map took 200+ ms. Using the pawn's own speed for the guess makes those searches ~100x faster. Colonists still get the cheapest path; animals' paths are about as direct as vanilla gives fast pawns.");
@@ -501,6 +507,7 @@ public class BigMapPathingMod : Mod
         Note(l, $"Herds: {HerdLod.LiveFollowers:N0} following now ({HerdLod.OffTickList:N0} off the tick list), {HerdLod.HerdsFormed:N0} formed, {HerdLod.Releases:N0} woken");
         Note(l, $"Wander jumps: {WanderJump.Jumps:N0} done, {WanderJump.Active:N0} on the way, {WanderJump.Interrupted:N0} interrupted, {WanderJump.FollowersMoved:N0} followers moved");
         Note(l, $"Wild plants: {PlantBatch.Batched:N0} batched updates, {PlantBatch.Skipped:N0} skipped");
+        Note(l, $"Alert batches skipped: {UiTrims.AlertBatchesSkipped:N0}");
         Note(l, $"Bills: {BillScan.Searches:N0} checks, {BillScan.QuickFails:N0} failed early without a map search");
         Note(l, $"Work searches: {WorkSkip.Skipped:N0} work types skipped, {WorkSkip.Remembered:N0} remembered, reset by orders {WorkSkip.Clears:N0} times");
         Note(l, $"Reservations answered fast: {ReservationIndex.FastAnswers:N0}. Region moves skipped: {ColonyFast.RegionMovesSkipped:N0}. Beauty cached/computed: {ColonyFast.BeautyHits:N0}/{ColonyFast.BeautyMisses:N0}. Full storage cells skipped: {ColonyFast.StoreHits:N0}. Work candidates rejected early: {ColonyFast.WorkPrechecksRejected:N0}. Text cached/measured: {TextCache.Hits:N0}/{TextCache.Misses:N0}");
