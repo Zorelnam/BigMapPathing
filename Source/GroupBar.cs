@@ -591,7 +591,9 @@ public static class GroupBar
 
     private static void Assign(Pawn p, Group g)
     {
+        if (groupOf.TryGetValue(p.ThingID, out var cur) && cur == g) return; // already there (re-adding the only member used to orphan the group)
         Unassign(p);
+        if (!groups.Contains(g)) groups.Add(g);
         g.ids.Add(p.ThingID);
         groupOf[p.ThingID] = g;
     }
