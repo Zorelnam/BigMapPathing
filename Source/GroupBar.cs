@@ -78,6 +78,8 @@ public static class GroupBar
             postfix: new HarmonyMethod(typeof(GroupBar), nameof(OnGUI_Postfix)));
     }
 
+    public static void Relayout() => layoutScreenW = -1f;
+
     public static void MarkDirty() { try { Find.ColonistBar?.MarkColonistsDirty(); } catch { } }
 
     // ---------------- taking grouped colonists out of the bar ----------------
@@ -178,8 +180,10 @@ public static class GroupBar
         var locs = locsRef!(barRef);
         float scale = Mathf.Max(0.5f, scaleRef!(barRef));
         Vector2 S = ColonistBar.BaseSize * scale;
-        float m = Mathf.Round(S.x * 0.5f), gap = 2f, header = 18f, pad = 6f, spacing = 25f * scale;
-        float wm = Mathf.Round(m * 0.7f), ws = Mathf.Round(S.x * 0.55f); // weapon icons under small portraits / under the icon
+        var st = BigMapPathingMod.Settings;
+        int rows = Mathf.Clamp(st.barMiniRows, 1, 4);
+        float m = Mathf.Round(S.x * st.barMiniPct / 100f), gap = st.barMiniGap, header = 18f, pad = st.barBoxPad, spacing = st.barBoxSpacing * scale;
+        float wm = st.barShowWeapons ? Mathf.Round(m * st.barMiniWeaponPct / 100f) : 0f, ws = st.barShowWeapons ? Mathf.Round(S.x * st.barIconWeaponPct / 100f) : 0f; // weapon icons under small portraits / under the icon
         float top = 2f;
         float minX = float.MaxValue, maxX = float.MinValue;
         foreach (var v in locs) { minX = Mathf.Min(minX, v.x); maxX = Mathf.Max(maxX, v.x + S.x); }
@@ -191,7 +195,7 @@ public static class GroupBar
         else if (minX - spacing - total >= 8f) x = minX - spacing - total + spacing;
         else x = 8f;
         float y = top;
-        float contentH = Mathf.Max(S.y + 12f + ws, 2f * (m + wm) + gap);
+        float contentH = Mathf.Max(S.y + 12f + ws, rows * (m + wm) + (rows - 1) * gap);
         float rowH = header + contentH + pad;
         foreach (var b in boxes)
         {
@@ -204,7 +208,7 @@ public static class GroupBar
             if (!b.group.collapsed)
                 for (int k = 1; k < b.pawns.Count; k++)
                 {
-                    int col = (k - 1) / 2, row = (k - 1) % 2;
+                    int col = (k - 1) / rows, row = (k - 1) % rows;
                     b.minis.Add(new Rect(b.icon.xMax + gap + col * (m + gap), b.icon.y + row * (m + wm + gap), m, m));
                 }
             x += w + spacing;
@@ -214,7 +218,8 @@ public static class GroupBar
     private static float BoxWidth(Box b, float s, float m, float gap, float pad)
     {
         int extra = b.group.collapsed ? 0 : b.pawns.Count - 1;
-        int cols = (extra + 1) / 2;
+        int rows = Mathf.Clamp(BigMapPathingMod.Settings.barMiniRows, 1, 4);
+        int cols = (extra + rows - 1) / rows;
         float w = pad + s + (cols > 0 ? gap + cols * (m + gap) : 0f) + pad;
         Text.Font = GameFont.Tiny;
         float nameW = Text.CalcSize(Title(b)).x + 2 * pad;
@@ -418,22 +423,22 @@ public static class GroupBar
             if (b.pawns.Count > 0)
             {
                 bar.drawer.DrawColonist(b.icon, b.pawns[0], b.maps[0], false, false);
-                float ws = Mathf.Round(b.icon.width * 0.55f);
-                DrawWeapon(new Rect(b.icon.center.x - ws / 2f, b.icon.yMax + 12f, ws, ws), b.pawns[0], b.maps[0]);
+                float ws = Mathf.Round(b.icon.width * BigMapPathingMod.Settings.barIconWeaponPct / 100f);
+                if (BigMapPathingMod.Settings.barShowWeapons) DrawWeapon(new Rect(b.icon.center.x - ws / 2f, b.icon.yMax + 12f, ws, ws), b.pawns[0], b.maps[0]);
             }
             // the others, small, each with its weapon underneath
             for (int k = 0; k < b.minis.Count; k++)
             {
                 Rect r = b.minis[k];
                 DrawMini(r, b.pawns[k + 1], b.maps[k + 1]);
-                float wm = Mathf.Round(r.width * 0.7f);
-                DrawWeapon(new Rect(r.center.x - wm / 2f, r.yMax, wm, wm), b.pawns[k + 1], b.maps[k + 1]);
+                float wm = Mathf.Round(r.width * BigMapPathingMod.Settings.barMiniWeaponPct / 100f);
+                if (BigMapPathingMod.Settings.barShowWeapons) DrawWeapon(new Rect(r.center.x - wm / 2f, r.yMax, wm, wm), b.pawns[k + 1], b.maps[k + 1]);
             }
         }
         if (dragging && dragPawn != null)
         {
             Vector2 mp = UI.MousePositionOnUIInverted;
-            float m = Mathf.Round(ColonistBar.BaseSize.x * Mathf.Max(0.5f, Find.ColonistBar.Scale) * 0.5f);
+            float m = Mathf.Round(ColonistBar.BaseSize.x * Mathf.Max(0.5f, Find.ColonistBar.Scale) * BigMapPathingMod.Settings.barMiniPct / 100f);
             if (SlotAt(mp, out var tb, out int ti) && tb != null)
             {
                 Rect target = ti == 0 ? tb.icon : (ti - 1 < tb.minis.Count ? tb.minis[ti - 1] : new Rect(tb.rect.xMax - 6f, tb.icon.y, 3f, tb.icon.height));
@@ -449,7 +454,7 @@ public static class GroupBar
         float alpha = (map != null && map != Find.CurrentMap) || WorldRendererUtility.WorldSelected ? 0.4f : 1f;
         GUI.color = new Color(1f, 1f, 1f, alpha);
         GUI.DrawTexture(r, ColonistBar.BGTex);
-        if (p.needs?.mood != null)
+        if (p.needs?.mood != null && BigMapPathingMod.Settings.barMoodColors)
         {
             Rect mood = r.ContractedBy(1f);
             float h = mood.height * p.needs.mood.CurLevelPercentage;

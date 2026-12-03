@@ -98,6 +98,8 @@ public class BigMapPathingSettings : ModSettings
     public int alertCheckMs = 0;
     public bool groupedBar = false;
     public bool colonyRowCollapsed = false;
+    public int barMiniPct = 50, barMiniRows = 2, barMiniWeaponPct = 70, barIconWeaponPct = 55, barBoxSpacing = 25, barBoxPad = 6, barMiniGap = 2;
+    public bool barShowWeapons = true, barMoodColors = true;
     public int herdRadius = 10;
     public int herdMaxSize = 9;
     public int herdWakeRange = 30;
@@ -191,6 +193,15 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref alertCheckMs, "alertCheckMs", 0);
         Scribe_Values.Look(ref groupedBar, "groupedBar", false);
         Scribe_Values.Look(ref colonyRowCollapsed, "colonyRowCollapsed", false);
+        Scribe_Values.Look(ref barMiniPct, "barMiniPct", 50);
+        Scribe_Values.Look(ref barMiniRows, "barMiniRows", 2);
+        Scribe_Values.Look(ref barMiniWeaponPct, "barMiniWeaponPct", 70);
+        Scribe_Values.Look(ref barIconWeaponPct, "barIconWeaponPct", 55);
+        Scribe_Values.Look(ref barBoxSpacing, "barBoxSpacing", 25);
+        Scribe_Values.Look(ref barBoxPad, "barBoxPad", 6);
+        Scribe_Values.Look(ref barMiniGap, "barMiniGap", 2);
+        Scribe_Values.Look(ref barShowWeapons, "barShowWeapons", true);
+        Scribe_Values.Look(ref barMoodColors, "barMoodColors", true);
         Scribe_Values.Look(ref herdRadius, "herdRadius", 10);
         Scribe_Values.Look(ref herdMaxSize, "herdMaxSize", 9);
         Scribe_Values.Look(ref herdWakeRange, "herdWakeRange", 30);
@@ -204,7 +215,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.46.4";
+    public const string ModVersion = "0.46.5";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -273,9 +284,9 @@ public class BigMapPathingMod : Mod
     public override string SettingsCategory() => "Big Map Pathing";
 
     // ---------------- settings window (v0.42.1: four tabs, short labels, details in tooltips) ----------------
-    private static readonly string[] TabNames = { "Exact", "Simulation", "World", "Tools" };
-    private static readonly Vector2[] scrolls = new Vector2[4];
-    private static readonly float[] heights = { 2000f, 2000f, 2000f, 2000f };
+    private static readonly string[] TabNames = { "Exact", "Simulation", "World", "Colonist bar", "Tools" };
+    private static readonly Vector2[] scrolls = new Vector2[5];
+    private static readonly float[] heights = { 2000f, 2000f, 2000f, 2000f, 2000f };
     private static readonly Color Dim = new Color(0.65f, 0.65f, 0.65f);
 
     private static int IntSlider(Listing_Standard l, string label, int value, int min, int max, string? tip = null)
@@ -313,7 +324,7 @@ public class BigMapPathingMod : Mod
         var tabs = new List<TabRecord>();
         for (int i = 0; i < TabNames.Length; i++) { int k = i; tabs.Add(new TabRecord(TabNames[i], () => tab = k, tab == k)); }
         TabDrawer.DrawTabs(body, tabs);
-        if (tab < 0 || tab > 3) tab = 0;
+        if (tab < 0 || tab > 4) tab = 0;
         Rect inner = body.ContractedBy(8f);
         Rect view = new Rect(0f, 0f, inner.width - 20f, heights[tab]);
         Widgets.BeginScrollView(inner, ref scrolls[tab], view);
@@ -324,6 +335,7 @@ public class BigMapPathingMod : Mod
             case 0: DrawExact(l, s); break;
             case 1: DrawSimulation(l, s); break;
             case 2: DrawWorld(l, s); break;
+            case 3: DrawColonistBar(l, s); break;
             default: DrawTools(l, s); break;
         }
         heights[tab] = l.CurHeight + 40f;
@@ -402,10 +414,6 @@ public class BigMapPathingMod : Mod
         s.alertCheckMs = IntSlider(l, s.alertCheckMs == 0 ? "Alert checks: every frame (vanilla)" : $"Alert checks: at most every {s.alertCheckMs} ms", s.alertCheckMs, 0, 1000,
             "Vanilla re-checks 1/24 of all alerts (\"Need warm clothes\", \"Colonist idle\"...) every frame, and some modded alerts scan every animal or item on the map. With a limit, the next batch waits until this much real time has passed, so each alert is refreshed a little less often (at 250 ms, every ~6 seconds instead of every ~1.4 s at Superfast). Alerts on screen stay visible in between. 0 = vanilla.");
 
-        bool gb = s.groupedBar;
-        Check(l, "Colonist bar groups", ref s.groupedBar,
-            "Put colonists in named groups on the game's own colonist bar. Right-click a portrait to move it (or all selected colonists) to a group or a new one; click a group's label to select the group; right-click the label to rename, collapse, add selected or disband. Groups are kept in the mod's own folder per world, not in your save. Turn off other mods that replace the colonist bar.");
-        if (gb != s.groupedBar) GroupBar.MarkDirty();
 
         Section(l, "Pathfinding");
         Check(l, "Speed-aware path estimate", ref s.speedAwareHeuristic,
@@ -507,7 +515,48 @@ public class BigMapPathingMod : Mod
         if (lastAction.Length > 0) Note(l, lastAction);
     }
 
-    // ---------------- tab 4: tools (status, self-test, memory, profiling, bug finder) ----------------
+    // ---------------- tab 4: colonist bar ----------------
+    private static void DrawColonistBar(Listing_Standard l, BigMapPathingSettings s)
+    {
+        Note(l, "Groups on the colonist bar. Right-click a portrait to make groups; changes here show at once.");
+
+        Section(l, "Groups");
+        bool gb = s.groupedBar;
+        Check(l, "Colonist bar groups", ref s.groupedBar,
+            "Put colonists in named groups beside the game's own colonist bar. Right-click a portrait to move it (or all selected colonists) to a group or a new one; click a group's name to select the group; right-click the name to rename, recolor, collapse, add selected or disband. Drag portraits to reorder or move them. Groups are kept in the mod's own folder per world, not in your save. Turn off other mods that replace the colonist bar.");
+        bool col = s.colonyRowCollapsed;
+        Check(l, "Collapse the whole bar to the first colonist", ref s.colonyRowCollapsed, "Same as the right-click option; click the +N badge to expand.");
+        if (gb != s.groupedBar || col != s.colonyRowCollapsed) GroupBar.MarkDirty();
+
+        Section(l, "Sizes");
+        int before = s.barMiniPct + s.barMiniRows * 1000 + s.barMiniWeaponPct * 7 + s.barIconWeaponPct * 13 + s.barBoxSpacing * 17 + s.barBoxPad * 19 + s.barMiniGap * 23 + (s.barShowWeapons ? 1 : 0) + (s.barMoodColors ? 2 : 0);
+        s.barMiniPct = IntSlider(l, $"Small portraits: {s.barMiniPct}% of a normal portrait", s.barMiniPct, 30, 100);
+        s.barMiniRows = IntSlider(l, $"Rows of small portraits per group: {s.barMiniRows}", s.barMiniRows, 1, 4);
+        s.barMiniGap = IntSlider(l, $"Space between small portraits: {s.barMiniGap} px", s.barMiniGap, 0, 10);
+        s.barBoxSpacing = IntSlider(l, $"Space between groups: {s.barBoxSpacing} px", s.barBoxSpacing, 0, 60);
+        s.barBoxPad = IntSlider(l, $"Padding inside a group box: {s.barBoxPad} px", s.barBoxPad, 0, 16);
+
+        Section(l, "Weapons and mood");
+        Check(l, "Show weapons under group portraits", ref s.barShowWeapons);
+        if (s.barShowWeapons)
+        {
+            s.barIconWeaponPct = IntSlider(l, $"    Weapon under the group icon: {s.barIconWeaponPct}% of a portrait", s.barIconWeaponPct, 20, 100);
+            s.barMiniWeaponPct = IntSlider(l, $"    Weapon under small portraits: {s.barMiniWeaponPct}% of a small portrait", s.barMiniWeaponPct, 20, 100);
+        }
+        Check(l, "Mood colors on small portraits (red / yellow / green)", ref s.barMoodColors);
+        int after = s.barMiniPct + s.barMiniRows * 1000 + s.barMiniWeaponPct * 7 + s.barIconWeaponPct * 13 + s.barBoxSpacing * 17 + s.barBoxPad * 19 + s.barMiniGap * 23 + (s.barShowWeapons ? 1 : 0) + (s.barMoodColors ? 2 : 0);
+        if (before != after) GroupBar.Relayout();
+
+        l.Gap(8f);
+        if (l.ButtonText("Reset sizes to defaults"))
+        {
+            s.barMiniPct = 50; s.barMiniRows = 2; s.barMiniWeaponPct = 70; s.barIconWeaponPct = 55; s.barBoxSpacing = 25; s.barBoxPad = 6; s.barMiniGap = 2;
+            s.barShowWeapons = true; s.barMoodColors = true;
+            GroupBar.Relayout();
+        }
+    }
+
+    // ---------------- tab 5: tools (status, self-test, memory, profiling, bug finder) ----------------
     private static void DrawTools(Listing_Standard l, BigMapPathingSettings s)
     {
         Section(l, "Status");
