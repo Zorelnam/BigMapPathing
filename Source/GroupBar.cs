@@ -620,7 +620,17 @@ public static class GroupBar
             var info = Find.World?.info;
             if (info == null) return;
             string dir = Path.Combine(Path.GetDirectoryName(Stats.FilePath)!, "groups");
-            filePath = Path.Combine(dir, $"{info.persistentRandomValue}_{Math.Abs((info.seedString ?? "").GetHashCode() % 100000)}.txt");
+            // v0.47.1: a stable hash of the world seed (string.GetHashCode changes every launch on this runtime,
+            // so groups were written to a new file each session and seemed lost after a restart)
+            uint h = 2166136261;
+            foreach (char ch in info.seedString ?? "") { h ^= ch; h *= 16777619; }
+            filePath = Path.Combine(dir, $"{info.persistentRandomValue}_s{h % 100000}.txt");
+            if (!File.Exists(filePath) && Directory.Exists(dir))
+            {
+                // groups saved by an earlier version: take the newest file of this world
+                var old = new DirectoryInfo(dir).GetFiles($"{info.persistentRandomValue}_*.txt").OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
+                if (old != null) File.Copy(old.FullName, filePath);
+            }
             if (!File.Exists(filePath)) return;
             foreach (string line in File.ReadAllLines(filePath))
             {
