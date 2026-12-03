@@ -97,6 +97,7 @@ public class BigMapPathingSettings : ModSettings
     public bool billsFromStorage = false;
     public int alertCheckMs = 0;
     public bool groupedBar = false;
+    public bool colonyRowCollapsed = false;
     public int herdRadius = 10;
     public int herdMaxSize = 9;
     public int herdWakeRange = 30;
@@ -189,6 +190,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref billsFromStorage, "billsFromStorage", false);
         Scribe_Values.Look(ref alertCheckMs, "alertCheckMs", 0);
         Scribe_Values.Look(ref groupedBar, "groupedBar", false);
+        Scribe_Values.Look(ref colonyRowCollapsed, "colonyRowCollapsed", false);
         Scribe_Values.Look(ref herdRadius, "herdRadius", 10);
         Scribe_Values.Look(ref herdMaxSize, "herdMaxSize", 9);
         Scribe_Values.Look(ref herdWakeRange, "herdWakeRange", 30);
@@ -202,7 +204,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.46.2";
+    public const string ModVersion = "0.46.3";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 

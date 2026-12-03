@@ -43,6 +43,7 @@ public static class GroupBar
     private static readonly List<Group> groups = new();
     private static readonly Dictionary<string, Group> groupOf = new(); // pawn ThingID -> group
     private static readonly List<Box> boxes = new();
+    private static readonly List<(int entry, int hidden)> collapsedRows = new();
     private static ColonistBar? barRef;
     private static Game? loadedFor;
     private static string? filePath;
@@ -86,13 +87,16 @@ public static class GroupBar
     {
         if (!__state) return;
         boxes.Clear();
+        collapsedRows.Clear();
         layoutScreenW = -1f;
         if (!On || entriesRef == null) return;
         try
         {
             EnsureLoaded();
             barRef = __instance;
-            if (groups.Count == 0) return;
+            collapsedRows.Clear();
+            bool collapseRow = BigMapPathingMod.Settings.colonyRowCollapsed;
+            if (groups.Count == 0 && !collapseRow) return;
             var entries = entriesRef(__instance);
             var byGroup = new Dictionary<Group, Box>();
             var kept = new List<ColonistBar.Entry>(entries.Count);
@@ -102,7 +106,7 @@ public static class GroupBar
                 int vg = entries[i].group, start = i;
                 while (i < entries.Count && entries[i].group == vg) i++;
                 Map? map = entries[start].map;
-                int before = kept.Count;
+                int before = kept.Count, hidden = 0;
                 for (int k = start; k < i; k++)
                 {
                     var e = entries[k];
@@ -112,8 +116,15 @@ public static class GroupBar
                         if (!byGroup.TryGetValue(grp, out var box)) byGroup[grp] = box = new Box { group = grp };
                         box.pawns.Add(e.pawn); box.maps.Add(map);
                     }
-                    else if (e.pawn != null) kept.Add(new ColonistBar.Entry(e.pawn, e.map, g));
+                    else if (e.pawn != null)
+                    {
+                        // colony row collapsed: only the first colonist of each map is shown, with "+N" on it
+                        if (collapseRow && map != null && kept.Count > before) { hidden++; continue; }
+                        kept.Add(new ColonistBar.Entry(e.pawn, e.map, g));
+                    }
                 }
+                if (hidden > 0) collapsedRows.Add((before, hidden));
+                hidden = 0;
                 // a map whose colonists are all in groups keeps no empty slot; a map with no colonists at all keeps vanilla's
                 if (kept.Count == before && (i - start == 1 && entries[start].pawn == null)) kept.Add(new ColonistBar.Entry(null, map, g));
                 if (kept.Count > before) g++;
@@ -156,6 +167,7 @@ public static class GroupBar
         float scale = Mathf.Max(0.5f, scaleRef!(barRef));
         Vector2 S = ColonistBar.BaseSize * scale;
         float m = Mathf.Round(S.x * 0.5f), gap = 2f, header = 18f, pad = 6f, spacing = 25f * scale;
+        float wm = Mathf.Round(m * 0.7f), ws = Mathf.Round(S.x * 0.55f); // weapon icons under small portraits / under the icon
         float top = 2f;
         float minX = float.MaxValue, maxX = float.MinValue;
         foreach (var v in locs) { minX = Mathf.Min(minX, v.x); maxX = Mathf.Max(maxX, v.x + S.x); }
@@ -167,7 +179,8 @@ public static class GroupBar
         else if (minX - spacing - total >= 8f) x = minX - spacing - total + spacing;
         else x = 8f;
         float y = top;
-        float rowH = header + S.y + 18f + pad;
+        float contentH = Mathf.Max(S.y + 12f + ws, 2f * (m + wm) + gap);
+        float rowH = header + contentH + pad;
         foreach (var b in boxes)
         {
             float w = BoxWidth(b, S.x, m, gap, pad);
@@ -180,7 +193,7 @@ public static class GroupBar
                 for (int k = 1; k < b.pawns.Count; k++)
                 {
                     int col = (k - 1) / 2, row = (k - 1) % 2;
-                    b.minis.Add(new Rect(b.icon.xMax + gap + col * (m + gap), b.icon.y + row * (m + gap), m, m));
+                    b.minis.Add(new Rect(b.icon.xMax + gap + col * (m + gap), b.icon.y + row * (m + wm + gap), m, m));
                 }
             x += w + spacing;
         }
@@ -319,7 +332,7 @@ public static class GroupBar
     // ---------------- clicks ----------------
     public static void OnGUI_Prefix()
     {
-        if (!On || boxes.Count == 0 || Event.current == null) return;
+        if (!On || Event.current == null) return;
         if (layoutScreenW != UI.screenWidth) Layout();
         var ev = Event.current;
         Vector2 mouse = UI.MousePositionOnUIInverted;
@@ -363,7 +376,8 @@ public static class GroupBar
     public static void OnGUI_Postfix(bool __runOriginal)
     {
         if (!__runOriginal || !On || Event.current.type != EventType.Repaint) return;
-        if (boxes.Count == 0) { if (groups.Count == 0) DrawHint(); return; }
+        DrawCollapsedRows();
+        if (boxes.Count == 0) return;
         if (layoutScreenW != UI.screenWidth) Layout();
         var bar = Find.ColonistBar;
         var font = Text.Font; var anchor = Text.Anchor; var color = GUI.color;
@@ -383,9 +397,19 @@ public static class GroupBar
             if (Mouse.IsOver(b.header)) TooltipHandler.TipRegion(b.header, $"{b.group.name}: {b.pawns.Count} colonists.\nClick: select the group. Right-click: rename, color, collapse, add selected, disband.");
             // icon: the group's first colonist, drawn by the game's own bar drawer
             if (b.pawns.Count > 0)
+            {
                 bar.drawer.DrawColonist(b.icon, b.pawns[0], b.maps[0], false, false);
-            // the others, small
-            for (int k = 0; k < b.minis.Count; k++) DrawMini(b.minis[k], b.pawns[k + 1], b.maps[k + 1]);
+                float ws = Mathf.Round(b.icon.width * 0.55f);
+                DrawWeapon(new Rect(b.icon.center.x - ws / 2f, b.icon.yMax + 12f, ws, ws), b.pawns[0], b.maps[0]);
+            }
+            // the others, small, each with its weapon underneath
+            for (int k = 0; k < b.minis.Count; k++)
+            {
+                Rect r = b.minis[k];
+                DrawMini(r, b.pawns[k + 1], b.maps[k + 1]);
+                float wm = Mathf.Round(r.width * 0.7f);
+                DrawWeapon(new Rect(r.center.x - wm / 2f, r.yMax, wm, wm), b.pawns[k + 1], b.maps[k + 1]);
+            }
         }
         if (dragging && dragPawn != null)
         {
@@ -411,7 +435,9 @@ public static class GroupBar
             Rect mood = r.ContractedBy(1f);
             float h = mood.height * p.needs.mood.CurLevelPercentage;
             mood.yMin = mood.yMax - h;
-            Widgets.DrawBoxSolid(mood, new Color(0.4f, 0.47f, 0.53f, 0.44f * alpha));
+            Color mc = MoodColor(p);
+            Widgets.DrawBoxSolid(mood, new Color(mc.r, mc.g, mc.b, 0.45f * alpha));
+            Widgets.DrawBoxSolid(new Rect(r.x, r.yMax - 3f, r.width, 3f), new Color(mc.r, mc.g, mc.b, alpha)); // solid strip at the bottom
         }
         // portrait, clipped to the small slot
         Widgets.BeginGroup(r);
@@ -428,7 +454,44 @@ public static class GroupBar
         if (Mouse.IsOver(r)) TooltipHandler.TipRegion(r, p.LabelCap);
     }
 
-    private static void DrawHint() { }
+    private static void DrawWeapon(Rect r, Pawn p, Map? map)
+    {
+        ThingWithComps? w = p.equipment?.Primary;
+        if (w == null || !w.def.IsWeapon || p.Dead) return;
+        float alpha = (map != null && map != Find.CurrentMap) || WorldRendererUtility.WorldSelected ? 0.4f : 1f;
+        GUI.color = new Color(1f, 1f, 1f, alpha);
+        Widgets.ThingIcon(r, w, 1f, null, stackOfOne: true);
+        GUI.color = Color.white;
+        if (Mouse.IsOver(r)) TooltipHandler.TipRegion(r, w.LabelCap);
+    }
+
+    // Mood color: red = close to a mental break, yellow = in between, green = fine.
+    private static Color MoodColor(Pawn p)
+    {
+        float mood = p.needs.mood.CurLevel;
+        float minor = p.mindState?.mentalBreaker?.BreakThresholdMinor ?? 0.35f;
+        if (mood < minor) return new Color(0.9f, 0.15f, 0.15f);
+        if (mood < minor + 0.2f) return new Color(0.95f, 0.8f, 0.15f);
+        return new Color(0.25f, 0.8f, 0.25f);
+    }
+
+    private static void DrawCollapsedRows()
+    {
+        if (collapsedRows.Count == 0) return;
+        var bar = Find.ColonistBar;
+        var locs = bar.DrawLocs;
+        var font = Text.Font; var anchor = Text.Anchor;
+        Text.Font = GameFont.Tiny; Text.Anchor = TextAnchor.MiddleCenter;
+        foreach (var (entry, hidden) in collapsedRows)
+        {
+            if (entry >= locs.Count) continue;
+            Rect r = new Rect(locs[entry].x + bar.Size.x - 20f, locs[entry].y, 20f, 14f);
+            Widgets.DrawBoxSolid(r, new Color(0f, 0f, 0f, 0.7f));
+            Widgets.Label(r, "+" + hidden);
+            if (Mouse.IsOver(new Rect(locs[entry], bar.Size))) TooltipHandler.TipRegion(r, $"{hidden} more colonists. Right-click a portrait to expand the colony row.");
+        }
+        Text.Font = font; Text.Anchor = anchor;
+    }
 
     private static void SelectGroup(Box b)
     {
@@ -470,6 +533,13 @@ public static class GroupBar
         var who = sel.Contains(p) && sel.Count > 1 ? sel : new List<Pawn> { p };
         string whoLabel = who.Count > 1 ? $"{who.Count} selected colonists" : p.LabelShortCap;
         var o = new List<FloatMenuOption>();
+        bool rowCollapsed = BigMapPathingMod.Settings.colonyRowCollapsed;
+        o.Add(new FloatMenuOption(rowCollapsed ? "Expand the colony row" : "Collapse the colony row (show only the first colonist)", () =>
+        {
+            BigMapPathingMod.Settings.colonyRowCollapsed = !rowCollapsed;
+            LoadedModManager.GetMod<BigMapPathingMod>().WriteSettings();
+            MarkDirty();
+        }));
         foreach (var g in groups)
         {
             var gg = g;
