@@ -94,6 +94,17 @@ public static class Patches
             harmony.Patch(AccessTools.Method(typeof(RimWorld.SteadyEnvironmentEffects), "TryDoDeteriorate"),
                 prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.Deteriorate_Prefix)));
         });
+        Try("Ground weather: fires, rain on filth, game conditions, deadlife dust", () =>
+        {
+            harmony.Patch(AccessTools.Method(typeof(RimWorld.FireUtility), nameof(RimWorld.FireUtility.ChanceToStartFireIn)),
+                postfix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.FireChance_Postfix)));
+            harmony.Patch(AccessTools.Method(typeof(RimWorld.GameConditionManager), nameof(RimWorld.GameConditionManager.DoSteadyEffects)),
+                prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.Conditions_Prefix)));
+            harmony.Patch(AccessTools.Method(typeof(RimWorld.Filth), nameof(RimWorld.Filth.ThinFilth)),
+                prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.ThinFilth_Prefix)));
+            harmony.Patch(AccessTools.Method(typeof(GasUtility), nameof(GasUtility.DoSteadyEffects)),
+                prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.Gas_Prefix)));
+        });
         Try("FreezeManager.DoCellSteadyEffects", () =>
         {
             MapTrims.InitFreeze();
@@ -177,7 +188,7 @@ public static class Patches
         }
         catch (Exception e) { Log.Message($"[BigMapPathing] GC settings unavailable: {e.Message}"); }
         try { Log.Message("[BigMapPathing] " + GcTuner.StartupStatus() + "; restart-with-variable: " + GcTuner.RelaunchStatus); } catch { }
-        Log.Message($"[BigMapPathing] v0.35.3 loaded. {Status}. Fast reset: {BigMapPathingMod.Settings.fastReset}. Fast list removal: {BigMapPathingMod.Settings.fastListRemove}. Fast spawned search: {BigMapPathingMod.Settings.fastSpawnedSearch}. Wildlife LOD: {BigMapPathingMod.Settings.wildlifeLod} (every {BigMapPathingMod.Settings.lodInterval}). Stats: {Stats.FilePath}");
+        Log.Message($"[BigMapPathing] v0.35.4 loaded. {Status}. Fast reset: {BigMapPathingMod.Settings.fastReset}. Fast list removal: {BigMapPathingMod.Settings.fastListRemove}. Fast spawned search: {BigMapPathingMod.Settings.fastSpawnedSearch}. Wildlife LOD: {BigMapPathingMod.Settings.wildlifeLod} (every {BigMapPathingMod.Settings.lodInterval}). Stats: {Stats.FilePath}");
     }
 
     // Runs on job worker threads.

@@ -21,7 +21,8 @@ namespace BigMapPathing;
 /// countdowns, sleep, end/fail checks, tick actions), the 250-tick rare tick still runs on its
 /// exact tick, and blood rain is still checked. What's skipped on light ticks is the rest of
 /// Pawn.Tick: path follower (not moving), verbs/stance (not fighting), health (no hediffs),
-/// equipment/inventory/abilities/genes, comps' per-tick work, sounds and visual effecters (off-screen).
+/// equipment/inventory/abilities/genes, sounds and visual effecters (off-screen). Comps tick on the pawn's
+/// 250-tick beat, and wool/milk comps on every light tick (v0.35.4).
 /// TickInterval (needs, mind state, job expiry, fleeing/think checks) is never touched.
 /// Eligibility is re-checked every tick: any change makes the animal tick normally again at once.
 /// </summary>
@@ -196,7 +197,15 @@ public static class WildlifeLod
         // Light tick: same order as in Pawn.Tick for the parts we keep.
         try
         {
-            if (p.IsHashIntervalTick(250)) p.TickRare();
+            // v0.35.4: comps. On the pawn's 250-tick beat every comp ticks, as on a full tick (comps that act
+            // on a 250/2500-tick beat, like egg laying, then never miss it). Wool and milk grow a little
+            // every tick, so those comps tick on every light tick too.
+            bool beat = p.IsHashIntervalTick(250);
+            var comps = p.AllComps;
+            for (int i = 0; i < comps.Count; i++)
+                if (beat || comps[i] is CompHasGatherableBodyResource) comps[i].CompTick();
+            if (p.Destroyed) return false; // a comp destroyed it (vanilla also stops there)
+            if (beat) p.TickRare();
             if (moving) p.pather.PatherTick(); // walking stays exact: movement still advances every tick
             p.jobs?.JobTrackerTick();
             if (p.health.hediffSet.hediffs.Count != 0) p.health.HealthTick();

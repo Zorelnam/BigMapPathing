@@ -81,8 +81,9 @@ public static class FastIce
         }
         else
         {
-            // Water only freezes at -7 C or colder. When it's clearly warmer outdoors, water cells with
-            // no ice near them can't change, so they're skipped (cells with or near ice still melt as usual).
+            // Water only freezes at -7 C or colder. When it's clearly warmer outdoors, water cells with no ice
+            // near them that are warm themselves can't change, so they're skipped (cells with or near ice still
+            // melt as usual).
             bool warm = map.mapTemperature.OutdoorTemp > -2f;
             var tg = map.terrainGrid;
             int w = map.Size.x, h = map.Size.z;
@@ -92,7 +93,8 @@ public static class FastIce
                 st.scan.Sweep(ref cycle, num, r =>
                 {
                     IntVec3 c = st.list[r];
-                    if (warm && tg.TempTerrainAt(c) == null && !NearIce(st, c, w, h)) { WarmSkips++; return; }
+                    // v0.35.4: check the cell's own temperature too (water in a cold room can freeze while it's warm outside).
+                    if (warm && tg.TempTerrainAt(c) == null && !NearIce(st, c, w, h) && c.GetTemperature(map) > -2f) { WarmSkips++; return; }
                     fm.DoCellSteadyEffects(c);
                     Visits++;
                 });

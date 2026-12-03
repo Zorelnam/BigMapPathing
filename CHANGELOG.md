@@ -2,6 +2,14 @@
 
 All versions were tested on a 1000×1000 map in RimWorld 1.7 beta (Waylith) with ~96 mods.
 
+- **v0.35.4** — Fixes from a full code review:
+  - Ground weather option (visits cells 1/k as often): fires from very hot rooms and igniting terrain, rain washing filth and game-condition effects (toxic fallout killing plants and rotting corpses) were not scaled up and happened k times less often; now scaled. Deadlife dust raising corpses keeps vanilla's full visit rate through its own sweep.
+  - Faster freezing: water in a cold room could not freeze while it was warm outside.
+  - Old corpse cleanup no longer removes animal corpses kept in a stockpile or freezer outside the home area.
+  - Wildlife light updates: comps tick on the animal's 250-tick beat (wild egg laying was ~4x slower) and wool/milk grow every tick.
+  - Edge-first plant thinning pauses properly even when the map has no full-density core.
+  - Mood lookup falls back to vanilla if it is re-entered from another pawn's thought check.
+  - Plant regrowth check no longer allocates per call.
 - **v0.35.3** — More fixes of the same kind: plant thinning schedule and the freezing shortcut are kept per map object (map numbers repeat between saves, which could pause thinning or reuse another save's answer); ideology skip list rebuilt right after a load.
 - **v0.35.2** — Contributed fixes (thanks Spagles): colony caches and work-search memory no longer carry over when loading another save (stale answers, skipped work types); discarded maps are freed; wild-animal slow updates fully off at 15; output folder recreated before any log is written.
 - **v0.16.1** — Map-edge shading (MapEdgeClipDrawer, ~4.7 ms per frame measured) skipped while no map edge is on screen.

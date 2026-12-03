@@ -305,12 +305,21 @@ public static class ColonyFast
     private static AccessTools.FieldRef<SituationalThoughtHandler, List<Thought_Situational>> cachedThoughtsRef = null!;
     private static Func<SituationalThoughtHandler, ThoughtDef, Thought_Situational> tryCreate = null!;
     private static readonly HashSet<ThoughtDef> haveDefs = new();
+    private static int moodDepth; // v0.35.4: a nested call (a thought check updating another pawn) runs vanilla
 
     /// <summary>Vanilla UpdateAllMoodThoughts with a set lookup instead of rescanning the thought list for every situational thought def.</summary>
     public static bool Mood_Prefix(SituationalThoughtHandler __instance, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!S.fastMood) return true;
+        if (!S.fastMood || moodDepth > 0) return true;
+        moodDepth++;
+        try { MoodFast(__instance); }
+        finally { moodDepth--; }
+        return false;
+    }
+
+    private static void MoodFast(SituationalThoughtHandler __instance)
+    {
         thoughtsDirtyRef(__instance) = false;
         var cached = cachedThoughtsRef(__instance);
         foreach (Thought_Situational th in cached) th.RecalculateState();
@@ -324,11 +333,10 @@ public static class ColonyFast
         }
         haveDefs.Clear();
         Pawn pawn = __instance.pawn;
-        if (!ModsConfig.IdeologyActive || pawn.Ideo == null) return false;
+        if (!ModsConfig.IdeologyActive || pawn.Ideo == null) return;
         foreach (Precept precept in pawn.Ideo.PreceptsListForReading)
             foreach (Thought_Situational th in precept.SituationThoughtsToAdd(pawn, cached))
                 cached.Add(th);
-        return false;
     }
 
     // ================= Work searches =================

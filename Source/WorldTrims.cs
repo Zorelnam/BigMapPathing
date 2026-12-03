@@ -109,12 +109,11 @@ public static class WorldTrims
     }
 
     // Prefix on WildPlantSpawner.CheckSpawnWildPlantAt(IntVec3 c, ...): no regrowth near the edges.
-    public static bool CheckSpawn_Prefix(WildPlantSpawner __instance, object[] __args, ref bool __result, bool __runOriginal)
+    public static bool CheckSpawn_Prefix(WildPlantSpawner __instance, IntVec3 c, ref bool __result, bool __runOriginal)
     {
         if (!__runOriginal) return false;
         var s = BigMapPathingMod.Settings;
         if (!s.plantEdgeFirst || s.plantPct >= 100) return true;
-        if (__args.Length == 0 || __args[0] is not IntVec3 c) return true;
         Map? map = plantSpawnerMapRef?.Invoke(__instance);
         if (map == null) return true;
         float w = EdgeWeight(c, map);
@@ -209,7 +208,13 @@ public static class WorldTrims
         int removed = 0, budget = s.thinPerTick;
         for (int visited = 0; visited < 1500 && removed < budget; visited++)
         {
-            if (st.ring > maxRing) { st.ring = 0; st.cursor = 0; }
+            if (st.ring > maxRing)
+            {
+                // v0.35.4: walked every ring without reaching full density: that pass is done too.
+                if (st.passRemoved == 0) st.idleUntil = Find.TickManager.TicksGame + 2500;
+                st.passRemoved = 0; st.ring = 0; st.cursor = 0;
+                break;
+            }
             int k = st.ring;
             int x0 = k, z0 = k, x1 = w - 1 - k, z1 = h - 1 - k;
             int rw = x1 - x0, rh = z1 - z0;
@@ -270,6 +275,7 @@ public static class WorldTrims
             if (map.areaManager.Home[corpse.Position] || WildlifeLod.IsOnScreen(map, corpse.Position)) continue;
             if (map.reservationManager.IsReservedByAnyoneOf(corpse, Faction.OfPlayer) || map.designationManager.HasMapDesignationOn(corpse)) continue;
             if (corpse.holdingOwner != null && corpse.ParentHolder is not Map) continue;
+            if (corpse.IsInAnyStorage()) continue; // v0.35.4: hunted animals kept in a stockpile or freezer outside the home area
             doomed.Add(corpse);
         }
         foreach (var t in doomed) t.Destroy(DestroyMode.Vanish);

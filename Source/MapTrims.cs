@@ -13,7 +13,8 @@ namespace BigMapPathing;
 /// v0.8 map-system trims (all toggleable in settings):
 ///  - Wind: full recalculation every N ticks; the plant-sway counter still advances every tick.
 ///  - Ground weather (SteadyEnvironmentEffects): visits cells 1/k as often, with snow/sand/melt,
-///    terrain heat and item deterioration scaled ×k per visit so the average rates stay the same.
+///    terrain heat, item deterioration, fire chances, rain on filth and game-condition effects scaled ×k
+///    per visit so the average rates stay the same; deadlife dust keeps vanilla's visit rate (v0.35.4).
 ///  - Freezing (Odyssey FreezeManager): skips dry land cells that can't affect any water or ice.
 ///  - Fish shadows: visual only, run every 4th tick.
 /// </summary>
@@ -102,6 +103,7 @@ public static class MapTrims
         if (k <= 1 || steadyMapRef == null) return true;
         Map map = steadyMapRef(__instance);
         int now = Find.TickManager.TicksGame;
+        GasSweep(map); // v0.35.4: deadlife dust keeps vanilla's visit rate (see GasSweep)
         if ((now + map.uniqueID) % k == 0)
         {
             groundScale = k;   // this pass covers k ticks' worth of cells' time: scale effects ×k
@@ -116,6 +118,65 @@ public static class MapTrims
     {
         groundScale = 0;
         return __exception;
+    }
+
+    // ---- v0.35.4: the other per-visit effects of a cell visit ----
+    // A scaled pass visits each cell k times less often, so every per-visit chance must be k times as
+    // likely. Before v0.35.4 only snow, sand, terrain heat and deterioration were scaled; these were not:
+    //  - fires from very hot rooms and from igniting terrain (a chance per visit),
+    //  - rain washing filth (a chance per visit),
+    //  - game-condition cell effects (toxic fallout: plants dying, corpses rotting),
+    //  - deadlife dust raising corpses (happens on a visit while the dust is there, so it needs
+    //    vanilla's visit rate, not a bigger effect: it gets its own full-rate sweep below).
+    [ThreadStatic] private static bool inConditionRepeat, inFilthRepeat, inGasSweep;
+    private sealed class GasCursor { public int index; }
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Map, GasCursor> gasCursors = new();
+
+    public static void FireChance_Postfix(ref float __result)
+    {
+        if (groundScale > 1 && __result > 0f) __result = Mathf.Min(1f, __result * groundScale);
+    }
+
+    public static bool Conditions_Prefix(GameConditionManager __instance, IntVec3 c, Map map, bool __runOriginal)
+    {
+        if (!__runOriginal) return false;
+        if (groundScale <= 1 || inConditionRepeat) return true;
+        inConditionRepeat = true;
+        try { for (int i = 1; i < groundScale; i++) __instance.DoSteadyEffects(c, map); }
+        finally { inConditionRepeat = false; }
+        return true; // the original runs once more: k in total
+    }
+
+    public static bool ThinFilth_Prefix(Filth __instance, bool __runOriginal)
+    {
+        if (!__runOriginal) return false;
+        if (groundScale <= 1 || inFilthRepeat) return true;
+        inFilthRepeat = true;
+        try { for (int i = 1; i < groundScale && !__instance.Destroyed; i++) __instance.ThinFilth(); }
+        finally { inFilthRepeat = false; }
+        return !__instance.Destroyed;
+    }
+
+    // Inside a scaled pass the gas effects are left to GasSweep, which runs at vanilla's rate.
+    public static bool Gas_Prefix(bool __runOriginal) => __runOriginal && (groundScale <= 1 || inGasSweep);
+
+    private static void GasSweep(Map map)
+    {
+        if (!ModsConfig.AnomalyActive || map.gasGrid == null || !map.gasGrid.CalculateGasEffects) return;
+        var cur = gasCursors.GetValue(map, _ => new GasCursor());
+        int area = map.Area;
+        int num = Mathf.CeilToInt(area * 0.0006f);
+        inGasSweep = true;
+        try
+        {
+            for (int i = 0; i < num; i++)
+            {
+                if (cur.index >= area) cur.index = 0;
+                GasUtility.DoSteadyEffects(map.cellsInRandomOrder.Get(cur.index), map);
+                cur.index++;
+            }
+        }
+        finally { inGasSweep = false; }
     }
 
     // Snow and sand: fall, melt and radial melt all go through AddDepth.
