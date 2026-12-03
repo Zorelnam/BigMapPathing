@@ -138,7 +138,7 @@ public static class MapProfiler
         Profiler.AddAll(h, s, 3, "PawnRenderer", "RenderCache", "    PawnRenderer.RenderCache (portraits/cached renders)");
         try
         {
-            foreach (var (t, m) in new[] { ("PawnRenderTree", "EnsureInitialized"), ("PawnRenderTree", "SetupDynamicNodes"), ("PawnRenderer", "EnsureGraphicsInitialized"), ("PawnRenderer", "RenderPawnAt") })
+            foreach (var (t, m) in new[] { ("PawnRenderTree", "EnsureInitialized"), ("PawnRenderTree", "SetupDynamicNodes"), ("PawnRenderer", "EnsureGraphicsInitialized"), ("PawnRenderer", "RenderPawnAt"), ("DynamicDrawManager", "DrawDynamicThings"), ("OverlayDrawer", "DrawAllOverlays") })
             {
                 var mi = AccessTools.Method(AccessTools.TypeByName(t), m);
                 var info = mi == null ? null : Harmony.GetPatchInfo(mi);
