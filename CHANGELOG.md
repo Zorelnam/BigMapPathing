@@ -2,6 +2,7 @@
 
 All versions were tested on a 1000×1000 map in RimWorld 1.7 beta (Waylith) with ~96 mods.
 
+- **v0.35.2** — Contributed fixes (thanks Spagles): colony caches and work-search memory no longer carry over when loading another save (stale answers, skipped work types); discarded maps are freed; wild-animal slow updates fully off at 15; output folder recreated before any log is written.
 - **v0.16.1** — Map-edge shading (MapEdgeClipDrawer, ~4.7 ms per frame measured) skipped while no map edge is on screen.
 - **v0.16.0** — Winter: scaled snow/sand applied as vanilla-sized steps (one big step crossed SnowGrid's 0.15 redraw threshold every time, ~20x more map redraws); wild animals with non-bleeding hediffs (hypothermia, frostbite) keep light ticks with their hediffs still ticking; more frame timers.
 - **v0.15.0** — Stored items re-checked for better storage every 4 ticks instead of every tick (setting, 1 = vanilla); turret and combat profiler (off by default).
