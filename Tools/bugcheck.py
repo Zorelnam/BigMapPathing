@@ -27,6 +27,8 @@ RULES = {
     "R6": "Static collection cleared at the start of a patch and used afterwards: if the patched method is "
           "re-entered (a mod calls it again from inside), the outer call's data is wiped. Guard with a depth "
           "counter or use a local list.",
+    "R7": "string.GetHashCode() on this runtime is randomized per launch: never use it for anything that must be the "
+          "same next time (file names, saved keys). Use a stable hash (FNV etc.). ErrorOnce keys are fine.",
 }
 
 SUPPRESS = re.compile(r"//\s*bugcheck:\s*ok\s+(R\d+)")
@@ -98,6 +100,9 @@ def check_file(path):
         # R5
         if re.search(r"\([^)]*MethodBase __originalMethod", code):
             add("R5", i)
+        # R7: string hash used for something persistent
+        if ".GetHashCode()" in code and "ErrorOnce" not in code and "override" not in code and "HashCode.Combine" not in code:
+            add("R7", i)
 
     for start, sig, name, body in methods(text):
         is_prefix = name.endswith("_Prefix") or name == "Prefix"

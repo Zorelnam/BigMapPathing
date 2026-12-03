@@ -347,9 +347,13 @@ public static class GroupBar
     }
 
     // ---------------- clicks ----------------
+    private static int lastDrawnFrame = -100;
+
     public static void OnGUI_Prefix()
     {
         if (!On || Event.current == null) return;
+        // if another mod replaced the colonist bar, our boxes aren't drawn: don't answer clicks for invisible boxes
+        if (Time.frameCount - lastDrawnFrame > 3 && Event.current.type != EventType.Repaint && Event.current.type != EventType.Layout) return;
         if (layoutScreenW != UI.screenWidth) Layout();
         var ev = Event.current;
         Vector2 mouse = UI.MousePositionOnUIInverted;
@@ -400,6 +404,7 @@ public static class GroupBar
     public static void OnGUI_Postfix(bool __runOriginal)
     {
         if (!__runOriginal || !On || Event.current.type != EventType.Repaint) return;
+        lastDrawnFrame = Time.frameCount;
         DrawCollapsedRows();
         if (boxes.Count == 0) return;
         if (layoutScreenW != UI.screenWidth) Layout();
