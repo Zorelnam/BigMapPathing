@@ -70,6 +70,8 @@ public static class GroupBar
             postfix: new HarmonyMethod(typeof(GroupBar), nameof(Recache_Postfix)));
         h.Patch(AccessTools.Method(t, nameof(ColonistBar.TryGetEntryAt)),
             postfix: new HarmonyMethod(typeof(GroupBar), nameof(TryGetEntryAt_Postfix)));
+        h.Patch(AccessTools.Method(t, nameof(ColonistBar.ColonistsOrCorpsesInScreenRect)),
+            postfix: new HarmonyMethod(typeof(GroupBar), nameof(InScreenRect_Postfix)));
         h.Patch(AccessTools.Method(t, nameof(ColonistBar.ColonistBarOnGUI)),
             prefix: new HarmonyMethod(typeof(GroupBar), nameof(OnGUI_Prefix)) { priority = Priority.High },
             postfix: new HarmonyMethod(typeof(GroupBar), nameof(OnGUI_Postfix)));
@@ -116,7 +118,17 @@ public static class GroupBar
                 if (kept.Count == before && (i - start == 1 && entries[start].pawn == null)) kept.Add(new ColonistBar.Entry(null, map, g));
                 if (kept.Count > before) g++;
             }
-            foreach (var grp in groups) if (byGroup.TryGetValue(grp, out var box)) boxes.Add(box);
+            foreach (var grp in groups)
+            {
+                if (!byGroup.TryGetValue(grp, out var box)) continue;
+                // members in the group's own order (drag to reorder; the first one is the group's icon)
+                var order = new Dictionary<string, int>();
+                for (int k = 0; k < grp.ids.Count; k++) order[grp.ids[k]] = k;
+                var idx = Enumerable.Range(0, box.pawns.Count).OrderBy(k => order.TryGetValue(box.pawns[k].ThingID, out int o) ? o : int.MaxValue).ToList();
+                var ps = idx.Select(k => box.pawns[k]).ToList(); var ms = idx.Select(k => box.maps[k]).ToList();
+                box.pawns.Clear(); box.pawns.AddRange(ps); box.maps.Clear(); box.maps.AddRange(ms);
+                boxes.Add(box);
+            }
             entries.Clear();
             entries.AddRange(kept);
             var reorder = reorderRef!(__instance);
@@ -198,6 +210,26 @@ public static class GroupBar
         __result = true;
     }
 
+    // Drag-box selection over the group boxes.
+    public static void InScreenRect_Postfix(Rect rect, List<Thing> __result)
+    {
+        if (!On || boxes.Count == 0 || __result == null || WorldRendererUtility.WorldSelected) return;
+        bool added = false;
+        foreach (var b in boxes)
+        {
+            if (!b.rect.Overlaps(rect)) continue;
+            for (int k = 0; k < b.pawns.Count; k++)
+            {
+                Rect r = k == 0 ? b.icon : (k - 1 < b.minis.Count ? b.minis[k - 1] : Rect.zero);
+                if (r.width <= 0f || !r.Overlaps(rect) || b.maps[k] != Find.CurrentMap) continue;
+                Pawn p = b.pawns[k];
+                Thing t = p.Dead && p.Corpse != null && p.Corpse.SpawnedOrAnyParentSpawned ? p.Corpse : p;
+                if (!__result.Contains(t)) { __result.Add(t); added = true; }
+            }
+        }
+        if (added) __result.RemoveAll(t => t.MapHeld != Find.CurrentMap); // like the game: only the current map when it has any
+    }
+
     private static Pawn? PawnAtBoxes(Vector2 pos, out Map? map)
     {
         map = null;
@@ -211,14 +243,88 @@ public static class GroupBar
         return null;
     }
 
+    // ---------------- dragging members: reorder inside a group, or drop on another group ----------------
+    private static Pawn? dragPawn;
+    private static Group? dragFrom;
+    private static Vector2 dragStart;
+    private static bool dragging;
+
+    private static bool SlotAt(Vector2 pos, out Box? box, out int index)
+    {
+        box = null; index = -1;
+        foreach (var b in boxes)
+        {
+            if (!b.rect.Contains(pos)) continue;
+            box = b;
+            if (b.icon.Contains(pos)) { index = 0; return true; }
+            for (int k = 0; k < b.minis.Count; k++) if (b.minis[k].Contains(pos)) { index = k + 1; return true; }
+            index = b.pawns.Count; // empty part of a box: the end of that group
+            return true;
+        }
+        return false;
+    }
+
+    private static bool HandleDrag(Event ev, Vector2 mouse)
+    {
+        if (ev.type == EventType.MouseDown && ev.button == 0 && ev.clickCount == 1 && SlotAt(mouse, out var b0, out int i0) && b0 != null && i0 < b0.pawns.Count && !b0.header.Contains(mouse))
+        {
+            dragPawn = b0.pawns[i0]; dragFrom = b0.group; dragStart = mouse; dragging = false;
+            return false; // let the click select as usual
+        }
+        if (dragPawn == null) return false;
+        if (ev.type == EventType.MouseDrag)
+        {
+            if (!dragging && (mouse - dragStart).sqrMagnitude > 64f) dragging = true;
+            if (dragging) { Find.Selector.dragBox.active = false; ev.Use(); return true; }
+            return false;
+        }
+        if (ev.type == EventType.MouseUp && ev.button == 0)
+        {
+            Pawn p = dragPawn; Group? from = dragFrom; bool was = dragging;
+            dragPawn = null; dragFrom = null; dragging = false;
+            if (!was) return false;
+            if (SlotAt(mouse, out var b1, out int i1) && b1 != null) DropOn(p, from, b1, i1);
+            else if (PawnAtBar(mouse) != null || BarArea(mouse)) { Unassign(p); Changed(); } // dropped on the normal bar: leave the group
+            ev.Use();
+            return true;
+        }
+        return false;
+    }
+
+    private static bool BarArea(Vector2 mouse)
+    {
+        var bar = Find.ColonistBar;
+        if (bar == null || bar.DrawLocs.Count == 0) return false;
+        float minX = float.MaxValue, maxX = float.MinValue, maxY = 0f;
+        foreach (var v in bar.DrawLocs) { minX = Mathf.Min(minX, v.x); maxX = Mathf.Max(maxX, v.x + bar.Size.x); maxY = Mathf.Max(maxY, v.y + bar.Size.y); }
+        return new Rect(minX, 0f, maxX - minX, maxY + 12f).Contains(mouse);
+    }
+
+    private static void DropOn(Pawn p, Group? from, Box target, int index)
+    {
+        var g = target.group;
+        string id = p.ThingID;
+        // position in the group's id list that matches the drop slot
+        string? beforeId = index < target.pawns.Count ? target.pawns[index].ThingID : null;
+        if (beforeId == id) return;
+        if (from != g) Unassign(p);
+        else g.ids.Remove(id);
+        if (!groups.Contains(g)) groups.Add(g); // the old group may have been removed if it emptied (not this one)
+        int at = beforeId != null ? g.ids.IndexOf(beforeId) : -1;
+        if (at < 0) g.ids.Add(id); else g.ids.Insert(at, id);
+        groupOf[id] = g;
+        Changed();
+    }
+
     // ---------------- clicks ----------------
     public static void OnGUI_Prefix()
     {
         if (!On || boxes.Count == 0 || Event.current == null) return;
         if (layoutScreenW != UI.screenWidth) Layout();
         var ev = Event.current;
-        if (ev.type != EventType.MouseDown && ev.type != EventType.MouseUp) return;
         Vector2 mouse = UI.MousePositionOnUIInverted;
+        if (HandleDrag(ev, mouse)) return;
+        if (ev.type != EventType.MouseDown && ev.type != EventType.MouseUp) return;
         foreach (var b in boxes)
         {
             if (!b.rect.Contains(mouse)) continue;
@@ -280,6 +386,17 @@ public static class GroupBar
                 bar.drawer.DrawColonist(b.icon, b.pawns[0], b.maps[0], false, false);
             // the others, small
             for (int k = 0; k < b.minis.Count; k++) DrawMini(b.minis[k], b.pawns[k + 1], b.maps[k + 1]);
+        }
+        if (dragging && dragPawn != null)
+        {
+            Vector2 mp = UI.MousePositionOnUIInverted;
+            float m = Mathf.Round(ColonistBar.BaseSize.x * Mathf.Max(0.5f, Find.ColonistBar.Scale) * 0.5f);
+            if (SlotAt(mp, out var tb, out int ti) && tb != null)
+            {
+                Rect target = ti == 0 ? tb.icon : (ti - 1 < tb.minis.Count ? tb.minis[ti - 1] : new Rect(tb.rect.xMax - 6f, tb.icon.y, 3f, tb.icon.height));
+                GUI.color = ColorOf(tb.group); Widgets.DrawBox(target.ExpandedBy(2f), 2); GUI.color = Color.white;
+            }
+            DrawMini(new Rect(mp.x - m / 2f, mp.y - m / 2f, m, m), dragPawn, Find.CurrentMap);
         }
         Text.Font = font; Text.Anchor = anchor; GUI.color = color;
     }
