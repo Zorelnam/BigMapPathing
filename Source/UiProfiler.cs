@@ -1,0 +1,70 @@
+using System.Linq;
+using HarmonyLib;
+using RimWorld;
+using Verse;
+
+namespace BigMapPathing;
+
+/// <summary>
+/// v0.44 interface profiler (profile_ui.csv). At Superfast ~14 ms per frame went to things other than the
+/// simulation, and the map drawing timers only covered ~3 ms of it. This times the interface: everything drawn
+/// in OnGUI (colonist bar, alerts, buttons, open windows, labels over the map, readouts, letters, other mods'
+/// overlays) and the per-frame interface updates. Whatever is left of a frame after this and the map drawing
+/// is Unity rendering the frame. Only installed when switched on at startup.
+/// </summary>
+public static class UiProfiler
+{
+    public static void Apply(Harmony h)
+    {
+        var s = Profiler.NewScope("ui", "profile_ui.csv", () => BigMapPathingMod.Settings.profileUi);
+
+        Profiler.AddRoot(h, s, "UIRoot_Play.UIRootOnGUI (whole interface drawing)", AccessTools.Method(typeof(UIRoot_Play), nameof(UIRoot_Play.UIRootOnGUI)));
+        Profiler.AddAll(h, s, 1, "ColonistBar", "ColonistBarOnGUI", "ColonistBar.ColonistBarOnGUI (colonist bar, incl. mods replacing it)");
+        Profiler.AddAll(h, s, 1, "AlertsReadout", "AlertsReadoutOnGUI");
+        Profiler.AddAll(h, s, 1, "MainButtonsRoot", "MainButtonsOnGUI");
+        Profiler.AddAll(h, s, 1, "WindowStack", "WindowStackOnGUI", "WindowStack.WindowStackOnGUI (open windows, inspect pane)");
+        Profiler.AddAll(h, s, 1, "MapInterface", "MapInterfaceOnGUI_BeforeMainTabs", "MapInterface.MapInterfaceOnGUI_BeforeMainTabs (labels and overlays on the map)");
+        Profiler.AddAll(h, s, 2, "ThingOverlays", "ThingOverlaysOnGUI", "  ThingOverlays.ThingOverlaysOnGUI");
+        Profiler.AddAll(h, s, 2, "GenMapUI", "DrawPawnLabel", "  GenMapUI.DrawPawnLabel (pawn name labels)");
+        Profiler.AddAll(h, s, 2, "GenMapUI", "DrawThingLabel", "  GenMapUI.DrawThingLabel (item labels)");
+        Profiler.AddAll(h, s, 2, "SelectionDrawer", "DrawSelectionOverlays");
+        Profiler.AddAll(h, s, 2, "EnvironmentStatsDrawer", "EnvironmentStatsOnGUI");
+        Profiler.AddAll(h, s, 1, "MapInterface", "MapInterfaceOnGUI_AfterMainTabs");
+        Profiler.AddAll(h, s, 1, "ResourceReadout", "ResourceReadoutOnGUI");
+        Profiler.AddAll(h, s, 1, "GlobalControls", "GlobalControlsOnGUI", "GlobalControls.GlobalControlsOnGUI (date, weather, speed, play settings)");
+        Profiler.AddAll(h, s, 1, "LetterStack", "LettersOnGUI");
+        Profiler.AddAll(h, s, 1, "MouseoverReadout", "MouseoverReadoutOnGUI");
+        Profiler.AddAll(h, s, 1, "WorldInterface", "WorldInterfaceOnGUI");
+        Profiler.AddAll(h, s, 1, "ScreenshotModeHandler", "ScreenshotModesOnGUI");
+        OtherMods(h, s, typeof(UIRoot_Play), nameof(UIRoot_Play.UIRootOnGUI), 1);
+        OtherMods(h, s, typeof(ColonistBar), nameof(ColonistBar.ColonistBarOnGUI), 2);
+        OtherMods(h, s, typeof(MapInterface), nameof(MapInterface.MapInterfaceOnGUI_BeforeMainTabs), 2);
+        OtherMods(h, s, typeof(MapInterface), nameof(MapInterface.MapInterfaceOnGUI_AfterMainTabs), 2);
+
+        Profiler.AddRoot(h, s, "UIRoot_Play.UIRootUpdate (interface updates)", AccessTools.Method(typeof(UIRoot_Play), nameof(UIRoot_Play.UIRootUpdate)));
+        Profiler.AddAll(h, s, 1, "AlertsReadout", "AlertsReadoutUpdate", "AlertsReadout.AlertsReadoutUpdate (alert checks)");
+        Profiler.AddAll(h, s, 1, "MapInterface", "MapInterfaceUpdate");
+        Profiler.AddAll(h, s, 1, "WorldInterface", "WorldInterfaceUpdate");
+        Profiler.AddAll(h, s, 1, "WindowStack", "WindowsUpdate");
+        OtherMods(h, s, typeof(UIRoot_Play), nameof(UIRoot_Play.UIRootUpdate), 1);
+
+        Profiler.AddRoot(h, s, "CameraDriver.Update (camera)", AccessTools.Method(typeof(CameraDriver), "Update"));
+        Profiler.Finish(s);
+    }
+
+    // Each other mod's patch on these methods gets its own row, named by mod.
+    private static void OtherMods(Harmony h, Profiler.Scope s, System.Type type, string method, int depth)
+    {
+        try
+        {
+            var info = Harmony.GetPatchInfo(AccessTools.Method(type, method));
+            if (info == null) return;
+            foreach (var p in info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers))
+            {
+                if (p.owner == "gabri.bigmappathing") continue;
+                Profiler.Add(h, s, depth, new string(' ', 2 * (depth - 1)) + $"[patch by {p.owner}] {type.Name}.{method}: {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name}", p.PatchMethod);
+            }
+        }
+        catch { }
+    }
+}

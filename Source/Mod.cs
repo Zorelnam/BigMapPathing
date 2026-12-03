@@ -76,6 +76,7 @@ public class BigMapPathingSettings : ModSettings
     public bool writeSpeed = false; // v0.35: speed.csv on its own switch
     public bool profilePlants = false;
     public bool profilePawns = false;
+    public bool profileUi = false;
     public bool profileMap = false;
     public bool profileStats = false;
     public bool profileDetail = false;
@@ -174,6 +175,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref writeSpeed, "writeSpeed", false);
         Scribe_Values.Look(ref profilePlants, "profilePlants", false);
         Scribe_Values.Look(ref profilePawns, "profilePawns", false);
+        Scribe_Values.Look(ref profileUi, "profileUi", false);
         Scribe_Values.Look(ref profileMap, "profileMap", false);
         Scribe_Values.Look(ref profileStats, "profileStats", false);
         Scribe_Values.Look(ref profileDetail, "profileDetail", false);
@@ -196,7 +198,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.43.1";
+    public const string ModVersion = "0.44.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -224,6 +226,8 @@ public class BigMapPathingMod : Mod
         catch (System.Exception e) { Log.Error($"[BigMapPathing] Stat profiler failed (fixes still active): {e}"); }
         if (Settings.profilePawns) try { PawnProfiler.Apply(harmony); }
         catch (System.Exception e) { Log.Error($"[BigMapPathing] Pawn profiler failed (fixes still active): {e}"); }
+        if (Settings.profileUi) try { UiProfiler.Apply(harmony); }
+        catch (System.Exception e) { Log.Error($"[BigMapPathing] Interface profiler failed (fixes still active): {e}"); }
         if (Settings.profileFrame) try { MapProfiler.ApplyFrame(harmony); }
         catch (System.Exception e) { Log.Error($"[BigMapPathing] Frame profiler failed (fixes still active): {e}"); }
         if (Settings.profileSpikes) try { SpikeProfiler.Apply(harmony); }
@@ -521,7 +525,7 @@ public class BigMapPathingMod : Mod
         if (l.ButtonText("Turn off all logging and profilers"))
         {
             s.writeStats = s.writeSpeed = s.profilePlants = s.profilePawns = s.profileMap = s.profileStats = s.profileWorld = false;
-            s.profileFrame = s.profileCombat = s.pathHeatmaps = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = s.profileDetail = false;
+            s.profileFrame = s.profileUi = s.profileCombat = s.pathHeatmaps = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = s.profileDetail = false;
             s.slowPathMs = 0; s.hitchMs = 0;
             s.verifyMode = false; s.rateLog = false; s.watchGameUpdates = false;
             Verify.Configure(false, s.verifyRate);
@@ -549,6 +553,8 @@ public class BigMapPathingMod : Mod
             s.detailTarget = (s.detailTarget + 1) % 3;
         Check(l, "    Map systems (profile_map.csv)", ref s.profileMap);
         Check(l, "    Per-frame drawing incl. lighting (profile_frame.csv)", ref s.profileFrame);
+        Check(l, "    Interface (profile_ui.csv)", ref s.profileUi,
+            "Times everything the interface draws and updates each frame: colonist bar (and mods replacing it), alerts, buttons, open windows and the inspect pane, labels and overlays on the map, readouts, letters, the camera, and every other mod's patch on them.");
         Check(l, "    World ticks + world pawn census (profile_world.csv, world_pawns.csv)", ref s.profileWorld);
         Check(l, "    Plant ticks (profile_plants.csv)", ref s.profilePlants);
         Check(l, "    Stat lookups (profile_stats.csv)", ref s.profileStats);
