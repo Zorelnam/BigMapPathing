@@ -88,6 +88,12 @@ public class BigMapPathingSettings : ModSettings
     public bool profileDiag = false;
     public int haulRecheckInterval = 4;
 
+    // Off-screen nature in groups (v0.38, experimental, off by default)
+    public bool herdLod = false;
+    public int herdRadius = 10;
+    public int herdWakeRange = 30;
+    public int plantBatch = 1;
+
     // Bug finder (v0.36)
     public bool watchGameUpdates = true;
     public bool verifyMode = false;
@@ -167,6 +173,10 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref detailTarget, "detailTarget", 0);
         Scribe_Values.Look(ref settingsVersion, "settingsVersion", 0);
         Scribe_Values.Look(ref watchGameUpdates, "watchGameUpdates", true);
+        Scribe_Values.Look(ref herdLod, "herdLod", false);
+        Scribe_Values.Look(ref herdRadius, "herdRadius", 10);
+        Scribe_Values.Look(ref herdWakeRange, "herdWakeRange", 30);
+        Scribe_Values.Look(ref plantBatch, "plantBatch", 1);
         Scribe_Values.Look(ref verifyMode, "verifyMode", false);
         Scribe_Values.Look(ref verifyRate, "verifyRate", 1024);
         Scribe_Values.Look(ref rateLog, "rateLog", false);
@@ -176,7 +186,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.37.0";
+    public const string ModVersion = "0.38.0";
     private static Vector2 scroll, scroll2;
     private static float viewHeight = 3000f, viewHeight2 = 1500f;
     private static int tab; // v0.35: 0 optimizations, 1 profiling & logs
@@ -367,6 +377,17 @@ public class BigMapPathingMod : Mod
         l.CheckboxLabeled("  Also off-screen colony animals", ref s.deepColonyAnimals,
             "Same slow updates for your own calm, off-screen animals. They may start a new job (e.g. hauling, eating) up to N ticks later.");
 
+        Header(l, "Off-screen nature in groups (experimental, changes the simulation)");
+        l.CheckboxLabeled("Herd simulation: off-screen wild herds simulate one leader, the rest stand still", ref s.herdLod,
+            "Off-screen, calm wild animals of the same kind standing close together form a herd (rebuilt every 250 ticks). The leader is simulated normally; the others stand still, make no job decisions and skip their per-tick work, while their hunger, rest, age and health keep advancing (every 600 ticks, time-scaled). A herd wakes up at once when it comes near the screen, gets selected, hurt, designated, targeted by anyone (hunters, predators, colonists), panics, gets hungry or tired, or its leader dies or leaves. Animals near colonists, tame animals, visitors, raiders or hunting predators never join a herd. Nothing is saved. Takes effect at once.");
+        if (s.herdLod)
+        {
+            s.herdRadius = IntSlider(l, $"  Herd size: animals within {s.herdRadius} cells of the leader", s.herdRadius, 5, 20);
+            s.herdWakeRange = IntSlider(l, $"  Keep herds {s.herdWakeRange} cells away from anything that isn't a calm wild animal", s.herdWakeRange, 15, 60);
+        }
+        s.plantBatch = IntSlider(l, s.plantBatch <= 1 ? "Wild plant batching: off" : $"Wild plant batching: wild plants update every {s.plantBatch} turns, with {s.plantBatch}x the growth", s.plantBatch, 1, 8,
+            "Plants update once every 2000 ticks. Wild plants (not crops, not in growing zones or hydroponics) can instead update once every N turns with N times the growth, age and dying damage, so they end up in the same place and cost about 1/N. Wild plant growth then moves in bigger steps. Takes effect at once.");
+
         Header(l, "Map systems");
         s.windInterval = IntSlider(l, $"Wind: recalculate every {s.windInterval} ticks (1 = vanilla)", s.windInterval, 1, 30,
             "Wind speed barely changes tick to tick. The plant sway animation still advances every tick.");
@@ -421,6 +442,7 @@ public class BigMapPathingMod : Mod
         l.Label("Patches: " + Patches.Status);
         l.Label($"Wildlife LOD: {WildlifeLod.LightTicks:N0} light ticks (still), {WildlifeLod.LightTicksMoving:N0} (walking), {WildlifeLod.FullTicks:N0} full");
         l.Label($"Fast spawned-thing removals: {FastSpawnedRemove.FastRemovals:N0} ({FastSpawnedRemove.UnorderedRemovals:N0} instant). Fast list removals: {FastListRemove.FastHits:N0}, index rebuilds: {FastListRemove.Rebuilds:N0}");
+        l.Label($"Herds: {HerdLod.LiveFollowers:N0} animals following a leader now, {HerdLod.HerdsFormed:N0} herds formed, {HerdLod.Releases:N0} woken, {HerdLod.FollowerTicks:N0} follower ticks. Wild plants: {PlantBatch.Batched:N0} batched updates, {PlantBatch.Skipped:N0} skipped");
         l.Label($"Work searches: {WorkSkip.Skipped:N0} work types skipped, {WorkSkip.Remembered:N0} remembered, memory reset by player orders {WorkSkip.Clears:N0} times");
         l.Label($"Reservations answered without scanning: {ReservationIndex.FastAnswers:N0}. Region moves skipped: {ColonyFast.RegionMovesSkipped:N0}. Beauty cells cached/computed: {ColonyFast.BeautyHits:N0}/{ColonyFast.BeautyMisses:N0}. Full storage cells skipped: {ColonyFast.StoreHits:N0}. Work candidates rejected before path check: {ColonyFast.WorkPrechecksRejected:N0}. Text sizes cached/measured: {TextCache.Hits:N0}/{TextCache.Misses:N0}");
         l.Label($"Fast ice: {FastIce.Ticks:N0} ticks, {FastIce.Visits:N0} cells visited, {FastIce.WarmSkips:N0} skipped (too warm to freeze)");

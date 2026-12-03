@@ -2,6 +2,9 @@
 
 All versions were tested on a 1000×1000 map in RimWorld 1.7 beta (Waylith) with ~96 mods.
 
+- **v0.38.0** — Experimental, off by default (Optimizations tab, "Off-screen nature in groups"):
+  - Herd simulation (HerdLod): off-screen calm wild animals of one kind within the herd radius form herds every 250 ticks. Followers skip Pawn.Tick work and job decisions (JobTrackerTickInterval) and get their slow update every 600 ticks (time-scaled: needs, age, health). Woken at once by: coming near the screen, selection, damage, designations, any job targeting them, mental states, despawning, low food or rest, their leader dying/leaving/wandering 2x the radius away. Herds never form near non-wild or non-calm pawns. Paranoid mode checks released animals.
+  - Wild plant batching (PlantBatch): wild plants (not crops or cultivated) do their 2000-tick update once every N turns, with growth, dying damage, age and unlit time scaled by N.
 - **v0.37.0** — Map-wide work search: the game's per-candidate check (ClosestThing_Global_Reachable) is reordered at load so the job check runs first and only once; reachability only for valid candidates. Replaces a prefix that packed every argument in an array (a copy of the search's closure, ~150-200 bytes per candidate) and read the job check through reflection. The other global search reads its job check through a compiled accessor instead of reflection. If the game's code has a different shape, the reorder is skipped and logged.
 - **v0.36.2** — Rate log: the ground weather option skips the outer call after running the repeats itself, and the counter still counted it (9 condition calls per visit instead of the real 8). Counts only calls that actually ran. No gameplay change.
 - **v0.36.1** — Found with the rate log in the first test session:

@@ -32,3 +32,6 @@ tick checks that break when the clock goes backwards, per-call allocations in pa
 another mod having replaced the call, and shared lists that a re-entered call would wipe. `--list` shows the rules.
 A deliberate exception is marked with `// bugcheck: ok R<n> <reason>`. The GitHub workflow runs it on every push
 and pull request.
+
+Paranoid mode also checks animals released from a herd (v0.38): each must still be in bounds, on a walkable cell
+and have a job tracker ("herd release").

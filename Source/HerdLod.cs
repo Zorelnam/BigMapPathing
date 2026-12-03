@@ -1,0 +1,318 @@
+using System;
+using System.Collections.Generic;
+using HarmonyLib;
+using RimWorld;
+using UnityEngine;
+using Verse;
+using Verse.AI;
+using Verse.AI.Group;
+
+namespace BigMapPathing;
+
+/// <summary>
+/// v0.38 herd simulation (off by default). Off-screen wild animals of the same kind standing close
+/// together form a herd: one leader is simulated normally, the others (followers) stand still and skip
+/// their per-tick work and their job decisions. Their needs, age and health still advance, in bigger
+/// steps (every <see cref="FollowerInterval"/> ticks, with the right amount of time).
+///
+/// A follower turns back into a normal animal at once when anything touches it or its herd: it comes
+/// near the screen, gets selected, hurt, designated (hunt, tame...), targeted by any job (a hunter, a
+/// predator, a colonist), goes into a mental state, gets hungry or tired, or its leader dies, leaves or
+/// wanders off. Herds are rebuilt every 250 ticks per map; animals near any pawn that isn't a calm wild
+/// animal (colonists, tame animals, visitors, raiders, hunting predators, manhunters) never join one.
+/// Nothing is saved: after a load every animal starts as a normal animal.
+/// </summary>
+public static class HerdLod
+{
+    public const int FollowerInterval = 600;
+    private const int RebuildInterval = 250, WakeCheckInterval = 30, MaxFollowers = 8, ScreenMargin = 15;
+
+    public static long FollowerTicks, Releases, HerdsFormed;
+    public static int LiveFollowers => leaderOf.Count;
+
+    // follower -> leader, leader -> followers
+    private static readonly Dictionary<Pawn, Pawn> leaderOf = new();
+    private static readonly Dictionary<Pawn, List<Pawn>> herdOf = new();
+    private static Game? game;
+
+    private static BigMapPathingSettings S => BigMapPathingMod.Settings;
+
+    public static bool Any => leaderOf.Count != 0;
+    public static bool IsFollower(Pawn p) => leaderOf.Count != 0 && leaderOf.ContainsKey(p);
+
+    // ---------------- herd forming (Map.MapPostTick) ----------------
+    private static readonly List<Pawn> candidates = new();
+    private static readonly List<IntVec3> busy = new();
+    private static readonly HashSet<Pawn> assigned = new();
+    private static readonly Dictionary<int, List<Pawn>> buckets = new(); // bugcheck: ok R1 grid cell numbers, rebuilt every time
+    private static readonly List<List<Pawn>> bucketPool = new();
+
+    public static void MapTick(Map map)
+    {
+        if (!ReferenceEquals(game, Current.Game)) { leaderOf.Clear(); herdOf.Clear(); game = Current.Game; }
+        if (!S.herdLod || !HooksOk) { if (leaderOf.Count != 0) ReleaseAll(); return; } // no herds without the wake-up hooks
+        if ((Find.TickManager.TicksGame + map.uniqueID * 37) % RebuildInterval != 0) return;
+        Rebuild(map);
+    }
+
+    private static void Rebuild(Map map)
+    {
+        // Release this map's herds; the ones that still qualify are formed again right away.
+        var toRelease = new List<Pawn>();
+        foreach (var kv in herdOf) if (kv.Key.MapHeld == map || !kv.Key.Spawned) toRelease.Add(kv.Key);
+        foreach (Pawn leader in toRelease) ReleaseHerdOfLeader(leader, count: false);
+
+        candidates.Clear(); busy.Clear();
+        foreach (Pawn p in map.mapPawns.AllPawnsSpawned)
+        {
+            if (IsCalmWild(p)) { if (Eligible(p, map)) candidates.Add(p); }
+            else busy.Add(p.Position);
+        }
+        if (candidates.Count < 2) return;
+
+        int wake = Math.Max(10, S.herdWakeRange), wake2 = wake * wake;
+        // drop candidates near anything that isn't a calm wild animal
+        if (busy.Count > 0)
+        {
+            candidates.RemoveAll(c =>
+            {
+                IntVec3 a = c.Position;
+                for (int i = 0; i < busy.Count; i++)
+                {
+                    int dx = busy[i].x - a.x, dz = busy[i].z - a.z;
+                    if (dx * dx + dz * dz <= wake2) return true;
+                }
+                return false;
+            });
+        }
+        if (candidates.Count < 2) return;
+
+        int r = Math.Max(3, S.herdRadius), r2 = r * r;
+        foreach (var l in buckets.Values) { l.Clear(); bucketPool.Add(l); }
+        buckets.Clear();
+        int cols = map.Size.x / r + 1;
+        foreach (Pawn c in candidates)
+        {
+            int key = (c.Position.z / r) * cols + c.Position.x / r;
+            if (!buckets.TryGetValue(key, out var l))
+            {
+                if (bucketPool.Count > 0) { l = bucketPool[bucketPool.Count - 1]; bucketPool.RemoveAt(bucketPool.Count - 1); }
+                else l = new List<Pawn>();
+                buckets[key] = l;
+            }
+            l.Add(c);
+        }
+        candidates.Sort((a, b) => a.thingIDNumber.CompareTo(b.thingIDNumber));
+        assigned.Clear();
+        foreach (Pawn lead in candidates)
+        {
+            if (assigned.Contains(lead)) continue;
+            assigned.Add(lead);
+            List<Pawn>? herd = null;
+            int bx = lead.Position.x / r, bz = lead.Position.z / r;
+            for (int dz = -1; dz <= 1 && (herd == null || herd.Count < MaxFollowers); dz++)
+                for (int dx = -1; dx <= 1 && (herd == null || herd.Count < MaxFollowers); dx++)
+                {
+                    int x = bx + dx, z = bz + dz;
+                    if (x < 0 || z < 0 || !buckets.TryGetValue(z * cols + x, out var l)) continue;
+                    foreach (Pawn f in l)
+                    {
+                        if (assigned.Contains(f) || f.def != lead.def) continue;
+                        int ddx = f.Position.x - lead.Position.x, ddz = f.Position.z - lead.Position.z;
+                        if (ddx * ddx + ddz * ddz > r2) continue;
+                        herd ??= new List<Pawn>();
+                        herd.Add(f);
+                        assigned.Add(f);
+                        if (herd.Count >= MaxFollowers) break;
+                    }
+                }
+            if (herd == null) continue;
+            herdOf[lead] = herd;
+            foreach (Pawn f in herd) leaderOf[f] = lead;
+            HerdsFormed++;
+        }
+    }
+
+    /// <summary>A wild animal (no faction) that isn't fighting, fleeing, hunting or in a mental state.</summary>
+    private static bool IsCalmWild(Pawn p)
+    {
+        if (p.Faction != null || p.RaceProps == null || !p.RaceProps.Animal) return false;
+        if (p.InMentalState) return false;
+        JobDef? j = p.CurJobDef;
+        if (j == JobDefOf.PredatorHunt || j == JobDefOf.Flee || j == JobDefOf.FleeAndCower || j == JobDefOf.AttackMelee) return false;
+        return true;
+    }
+
+    private static bool CalmJob(Pawn p)
+    {
+        JobDef? j = p.CurJobDef;
+        if (j == JobDefOf.LayDown) return p.needs?.rest == null || p.needs.rest.CurLevelPercentage < 0.95f;
+        return j == JobDefOf.GotoWander || j == JobDefOf.Wait_Wander || j == JobDefOf.Wait || j == JobDefOf.Wait_MaintainPosture;
+    }
+
+    private static bool Eligible(Pawn p, Map map)
+    {
+        if (!p.Spawned || p.Dead || p.Downed || p.Flying || p.IsBurning()) return false;
+        if (!CalmJob(p)) return false;
+        if (NearScreen(p)) return false;
+        if (Find.Selector.IsSelected(p)) return false;
+        if (map.designationManager.DesignationOn(p) != null) return false;
+        if (p.GetLord() != null) return false;
+        var hs = p.health?.hediffSet;
+        if (hs == null || (hs.hediffs.Count != 0 && (hs.BleedRateTotal > 0f || p.health.HasHediffsNeedingTend()))) return false;
+        if (NeedsLow(p)) return false;
+        if (p.roping != null && p.roping.IsRoped) return false;
+        return true;
+    }
+
+    private static bool NeedsLow(Pawn p)
+    {
+        var food = p.needs?.food;
+        if (food != null && food.CurLevelPercentage < 0.35f) return true;
+        var rest = p.needs?.rest;
+        if (rest != null && rest.CurLevelPercentage < 0.3f) return true;
+        return false;
+    }
+
+    private static bool NearScreen(Pawn p) => WildlifeLod.IsNearScreen(p.Map, p.Position, ScreenMargin);
+
+    // ---------------- follower ticks (from WildlifeLod.Prefix on Pawn.Tick) ----------------
+
+    /// <summary>True: the tick was handled (the follower stays frozen). False: it was released; tick normally.</summary>
+    public static bool FollowerTick(Pawn p)
+    {
+        int now = Find.TickManager.TicksGame;
+        if ((now + p.thingIDNumber) % WakeCheckInterval == 0 && ShouldWake(p))
+        {
+            ReleaseHerdOf(p);
+            return false;
+        }
+        try
+        {
+            // Same beat as a full tick: comps and the rare tick run on the pawn's own 250-tick beat.
+            if (p.IsHashIntervalTick(250))
+            {
+                var comps = p.AllComps;
+                for (int i = 0; i < comps.Count; i++) comps[i].CompTick();
+                if (p.Destroyed) return true;
+                p.TickRare();
+            }
+            if (p.health.hediffSet.hediffs.Count != 0) p.health.HealthTick();
+        }
+        catch (Exception e)
+        {
+            Log.ErrorOnce($"[BigMapPathing] Herd follower tick failed for {p}, releasing it: {e.Message}", 77140440);
+            ReleaseHerdOf(p);
+            return false;
+        }
+        FollowerTicks++;
+        return true;
+    }
+
+    private static bool ShouldWake(Pawn p)
+    {
+        if (!S.herdLod || !p.Spawned || p.Dead || p.Downed || p.InMentalState || p.Faction != null) return true;
+        if (!leaderOf.TryGetValue(p, out Pawn leader)) return true;
+        if (leader.Dead || !leader.Spawned || leader.Map != p.Map || leader.Downed || leader.InMentalState) return true;
+        int r = Math.Max(3, S.herdRadius) * 2;
+        int dx = leader.Position.x - p.Position.x, dz = leader.Position.z - p.Position.z;
+        if (dx * dx + dz * dz > r * r) return true;
+        if (NearScreen(p) || Find.Selector.IsSelected(p)) return true;
+        if (p.Map.designationManager.DesignationOn(p) != null) return true;
+        var hs = p.health.hediffSet;
+        if (hs.hediffs.Count != 0 && hs.BleedRateTotal > 0f) return true;
+        return NeedsLow(p);
+    }
+
+    // ---------------- releasing ----------------
+    public static void ReleaseHerdOf(Pawn p)
+    {
+        if (leaderOf.TryGetValue(p, out Pawn leader)) ReleaseHerdOfLeader(leader, count: true);
+        else if (herdOf.ContainsKey(p)) ReleaseHerdOfLeader(p, count: true);
+    }
+
+    private static void ReleaseHerdOfLeader(Pawn leader, bool count)
+    {
+        if (!herdOf.TryGetValue(leader, out var herd)) return;
+        herdOf.Remove(leader);
+        foreach (Pawn f in herd)
+        {
+            leaderOf.Remove(f);
+            if (count) Releases++;
+            if (Verify.Sample()) CheckReleased(f);
+        }
+    }
+
+    public static void ReleaseAll()
+    {
+        leaderOf.Clear();
+        herdOf.Clear();
+    }
+
+    // Paranoid mode: a released follower must be a normal, valid animal.
+    private static void CheckReleased(Pawn f)
+    {
+        if (f.Destroyed || !f.Spawned) { Verify.Ok("herd release"); return; }
+        string? problem = null;
+        if (!f.Position.InBounds(f.Map)) problem = "out of bounds";
+        else if (!f.Position.Walkable(f.Map)) problem = "standing on an unwalkable cell";
+        else if (f.jobs == null) problem = "no job tracker";
+        if (problem != null) Verify.Bad("herd release", $"{f} at {f.Position}: {problem}");
+        else Verify.Ok("herd release");
+    }
+
+    // ---------------- hooks: anything touching a herd wakes it ----------------
+    public static bool HooksOk;
+    private static AccessTools.FieldRef<MentalStateHandler, Pawn>? mentalPawn;
+    private static AccessTools.FieldRef<Pawn_JobTracker, Pawn>? jobsPawn;
+
+    public static void Apply(Harmony h)
+    {
+        mentalPawn = AccessTools.FieldRefAccess<MentalStateHandler, Pawn>("pawn");
+        jobsPawn = AccessTools.FieldRefAccess<Pawn_JobTracker, Pawn>("pawn");
+        h.Patch(AccessTools.Method(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.StartJob)),
+            postfix: new HarmonyMethod(typeof(HerdLod), nameof(StartJob_Postfix)));
+        h.Patch(AccessTools.Method(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.JobTrackerTickInterval)),
+            prefix: new HarmonyMethod(typeof(HerdLod), nameof(JobInterval_Prefix)));
+        h.Patch(AccessTools.Method(typeof(Thing), nameof(Thing.TakeDamage)),
+            postfix: new HarmonyMethod(typeof(HerdLod), nameof(Touched_Postfix)));
+        h.Patch(AccessTools.Method(typeof(DesignationManager), nameof(DesignationManager.AddDesignation)),
+            postfix: new HarmonyMethod(typeof(HerdLod), nameof(Designation_Postfix)));
+        h.Patch(AccessTools.Method(typeof(Selector), nameof(Selector.Select)),
+            postfix: new HarmonyMethod(typeof(HerdLod), nameof(Select_Postfix)));
+        h.Patch(AccessTools.Method(typeof(MentalStateHandler), nameof(MentalStateHandler.TryStartMentalState)),
+            postfix: new HarmonyMethod(typeof(HerdLod), nameof(Mental_Postfix)));
+        h.Patch(AccessTools.Method(typeof(Pawn), nameof(Pawn.DeSpawn)),
+            prefix: new HarmonyMethod(typeof(HerdLod), nameof(DeSpawn_Prefix)));
+        HooksOk = true;
+    }
+
+    private static void Touch(Thing? t)
+    {
+        if (t is Pawn p && (leaderOf.ContainsKey(p) || herdOf.ContainsKey(p))) ReleaseHerdOf(p);
+    }
+
+    public static void StartJob_Postfix(Pawn_JobTracker __instance, Job newJob)
+    {
+        if (leaderOf.Count == 0 || newJob == null) return;
+        Touch(newJob.targetA.Thing); Touch(newJob.targetB.Thing); Touch(newJob.targetC.Thing);
+        if (jobsPawn != null) { Pawn self = jobsPawn(__instance); if (self != null && leaderOf.ContainsKey(self)) ReleaseHerdOf(self); }
+    }
+
+    // Followers make no job decisions (their job only resumes when the herd wakes).
+    public static bool JobInterval_Prefix(Pawn_JobTracker __instance, bool __runOriginal)
+    {
+        if (!__runOriginal) return false;
+        if (leaderOf.Count == 0 || jobsPawn == null) return true;
+        return !leaderOf.ContainsKey(jobsPawn(__instance));
+    }
+
+    public static void Touched_Postfix(Thing __instance) { if (leaderOf.Count != 0) Touch(__instance); }
+    public static void Designation_Postfix(Designation newDes) { if (leaderOf.Count != 0 && newDes != null) Touch(newDes.target.Thing); }
+    public static void Select_Postfix(object obj) { if (leaderOf.Count != 0) Touch(obj as Thing); }
+    public static void Mental_Postfix(MentalStateHandler __instance, bool __result)
+    {
+        if (__result && leaderOf.Count != 0 && mentalPawn != null) Touch(mentalPawn(__instance));
+    }
+    public static void DeSpawn_Prefix(Pawn __instance) { if (leaderOf.Count != 0 || herdOf.Count != 0) Touch(__instance); }
+}

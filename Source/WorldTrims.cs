@@ -289,6 +289,8 @@ public static class WorldTrims
         try { CorpseTick(__instance); }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Corpse cleanup failed: {e}", 77140302); }
         if (Verify.On) Verify.MapTick(__instance);
+        try { HerdLod.MapTick(__instance); }
+        catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Herd simulation failed, herds released: {e}", 77140441); HerdLod.ReleaseAll(); }
     }
 
     // ---------------- Deep wildlife LOD (slower TickInterval off-screen) ----------------
@@ -317,6 +319,7 @@ public static class WorldTrims
     // Pawn.UpdateRateTicks (animals: 15) decides how often TickInterval runs; MaxTickIntervalRate caps it (15).
     public static void UpdateRate_Postfix(Pawn __instance, ref int __result)
     {
+        if (HerdLod.Any && HerdLod.IsFollower(__instance)) { if (__result < HerdLod.FollowerInterval) __result = HerdLod.FollowerInterval; return; }
         int baseInterval = BigMapPathingMod.Settings.deepWildInterval;
         if (baseInterval <= 15) return;
         int deep = (int)(baseInterval * Adaptive.DeepFactor);
@@ -325,6 +328,7 @@ public static class WorldTrims
 
     public static void MaxRate_Postfix(Thing __instance, ref int __result)
     {
+        if (HerdLod.Any && __instance is Pawn hp && HerdLod.IsFollower(hp)) { if (__result < HerdLod.FollowerInterval) __result = HerdLod.FollowerInterval; return; }
         int baseInterval = BigMapPathingMod.Settings.deepWildInterval;
         if (baseInterval <= 15) return;
         int deep = (int)(baseInterval * Adaptive.DeepFactor);

@@ -109,6 +109,14 @@ public static class WildlifeLod
 
     public static bool IsOnScreen(Pawn p) => IsOnScreen(p.Map, p.Position);
 
+    /// <summary>On screen or within extra cells of it (v0.38, herds).</summary>
+    public static bool IsNearScreen(Map? map, IntVec3 c, int extra)
+    {
+        IsOnScreen(map, c); // refreshes the cached view for this tick
+        if (map == null || map != viewMap) return false;
+        return c.x >= viewRect.minX - extra && c.x <= viewRect.maxX + extra && c.z >= viewRect.minZ - extra && c.z <= viewRect.maxZ + extra;
+    }
+
     private static bool OnScreen(Pawn p) => IsOnScreen(p);
 
     /// <summary>Returns null if dormant, otherwise why not. Non-wild-animals return NotSpawnedOrDowned without counting.</summary>
@@ -159,8 +167,9 @@ public static class WildlifeLod
     public static bool Prefix(Pawn __instance, bool __runOriginal)
     {
         if (!__runOriginal) return false; // another mod already replaced this call
-        if (!BigMapPathingMod.Settings.wildlifeLod) return true;
         Pawn p = __instance;
+        if (HerdLod.Any && HerdLod.IsFollower(p) && HerdLod.FollowerTick(p)) return false; // v0.38 herd follower
+        if (!BigMapPathingMod.Settings.wildlifeLod) return true;
 
         Reject? reject;
         bool wild, moving;

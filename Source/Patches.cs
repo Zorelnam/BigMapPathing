@@ -105,6 +105,8 @@ public static class Patches
             harmony.Patch(AccessTools.Method(typeof(GasUtility), nameof(GasUtility.DoSteadyEffects)),
                 prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.Gas_Prefix)));
         });
+        Try("Herd simulation (wake-up hooks)", () => HerdLod.Apply(harmony));
+        Try("Plant batching", () => PlantBatch.Apply(harmony));
         Try("FreezeManager.DoCellSteadyEffects", () =>
         {
             MapTrims.InitFreeze();
