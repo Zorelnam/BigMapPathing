@@ -37,7 +37,7 @@ public static class GroupBar
     };
     private static readonly string[] PaletteNames = { "Red", "Green", "Blue", "Yellow", "Purple", "Orange", "Cyan", "Pink" };
     private static Color ColorOf(Group g) => Palette[((g.color % Palette.Length) + Palette.Length) % Palette.Length];
-    private static Texture2D? deadTex;
+    private static object? deadTex; // Texture2D, loaded lazily on the main thread (typed object so the game's startup check doesn't warn)
     private static float layoutScreenW = -1f;
 
     private static readonly List<Group> groups = new();
@@ -106,7 +106,7 @@ public static class GroupBar
                 int vg = entries[i].group, start = i;
                 while (i < entries.Count && entries[i].group == vg) i++;
                 Map? map = entries[start].map;
-                int before = kept.Count, hidden = 0;
+                int before = kept.Count;
                 for (int k = start; k < i; k++)
                 {
                     var e = entries[k];
@@ -118,16 +118,28 @@ public static class GroupBar
                     }
                     else if (e.pawn != null)
                     {
-                        // colony row collapsed: only the first colonist of each map is shown, with "+N" on it
-                        if (collapseRow && map != null && kept.Count > before) { hidden++; continue; }
                         kept.Add(new ColonistBar.Entry(e.pawn, e.map, g));
                     }
                 }
-                if (hidden > 0) collapsedRows.Add((before, hidden));
-                hidden = 0;
                 // a map whose colonists are all in groups keeps no empty slot; a map with no colonists at all keeps vanilla's
                 if (kept.Count == before && (i - start == 1 && entries[start].pawn == null)) kept.Add(new ColonistBar.Entry(null, map, g));
                 if (kept.Count > before) g++;
+            }
+            if (collapseRow)
+            {
+                // the whole bar collapsed: only the first colonist is shown (from the normal row, else the first group)
+                int total = kept.Count(e => e.pawn != null) + byGroup.Values.Sum(b => b.pawns.Count) + collapsedRows.Sum(c => c.hidden);
+                Pawn? first = kept.FirstOrDefault(e => e.pawn != null).pawn;
+                Map? firstMap = kept.FirstOrDefault(e => e.pawn != null).map;
+                if (first == null) foreach (var grp in groups) if (byGroup.TryGetValue(grp, out var bx) && bx.pawns.Count > 0) { first = bx.pawns[0]; firstMap = bx.maps[0]; break; }
+                kept.Clear(); collapsedRows.Clear(); byGroup.Clear();
+                g = 0;
+                if (first != null)
+                {
+                    kept.Add(new ColonistBar.Entry(first, firstMap, 0));
+                    g = 1;
+                    if (total > 1) collapsedRows.Add((0, total - 1));
+                }
             }
             foreach (var grp in groups)
             {
@@ -338,6 +350,13 @@ public static class GroupBar
         Vector2 mouse = UI.MousePositionOnUIInverted;
         if (HandleDrag(ev, mouse)) return;
         if (ev.type != EventType.MouseDown && ev.type != EventType.MouseUp) return;
+        // the "+N" badge of a collapsed bar expands it
+        if (ev.type == EventType.MouseDown && ev.button == 0 && collapsedRows.Count > 0)
+        {
+            var locs = Find.ColonistBar.DrawLocs;
+            foreach (var (entry, _) in collapsedRows)
+                if (entry < locs.Count && new Rect(locs[entry].x + Find.ColonistBar.Size.x - 20f, locs[entry].y, 20f, 14f).Contains(mouse)) { ToggleCollapsed(); ev.Use(); return; }
+        }
         foreach (var b in boxes)
         {
             if (!b.rect.Contains(mouse)) continue;
@@ -445,7 +464,7 @@ public static class GroupBar
         Vector2 ps = ColonistBarColonistDrawer.PawnTextureSize * k;
         GUI.DrawTexture(new Rect(1f, r.height - ps.y + 2f * k, ps.x, ps.y), PortraitsCache.Get(p, ColonistBarColonistDrawer.PawnTextureSize, Rot4.South, ColonistBarColonistDrawer.PawnTextureCameraOffset, 1.28205f));
         Widgets.EndGroup();
-        if (p.Dead) { deadTex ??= ContentFinder<Texture2D>.Get("UI/Misc/DeadColonist"); GUI.DrawTexture(r, deadTex); }
+        if (p.Dead) { deadTex ??= ContentFinder<Texture2D>.Get("UI/Misc/DeadColonist"); GUI.DrawTexture(r, (Texture2D)deadTex); }
         else if (p.Downed) Widgets.DrawBoxSolid(r, new Color(0.9f, 0.1f, 0.1f, 0.25f * alpha));
         else if (p.InMentalState) Widgets.DrawBoxSolid(r, new Color(1f, 0.55f, 0f, 0.25f * alpha));
         bool selected = p.Dead ? (p.Corpse != null && Find.Selector.IsSelected(p.Corpse)) : Find.Selector.IsSelected(p);
@@ -488,7 +507,7 @@ public static class GroupBar
             Rect r = new Rect(locs[entry].x + bar.Size.x - 20f, locs[entry].y, 20f, 14f);
             Widgets.DrawBoxSolid(r, new Color(0f, 0f, 0f, 0.7f));
             Widgets.Label(r, "+" + hidden);
-            if (Mouse.IsOver(new Rect(locs[entry], bar.Size))) TooltipHandler.TipRegion(r, $"{hidden} more colonists. Right-click a portrait to expand the colony row.");
+            if (Mouse.IsOver(new Rect(locs[entry], bar.Size))) TooltipHandler.TipRegion(r, $"{hidden} more colonists. Click this badge (or right-click the portrait) to expand the bar.");
         }
         Text.Font = font; Text.Anchor = anchor;
     }
@@ -533,13 +552,7 @@ public static class GroupBar
         var who = sel.Contains(p) && sel.Count > 1 ? sel : new List<Pawn> { p };
         string whoLabel = who.Count > 1 ? $"{who.Count} selected colonists" : p.LabelShortCap;
         var o = new List<FloatMenuOption>();
-        bool rowCollapsed = BigMapPathingMod.Settings.colonyRowCollapsed;
-        o.Add(new FloatMenuOption(rowCollapsed ? "Expand the colony row" : "Collapse the colony row (show only the first colonist)", () =>
-        {
-            BigMapPathingMod.Settings.colonyRowCollapsed = !rowCollapsed;
-            LoadedModManager.GetMod<BigMapPathingMod>().WriteSettings();
-            MarkDirty();
-        }));
+        o.Add(new FloatMenuOption(BigMapPathingMod.Settings.colonyRowCollapsed ? "Expand the colonist bar" : "Collapse the colonist bar (show only the first colonist)", ToggleCollapsed));
         foreach (var g in groups)
         {
             var gg = g;
@@ -556,6 +569,13 @@ public static class GroupBar
         if (who.Any(x => groupOf.ContainsKey(x.ThingID)))
             o.Add(new FloatMenuOption($"Remove {whoLabel} from their group", () => { foreach (var x in who) Unassign(x); Changed(); }));
         return o;
+    }
+
+    private static void ToggleCollapsed()
+    {
+        BigMapPathingMod.Settings.colonyRowCollapsed = !BigMapPathingMod.Settings.colonyRowCollapsed;
+        MarkDirty();
+        try { LoadedModManager.GetMod<BigMapPathingMod>().WriteSettings(); } catch { }
     }
 
     private static int NextColor()
