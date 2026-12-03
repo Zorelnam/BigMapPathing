@@ -108,6 +108,7 @@ public static class Patches
         Try("Herd simulation (wake-up hooks)", () => HerdLod.Apply(harmony));
         Try("Pawn graphics warm-up", () => PawnPrewarm.Apply(harmony));
         Try("Off-screen wander jumps", () => WanderJump.Apply(harmony));
+        Try("Bills from storage", () => BillScan.Apply(harmony));
         Try("Plant batching", () => PlantBatch.Apply(harmony));
         Try("FreezeManager.DoCellSteadyEffects", () =>
         {

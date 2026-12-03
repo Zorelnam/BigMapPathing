@@ -93,6 +93,7 @@ public class BigMapPathingSettings : ModSettings
     // Off-screen nature in groups (v0.38, experimental, off by default)
     public bool herdLod = false;
     public bool wanderJump = false;
+    public bool billsFromStorage = false;
     public int herdRadius = 10;
     public int herdWakeRange = 30;
     public int plantBatch = 1;
@@ -180,6 +181,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref watchGameUpdates, "watchGameUpdates", true);
         Scribe_Values.Look(ref herdLod, "herdLod", false);
         Scribe_Values.Look(ref wanderJump, "wanderJump", false);
+        Scribe_Values.Look(ref billsFromStorage, "billsFromStorage", false);
         Scribe_Values.Look(ref herdRadius, "herdRadius", 10);
         Scribe_Values.Look(ref herdWakeRange, "herdWakeRange", 30);
         Scribe_Values.Look(ref plantBatch, "plantBatch", 1);
@@ -192,7 +194,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.41.0";
+    public const string ModVersion = "0.42.0";
     private static Vector2 scroll, scroll2;
     private static float viewHeight = 3000f, viewHeight2 = 1500f;
     private static int tab; // v0.35: 0 optimizations, 1 profiling & logs
@@ -384,6 +386,9 @@ public class BigMapPathingMod : Mod
             "Same slow updates for your own calm, off-screen animals. They may start a new job (e.g. hauling, eating) up to N ticks later.");
 
         Header(l, "Off-screen nature in groups (experimental, changes the simulation)");
+        l.CheckboxLabeled("Bills take ingredients from storage only", ref s.billsFromStorage,
+            "Crafting bills only use ingredients in stockpiles and storage buildings, and a bill whose ingredients aren't in storage fails at once instead of searching the whole map (25-130 ms stutters on big maps). Ingredients lying outside storage, such as stone chunks or corpses on a battlefield, are only used after they're hauled to storage. Surgery is not affected.");
+        l.Label($"  Bill checks: {BillScan.Searches:N0}, failed early without a map search: {BillScan.QuickFails:N0}");
         l.CheckboxLabeled("Off-screen wander trips in one jump (experimental)", ref s.wanderJump,
             "An off-screen calm wild animal that goes wandering doesn't search a path or walk: it waits as long as the walk would take, then appears at its destination (always a place it could walk to). Its herd comes along. Anything that touches it on the way (the screen, selection, damage, hunting, designations) puts it at the matching point and it walks the rest normally.");
         l.CheckboxLabeled("Herd simulation: off-screen wild herds simulate one leader, the rest stand still", ref s.herdLod,
