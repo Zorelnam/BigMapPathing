@@ -30,7 +30,7 @@ public class BigMapPathingSettings : ModSettings
     public int windInterval = 10;
     public int groundWeatherFactor = 4;
     public bool freezeWaterOnly = true;
-    public bool fewerFishShadows = true;
+    public bool fewerFishShadows = false;
 
     // World size (v0.8)
     public int wildlifePct = 100;
@@ -41,7 +41,7 @@ public class BigMapPathingSettings : ModSettings
     public int corpseCleanupDays = 0;
     public bool aggressiveMothball = false;
     public bool earlyMothball = true;
-    public bool prewarmPawnGraphics = true;
+    public bool prewarmPawnGraphics = false;
     public int superfastMultiplier = 6;
     public int ultrafastMultiplier = 15;
     public bool neverSlowDown = false;
@@ -65,10 +65,10 @@ public class BigMapPathingSettings : ModSettings
     public bool fastStorageCells = true;
     public bool fastMood = true;
     public bool fastWorkScans = true;
-    public bool guiTextCache = true;
-    public bool skipEdgeClippers = true;
+    public bool guiTextCache = false;
+    public bool skipEdgeClippers = false;
     public bool skipFullSnow = true;
-    public bool skipOffscreenFlecks = true;
+    public bool skipOffscreenFlecks = false;
     public int workSkipTicks = 600;
 
     // Profiling
@@ -111,7 +111,7 @@ public class BigMapPathingSettings : ModSettings
     public int plantBatch = 1;
 
     // Bug finder (v0.36)
-    public bool watchGameUpdates = true;
+    public bool watchGameUpdates = false;
     public bool verifyMode = false;
     public int verifyRate = 1024;
     public bool rateLog = false;
@@ -130,7 +130,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastGas, "fastGas", true);
         Scribe_Values.Look(ref aggressiveMothball, "aggressiveMothball", false);
         Scribe_Values.Look(ref earlyMothball, "earlyMothball", true);
-        Scribe_Values.Look(ref prewarmPawnGraphics, "prewarmPawnGraphics", true);
+        Scribe_Values.Look(ref prewarmPawnGraphics, "prewarmPawnGraphics", false);
         Scribe_Values.Look(ref superfastMultiplier, "superfastMultiplier", 6);
         Scribe_Values.Look(ref ultrafastMultiplier, "ultrafastMultiplier", 15);
         Scribe_Values.Look(ref neverSlowDown, "neverSlowDown", false);
@@ -154,10 +154,10 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastStorageCells, "fastStorageCells", true);
         Scribe_Values.Look(ref fastMood, "fastMood", true);
         Scribe_Values.Look(ref fastWorkScans, "fastWorkScans", true);
-        Scribe_Values.Look(ref guiTextCache, "guiTextCache", true);
-        Scribe_Values.Look(ref skipEdgeClippers, "skipEdgeClippers", true);
+        Scribe_Values.Look(ref guiTextCache, "guiTextCache", false);
+        Scribe_Values.Look(ref skipEdgeClippers, "skipEdgeClippers", false);
         Scribe_Values.Look(ref skipFullSnow, "skipFullSnow", true);
-        Scribe_Values.Look(ref skipOffscreenFlecks, "skipOffscreenFlecks", true);
+        Scribe_Values.Look(ref skipOffscreenFlecks, "skipOffscreenFlecks", false);
         Scribe_Values.Look(ref workSkipTicks, "workSkipTicks", 600);
         Scribe_Values.Look(ref profileWorld, "profileWorld", false);
         Scribe_Values.Look(ref profileFrame, "profileFrame", false);
@@ -174,7 +174,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref windInterval, "windInterval", 10);
         Scribe_Values.Look(ref groundWeatherFactor, "groundWeatherFactor", 4);
         Scribe_Values.Look(ref freezeWaterOnly, "freezeWaterOnly", true);
-        Scribe_Values.Look(ref fewerFishShadows, "fewerFishShadows", true);
+        Scribe_Values.Look(ref fewerFishShadows, "fewerFishShadows", false);
         Scribe_Values.Look(ref wildlifePct, "wildlifePct", 100);
         Scribe_Values.Look(ref plantPct, "plantPct", 100);
         Scribe_Values.Look(ref thinExistingPlants, "thinExistingPlants", false);
@@ -191,7 +191,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref profileDetail, "profileDetail", false);
         Scribe_Values.Look(ref detailTarget, "detailTarget", 0);
         Scribe_Values.Look(ref settingsVersion, "settingsVersion", 0);
-        Scribe_Values.Look(ref watchGameUpdates, "watchGameUpdates", true);
+        Scribe_Values.Look(ref watchGameUpdates, "watchGameUpdates", false);
         Scribe_Values.Look(ref herdLod, "herdLod", false);
         Scribe_Values.Look(ref wanderJump, "wanderJump", false);
         Scribe_Values.Look(ref billsFromStorage, "billsFromStorage", false);
@@ -237,7 +237,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.48.0";
+    public const string ModVersion = "0.48.1";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
