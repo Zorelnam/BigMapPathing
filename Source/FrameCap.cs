@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Reflection.Emit;
 using HarmonyLib;
 using UnityEngine;
+using RimWorld.Planet;
 using Verse;
 
 namespace BigMapPathing;
@@ -30,6 +31,7 @@ public static class FrameCap
     public static void Apply(Harmony h)
     {
         clockRef = AccessTools.FieldRefAccess<TickManager, Stopwatch>("clock");
+        try { rootPosRef = AccessTools.FieldRefAccess<CameraDriver, Vector3>("rootPos"); } catch { rootPosRef = null; } // zoom is still tracked without it
         var m = AccessTools.Method(typeof(TickManager), nameof(TickManager.TickManagerUpdate));
         h.Patch(m, transpiler: new HarmonyMethod(typeof(FrameCap), nameof(Transpiler)),
             postfix: new HarmonyMethod(typeof(FrameCap), nameof(Update_Postfix)));
@@ -52,13 +54,47 @@ public static class FrameCap
         if (found != 1) Log.Warning($"[BigMapPathing] Steady frame rate: expected one 45 ms frame limit in TickManagerUpdate, found {found}; the option may not work.");
     }
 
+    // v0.51 smooth camera: while the camera pans or zooms (and for a moment after), ticks get a smaller share of the
+    // frame so the movement stays smooth. With steady frame rate on, ticks get 40% of their usual time (adapting on
+    // its own while panning); with it off, the 45 ms vanilla limit drops to 8 ms.
+    public static float PanBudgetMs = 6f;
+    private static bool panning;
+    private static float panUntil;
+    private static Vector3 lastCamPos;
+    private static float lastCamSize = -1f;
+    private const float PanHoldSeconds = 0.3f, PanVanillaMs = 8f;
+    public static long PanFrames;
+    private static AccessTools.FieldRef<CameraDriver, Vector3>? rootPosRef;
+
+    private static bool PanOn => BigMapPathingMod.Settings.smoothCamera && Current.ProgramState == ProgramState.Playing;
+
     /// <summary>Milliseconds a frame may spend on ticks (vanilla: 45.45).</summary>
-    public static float Budget() => On ? BudgetMs : VanillaBudget;
+    public static float Budget()
+    {
+        if (panning) return On ? PanBudgetMs : PanVanillaMs;
+        return On ? BudgetMs : VanillaBudget;
+    }
+
+    private static void TrackCamera()
+    {
+        bool was = panning;
+        if (!PanOn || WorldRendererUtility.WorldSelected || Find.CameraDriver == null) { panning = false; lastCamSize = -1f; return; }
+        var cd = Find.CameraDriver;
+        Vector3 pos = rootPosRef != null ? rootPosRef(cd) : Vector3.zero;
+        float size = cd.RootSize;
+        float now = Time.realtimeSinceStartup;
+        if (lastCamSize >= 0f && ((pos - lastCamPos).sqrMagnitude > 0.0004f || Math.Abs(size - lastCamSize) > 0.01f)) panUntil = now + PanHoldSeconds;
+        lastCamPos = pos; lastCamSize = size;
+        panning = now < panUntil;
+        if (panning && !was) PanBudgetMs = Math.Max(1f, BudgetMs * 0.4f);
+        if (panning) PanFrames++;
+    }
 
     public static void Update_Postfix(TickManager __instance)
     {
         try
         {
+            TrackCamera();
             if (!On) { Restore(); return; }
             Enforce();
             float frameMs = 1000f / Fps;
@@ -66,8 +102,17 @@ public static class FrameCap
             float tickMs = clockRef != null ? (float)clockRef(__instance).Elapsed.TotalMilliseconds : 0f;
             bool usedAll = __instance.TicksThisFrame > 0 && tickMs >= BudgetMs - 0.5f;
             float late = dtMs - frameMs;
+            if (panning)
+            {
+                // while the camera moves, adapt the smaller panning share on its own; the usual budget is kept for afterwards
+                bool usedPan = __instance.TicksThisFrame > 0 && tickMs >= PanBudgetMs - 0.5f;
+                if (late > 1.5f && late < 1000f) PanBudgetMs -= Math.Min(late * 0.5f, PanBudgetMs * 0.5f);
+                else if (late <= 0.5f && usedPan) PanBudgetMs += 0.25f;
+                PanBudgetMs = Mathf.Clamp(PanBudgetMs, 1f, Math.Max(1f, BudgetMs * 0.5f));
+                return;
+            }
             if (late > 1.5f && late < 1000f) BudgetMs -= Math.Min(late * 0.5f, BudgetMs * 0.5f); // last frame was late: give ticks less
-            else if (late <= 0.5f && usedAll) BudgetMs += 0.5f;                                    // on time with ticks starved: give them more
+            else if (late <= 0.5f && usedAll) BudgetMs += 0.5f;                                   // on time with ticks starved: give them more
             BudgetMs = Mathf.Clamp(BudgetMs, 1f, frameMs);
         }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Steady frame rate failed: {e}", 0xF2A3E); }
@@ -89,5 +134,6 @@ public static class FrameCap
         savedTarget = int.MinValue; savedVsync = -1;
     }
 
-    public static string Status => !BigMapPathingMod.Settings.steadyFps ? "off" : !Patched ? "not active (game code changed)" : $"{Fps} FPS, ticks get {BudgetMs:0.0} ms per frame";
+    public static string Status => !BigMapPathingMod.Settings.steadyFps ? "off" : !Patched ? "not active (game code changed)"
+        : panning ? $"{Fps} FPS, camera moving: ticks get {PanBudgetMs:0.0} ms per frame" : $"{Fps} FPS, ticks get {BudgetMs:0.0} ms per frame";
 }

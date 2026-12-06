@@ -109,6 +109,7 @@ public class BigMapPathingSettings : ModSettings
     public bool herdMixedSpecies = false;
     public bool lonerLod = false; // v0.49
     public bool steadyFps = false; public int steadyFpsTarget = 30; // v0.50
+    public bool smoothCamera = false; // v0.51
     public bool speedReadout = false; // v0.49
     public int speedReadoutCorner = 0; // v0.49: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
     public float speedReadoutX = -1f, speedReadoutY = -1f; // v0.50.1: dragged position (-1 = corner)
@@ -234,6 +235,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref lonerLod, "lonerLod", false);
         Scribe_Values.Look(ref steadyFps, "steadyFps", false);
         Scribe_Values.Look(ref steadyFpsTarget, "steadyFpsTarget", 30);
+        Scribe_Values.Look(ref smoothCamera, "smoothCamera", false);
         Scribe_Values.Look(ref speedReadout, "speedReadout", false);
         Scribe_Values.Look(ref speedReadoutCorner, "speedReadoutCorner", 0);
         Scribe_Values.Look(ref speedReadoutX, "speedReadoutX", -1f);
@@ -249,7 +251,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.50.1";
+    public const string ModVersion = "0.51.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -464,6 +466,8 @@ public class BigMapPathingMod : Mod
             if (Widgets.RadioButtonLabeled(new Rect(r.x + bw + 10f, r.y, bw, 28f), "60 FPS (smoother)", s.steadyFpsTarget >= 60)) s.steadyFpsTarget = 60;
             Note(l, "    " + FrameCap.Status);
         }
+        Check(l, "Smooth camera: ticks step back while the camera moves", ref s.smoothCamera,
+            "While you pan or zoom the camera (and for a third of a second after), ticks get a smaller share of each frame so the movement stays smooth; the game catches up as soon as the camera stops. With steady frame rate on, ticks get 40% of their usual time (adjusting on its own if frames still come late); with it off, the 45 ms vanilla tick limit per frame drops to 8 ms. Nothing in the simulation changes, it only runs a little slower while you move the camera.");
         Check(l, "Never slow down for events", ref s.neverSlowDown,
             "Vanilla drops the game to normal speed for a few seconds when a raid or other threat starts, and speed 3 runs at half its usual rate while anything is going on. With this on, the game keeps your chosen speed. The game's own \"pause on\" settings still apply.");
         s.autosaveRealMinutes = IntSlider(l, s.autosaveRealMinutes == 0 ? "Autosave: vanilla (every N game days)" : $"Autosave: every {s.autosaveRealMinutes} minutes of real play", s.autosaveRealMinutes, 0, 60,
