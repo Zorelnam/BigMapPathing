@@ -50,7 +50,18 @@ public static class HerdLod
 
     private static BigMapPathingSettings S => BigMapPathingMod.Settings;
 
-    public static bool Any => leaderOf.Count != 0;
+    // v0.49 resting loners: calm wild animals that are standing or lying still and are in no herd are taken off the
+    // tick list for LonerNap ticks; then they come back with the missed time pending (one interval update catches up
+    // needs, age, health and job expiry) and are paused again a few ticks later if they are still resting.
+    private const int LonerNap = 600, LonerRecheck = 5;
+    private static readonly Dictionary<Pawn, int> napUntil = new();
+    private static readonly Dictionary<Pawn, int> napRecheck = new();
+    private static readonly List<Pawn> napBuf = new();
+    public static long LonerNaps;
+    public static int LonersNow => napUntil.Count;
+    private static bool Active => S.herdLod || S.lonerLod;
+
+    public static bool Any => leaderOf.Count != 0 || napUntil.Count != 0;
     public static List<Pawn>? FollowersOf(Pawn leader) => herdOf.Count != 0 && herdOf.TryGetValue(leader, out var h) ? h : null;
     public static bool IsFollower(Pawn p) => leaderOf.Count != 0 && leaderOf.ContainsKey(p);
 
@@ -63,9 +74,12 @@ public static class HerdLod
 
     public static void MapTick(Map map)
     {
-        if (!ReferenceEquals(game, Current.Game)) { leaderOf.Clear(); herdOf.Clear(); off.Clear(); lastInterval.Clear(); game = Current.Game; }
-        if (!S.herdLod || !HooksOk) { if (leaderOf.Count != 0 || off.Count != 0) ReleaseAll(); return; } // no herds without the wake-up hooks
+        if (!ReferenceEquals(game, Current.Game)) { leaderOf.Clear(); herdOf.Clear(); off.Clear(); lastInterval.Clear(); napUntil.Clear(); napRecheck.Clear(); game = Current.Game; }
+        if (!Active || !HooksOk) { if (leaderOf.Count != 0 || off.Count != 0) ReleaseAll(); return; } // no herds without the wake-up hooks
+        if (!S.herdLod && herdOf.Count != 0) { var ls = new List<Pawn>(herdOf.Keys); foreach (Pawn l in ls) ReleaseHerdOfLeader(l, count: true); }
+        if (!S.lonerLod && napUntil.Count != 0) { napBuf.Clear(); napBuf.AddRange(napUntil.Keys); foreach (Pawn p in napBuf) WakeLoner(p); napBuf.Clear(); }
         if (off.Count != 0) Drive(map);
+        if (napRecheck.Count != 0) Renap(map);
         if ((Find.TickManager.TicksGame + map.uniqueID * 37) % RebuildInterval != 0) return;
         Rebuild(map);
         SyncTickList(map);
@@ -103,7 +117,7 @@ public static class HerdLod
     {
         int now = Find.TickManager.TicksGame;
         driveBuf.Clear(); driveBuf.AddRange(off);
-        foreach (Pawn p in driveBuf) if (!leaderOf.ContainsKey(p)) PutBack(p);
+        foreach (Pawn p in driveBuf) if (!leaderOf.ContainsKey(p) && !napUntil.ContainsKey(p)) PutBack(p);
         foreach (Pawn f in leaderOf.Keys) if (f.MapHeld == map) TakeOff(f, now);
         driveBuf.Clear();
     }
@@ -129,6 +143,21 @@ public static class HerdLod
             if (beat % FollowerInterval == 0) UpdateFollowers(leader, herd, now);
         }
         leaderBuf.Clear();
+        if (napUntil.Count == 0) return;
+        napBuf.Clear();
+        foreach (var kv in napUntil)
+        {
+            Pawn p = kv.Key;
+            if (p.MapHeld != map && p.Spawned) continue;
+            if (now >= kv.Value || ((now + p.thingIDNumber) % WakeCheckInterval == 0 && LonerShouldWake(p))) napBuf.Add(p);
+        }
+        foreach (Pawn p in napBuf)
+        {
+            bool due = napUntil.TryGetValue(p, out int until) && now >= until;
+            WakeLoner(p);
+            if (due && S.lonerLod && p.Spawned) napRecheck[p] = now + LonerRecheck; // pause again soon if it is still resting
+        }
+        napBuf.Clear();
     }
 
     private static bool HerdShouldWake(Pawn leader, List<Pawn> herd)
@@ -185,6 +214,64 @@ public static class HerdLod
         }
     }
 
+    private static bool RestingJob(Pawn p)
+    {
+        JobDef? j = p.CurJobDef;
+        return j == JobDefOf.LayDown || j == JobDefOf.Wait_Wander || j == JobDefOf.Wait || j == JobDefOf.Wait_MaintainPosture;
+    }
+
+    private static bool LonerShouldWake(Pawn p)
+    {
+        if (!S.lonerLod || p.Destroyed || !p.Spawned || p.Dead || p.Downed || p.InMentalState || p.Faction != null) return true;
+        if (NearScreen(p) || Find.Selector.IsSelected(p)) return true;
+        if (p.Map.designationManager.DesignationOn(p) != null) return true;
+        var hs = p.health.hediffSet;
+        return hs.hediffs.Count != 0 && hs.BleedRateTotal > 0f;
+    }
+
+    private static void Nap(Pawn p, int now)
+    {
+        if (off.Contains(p) || leaderOf.ContainsKey(p) || herdOf.ContainsKey(p)) return;
+        TakeOff(p, now);
+        if (!off.Contains(p)) return;
+        napUntil[p] = now + LonerNap;
+        LonerNaps++;
+    }
+
+    private static void WakeLoner(Pawn p)
+    {
+        if (!napUntil.Remove(p)) return;
+        napRecheck.Remove(p);
+        PutBack(p);
+    }
+
+    // A loner whose nap just ended gets a few normal ticks (its catch-up update runs, its job may end), then pauses again if still resting.
+    private static void Renap(Map map)
+    {
+        int now = Find.TickManager.TicksGame;
+        napBuf.Clear();
+        foreach (var kv in napRecheck) if (now >= kv.Value && (kv.Key.MapHeld == map || !kv.Key.Spawned)) napBuf.Add(kv.Key);
+        foreach (Pawn p in napBuf)
+        {
+            napRecheck.Remove(p);
+            if (S.lonerLod && p.Spawned && p.Map == map && IsCalmWild(p) && RestingJob(p) && Eligible(p, map) && !NearBusy(p, map)) Nap(p, now);
+        }
+        napBuf.Clear();
+    }
+
+    private static bool NearBusy(Pawn p, Map map)
+    {
+        int wake = Math.Max(10, S.herdWakeRange), wake2 = wake * wake;
+        IntVec3 a = p.Position;
+        foreach (Pawn o in map.mapPawns.AllPawnsSpawned)
+        {
+            if (o == p || IsCalmWild(o)) continue;
+            int dx = o.Position.x - a.x, dz = o.Position.z - a.z;
+            if (dx * dx + dz * dz <= wake2) return true;
+        }
+        return false;
+    }
+
     private static void Rebuild(Map map)
     {
         // Release this map's herds; the ones that still qualify are formed again right away.
@@ -195,10 +282,10 @@ public static class HerdLod
         candidates.Clear(); busy.Clear();
         foreach (Pawn p in map.mapPawns.AllPawnsSpawned)
         {
-            if (IsCalmWild(p)) { if (Eligible(p, map)) candidates.Add(p); }
+            if (IsCalmWild(p)) { if (!napUntil.ContainsKey(p) && Eligible(p, map)) candidates.Add(p); }
             else busy.Add(p.Position);
         }
-        if (candidates.Count < 2) return;
+        if (candidates.Count < (S.herdLod ? 2 : 1)) return;
 
         int wake = Math.Max(10, S.herdWakeRange), wake2 = wake * wake;
         // drop candidates near anything that isn't a calm wild animal
@@ -215,7 +302,8 @@ public static class HerdLod
                 return false;
             });
         }
-        if (candidates.Count < 2) return;
+        if (!S.herdLod) { NapLoners(map); return; }
+        if (candidates.Count < 2) { NapLoners(map); return; }
 
         int r = Math.Max(3, S.herdRadius), r2 = r * r;
         foreach (var l in buckets.Values) { l.Clear(); bucketPool.Add(l); }
@@ -261,6 +349,16 @@ public static class HerdLod
             foreach (Pawn f in herd) leaderOf[f] = lead;
             HerdsFormed++;
         }
+        NapLoners(map);
+    }
+
+    // Candidates left alone (no herd, not leading one) that are resting take a nap.
+    private static void NapLoners(Map map)
+    {
+        if (!S.lonerLod) return;
+        int now = Find.TickManager.TicksGame;
+        foreach (Pawn p in candidates)
+            if (!leaderOf.ContainsKey(p) && !herdOf.ContainsKey(p) && RestingJob(p)) Nap(p, now);
     }
 
     // v0.47: optionally any calm wild animals of the same kind of eater (predator or not) and similar size can share a herd,
@@ -396,7 +494,7 @@ public static class HerdLod
         driveBuf.Clear(); driveBuf.AddRange(off);
         foreach (Pawn p in driveBuf) PutBack(p);
         driveBuf.Clear();
-        off.Clear(); lastInterval.Clear();
+        off.Clear(); lastInterval.Clear(); napUntil.Clear(); napRecheck.Clear();
     }
 
     // Paranoid mode: a released follower must be a normal, valid animal.
@@ -446,7 +544,12 @@ public static class HerdLod
     private static void Touch(Thing? t)
     {
         if (WanderJump.Any) WanderJump.Touch(t);
-        if (t is Pawn p && (leaderOf.ContainsKey(p) || herdOf.ContainsKey(p))) ReleaseHerdOf(p);
+        if (t is Pawn p)
+        {
+            if (leaderOf.ContainsKey(p) || herdOf.ContainsKey(p)) ReleaseHerdOf(p);
+            if (napUntil.ContainsKey(p)) WakeLoner(p);
+            napRecheck.Remove(p);
+        }
     }
 
     public static void StartJob_Postfix(Pawn_JobTracker __instance, Job newJob)
@@ -454,9 +557,9 @@ public static class HerdLod
         if (newJob == null) return;
         if (BigMapPathingMod.Settings.profileDiag && jobsPawn != null) { Pawn w = jobsPawn(__instance); if (w != null && w.Faction == null && w.RaceProps.Animal) WildJobsStarted++; }
         if (WanderJump.Any && jobsPawn != null) { Pawn self = jobsPawn(__instance); if (self != null) WanderJump.JobChanged(self, newJob); }
-        if (leaderOf.Count == 0 && !WanderJump.Any) return;
+        if (leaderOf.Count == 0 && napUntil.Count == 0 && !WanderJump.Any) return;
         Touch(newJob.targetA.Thing); Touch(newJob.targetB.Thing); Touch(newJob.targetC.Thing);
-        if (jobsPawn != null) { Pawn self = jobsPawn(__instance); if (self != null && leaderOf.ContainsKey(self)) ReleaseHerdOf(self); }
+        if (jobsPawn != null) { Pawn self = jobsPawn(__instance); if (self != null) { if (leaderOf.ContainsKey(self)) ReleaseHerdOf(self); if (napUntil.ContainsKey(self)) WakeLoner(self); } }
     }
 
     // Followers make no job decisions (their job only resumes when the herd wakes).
@@ -467,12 +570,12 @@ public static class HerdLod
         return !leaderOf.ContainsKey(jobsPawn(__instance));
     }
 
-    public static void Touched_Postfix(Thing __instance) { if (leaderOf.Count != 0 || WanderJump.Any) Touch(__instance); }
-    public static void Designation_Postfix(Designation newDes) { if ((leaderOf.Count != 0 || WanderJump.Any) && newDes != null) Touch(newDes.target.Thing); }
-    public static void Select_Postfix(object obj) { if (leaderOf.Count != 0 || WanderJump.Any) Touch(obj as Thing); }
+    public static void Touched_Postfix(Thing __instance) { if (Any || WanderJump.Any) Touch(__instance); }
+    public static void Designation_Postfix(Designation newDes) { if ((Any || WanderJump.Any) && newDes != null) Touch(newDes.target.Thing); }
+    public static void Select_Postfix(object obj) { if (Any || WanderJump.Any) Touch(obj as Thing); }
     public static void Mental_Postfix(MentalStateHandler __instance, bool __result)
     {
-        if (__result && (leaderOf.Count != 0 || WanderJump.Any) && mentalPawn != null) Touch(mentalPawn(__instance));
+        if (__result && (Any || WanderJump.Any) && mentalPawn != null) Touch(mentalPawn(__instance));
     }
-    public static void DeSpawn_Prefix(Pawn __instance) { if (WanderJump.Any) WanderJump.Remove(__instance); if (leaderOf.Count != 0 || herdOf.Count != 0) Touch(__instance); }
+    public static void DeSpawn_Prefix(Pawn __instance) { if (WanderJump.Any) WanderJump.Remove(__instance); if (leaderOf.Count != 0 || herdOf.Count != 0 || napUntil.Count != 0 || napRecheck.Count != 0) Touch(__instance); }
 }

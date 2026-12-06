@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using HarmonyLib;
+using RimWorld;
+using UnityEngine;
+using Verse;
+
+namespace BigMapPathing;
+
+/// <summary>
+/// v0.49 on-screen speed readout. A small box in a screen corner: real TPS against the speed's target, ms per tick,
+/// frames per second, and where each real second went (wild animals, colonists, other pawns, other ticking things,
+/// plants and long ticks, the rest of the tick, map drawing, interface). Timers are patched in only while the
+/// readout is on (own Harmony id, removed again when switched off), so it costs nothing when off.
+/// Timing every ticking thing costs a little on its own (~2-5% at very high TPS).
+/// </summary>
+public static class SpeedReadout
+{
+    private const string Id = "gabri.bigmappathing.readout";
+    private static Harmony? harmony;
+    public static bool Active => harmony != null;
+
+    // Running sums in Stopwatch ticks for the current window.
+    private static long tTick, tNormal, tRare, tLong, tWild, tColony, tOtherPawn, tMap, tUi;
+    private static int ticks, frames;
+    private static long st0, stList, stThing, stMap, stUi;
+    private static float windowStart = -1f;
+
+    // Shown values (updated once per window).
+    private static string[] lines = Array.Empty<string>();
+    private static AccessTools.FieldRef<TickList, TickerType>? tickTypeRef;
+
+    public static void Sync()
+    {
+        bool want = BigMapPathingMod.Settings.speedReadout;
+        if (want == Active) return;
+        try { if (want) Enable(); else Disable(); }
+        catch (Exception e) { Log.Error($"[BigMapPathing] Speed readout failed: {e}"); Disable(); }
+    }
+
+    private static void Enable()
+    {
+        harmony = new Harmony(Id);
+        tickTypeRef = AccessTools.FieldRefAccess<TickList, TickerType>("tickType");
+        void P(System.Reflection.MethodBase? m, string pre, string fin)
+        {
+            if (m == null) return;
+            harmony.Patch(m, prefix: new HarmonyMethod(typeof(SpeedReadout), pre) { priority = Priority.First },
+                finalizer: new HarmonyMethod(typeof(SpeedReadout), fin) { priority = Priority.Last });
+        }
+        P(AccessTools.Method(typeof(TickManager), "DoSingleTick"), nameof(TickPre), nameof(TickFin));
+        P(AccessTools.Method(typeof(TickList), nameof(TickList.Tick)), nameof(ListPre), nameof(ListFin));
+        P(AccessTools.Method(typeof(Thing), nameof(Thing.DoTick)), nameof(ThingPre), nameof(ThingFin));
+        P(AccessTools.Method(typeof(Map), nameof(Map.MapUpdate)), nameof(MapPre), nameof(MapFin));
+        P(AccessTools.Method(typeof(UIRoot_Play), nameof(UIRoot_Play.UIRootOnGUI)), nameof(UiPre), nameof(UiFin));
+        windowStart = -1f;
+        lines = new[] { "Speed: measuring..." };
+    }
+
+    private static void Disable()
+    {
+        harmony?.UnpatchAll(Id);
+        harmony = null;
+    }
+
+    public static void TickPre() => st0 = Stopwatch.GetTimestamp();
+    public static Exception? TickFin(Exception? __exception) { tTick += Stopwatch.GetTimestamp() - st0; ticks++; return __exception; }
+    public static void ListPre() => stList = Stopwatch.GetTimestamp();
+    public static Exception? ListFin(TickList __instance, Exception? __exception)
+    {
+        long dt = Stopwatch.GetTimestamp() - stList;
+        switch (tickTypeRef!(__instance)) { case TickerType.Normal: tNormal += dt; break; case TickerType.Rare: tRare += dt; break; default: tLong += dt; break; }
+        return __exception;
+    }
+    private static int thingDepth;
+    // Things a pawn carries tick inside the pawn's own tick: only the outermost thing is timed.
+    public static void ThingPre() { if (thingDepth++ == 0) stThing = Stopwatch.GetTimestamp(); }
+    public static Exception? ThingFin(Thing __instance, Exception? __exception)
+    {
+        if (--thingDepth < 0) thingDepth = 0;
+        if (thingDepth == 0 && __instance is Pawn p)
+        {
+            long dt = Stopwatch.GetTimestamp() - stThing;
+            var f = p.Faction;
+            if (f == null) { if (p.RaceProps.Animal) tWild += dt; else tOtherPawn += dt; }
+            else if (f.IsPlayer) tColony += dt;
+            else tOtherPawn += dt;
+        }
+        return __exception;
+    }
+    public static void MapPre() => stMap = Stopwatch.GetTimestamp();
+    public static Exception? MapFin(Exception? __exception) { tMap += Stopwatch.GetTimestamp() - stMap; return __exception; }
+    public static void UiPre() => stUi = Stopwatch.GetTimestamp();
+    public static Exception? UiFin(Exception? __exception)
+    {
+        tUi += Stopwatch.GetTimestamp() - stUi;
+        try { if (Event.current.type == EventType.Repaint) { frames++; Roll(); Draw(); } }
+        catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Speed readout drawing failed: {e}", 0x5EAD01); }
+        return __exception;
+    }
+
+    private static void Roll()
+    {
+        float now = Time.realtimeSinceStartup;
+        if (windowStart < 0f || now < windowStart) { windowStart = now; Reset(); return; }
+        float span = now - windowStart;
+        if (span < 1f) return;
+        double ms(long t) => t * 1000.0 / Stopwatch.Frequency / span; // ms per real second
+        var tm = Find.TickManager;
+        var o = new List<string>(12);
+        double tps = ticks / span;
+        int target = tm == null ? 0 : Mathf.RoundToInt(tm.TickRateMultiplier * 60f);
+        if (tm == null || tm.Paused || ticks == 0) o.Add($"TPS: paused   FPS: {frames / span:0}");
+        else o.Add($"TPS: {tps:0} / {target}   FPS: {frames / span:0}");
+        if (ticks > 0) o.Add($"ms per tick: {tTick * 1000.0 / Stopwatch.Frequency / ticks:0.00}");
+        long pawns = tWild + tColony + tOtherPawn;
+        long otherThings = Math.Max(0, tNormal + tRare - pawns);
+        long restTick = Math.Max(0, tTick - tNormal - tRare - tLong);
+        var parts = new List<(string, double)>
+        {
+            ("Wild animals", ms(tWild)), ("Colonists and colony animals", ms(tColony)), ("Other pawns", ms(tOtherPawn)),
+            ("Buildings and items", ms(otherThings)), ("Plants and long ticks", ms(tLong)), ("World, map and other ticking", ms(restTick)),
+            ("Map drawing", ms(tMap)), ("Interface", ms(tUi)),
+        };
+        parts.Sort((a, b) => b.Item2.CompareTo(a.Item2));
+        o.Add("Time per real second:");
+        foreach (var (name, v) in parts) if (v >= 0.5) o.Add($"  {name}: {v:0} ms ({v / 10.0:0}%)");
+        lines = o.ToArray();
+        windowStart = now;
+        Reset();
+    }
+
+    private static void Reset() { tTick = tNormal = tRare = tLong = tWild = tColony = tOtherPawn = tMap = tUi = 0; ticks = frames = 0; }
+
+    private static void Draw()
+    {
+        if (lines.Length == 0) return;
+        var oldFont = Text.Font; var oldAnchor = Text.Anchor;
+        Text.Font = GameFont.Tiny; Text.Anchor = TextAnchor.UpperLeft;
+        float w = 250f, lh = 16f, h = lines.Length * lh + 8f;
+        int corner = BigMapPathingMod.Settings.speedReadoutCorner;
+        float x = (corner == 1 || corner == 3) ? UI.screenWidth - w - 10f : 10f;
+        float y = corner >= 2 ? UI.screenHeight - h - 80f : 120f;
+        Rect r = new Rect(x, y, w, h);
+        Widgets.DrawBoxSolid(r, new Color(0f, 0f, 0f, 0.55f));
+        for (int i = 0; i < lines.Length; i++) Widgets.Label(new Rect(x + 6f, y + 4f + i * lh, w - 8f, lh + 4f), lines[i]);
+        Text.Font = oldFont; Text.Anchor = oldAnchor;
+    }
+}

@@ -107,6 +107,9 @@ public class BigMapPathingSettings : ModSettings
     public int herdRadius = 10;
     public int herdMaxSize = 9;
     public bool herdMixedSpecies = false;
+    public bool lonerLod = false; // v0.49
+    public bool speedReadout = false; // v0.49
+    public int speedReadoutCorner = 0; // v0.49: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
     public int herdWakeRange = 30;
     public int plantBatch = 1;
 
@@ -226,6 +229,9 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref herdRadius, "herdRadius", 10);
         Scribe_Values.Look(ref herdMaxSize, "herdMaxSize", 9);
         Scribe_Values.Look(ref herdMixedSpecies, "herdMixedSpecies", false);
+        Scribe_Values.Look(ref lonerLod, "lonerLod", false);
+        Scribe_Values.Look(ref speedReadout, "speedReadout", false);
+        Scribe_Values.Look(ref speedReadoutCorner, "speedReadoutCorner", 0);
         Scribe_Values.Look(ref herdWakeRange, "herdWakeRange", 30);
         Scribe_Values.Look(ref plantBatch, "plantBatch", 1);
         Scribe_Values.Look(ref verifyMode, "verifyMode", false);
@@ -237,7 +243,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.48.2";
+    public const string ModVersion = "0.49.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -301,6 +307,7 @@ public class BigMapPathingMod : Mod
         FastSearch.TerrainAware = Settings.terrainAwareHeuristic;
         FastSearch.LongTripColonist = Settings.longTripColonist;
         NearCellFast.Enabled = Settings.fastNearCellSearch;
+        SpeedReadout.Sync();
     }
 
     public override string SettingsCategory() => "Big Map Pathing";
@@ -368,6 +375,18 @@ public class BigMapPathingMod : Mod
     // ---------------- tab 1: exact speed-ups ----------------
     private static void DrawExact(Listing_Standard l, BigMapPathingSettings s)
     {
+        Section(l, "Quick setup");
+        Note(l, "Presets set the Exact, Simulation and World pawn options below and on the other tabs. Game speed, autosave, world size, interface and tools are left alone. Current: " + Presets.Current(s));
+        Rect row = l.GetRect(30f);
+        float bw = (row.width - 20f) / 3f;
+        if (Widgets.ButtonText(new Rect(row.x, row.y, bw, 30f), "Vanilla-safe")) Presets.Apply(s, 0);
+        TooltipHandler.TipRegion(new Rect(row.x, row.y, bw, 30f), "Only the exact speed-ups: the game plays exactly like vanilla.");
+        if (Widgets.ButtonText(new Rect(row.x + bw + 10f, row.y, bw, 30f), "Balanced")) Presets.Apply(s, 1);
+        TooltipHandler.TipRegion(new Rect(row.x + bw + 10f, row.y, bw, 30f), "Exact speed-ups plus the tested light trims: off-screen wildlife detail, wind, ground weather, work search memory, long colonist trips, alert limit 250 ms, wild plant batching 4.");
+        if (Widgets.ButtonText(new Rect(row.x + 2f * (bw + 10f), row.y, bw, 30f), "Maximum speed")) Presets.Apply(s, 2);
+        TooltipHandler.TipRegion(new Rect(row.x + 2f * (bw + 10f), row.y, bw, 30f), "Balanced plus every experimental option: herds (mixed species), resting loners, wander jumps, plant batching 8, bills from storage only, slow updates for visitors and colony animals, aggressive world pawn mothballing.");
+        l.Gap(6f);
+
         Note(l, "Same results as vanilla, only faster. Hover any option for details.");
 
         Section(l, "Core");
@@ -495,6 +514,8 @@ public class BigMapPathingMod : Mod
         }
         Check(l, "Wander trips in one jump", ref s.wanderJump,
             "An off-screen calm wild animal that goes wandering doesn't search a path or walk: it waits as long as the walk would take, then appears at its destination (always a place it could walk to). Its herd comes along. Anything that touches it on the way (the screen, selection, damage, hunting, designations) puts it at the matching point and it walks the rest normally.");
+        Check(l, "Resting loners pause", ref s.lonerLod,
+            "An off-screen calm wild animal that is standing, waiting or lying down and isn't in a herd is taken off the tick list for 600 ticks at a time. When it comes back it catches up on hunger, rest, age and health for the whole time in one update, then carries on (it may stand a few seconds longer than it would have). Anything that touches it wakes it at once, like a herd. Nothing is saved.");
         s.plantBatch = IntSlider(l, s.plantBatch <= 1 ? "Wild plant batching: off" : $"Wild plant batching: every {s.plantBatch} turns, {s.plantBatch}x growth", s.plantBatch, 1, 8,
             "Plants update once every 2000 ticks. Wild plants (not crops, not in growing zones or hydroponics) can instead update once every N turns with N times the growth, age and dying damage, so they end up in the same place and cost about 1/N. Takes effect at once.");
 
@@ -619,8 +640,19 @@ public class BigMapPathingMod : Mod
     // ---------------- tab 5: tools (status, self-test, memory, profiling, bug finder) ----------------
     private static void DrawTools(Listing_Standard l, BigMapPathingSettings s)
     {
+        Section(l, "Speed readout");
+        Check(l, "Show a speed readout on screen", ref s.speedReadout,
+            "A small box with real TPS against the speed's target, ms per tick, FPS and where each real second goes (wild animals, colonists, plants, drawing, interface...). Its timers are only installed while it's shown, and cost a little themselves (~2-5% at very high TPS).");
+        SpeedReadout.Sync();
+        if (s.speedReadout)
+        {
+            string[] corners = { "top left", "top right", "bottom left", "bottom right" };
+            if (l.ButtonText("Corner: " + corners[Mathf.Clamp(s.speedReadoutCorner, 0, 3)])) s.speedReadoutCorner = (s.speedReadoutCorner + 1) % 4;
+        }
+
         Section(l, "Status");
         Note(l, "Patches: " + Patches.Status);
+        Note(l, $"Resting loners: {HerdLod.LonersNow:N0} paused now, {HerdLod.LonerNaps:N0} pauses so far");
         Note(l, $"Wildlife LOD: {WildlifeLod.LightTicks:N0} light ticks (still), {WildlifeLod.LightTicksMoving:N0} (walking), {WildlifeLod.FullTicks:N0} full");
         Note(l, $"Herds: {HerdLod.LiveFollowers:N0} following now ({HerdLod.OffTickList:N0} off the tick list), {HerdLod.HerdsFormed:N0} formed, {HerdLod.Releases:N0} woken");
         Note(l, $"Wander jumps: {WanderJump.Jumps:N0} done, {WanderJump.Active:N0} on the way, {WanderJump.Interrupted:N0} interrupted, {WanderJump.FollowersMoved:N0} followers moved");
