@@ -108,6 +108,7 @@ public class BigMapPathingSettings : ModSettings
     public int herdMaxSize = 9;
     public bool herdMixedSpecies = false;
     public bool lonerLod = false; // v0.49
+    public bool steadyFps = false; public int steadyFpsTarget = 30; // v0.50
     public bool speedReadout = false; // v0.49
     public int speedReadoutCorner = 0; // v0.49: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
     public int herdWakeRange = 30;
@@ -230,6 +231,8 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref herdMaxSize, "herdMaxSize", 9);
         Scribe_Values.Look(ref herdMixedSpecies, "herdMixedSpecies", false);
         Scribe_Values.Look(ref lonerLod, "lonerLod", false);
+        Scribe_Values.Look(ref steadyFps, "steadyFps", false);
+        Scribe_Values.Look(ref steadyFpsTarget, "steadyFpsTarget", 30);
         Scribe_Values.Look(ref speedReadout, "speedReadout", false);
         Scribe_Values.Look(ref speedReadoutCorner, "speedReadoutCorner", 0);
         Scribe_Values.Look(ref herdWakeRange, "herdWakeRange", 30);
@@ -243,7 +246,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.49.0";
+    public const string ModVersion = "0.50.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -283,6 +286,8 @@ public class BigMapPathingMod : Mod
         catch (System.Exception e) { Log.Error($"[BigMapPathing] Thing tick timer failed (fixes still active): {e}"); }
         if (Settings.profileCombat) try { CombatProfiler.Apply(harmony); }
         catch (System.Exception e) { Log.Error($"[BigMapPathing] Combat profiler failed (fixes still active): {e}"); }
+        try { FrameCap.Apply(harmony); }
+        catch (System.Exception e) { Log.Error($"[BigMapPathing] Steady frame rate failed (other fixes still active): {e}"); }
         try { SpeedTrims.Apply(harmony); }
         catch (System.Exception e) { Log.Error($"[BigMapPathing] Game speed patches failed (other fixes still active): {e}"); }
         // v0.23 diagnostics: the hitch catcher is always installed (it does nothing while its limit is 0);
@@ -446,6 +451,16 @@ public class BigMapPathingMod : Mod
         s.superfastMultiplier = IntSlider(l, $"Speed 3: {s.superfastMultiplier}x ({s.superfastMultiplier * 60} TPS target, vanilla 6x)", s.superfastMultiplier, 6, 30,
             "The game never ticks faster than the speed setting. Once your colony simulates faster than that, the spare time is spent drawing extra frames. Raise this to let it run faster. Check speed.csv: if simBusyPct is well below 100, you're held back by this cap. Doubles when nothing is happening.");
         s.ultrafastMultiplier = IntSlider(l, $"Speed 4 (dev): {s.ultrafastMultiplier}x ({s.ultrafastMultiplier * 60} TPS target, vanilla 15x)", s.ultrafastMultiplier, 15, 60);
+        Check(l, "Steady frame rate, everything else goes to TPS", ref s.steadyFps,
+            "Vanilla spends up to 45 ms per frame on ticks and then draws, so a busy colony runs at an uneven 15-20 FPS, and a quiet one draws as many frames as your monitor allows. With this on, the game holds the frame rate you pick below and adjusts every frame how long ticks may run: if a frame comes late, ticks get less time; if frames are on time and ticks used all of theirs, they get more. The speed's target TPS is still the upper limit (raise Speed 3 above if TPS sits at the target). Turns off vsync while on. Status: " + FrameCap.Status);
+        if (s.steadyFps)
+        {
+            Rect r = l.GetRect(28f);
+            float bw = (r.width - 10f) / 2f;
+            if (Widgets.RadioButtonLabeled(new Rect(r.x, r.y, bw, 28f), "    30 FPS (most TPS)", s.steadyFpsTarget < 60)) s.steadyFpsTarget = 30;
+            if (Widgets.RadioButtonLabeled(new Rect(r.x + bw + 10f, r.y, bw, 28f), "60 FPS (smoother)", s.steadyFpsTarget >= 60)) s.steadyFpsTarget = 60;
+            Note(l, "    " + FrameCap.Status);
+        }
         Check(l, "Never slow down for events", ref s.neverSlowDown,
             "Vanilla drops the game to normal speed for a few seconds when a raid or other threat starts, and speed 3 runs at half its usual rate while anything is going on. With this on, the game keeps your chosen speed. The game's own \"pause on\" settings still apply.");
         s.autosaveRealMinutes = IntSlider(l, s.autosaveRealMinutes == 0 ? "Autosave: vanilla (every N game days)" : $"Autosave: every {s.autosaveRealMinutes} minutes of real play", s.autosaveRealMinutes, 0, 60,

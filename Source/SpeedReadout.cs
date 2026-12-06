@@ -113,6 +113,7 @@ public static class SpeedReadout
         int target = tm == null ? 0 : Mathf.RoundToInt(tm.TickRateMultiplier * 60f);
         if (tm == null || tm.Paused || ticks == 0) o.Add($"TPS: paused   FPS: {frames / span:0}");
         else o.Add($"TPS: {tps:0} / {target}   FPS: {frames / span:0}");
+        if (BigMapPathingMod.Settings.steadyFps) o.Add("Steady frame rate: " + FrameCap.Status);
         if (ticks > 0) o.Add($"ms per tick: {tTick * 1000.0 / Stopwatch.Frequency / ticks:0.00}");
         long pawns = tWild + tColony + tOtherPawn;
         long otherThings = Math.Max(0, tNormal + tRare - pawns);

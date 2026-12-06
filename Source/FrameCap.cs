@@ -1,0 +1,93 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Reflection.Emit;
+using HarmonyLib;
+using UnityEngine;
+using Verse;
+
+namespace BigMapPathing;
+
+/// <summary>
+/// v0.50 steady frame rate. Vanilla runs ticks each frame until 45 ms have passed (or the speed's tick limit is
+/// reached), then draws; when the simulation is busy that gives ~15-20 uneven FPS, and when it is idle the game
+/// draws as many frames as the monitor allows. With this on, frames are capped at 30 or 60 FPS and the time a
+/// frame may spend on ticks adapts every frame: if the last frame came late the tick time shrinks, if it was on
+/// time and ticks had used all their time it grows. The frame rate holds and every spare millisecond goes to ticks.
+/// The speed's target TPS is still the upper limit. Nothing in the simulation or the save changes.
+/// </summary>
+public static class FrameCap
+{
+    private const float VanillaBudget = 45.45454f;
+    public static float BudgetMs = 15f;
+    public static bool Patched;
+    private static int savedTarget = int.MinValue, savedVsync = -1;
+    private static AccessTools.FieldRef<TickManager, Stopwatch>? clockRef;
+
+    private static bool On => BigMapPathingMod.Settings.steadyFps && Current.ProgramState == ProgramState.Playing;
+    private static int Fps => BigMapPathingMod.Settings.steadyFpsTarget >= 60 ? 60 : 30;
+
+    public static void Apply(Harmony h)
+    {
+        clockRef = AccessTools.FieldRefAccess<TickManager, Stopwatch>("clock");
+        var m = AccessTools.Method(typeof(TickManager), nameof(TickManager.TickManagerUpdate));
+        h.Patch(m, transpiler: new HarmonyMethod(typeof(FrameCap), nameof(Transpiler)),
+            postfix: new HarmonyMethod(typeof(FrameCap), nameof(Update_Postfix)));
+    }
+
+    public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code)
+    {
+        int found = 0;
+        foreach (var ci in code)
+        {
+            if (ci.opcode == OpCodes.Ldc_R4 && ci.operand is float f && Math.Abs(f - VanillaBudget) < 0.01f)
+            {
+                found++;
+                yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(FrameCap), nameof(Budget))).MoveLabelsFrom(ci);
+                continue;
+            }
+            yield return ci;
+        }
+        Patched = found == 1;
+        if (found != 1) Log.Warning($"[BigMapPathing] Steady frame rate: expected one 45 ms frame limit in TickManagerUpdate, found {found}; the option may not work.");
+    }
+
+    /// <summary>Milliseconds a frame may spend on ticks (vanilla: 45.45).</summary>
+    public static float Budget() => On ? BudgetMs : VanillaBudget;
+
+    public static void Update_Postfix(TickManager __instance)
+    {
+        try
+        {
+            if (!On) { Restore(); return; }
+            Enforce();
+            float frameMs = 1000f / Fps;
+            float dtMs = Time.unscaledDeltaTime * 1000f;
+            float tickMs = clockRef != null ? (float)clockRef(__instance).Elapsed.TotalMilliseconds : 0f;
+            bool usedAll = __instance.TicksThisFrame > 0 && tickMs >= BudgetMs - 0.5f;
+            float late = dtMs - frameMs;
+            if (late > 1.5f && late < 1000f) BudgetMs -= Math.Min(late * 0.5f, BudgetMs * 0.5f); // last frame was late: give ticks less
+            else if (late <= 0.5f && usedAll) BudgetMs += 0.5f;                                    // on time with ticks starved: give them more
+            BudgetMs = Mathf.Clamp(BudgetMs, 1f, frameMs);
+        }
+        catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Steady frame rate failed: {e}", 0xF2A3E); }
+    }
+
+    private static void Enforce()
+    {
+        int fps = Fps;
+        if (savedTarget == int.MinValue) { savedTarget = Application.targetFrameRate; savedVsync = QualitySettings.vSyncCount; BudgetMs = 1000f / fps * 0.5f; }
+        if (QualitySettings.vSyncCount != 0) QualitySettings.vSyncCount = 0; // with vsync on, the frame cap is ignored
+        if (Application.targetFrameRate != fps) Application.targetFrameRate = fps;
+    }
+
+    private static void Restore()
+    {
+        if (savedTarget == int.MinValue) return;
+        Application.targetFrameRate = savedTarget;
+        if (savedVsync >= 0) QualitySettings.vSyncCount = savedVsync;
+        savedTarget = int.MinValue; savedVsync = -1;
+    }
+
+    public static string Status => !BigMapPathingMod.Settings.steadyFps ? "off" : !Patched ? "not active (game code changed)" : $"{Fps} FPS, ticks get {BudgetMs:0.0} ms per frame";
+}
