@@ -60,6 +60,7 @@ public static class SpeedReadout
 
     private static void Disable()
     {
+        try { CloseWindow(); } catch { }
         harmony?.UnpatchAll(Id);
         harmony = null;
     }
@@ -95,7 +96,7 @@ public static class SpeedReadout
     public static Exception? UiFin(Exception? __exception)
     {
         tUi += Stopwatch.GetTimestamp() - stUi;
-        try { if (Event.current.type == EventType.Repaint) { frames++; Roll(); Draw(); } }
+        try { if (Event.current.type == EventType.Repaint) { frames++; Roll(); } EnsureWindow(); }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Speed readout drawing failed: {e}", 0x5EAD01); }
         return __exception;
     }
@@ -134,18 +135,93 @@ public static class SpeedReadout
 
     private static void Reset() { tTick = tNormal = tRare = tLong = tWild = tColony = tOtherPawn = tMap = tUi = 0; ticks = frames = 0; }
 
-    private static void Draw()
+    // v0.50.1: the readout is a small game window (no pause, no focus, no input blocking) that can be dragged
+    // anywhere; its position is kept in the mod settings.
+    private static ReadoutWindow? window;
+
+    private static void EnsureWindow()
     {
-        if (lines.Length == 0) return;
-        var oldFont = Text.Font; var oldAnchor = Text.Anchor;
-        Text.Font = GameFont.Tiny; Text.Anchor = TextAnchor.UpperLeft;
-        float w = 250f, lh = 16f, h = lines.Length * lh + 8f;
-        int corner = BigMapPathingMod.Settings.speedReadoutCorner;
-        float x = (corner == 1 || corner == 3) ? UI.screenWidth - w - 10f : 10f;
-        float y = corner >= 2 ? UI.screenHeight - h - 80f : 120f;
-        Rect r = new Rect(x, y, w, h);
-        Widgets.DrawBoxSolid(r, new Color(0f, 0f, 0f, 0.55f));
-        for (int i = 0; i < lines.Length; i++) Widgets.Label(new Rect(x + 6f, y + 4f + i * lh, w - 8f, lh + 4f), lines[i]);
-        Text.Font = oldFont; Text.Anchor = oldAnchor;
+        if (Current.ProgramState != ProgramState.Playing || Find.WindowStack == null) return;
+        if (window != null && Find.WindowStack.IsOpen(window)) return;
+        window = new ReadoutWindow();
+        Find.WindowStack.Add(window);
+    }
+
+    private static void CloseWindow()
+    {
+        if (window != null && Find.WindowStack != null && Find.WindowStack.IsOpen(window)) window.Close(false);
+        window = null;
+    }
+
+    public static void ResetPosition()
+    {
+        var s = BigMapPathingMod.Settings;
+        s.speedReadoutX = s.speedReadoutY = -1f;
+        if (window != null) window.Place();
+    }
+
+    public static string[] Lines => lines;
+
+    private sealed class ReadoutWindow : Window
+    {
+        private const float W = 250f, LineH = 16f;
+        private Vector2 saved;
+
+        public ReadoutWindow()
+        {
+            forcePause = false; absorbInputAroundWindow = false; closeOnClickedOutside = false; closeOnCancel = false;
+            closeOnAccept = false; doCloseX = false; doCloseButton = false; draggable = true; resizeable = false;
+            drawShadow = false; preventCameraMotion = false; onlyOneOfTypeAllowed = true; drawInScreenshotMode = false;
+            doWindowBackground = false; focusWhenOpened = false; layer = WindowLayer.GameUI;
+            soundAppear = null; soundClose = null;
+        }
+
+        protected override float Margin => 0f;
+        public override Vector2 InitialSize => new Vector2(W, Height());
+
+        private static float Height() => Math.Max(1, lines.Length) * LineH + 8f;
+
+        public override void PostOpen() { base.PostOpen(); Place(); }
+
+        public void Place()
+        {
+            var st = BigMapPathingMod.Settings;
+            float h = Height();
+            float x, y;
+            if (st.speedReadoutX >= 0f && st.speedReadoutY >= 0f) { x = st.speedReadoutX; y = st.speedReadoutY; }
+            else
+            {
+                int corner = st.speedReadoutCorner;
+                x = (corner == 1 || corner == 3) ? UI.screenWidth - W - 10f : 10f;
+                y = corner >= 2 ? UI.screenHeight - h - 80f : 120f;
+            }
+            x = Mathf.Clamp(x, 0f, Math.Max(0f, UI.screenWidth - W));
+            y = Mathf.Clamp(y, 0f, Math.Max(0f, UI.screenHeight - h));
+            windowRect = new Rect(x, y, W, h);
+            saved = windowRect.position;
+        }
+
+        public override void DoWindowContents(Rect inRect)
+        {
+            if (!BigMapPathingMod.Settings.speedReadout) { Close(false); return; }
+            float h = Height();
+            if (Math.Abs(windowRect.height - h) > 0.5f) windowRect.height = h;
+            // remember where it was dragged to once the mouse button is released
+            if ((windowRect.position - saved).sqrMagnitude > 0.25f && !Input.GetMouseButton(0))
+            {
+                saved = windowRect.position;
+                var st = BigMapPathingMod.Settings;
+                st.speedReadoutX = saved.x; st.speedReadoutY = saved.y;
+                st.Write();
+            }
+            var oldFont = Text.Font; var oldAnchor = Text.Anchor;
+            Text.Font = GameFont.Tiny; Text.Anchor = TextAnchor.UpperLeft;
+            Rect r = new Rect(0f, 0f, W, h);
+            Widgets.DrawBoxSolid(r, new Color(0f, 0f, 0f, 0.55f));
+            if (Mouse.IsOver(r)) TooltipHandler.TipRegion(r, "Drag to move. Position is kept; reset it in the mod settings (Tools tab).");
+            var ls = lines;
+            for (int i = 0; i < ls.Length; i++) Widgets.Label(new Rect(6f, 4f + i * LineH, W - 8f, LineH + 4f), ls[i]);
+            Text.Font = oldFont; Text.Anchor = oldAnchor;
+        }
     }
 }

@@ -111,6 +111,7 @@ public class BigMapPathingSettings : ModSettings
     public bool steadyFps = false; public int steadyFpsTarget = 30; // v0.50
     public bool speedReadout = false; // v0.49
     public int speedReadoutCorner = 0; // v0.49: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
+    public float speedReadoutX = -1f, speedReadoutY = -1f; // v0.50.1: dragged position (-1 = corner)
     public int herdWakeRange = 30;
     public int plantBatch = 1;
 
@@ -235,6 +236,8 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref steadyFpsTarget, "steadyFpsTarget", 30);
         Scribe_Values.Look(ref speedReadout, "speedReadout", false);
         Scribe_Values.Look(ref speedReadoutCorner, "speedReadoutCorner", 0);
+        Scribe_Values.Look(ref speedReadoutX, "speedReadoutX", -1f);
+        Scribe_Values.Look(ref speedReadoutY, "speedReadoutY", -1f);
         Scribe_Values.Look(ref herdWakeRange, "herdWakeRange", 30);
         Scribe_Values.Look(ref plantBatch, "plantBatch", 1);
         Scribe_Values.Look(ref verifyMode, "verifyMode", false);
@@ -246,7 +249,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.50.0";
+    public const string ModVersion = "0.50.1";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -662,7 +665,12 @@ public class BigMapPathingMod : Mod
         if (s.speedReadout)
         {
             string[] corners = { "top left", "top right", "bottom left", "bottom right" };
-            if (l.ButtonText("Corner: " + corners[Mathf.Clamp(s.speedReadoutCorner, 0, 3)])) s.speedReadoutCorner = (s.speedReadoutCorner + 1) % 4;
+            Note(l, "Drag the box to move it; it stays where you leave it.");
+            if (l.ButtonText("Snap to corner: " + corners[Mathf.Clamp(s.speedReadoutCorner, 0, 3)] + " (click for the next corner)"))
+            {
+                s.speedReadoutCorner = (s.speedReadoutCorner + 1) % 4;
+                SpeedReadout.ResetPosition();
+            }
         }
 
         Section(l, "Status");
