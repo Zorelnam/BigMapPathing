@@ -19,18 +19,38 @@ public static class UiTrims
 
     public static void Apply(Harmony h)
     {
+        activeRef = AccessTools.FieldRefAccess<AlertsReadout, System.Collections.Generic.List<Alert>>("activeAlerts");
         h.Patch(AccessTools.Method(typeof(AlertsReadout), nameof(AlertsReadout.AlertsReadoutUpdate)),
             prefix: new HarmonyMethod(typeof(UiTrims), nameof(Alerts_Prefix)));
     }
 
-    public static bool Alerts_Prefix(bool __runOriginal)
+    private static AccessTools.FieldRef<AlertsReadout, System.Collections.Generic.List<Alert>> activeRef = null!;
+
+    public static bool Alerts_Prefix(AlertsReadout __instance, bool __runOriginal)
     {
         if (!__runOriginal) return false;
         int ms = BigMapPathingMod.Settings.alertCheckMs;
         if (ms <= 0) return true;
         float now = Time.realtimeSinceStartup;
-        if (lastAlertCheck >= 0f && now >= lastAlertCheck && now - lastAlertCheck < ms / 1000f) { AlertBatchesSkipped++; return false; } // bugcheck: ok R2 real-time seconds, not game ticks; now < last is handled
+        if (lastAlertCheck >= 0f && now >= lastAlertCheck && now - lastAlertCheck < ms / 1000f) { AlertBatchesSkipped++; KeepActiveAlive(__instance); return false; } // bugcheck: ok R2 real-time seconds, not game ticks; now < last is handled
         lastAlertCheck = now;
         return true;
+    }
+
+    /// <summary>
+    /// v0.48.2: vanilla's per-frame AlertActiveUpdate must still run on skipped frames. Red (critical) alerts post
+    /// "Critical alert: ..." whenever they weren't updated on the previous frame, so skipping it re-posted the
+    /// message (e.g. major break risk) after every skipped stretch. Same loop and error handling as vanilla.
+    /// </summary>
+    private static void KeepActiveAlive(AlertsReadout r)
+    {
+        var list = activeRef(r);
+        if (list == null) return;
+        for (int i = list.Count - 1; i >= 0; i--)
+        {
+            Alert a = list[i];
+            try { a.AlertActiveUpdate(); }
+            catch (System.Exception ex) { Log.ErrorOnce("Exception updating alert " + a + ": " + ex, 743575); list.RemoveAt(i); }
+        }
     }
 }

@@ -23,6 +23,10 @@ public static class UiProfiler
         OtherMods(h, s, typeof(Root), "OnGUI", 1);
         Profiler.AddRoot(h, s, "UIRoot_Play.UIRootOnGUI (whole interface drawing)", AccessTools.Method(typeof(UIRoot_Play), nameof(UIRoot_Play.UIRootOnGUI)));
         Profiler.AddAll(h, s, 1, "ColonistBar", "ColonistBarOnGUI", "ColonistBar.ColonistBarOnGUI (colonist bar, incl. mods replacing it)");
+        Profiler.AddAll(h, s, 2, "ColonistBarColonistDrawer", "DrawColonist", "  ColonistBarColonistDrawer.DrawColonist (one portrait box: picture, mood bar, icons)");
+        var pp = AccessTools.Inner(typeof(PortraitsCache), "PortraitParams");
+        var rp = pp == null ? null : AccessTools.Method(pp, "RenderPortrait");
+        if (rp != null) Profiler.Add(h, s, 3, "    PortraitsCache.RenderPortrait (portrait re-rendered: new, changed or flashing)", rp);
         Profiler.AddAll(h, s, 1, "AlertsReadout", "AlertsReadoutOnGUI");
         Profiler.AddAll(h, s, 1, "MainButtonsRoot", "MainButtonsOnGUI");
         Profiler.AddAll(h, s, 1, "WindowStack", "WindowStackOnGUI", "WindowStack.WindowStackOnGUI (open windows, inspect pane)");
