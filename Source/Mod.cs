@@ -104,6 +104,7 @@ public class BigMapPathingSettings : ModSettings
     public bool tidyHideColonists, tidyHideColonyAnimals, tidyHidePrisoners, tidyHideHostiles, tidyHideVisitors;
     public bool tidyHideItemLabels, tidyHideBedLabels, tidyHidePowerIcons, tidyHideFuelIcons, tidyHideForbiddenIcons;
     public List<string> tidyHiddenCats = new();
+    public List<string> disabledAlerts = new(); // v0.52: alert type names switched off
     public int herdRadius = 10;
     public int herdMaxSize = 9;
     public bool herdMixedSpecies = false;
@@ -229,6 +230,8 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref tidyHideForbiddenIcons, "tidyHideForbiddenIcons", false);
         Scribe_Collections.Look(ref tidyHiddenCats, "tidyHiddenCats", LookMode.Value);
         tidyHiddenCats ??= new List<string>();
+        Scribe_Collections.Look(ref disabledAlerts, "disabledAlerts", LookMode.Value);
+        disabledAlerts ??= new List<string>();
         Scribe_Values.Look(ref herdRadius, "herdRadius", 10);
         Scribe_Values.Look(ref herdMaxSize, "herdMaxSize", 9);
         Scribe_Values.Look(ref herdMixedSpecies, "herdMixedSpecies", false);
@@ -251,7 +254,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.51.0";
+    public const string ModVersion = "0.52.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -623,6 +626,28 @@ public class BigMapPathingMod : Mod
             GroupBar.Relayout();
         }
         DrawTidy(l, s);
+        DrawAlerts(l, s);
+    }
+
+    // v0.52: switch off single alerts
+    private static string alertFilter = "";
+    private static bool alertListOpen;
+    private static void DrawAlerts(Listing_Standard l, BigMapPathingSettings s)
+    {
+        Section(l, "Alerts");
+        Note(l, $"Switch off single alerts (the warnings on the right). A switched-off alert is never checked or shown. {s.disabledAlerts.Count} off. To find the expensive ones, turn on the interface profiler: profile_ui.csv times every alert.");
+        if (l.ButtonText(alertListOpen ? "Hide the alert list" : "Show the alert list")) alertListOpen = !alertListOpen;
+        if (!alertListOpen) return;
+        alertFilter = l.TextEntryLabeled("Filter: ", alertFilter);
+        foreach (var e in AlertToggle.AllAlerts())
+        {
+            if (alertFilter.Length > 0 && e.label.IndexOf(alertFilter, System.StringComparison.OrdinalIgnoreCase) < 0 && e.mod.IndexOf(alertFilter, System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+            bool on = !s.disabledAlerts.Contains(e.key);
+            bool was = on;
+            l.CheckboxLabeled($"{e.label}  ({e.mod})", ref on, e.key);
+            if (on != was) AlertToggle.Set(e.key, on);
+        }
+        if (s.disabledAlerts.Count > 0 && l.ButtonText("Turn all alerts back on")) AlertToggle.EnableAll();
     }
 
     private static void DrawTidy(Listing_Standard l, BigMapPathingSettings s)
