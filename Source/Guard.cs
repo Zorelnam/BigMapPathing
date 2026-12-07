@@ -41,3 +41,52 @@ public sealed class Guard
         Log.Warning($"[BigMapPathing] Self-check: \"{Name}\" turned itself off for this session after {Checks} checks: {reason}. The game's own code is used instead; nothing else changes.");
     }
 }
+
+/// <summary>
+/// v0.73: the paranoid-mode comparisons (Verify) now also run as self-checks, about 1 call in 4096, whenever
+/// self-checks are on. A clear mismatch turns off only the speed-up it belongs to. Checks of caches that lag on
+/// purpose (beauty, full storage cells) are only reported.
+/// </summary>
+public static class SelfChecks
+{
+    private static BigMapPathingSettings S => BigMapPathingMod.Settings;
+    public static readonly Guard Cull = Std("Faster on-screen check (record reuse)", () => S.cullCache);
+    public static readonly Guard Plants = Std("Faster plant clusters and plant region walks", () => S.fastPlantClusters);
+    public static readonly Guard Districts = Std("Fast district and room bookkeeping", () => S.fastDistricts);
+    public static readonly Guard Reservations = Std("Fast reservation lookups", () => S.fastReservations);
+    public static readonly Guard NearCell = Std("Fast nearby-cell search", () => NearCellFast.Enabled);
+    public static readonly Guard Text = Std("Interface text size cache", () => S.guiTextCache);
+    public static readonly Guard RegionMoves = Std("Skip unchanged region moves", () => S.fastRegionMoves);
+    public static readonly Guard Bills = Std("Bill ingredient search speed-ups", () => S.billFastFail || S.billStorageFirst || S.billListSearch);
+    public static readonly Guard Herds = Std("Herds", () => S.herdLod);
+    public static readonly Guard Wander = Std("Wander jumps", () => S.wanderJump);
+
+    private static readonly Dictionary<string, Guard> byCheck = new Dictionary<string, Guard>
+    {
+        ["on-screen check"] = Cull, ["on-screen check (far pawns)"] = Cull,
+        ["plant clusters"] = Plants, ["lower-order plants"] = Plants, ["plant region walk"] = Plants,
+        ["district bookkeeping"] = Districts,
+        ["reservations: index"] = Reservations, ["reservations: CanReserve"] = Reservations,
+        ["near-cell search"] = NearCell, ["near-cell search (vanilla found more)"] = NearCell,
+        ["text size cache"] = Text, ["text height cache"] = Text,
+        ["region move skip"] = RegionMoves,
+        ["bill fail-fast"] = Bills,
+        ["herd release"] = Herds,
+        ["wander jump"] = Wander,
+    };
+
+    private static Guard Std(string name, System.Func<bool> setting)
+    {
+        var g = Guard.Add(name);
+        g.StatusText = () => !setting() ? "off in settings" : !g.Active ? "turned itself off: " + g.Tripped
+            : BigMapPathingMod.Settings.selfChecks ? $"on, {g.Checks} self-checks passed" : "on (self-checks off)";
+        return g;
+    }
+
+    public static void Ok(string check) { if (byCheck.TryGetValue(check, out var g)) g.Checks++; }
+
+    public static void Bad(string check, string detail)
+    {
+        if (byCheck.TryGetValue(check, out var g) && BigMapPathingMod.Settings.selfChecks) { g.Checks++; g.Trip($"{check}: {detail}"); }
+    }
+}

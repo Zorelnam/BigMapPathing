@@ -50,7 +50,7 @@ public static class ReservationIndex
         P(nameof(ReservationManager.CanReserveStack), nameof(CanReserveStack_Prefix));
     }
 
-    private static bool On => BigMapPathingMod.Settings.fastReservations;
+    private static bool On => BigMapPathingMod.Settings.fastReservations && SelfChecks.Reservations.Active;
 
     /// <summary>True if any reservation could match this target (same equality as LocalTargetInfo ==).</summary>
     private static bool AnyFor(ReservationManager rm, LocalTargetInfo target)

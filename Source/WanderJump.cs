@@ -53,7 +53,7 @@ public static class WanderJump
     public static bool StartPath_Prefix(Pawn_PathFollower __instance, LocalTargetInfo dest, PathEndMode peMode, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (bypass || !S.wanderJump || !HerdLod.HooksOk || patherPawn == null) return true;
+        if (bypass || !(S.wanderJump && SelfChecks.Wander.Active) || !HerdLod.HooksOk || patherPawn == null) return true;
         Pawn p = patherPawn(__instance);
         if (p == null || p.Faction != null || !p.Spawned || !p.RaceProps.Animal) return true;
         if (HerdLod.Any && HerdLod.IsFollower(p)) return true; // followers don't travel on their own
@@ -92,7 +92,7 @@ public static class WanderJump
         if (!ReferenceEquals(game, Current.Game)) { trips.Clear(); game = Current.Game; healed = false; }
         if (!healed) { healed = true; Heal(map); }
         if (trips.Count == 0) return;
-        if (!S.wanderJump) { FinishAll(); return; }
+        if (!(S.wanderJump && SelfChecks.Wander.Active)) { FinishAll(); return; }
         int now = Find.TickManager.TicksGame;
         buf.Clear();
         foreach (var t in trips.Values) if (t.pawn.MapHeld == map || !t.pawn.Spawned) buf.Add(t);

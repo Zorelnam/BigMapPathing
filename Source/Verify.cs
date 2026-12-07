@@ -23,6 +23,7 @@ public static class Verify
     /// <summary>While true (on this thread), the mod's fast paths answer exactly like vanilla.</summary>
     [ThreadStatic] public static bool Vanilla;
     public static int Mask = 1023;
+    private const int SelfCheckMask = 4095; // v0.73 self-checks: about 1 call in 4096 while paranoid mode is off
     private static uint state = 2463534242u;
 
     private sealed class Check { public long checks, mismatches; public int logged; public string last = ""; }
@@ -43,9 +44,9 @@ public static class Verify
     /// <summary>True for about 1 in N calls while paranoid mode is on (main thread only).</summary>
     public static bool Sample()
     {
-        if (!On || Vanilla || !UnityData.IsInMainThread) return false;
+        if (Vanilla || (!On && !BigMapPathingMod.Settings.selfChecks) || !UnityData.IsInMainThread) return false;
         uint x = state; x ^= x << 13; x ^= x >> 17; x ^= x << 5; state = x; // xorshift: no game RNG used
-        return (x & (uint)Mask) == 0;
+        return (x & (uint)(On ? Mask : SelfCheckMask)) == 0;
     }
 
     private static Check Get(string name)
@@ -54,7 +55,7 @@ public static class Verify
         return c;
     }
 
-    public static void Ok(string name) => Get(name).checks++;
+    public static void Ok(string name) { Get(name).checks++; SelfChecks.Ok(name); }
 
     public static void Bad(string name, string detail)
     {
@@ -62,6 +63,7 @@ public static class Verify
         c.checks++;
         c.mismatches++;
         c.last = detail;
+        SelfChecks.Bad(name, detail);
         if (c.logged >= MaxRowsPerCheck) return;
         c.logged++;
         int tick = Find.TickManager?.TicksGame ?? -1;

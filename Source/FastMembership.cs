@@ -88,7 +88,7 @@ public static class FastMembership
 
     public static bool Contains<T>(List<T> list, T item) where T : class
     {
-        if (!BigMapPathingMod.Settings.fastDistricts || list.Count < Min || item == null) return list.Contains(item!);
+        if (!BigMapPathingMod.Settings.fastDistricts || !SelfChecks.Districts.Active || list.Count < Min || item == null) return list.Contains(item!);
         SetHits++;
         bool r = Synced(list).set.Contains(item);
         if (Verify.Sample())

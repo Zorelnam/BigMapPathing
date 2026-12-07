@@ -107,7 +107,7 @@ public static class ColonyFast
     {
         if (!__runOriginal) return false;
         var t = __instance;
-        if (!S.fastRegionMoves || t is not Pawn || !t.Spawned || value == t.Position || t.def.AffectsRegions) return true;
+        if (!S.fastRegionMoves || !SelfChecks.RegionMoves.Active || t is not Pawn || !t.Spawned || value == t.Position || t.def.AffectsRegions) return true;
         Map map = t.Map;
         bool listable = ListerThings.EverListable(t.def, ListerThingsUse.Region);
         dirtyMesh(t, map);

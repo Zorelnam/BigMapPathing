@@ -76,7 +76,7 @@ public static class HerdLod
     {
         if (!ReferenceEquals(game, Current.Game)) { leaderOf.Clear(); herdOf.Clear(); off.Clear(); lastInterval.Clear(); napUntil.Clear(); napRecheck.Clear(); game = Current.Game; }
         if (!Active || !HooksOk) { if (leaderOf.Count != 0 || off.Count != 0) ReleaseAll(); return; } // no herds without the wake-up hooks
-        if (!S.herdLod && herdOf.Count != 0) { var ls = new List<Pawn>(herdOf.Keys); foreach (Pawn l in ls) ReleaseHerdOfLeader(l, count: true); }
+        if (!(S.herdLod && SelfChecks.Herds.Active) && herdOf.Count != 0) { var ls = new List<Pawn>(herdOf.Keys); foreach (Pawn l in ls) ReleaseHerdOfLeader(l, count: true); }
         if (!S.lonerLod && napUntil.Count != 0) { napBuf.Clear(); napBuf.AddRange(napUntil.Keys); foreach (Pawn p in napBuf) WakeLoner(p); napBuf.Clear(); }
         if (off.Count != 0) Drive(map);
         if (napRecheck.Count != 0) Renap(map);
@@ -162,7 +162,7 @@ public static class HerdLod
 
     private static bool HerdShouldWake(Pawn leader, List<Pawn> herd)
     {
-        if (!S.herdLod || leader.Destroyed || !leader.Spawned || leader.Dead || leader.Downed || leader.InMentalState || leader.Faction != null) return true;
+        if (!(S.herdLod && SelfChecks.Herds.Active) || leader.Destroyed || !leader.Spawned || leader.Dead || leader.Downed || leader.InMentalState || leader.Faction != null) return true;
         Map map = leader.Map;
         int r = Math.Max(3, S.herdRadius), r2 = 4 * r * r;
         if (WildlifeLod.IsNearScreen(map, leader.Position, ScreenMargin + 2 * r)) return true;
@@ -302,7 +302,7 @@ public static class HerdLod
                 return false;
             });
         }
-        if (!S.herdLod) { NapLoners(map); return; }
+        if (!(S.herdLod && SelfChecks.Herds.Active)) { NapLoners(map); return; }
         if (candidates.Count < 2) { NapLoners(map); return; }
 
         int r = Math.Max(3, S.herdRadius), r2 = r * r;
@@ -454,7 +454,7 @@ public static class HerdLod
 
     private static bool ShouldWake(Pawn p)
     {
-        if (!S.herdLod || !p.Spawned || p.Dead || p.Downed || p.InMentalState || p.Faction != null) return true;
+        if (!(S.herdLod && SelfChecks.Herds.Active) || !p.Spawned || p.Dead || p.Downed || p.InMentalState || p.Faction != null) return true;
         if (!leaderOf.TryGetValue(p, out Pawn leader)) return true;
         if (leader.Dead || !leader.Spawned || leader.Map != p.Map || leader.Downed || leader.InMentalState) return true;
         int r = Math.Max(3, S.herdRadius) * 2;

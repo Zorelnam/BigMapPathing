@@ -123,6 +123,7 @@ public static class Patches
         Try("Map drawing speed-ups", () => DrawFast.Apply(harmony));
         Try("Check only things near the view", () => NearThings.Apply(harmony));
         Try("Workbench pre-check", () => BillPrecheck.Apply(harmony));
+        System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(SelfChecks).TypeHandle); // list every self-checked speed-up on the Overview tab
         Try("Fast plant cluster lookup", () => ClusterIndex.Apply(harmony));
         Try("Lower-order plant memo", () => LowerOrderMemo.Apply(harmony));
         Try("Combat Extended: faster new maps", () => CEDefer.Apply(harmony));

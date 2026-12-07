@@ -89,7 +89,7 @@ public static class PlantBfs
 
     public static void Traverse(IntVec3 c, Map map, RegionEntryPredicate entry, RegionProcessor processor, int maxRegions, RegionType types, float radius, bool mayBuild)
     {
-        if (!BigMapPathingMod.Settings.fastPlantClusters || map == null)
+        if (!BigMapPathingMod.Settings.fastPlantClusters || !SelfChecks.Plants.Active || map == null)
         {
             RegionTraverser.BreadthFirstTraverse(c, map, entry, processor, maxRegions, types);
             return;

@@ -157,7 +157,7 @@ public static class CullCache
 
     private static T DetailsCore<T>(Thing t, int index) where T : struct
     {
-        if (!BigMapPathingMod.Settings.cullCache || index < 0) return Make<T>(Build(t));
+        if (!BigMapPathingMod.Settings.cullCache || !SelfChecks.Cull.Active || index < 0) return Make<T>(Build(t));
         if (t is Pawn) return PawnDetails<T>(t, index);
         if (index >= entries.Length) Array.Resize(ref entries, Math.Max(index + 1, entries.Length * 2));
         ref Entry e = ref entries[index];

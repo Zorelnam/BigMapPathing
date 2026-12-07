@@ -108,6 +108,7 @@ public static class BillScan
         if (bypass || bill == null || pawn?.Map == null || billGiver == null || FloatMenuMakerMap.makingFor == pawn) return true; // right-click menu: the game's search names what's missing
         if (!Eligible(bill, billGiver) || bill.recipe?.ingredients == null || bill.recipe.ingredients.Count == 0) return true;
         if (!S.billFastFail && !S.billStorageFirst && !S.billListSearch) return true;
+        if (!BigMapPathing.SelfChecks.Bills.Active) return true;
         if (StepAside()) return true;
         if (!ReferenceEquals(game, Current.Game)) { lastOutside.Clear(); game = Current.Game; } // bugcheck: ok R6 cleared only when a different game is loaded
         try

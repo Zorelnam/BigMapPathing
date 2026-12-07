@@ -46,7 +46,7 @@ public static class TextCache
     {
         __state = false;
         if (!__runOriginal) return false;
-        if (!BigMapPathingMod.Settings.guiTextCache || Verify.Vanilla || text == null) return true;
+        if (!BigMapPathingMod.Settings.guiTextCache || !SelfChecks.Text.Active || Verify.Vanilla || text == null) return true;
         if (sizes.TryGetValue(new Key(Text.CurFontStyle, text, -1f), out __result))
         {
             Hits++;
@@ -74,7 +74,7 @@ public static class TextCache
     {
         __state = false;
         if (!__runOriginal) return false;
-        if (!BigMapPathingMod.Settings.guiTextCache || Verify.Vanilla || text == null) return true;
+        if (!BigMapPathingMod.Settings.guiTextCache || !SelfChecks.Text.Active || Verify.Vanilla || text == null) return true;
         if (heights.TryGetValue(new Key(Text.CurFontStyle, text, width), out __result))
         {
             Hits++;

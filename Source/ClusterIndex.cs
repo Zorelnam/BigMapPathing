@@ -85,7 +85,7 @@ public static class ClusterIndex
     public static int Scan(float radius, WildPlantSpawner spawner, IntVec3 c)
     {
         int count = GenRadial.NumCellsInRadius(radius);
-        if (!BigMapPathingMod.Settings.fastPlantClusters || radius > R) { Fallback++; return count; }
+        if (!BigMapPathingMod.Settings.fastPlantClusters || !SelfChecks.Plants.Active || radius > R) { Fallback++; return count; }
         Map map = spawnerMap(spawner);
         Idx idx = Get(map);
         int r = (int)Math.Ceiling(radius);
@@ -245,7 +245,7 @@ public static class LowerOrderMemo
     {
         __state = false;
         if (!__runOriginal) return false;
-        if (!BigMapPathingMod.Settings.fastPlantClusters || __3?.plant == null) return true;
+        if (!BigMapPathingMod.Settings.fastPlantClusters || !SelfChecks.Plants.Active || __3?.plant == null) return true;
         if (__0 != cell) { memo.Clear(); cell = __0; }
         var k = new Key { c = __0, density = __1, radius = __2, order = __3.plant.wildOrder };
         for (int i = 0; i < memo.Count; i++)
