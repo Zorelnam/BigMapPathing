@@ -22,8 +22,11 @@ namespace BigMapPathing;
 public static class CameraFeatures
 {
     private static readonly Dictionary<CameraMapConfig, FloatRange> vanillaRange = new();
+    private static readonly Dictionary<CameraMapConfig, float> vanillaMoveScale = new();
     private static AccessTools.FieldRef<CameraDriver, float>? desiredSizeRef, rootSizeRef;
+    private static AccessTools.FieldRef<CameraDriver, Vector3>? rootPosRef;
     private static float savedDesired, savedRoot;
+    private static Vector3 savedPos;
     private static bool clampedForSave;
     private static FloatRange lastVanilla = new FloatRange(11f, 60f);
     public static bool MarkersNow;
@@ -33,6 +36,7 @@ public static class CameraFeatures
     {
         desiredSizeRef = AccessTools.FieldRefAccess<CameraDriver, float>("desiredSize");
         rootSizeRef = AccessTools.FieldRefAccess<CameraDriver, float>("rootSize");
+        rootPosRef = AccessTools.FieldRefAccess<CameraDriver, Vector3>("rootPos");
         h.Patch(AccessTools.Method(typeof(CameraDriver), nameof(CameraDriver.Update)), prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Update_Prefix)));
         h.Patch(AccessTools.Method(typeof(CameraDriver), nameof(CameraDriver.CameraDriverOnGUI)), prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Update_Prefix)));
         h.Patch(AccessTools.PropertyGetter(typeof(CameraDriver), nameof(CameraDriver.CurrentZoom)), prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(CurrentZoom_Prefix)));
@@ -56,7 +60,17 @@ public static class CameraFeatures
         if (!vanillaRange.TryGetValue(cfg, out var v)) { v = cfg.sizeRange; vanillaRange[cfg] = v; }
         lastVanilla = v;
         var s = BigMapPathingMod.Settings;
-        cfg.sizeRange = Widened(s) ? new FloatRange(Math.Min(v.min, s.zoomInMin), Math.Max(v.max, s.zoomOutMax)) : v;
+        if (!vanillaMoveScale.TryGetValue(cfg, out float ms)) { ms = cfg.moveSpeedScale; vanillaMoveScale[cfg] = ms; }
+        if (!Widened(s)) { cfg.sizeRange = v; cfg.moveSpeedScale = ms; return; }
+        var w = new FloatRange(Math.Min(v.min, s.zoomInMin), Math.Max(v.max, s.zoomOutMax));
+        cfg.sizeRange = w;
+        // The game pans at (size - min) / (max - min) * 0.7 + 0.3 of full speed. With the wider range that share is
+        // smaller at the same zoom, so scale the speed back to what the vanilla range would give (and keep growing
+        // past the vanilla furthest zoom, as the vanilla formula would).
+        float size = __instance.RootSize;
+        float vanillaShare = Math.Max(0.3f, (size - v.min) / (v.max - v.min) * 0.7f + 0.3f);
+        float wideShare = Math.Max(0.05f, (size - w.min) / (w.max - w.min) * 0.7f + 0.3f);
+        cfg.moveSpeedScale = ms * vanillaShare / wideShare;
     }
 
     // Zoom steps (used for labels, sounds, detail) keep the vanilla thresholds; anything wider is "Furthest" or "Closest".
@@ -76,6 +90,7 @@ public static class CameraFeatures
         clampedForSave = false;
         if (Scribe.mode != LoadSaveMode.Saving || desiredSizeRef == null || rootSizeRef == null) return;
         savedDesired = desiredSizeRef(__instance); savedRoot = rootSizeRef(__instance);
+        if (rootPosRef != null) savedPos = rootPosRef(__instance);
         float c = Mathf.Clamp(savedDesired, lastVanilla.min, lastVanilla.max);
         if (c == savedDesired) return;
         desiredSizeRef(__instance) = c;
@@ -88,6 +103,8 @@ public static class CameraFeatures
         {
             desiredSizeRef(__instance) = savedDesired;
             rootSizeRef(__instance) = savedRoot;
+            // the game's zoom setter (with zoom toward the mouse) moved the camera while it was saving: put it back
+            if (rootPosRef != null) rootPosRef(__instance) = savedPos;
             clampedForSave = false;
         }
         return __exception;
