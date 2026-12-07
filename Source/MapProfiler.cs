@@ -57,7 +57,7 @@ public static class MapProfiler
         Profiler.AddAll(h, s, 3, "WeatherBuildupUtility", "AddSnowRadial", "    WeatherBuildupUtility.AddSnowRadial");
         Profiler.AddPatchesOf(h, s, 3, AccessTools.Method(typeof(SteadyEnvironmentEffects), "DoCellSteadyEffects"), "SteadyEnvironmentEffects.DoCellSteadyEffects");
         // v0.61: "colony buildings by kind" lookups (each walks every colony building)
-        foreach (var lb in new[] { "ColonistsHaveBuilding", "ColonistsHaveBuildingWithPowerOn", "ColonistsHaveResearchBench", "AllBuildingsColonistOfDef", "AllBuildingsColonistOfClass", "AllColonistBuildingsOfType", "AllBuildingsColonistOfGroup" })
+        foreach (var lb in new[] { "ColonistsHaveBuilding", "ColonistsHaveBuildingWithPowerOn", "ColonistsHaveResearchBench", "AllBuildingsColonistOfDef", "AllBuildingsColonistOfGroup" })
             Profiler.AddAll(h, s, 1, "ListerBuildings", lb, "ListerBuildings." + lb + " (anywhere)");
         F("tempTerrain", "Tick");
         F("gasGrid", "Tick");

@@ -18,7 +18,8 @@ public static class Presets
         // Exact speed-ups: on in every preset (same results as vanilla).
         s.fastReset = s.fastListRemove = s.fastSpawnedRemove = s.fastSpawnedSearch = s.spawnedUnordered = true;
         s.fastGas = s.freezeWaterOnly = s.fastReservations = s.fastRegionMoves = s.fastMood = s.fastWorkScans = true;
-        s.fastBeauty = s.fastStorageCells = s.fastApparelPicks = s.idleIdeoSkip = s.skipEmptySaveGrids = true;
+        s.fastBeauty = s.fastStorageCells = s.fastApparelPicks = s.idleIdeoSkip = true;
+        // v0.67: "skip empty mod grids" changes what is written to saves, so no preset turns it on
         s.prewarmPawnGraphics = s.skipEdgeClippers = s.skipFullSnow = s.skipOffscreenFlecks = s.guiTextCache = s.fewerFishShadows = s.cullCache = s.fastDistricts = s.fastPlantClusters = s.ceDeferMapGen = s.fastOverlays = s.fastGroundVisits = s.fastLazyScans = true;
         s.speedAwareHeuristic = s.terrainAwareHeuristic = s.fastNearCellSearch = s.billFastFail = true;
         s.earlyMothball = true;
@@ -41,6 +42,7 @@ public static class Presets
         s.smoothCamera = bal;                       // ticks step back while the camera moves
         s.steadyFps = max; s.steadyFpsTarget = 30;   // hold 30 FPS, the rest of each frame goes to TPS
         s.sectionsPerFrame = max ? 4 : bal ? 8 : 0; // spread map redraws over frames
+        SectionSpread.Sync();
 
         FastSearch.SpeedAware = s.speedAwareHeuristic;
         FastSearch.TerrainAware = s.terrainAwareHeuristic;
@@ -81,7 +83,7 @@ public static class ProfilerPresets
     public static readonly string[] Names = { "Off", "Quick look", "Low FPS", "Low TPS", "New maps", "Stutters", "Bug hunt", "Everything" };
     public static readonly string[] Tips =
     {
-        "Everything off: for clean speed and memory numbers.",
+        "Everything off, including the speed readout and cost per mod: for clean speed and memory numbers.",
         "Speed readout, speed log and rare spikes/saves: a light check of how the game runs.",
         "Drawing and interface: frame and interface profilers, speed readout, hitch catcher (50 ms).",
         "Simulation: map systems, pawns, things, world, plants, work givers and combat, plus the speed readout and speed log.",
@@ -102,10 +104,11 @@ public static class ProfilerPresets
     public static void Apply(BigMapPathingSettings s, int which)
     {
         AllOff(s);
+        if (which == 0) { s.speedReadout = false; s.modCost = false; ModCost.Sync(); } // "Off" means really off: the readout times every tick
         Fill(s, which);
         if (which != 0 && which != 4 && which != 6) s.speedReadout = true;
         Verify.Configure(s.verifyMode, s.verifyRate);
-        WorkGiverProfiler.Sync();
+        WorkGiverProfiler.Sync(); BillProfiler.Sync();
         SpeedReadout.Sync();
         s.Write();
         Messages.Message($"Big Map Pathing: profiler preset \"{Names[which]}\" set. Restart the game so the profilers are installed (or removed); the work giver profiler and the speed readout already work.", MessageTypeDefOf.NeutralEvent, false);

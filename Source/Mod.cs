@@ -56,7 +56,7 @@ public class BigMapPathingSettings : ModSettings
     public int autosaveRealMinutes = 10;
     public bool fastApparelPicks = true;
     public bool idleIdeoSkip = true;
-    public bool skipEmptySaveGrids = true;
+    public bool skipEmptySaveGrids = false; // v0.67: off by default (it changes what is written to saves)
     public bool gcTuneApplied = false; // v0.30: remembers that the GC tuning button was used
     public bool gcRelaunch = false; // v0.33: restart once at launch with DOTNET_GCgen0size
     public bool profileThings = false;
@@ -169,7 +169,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref autosaveRealMinutes, "autosaveRealMinutes", 10);
         Scribe_Values.Look(ref fastApparelPicks, "fastApparelPicks", true);
         Scribe_Values.Look(ref idleIdeoSkip, "idleIdeoSkip", true);
-        Scribe_Values.Look(ref skipEmptySaveGrids, "skipEmptySaveGrids", true);
+        Scribe_Values.Look(ref skipEmptySaveGrids, "skipEmptySaveGrids", false);
         Scribe_Values.Look(ref gcTuneApplied, "gcTuneApplied", false);
         Scribe_Values.Look(ref gcRelaunch, "gcRelaunch", false);
         Scribe_Values.Look(ref profileThings, "profileThings", false);
@@ -296,7 +296,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.66.1";
+    public const string ModVersion = "0.67.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -370,7 +370,7 @@ public class BigMapPathingMod : Mod
         catch (System.Exception e) { Log.Warning($"[BigMapPathing] {e.Message}"); }
     }
 
-    public static void GameReady_Postfix() { ModCost.Sync(); WorkGiverProfiler.Sync(); }
+    public static void GameReady_Postfix() { ModCost.Sync(); WorkGiverProfiler.Sync(); BillProfiler.Sync(); }
 
     public override string SettingsCategory() => "Big Map Pathing";
 
@@ -563,7 +563,7 @@ public class BigMapPathingMod : Mod
             "New pawns (raids, visitors, traders) get their clothes one item at a time from every apparel x material combination. Vanilla re-checks every combination and rolls a random number for each one on every pick (~15 ms per pawn with big apparel mod lists). With this on, the checks are done once per outfit and each pick is a single roll. Every item keeps exactly the same chance.");
         Check(l, "Idle ideologies tick rarely", ref s.idleIdeoSkip,
             "Every ideology ticks all its roles and rituals every tick, including the dozens that belong only to faraway factions. Ideologies held by your faction or by anyone on a map, in a caravan or travelling keep ticking every tick; the rest tick once every 2000 ticks. Skipped so far: " + IdeoTrims.Skipped.ToString("N0"));
-        Check(l, "Faster saves: skip empty mod grids", ref s.skipEmptySaveGrids,
+        Check(l, "Faster saves: skip empty mod grids (changes what is written to saves)", ref s.skipEmptySaveGrids,
             "Some mods keep map grids (vacuum-barrier roof colors, muzzle-flash light, danger) that write one value per map cell (1,000,000 here) on every save, about 1.8 s together. When a grid holds nothing (default colors, no flash in the last 500 ticks, no danger left), it isn't written; those mods rebuild the same empty grid when loading. Skipped so far: " + SaveTrims.Skipped + " (~" + (SaveTrims.SkippedMsEstimate / 1000.0).ToString("F1") + " s)");
 
 
@@ -702,6 +702,7 @@ public class BigMapPathingMod : Mod
         Section(l, "Map redraws (trim)");
         s.sectionsPerFrame = IntSlider(l, s.sectionsPerFrame == 0 ? "Spread map redraws over frames: off" : $"Spread map redraws over frames: at most {s.sectionsPerFrame} changed map sections per frame", s.sectionsPerFrame, 0, 20,
             "Every frame the game rebuilds every changed part of the map that's on screen. Zoomed out on a big map that's about 14 parts per frame (mostly growing plants), around 5 ms. With a limit, the rest wait for the next frames (never more than 10 frames), so a plant's new growth stage may show a fraction of a second later. 0 = off (vanilla). Waited so far: " + SectionSpread.Deferred.ToString("N0"));
+        SectionSpread.Sync();
         DrawCamera(l, s);
         DrawTidy(l, s);
         DrawAlerts(l, s);
@@ -912,9 +913,9 @@ public class BigMapPathingMod : Mod
         Check(l, "    Plant ticks (profile_plants.csv)", ref s.profilePlants);
         Check(l, "    Stat lookups (profile_stats.csv)", ref s.profileStats);
         Check(l, "    Turrets and combat (profile_combat.csv)", ref s.profileCombat);
-        Check(l, "    Work givers: each kind of work's search cost (work_givers.csv)", ref s.profileWorkGivers,
+        Check(l, "    Work givers: each kind of work's search cost (work_givers.csv, bills.csv)", ref s.profileWorkGivers,
             "For every colonist work search: how long each kind of work took to check and scan, how often it found a job and the slowest single scan. Works without a restart. Searches timed: " + WorkGiverProfiler.Searches.ToString("N0"));
-        WorkGiverProfiler.Sync();
+        WorkGiverProfiler.Sync(); BillProfiler.Sync();
         Check(l, "    Map generation, each step (mapgen.csv)", ref s.profileMapGen,
             "Times every step of creating a new map (terrain, rocks, rivers, plants, animals, ruins, mod steps...) plus building map components and the final setup, and writes one block per new map to mapgen.csv. Costs nothing during normal play. Needs a restart.");
         Check(l, "    Rare spikes and saves (profile_spikes.csv, saves.csv)", ref s.profileSpikes,

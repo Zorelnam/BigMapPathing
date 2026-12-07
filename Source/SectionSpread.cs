@@ -19,8 +19,27 @@ public static class SectionSpread
     private static readonly Dictionary<Section, int> waiting = new();
     public static long Deferred, Forced;
 
-    public static void Apply(Harmony h) =>
-        h.Patch(AccessTools.Method(typeof(Section), nameof(Section.TryUpdate)), prefix: new HarmonyMethod(typeof(SectionSpread), nameof(Prefix)));
+    // v0.67: hooked in only while the option is on (the hook sits on a call made ~8,000 times per frame)
+    private const string Id = "gabri.bigmappathing.spread";
+    private static Harmony? harmony;
+
+    public static void Apply(Harmony h) => Sync();
+
+    public static void Sync()
+    {
+        bool want = BigMapPathingMod.Settings.sectionsPerFrame > 0;
+        if (want == (harmony != null)) return;
+        try
+        {
+            if (want)
+            {
+                harmony = new Harmony(Id);
+                harmony.Patch(AccessTools.Method(typeof(Section), nameof(Section.TryUpdate)), prefix: new HarmonyMethod(typeof(SectionSpread), nameof(Prefix)));
+            }
+            else { harmony!.UnpatchAll(Id); harmony = null; waiting.Clear(); }
+        }
+        catch (System.Exception e) { Log.Warning($"[BigMapPathing] Spread map redraws: {e.Message}"); harmony = null; }
+    }
 
     public static bool Prefix(Section __instance, CellRect view, ref bool __result, bool __runOriginal)
     {
