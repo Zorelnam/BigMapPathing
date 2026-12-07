@@ -83,7 +83,8 @@ public static class BillPrecheck
         if (FloatMenuMakerMap.makingFor != null || pawn == null || pawn.Map == null) return;
         if (!GameSearch(__instance.GetType())) return; // a mod's own kind of bench search may find jobs differently
         if (!Safe()) return;
-        if (AnyForPawn(__instance, pawn)) return;
+        try { if (AnyForPawn(__instance, pawn)) return; }
+        catch (Exception e) { G.Trip($"error while checking {__instance.def.defName} for {pawn.LabelShort}: {e.Message}"); return; }
         if (G.Due())
         {
             // let the search run and confirm it finds nothing

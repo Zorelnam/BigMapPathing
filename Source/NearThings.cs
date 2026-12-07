@@ -144,7 +144,8 @@ public static class NearThings
         if (t is Pawn || t.def.drawOffscreen) b = st.always;
         else
         {
-            Vector2Ext(t, out int ext);
+            int ext;
+            try { Vector2Ext(t, out ext); } catch { ext = int.MaxValue; }
             if (ext > MaxExt) b = st.always;
             else
             {
@@ -249,6 +250,17 @@ public static class NearThings
 
     // ---------------- the frame ----------------
     public static void Draw_Prefix(DynamicDrawManager __instance, bool __runOriginal)
+    {
+        try { Prepare(__instance, __runOriginal); }
+        catch (Exception e)
+        {
+            // never leave the short list in place after an error, and let the game draw everything from now on
+            if (states.TryGetValue(__instance, out var st) && st.swapped) { listRef!(__instance) = st.real; st.swapped = false; }
+            G.Trip("error while preparing: " + e.Message);
+        }
+    }
+
+    private static void Prepare(DynamicDrawManager __instance, bool __runOriginal)
     {
         if (!__runOriginal || !BigMapPathingMod.Settings.fastThingCull || !G.Active || listRef == null || !Safe()) return;
         if (!DebugViewSettings.drawThingsDynamic) return;
