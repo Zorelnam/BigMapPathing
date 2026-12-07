@@ -73,6 +73,8 @@ static class Program
                         entry.Dlls.Add((Path.GetRelativePath(modDir, file), res));
                         if (dllCount % 50 == 0) Console.Write($"\r  {dllCount} DLLs read...");
                     }
+                    else if (ScriptExts.Contains(ext) && Regex.IsMatch(Path.GetRelativePath(modDir, file), @"(^|[\\/])(source|src|bin|obj)[\\/]", RegexOptions.IgnoreCase))
+                        entry.Files.Add(new Finding(Level.Check, "A program left in the mod's source/build folders (usually the author's build leftovers; the game never runs it, just don't open it)", Path.GetRelativePath(modDir, file)));
                     else if (ScriptExts.Contains(ext))
                         entry.Files.Add(new Finding(ext == ".lnk" || ext == ".reg" || ext == ".exe" || ext == ".scr" || ext == ".ps1" || ext == ".bat" || ext == ".cmd" || ext == ".vbs" ? Level.Danger : Level.Check,
                             "A program or script inside the mod folder (the game never runs these; a mod has no reason to ship them)", Path.GetRelativePath(modDir, file)));
@@ -114,6 +116,16 @@ static class Program
         report.AppendLine(new string('=', 100));
         report.AppendLine($"Clean (nothing flagged): {clean} mods");
         foreach (var m in ordered.Where(m => m.Worst == Level.Clean)) report.AppendLine("  " + m.Name);
+
+        report.AppendLine();
+        report.AppendLine(new string('=', 100));
+        report.AppendLine("Every DLL, by mod (to find which mod a DLL name belongs to):");
+        foreach (var m in mods.Values.OrderBy(m => m.Name))
+        {
+            if (m.Dlls.Count == 0) continue;
+            report.AppendLine("  " + m.Name);
+            foreach (var (rel, res) in m.Dlls.OrderBy(d => d.rel)) report.AppendLine($"      {res.AssemblyName,-40} {rel}");
+        }
 
         string outPath = Path.Combine(AppContext.BaseDirectory, "ModCheckReport.txt");
         try { File.WriteAllText(outPath, report.ToString()); }
@@ -316,6 +328,9 @@ static class Program
         TypeFlag(Level.Check, "Uses the internet", "System.Net.WebClient", "System.Net.Http.HttpClient", "System.Net.WebRequest", "System.Net.HttpWebRequest",
             "System.Net.Dns", "System.Net.Sockets.Socket", "System.Net.Sockets.TcpClient", "System.Net.Sockets.UdpClient", "System.Net.FtpWebRequest",
             "UnityEngine.Networking.UnityWebRequest", "UnityEngine.WWW", "System.Net.Mail.SmtpClient");
+        // Unity's web loader is also the normal way to load sounds and pictures from disk (file://)
+        bool anyWebAddress = false, fileUrl = false;
+        // (decided after the text scan below)
         // hidden code
         MemberFlag(Level.Check, "Loads code at runtime (could load hidden code; some mods load their own add-on DLLs this way)",
             "System.Reflection.Assembly::Load", "System.Reflection.Assembly::LoadFile", "System.Reflection.Assembly::LoadFrom", "System.Reflection.Assembly::UnsafeLoadFrom",
@@ -358,18 +373,23 @@ static class Program
                 string low = s.ToLowerInvariant();
                 if (Regex.IsMatch(low, @"powershell|cmd\.exe|cmd /c|schtasks|reg add|regsvr32|rundll32|mshta|certutil|bitsadmin|wscript|cscript|-encodedcommand|invoke-webrequest|invoke-expression|\biex\b|frombase64string\("))
                     r.Findings.Add(new Finding(Level.Danger, "Contains Windows command-line text", Short(s)));
-                if (Regex.IsMatch(low, @"discord(app)?\.com/api/webhooks|api\.telegram\.org|pastebin\.com|paste\.ee|transfer\.sh|anonfiles|ngrok|hastebin|ghostbin"))
+                if (Regex.IsMatch(low, @"discord(app)?\.com/api/webhooks|api\.telegram\.org|pastebin\.com|paste\.ee|transfer\.sh\b(?!\.)|anonfiles|ngrok|hastebin|ghostbin"))
                     r.Findings.Add(new Finding(Level.Danger, "Contains an address often used to send stolen data or fetch payloads", Short(s)));
                 if (Regex.IsMatch(low, @"login data|local state|\\leveldb|wallet\.dat|\\discord\\|discordcanary|\\telegram desktop|\\\.ssh|metamask|\\steam\\config|ssfn|loginusers\.vdf"))
                     r.Findings.Add(new Finding(Level.Danger, "Mentions browser, Discord, Steam login or crypto-wallet data", Short(s)));
                 if (Regex.IsMatch(low, @"\\start menu\\programs\\startup|currentversion\\run|\\appdata\\roaming\\microsoft\\windows"))
                     r.Findings.Add(new Finding(Level.Danger, "Mentions Windows start-up locations", Short(s)));
+                if (low.Contains("file://")) fileUrl = true;
+                if (Regex.IsMatch(low, @"https?://") && !low.Contains("www.w3.org/")) anyWebAddress = true;
                 if (Regex.IsMatch(low, @"https?://"))
                     r.Findings.Add(new Finding(Level.Note, "Contains web addresses", Short(s, 90)));
                 if (s.Length >= 400 && Regex.IsMatch(s, "^[A-Za-z0-9+/=\\s]+$"))
                     r.Findings.Add(new Finding(Level.Check, "Contains a long encoded blob (could be hidden data or code)", $"{s.Length} characters"));
             }
         }
+
+        if (fileUrl && !anyWebAddress && r.Findings.Where(f => f.What == "Uses the internet").All(f => f.Evidence.StartsWith("UnityEngine.Networking.UnityWebRequest")))
+            r.Findings = r.Findings.Select(f => f.What == "Uses the internet" ? new Finding(Level.Note, "Uses Unity's web loader with file:// and no web addresses (loads sounds or pictures from disk)", f.Evidence) : f).ToList();
 
         // embedded files
         try
