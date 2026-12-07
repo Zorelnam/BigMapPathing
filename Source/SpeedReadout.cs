@@ -54,7 +54,7 @@ public static class SpeedReadout
         P(AccessTools.Method(typeof(Thing), nameof(Thing.DoTick)), nameof(ThingPre), nameof(ThingFin));
         P(AccessTools.Method(typeof(Map), nameof(Map.MapUpdate)), nameof(MapPre), nameof(MapFin));
         P(AccessTools.Method(typeof(UIRoot_Play), nameof(UIRoot_Play.UIRootOnGUI)), nameof(UiPre), nameof(UiFin));
-        windowStart = -1f;
+        windowStart = -1f; thingDepth = 0;
         lines = new[] { "Speed: measuring..." };
     }
 

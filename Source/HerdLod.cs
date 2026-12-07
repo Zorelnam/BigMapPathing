@@ -285,7 +285,7 @@ public static class HerdLod
             if (IsCalmWild(p)) { if (!napUntil.ContainsKey(p) && Eligible(p, map)) candidates.Add(p); }
             else busy.Add(p.Position);
         }
-        if (candidates.Count < (S.herdLod ? 2 : 1)) return;
+        if (candidates.Count == 0) return; // v0.56.1: a single candidate can still nap as a loner
 
         int wake = Math.Max(10, S.herdWakeRange), wake2 = wake * wake;
         // drop candidates near anything that isn't a calm wild animal

@@ -35,6 +35,9 @@ public static class FrameCap
         var m = AccessTools.Method(typeof(TickManager), nameof(TickManager.TickManagerUpdate));
         h.Patch(m, transpiler: new HarmonyMethod(typeof(FrameCap), nameof(Transpiler)),
             postfix: new HarmonyMethod(typeof(FrameCap), nameof(Update_Postfix)));
+        // v0.56.1: back in the main menu, the player's own frame rate settings return
+        var entry = AccessTools.Method(typeof(UIRoot_Entry), nameof(UIRoot_Entry.UIRootOnGUI));
+        if (entry != null) h.Patch(entry, postfix: new HarmonyMethod(typeof(FrameCap), nameof(Menu_Postfix)));
     }
 
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> code)
@@ -125,6 +128,8 @@ public static class FrameCap
         if (QualitySettings.vSyncCount != 0) QualitySettings.vSyncCount = 0; // with vsync on, the frame cap is ignored
         if (Application.targetFrameRate != fps) Application.targetFrameRate = fps;
     }
+
+    public static void Menu_Postfix() { if (savedTarget != int.MinValue) Restore(); }
 
     private static void Restore()
     {
