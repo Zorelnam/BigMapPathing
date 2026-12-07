@@ -75,7 +75,7 @@ public class BigMapPathingSettings : ModSettings
     public bool fastOverlays = true; // v0.61
     public bool fastGroundVisits = true; // v0.62
     public bool fastLazyScans = true; // v0.63
-    public int zoomOutMax = 60, zoomInMin = 11; // v0.64 camera
+    public int zoomOutMax = 80, zoomInMin = 3; // v0.64 camera; defaults 80 / 3 since v0.77.1 (vanilla 60 / 11)
     public bool pawnMarkers = false, markersReplacePawns = true, zoomHideLabels = false;
     public int markerZoom = 40, markerSize = 14, labelHideZoom = 45;
     public int sectionsPerFrame = 0; // v0.65
@@ -192,8 +192,8 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastOverlays, "fastOverlays", true);
         Scribe_Values.Look(ref fastGroundVisits, "fastGroundVisits", true);
         Scribe_Values.Look(ref fastLazyScans, "fastLazyScans", true);
-        Scribe_Values.Look(ref zoomOutMax, "zoomOutMax", 60);
-        Scribe_Values.Look(ref zoomInMin, "zoomInMin", 11);
+        Scribe_Values.Look(ref zoomOutMax, "zoomOutMax", 80);
+        Scribe_Values.Look(ref zoomInMin, "zoomInMin", 3);
         Scribe_Values.Look(ref pawnMarkers, "pawnMarkers", false);
         Scribe_Values.Look(ref markersReplacePawns, "markersReplacePawns", true);
         Scribe_Values.Look(ref zoomHideLabels, "zoomHideLabels", false);
@@ -307,7 +307,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.77.0";
+    public const string ModVersion = "0.77.1";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
