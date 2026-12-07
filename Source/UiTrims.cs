@@ -151,7 +151,7 @@ public static class AlertToggle
 /// </summary>
 public static class PortraitThrottle
 {
-    private const float Interval = 1f;
+    private static float Interval => System.Math.Max(1, BigMapPathingMod.Settings.portraitLimitSeconds);
     private static readonly System.Collections.Generic.Dictionary<Pawn, float> last = new();
     private static readonly System.Collections.Generic.Dictionary<Pawn, int> counts = new();
     private static readonly System.Collections.Generic.HashSet<Pawn> pending = new();
