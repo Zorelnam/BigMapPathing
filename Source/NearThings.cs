@@ -1,3 +1,5 @@
+using System.Reflection.Emit;
+using System.Reflection;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -104,7 +106,7 @@ public static class NearThings
             }
             var t = typeof(DynamicDrawManager);
             var draw = AccessTools.Method(t, nameof(DynamicDrawManager.DrawDynamicThings));
-            if (Foreign(draw, false)) { NotSafeReason = "another mod rewrites the drawing of things: " + string.Join(", ", Harmony.GetPatchInfo(draw)!.Transpilers.Select(p => p.owner).Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct()); return false; }
+            if (Foreign(draw, false) && !OnlySwapsDrawCall(draw!)) { NotSafeReason = "another mod rewrites the drawing of things: " + string.Join(", ", Harmony.GetPatchInfo(draw)!.Transpilers.Select(p => p.owner).Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct()); return false; }
             foreach (var name in new[] { "ComputeCulledThings", "PreDrawVisibleThings", "DrawSilhouettes" })
             {
                 var m = AccessTools.Method(t, name);
@@ -372,6 +374,41 @@ public static class NearThings
     }
 
     // What the game's check draws (fog and snow only take things away): a thing whose drawing box touches the view.
+    /// <summary>v0.77: another mod's rewrite of DrawDynamicThings that only replaces the per-thing draw call
+    /// (Thing.DynamicDrawPhase) with its own static method taking the same thing and phase (Field Tents does this to hide
+    /// things inside closed tents) still draws from whatever list the game walks, so the short list works with it. The
+    /// rewritten code is compared with the game's, instruction by instruction; any other difference turns the speed-up off.</summary>
+    private static bool OnlySwapsDrawCall(MethodBase draw)
+    {
+        try
+        {
+            var orig = PatchProcessor.GetOriginalInstructions(draw);
+            var cur = PatchProcessor.GetCurrentInstructions(draw);
+            if (orig.Count != cur.Count) return false;
+            var phase = AccessTools.Method(typeof(Thing), nameof(Thing.DynamicDrawPhase));
+            int swapped = 0;
+            for (int i = 0; i < orig.Count; i++)
+            {
+                var a = orig[i]; var b = cur[i];
+                if (a.operand is MethodInfo am && am == phase && b.operand is MethodInfo bm && bm != phase)
+                {
+                    var ps = bm.GetParameters();
+                    if (!bm.IsStatic || bm.ReturnType != typeof(void) || ps.Length != 2 || !ps[0].ParameterType.IsAssignableFrom(typeof(Thing)) || ps[1].ParameterType != typeof(DrawPhase)) return false;
+                    swapped++;
+                    continue;
+                }
+                if (a.opcode != b.opcode) return false;
+                if (a.operand is Label || b.operand is Label || a.operand is Label[] || b.operand is Label[]) { if ((a.operand == null) != (b.operand == null)) return false; continue; }
+                if (a.operand is LocalBuilder la && b.operand is LocalBuilder lb) { if (la.LocalIndex != lb.LocalIndex) return false; continue; }
+                if (!Equals(a.operand, b.operand)) return false;
+            }
+            if (swapped == 0) return false;
+            Log.Message($"[BigMapPathing] Check only things near the view: another mod's change to thing drawing only replaces the per-thing draw call ({swapped} place(s)); it works the same with the short list, so the speed-up stays on.");
+            return true;
+        }
+        catch { return false; }
+    }
+
     private const int PawnSlack = 8;
     /// <summary>True while the game draws from the short list (the older on-screen record reuse stays out of the way then).</summary>
     public static bool ShortList;

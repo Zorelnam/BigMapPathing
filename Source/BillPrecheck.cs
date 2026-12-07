@@ -1,3 +1,5 @@
+using System.Reflection.Emit;
+using System.Reflection;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -70,7 +72,7 @@ public static class BillPrecheck
                 bool harmless(Patch p) => p.PatchMethod.ReturnType == typeof(void) && !p.PatchMethod.GetParameters().Any(x => x.Name == "__result" || x.Name == "__runOriginal" && x.ParameterType.IsByRef);
                 var risky = i.Transpilers.Where(p => !mine(p)).ToList();
                 if (name != nameof(WorkGiver_DoBill.ShouldSkip))
-                    risky.AddRange(i.Postfixes.Concat(i.Finalizers).Concat(i.Prefixes.Where(p => !harmless(p))).Where(p => !mine(p)));
+                    risky.AddRange(i.Postfixes.Where(p => !OnlyCancels(p.PatchMethod)).Concat(i.Finalizers).Concat(i.Prefixes.Where(p => !harmless(p))).Where(p => !mine(p)));
                 if (risky.Count > 0) { NotSafeReason = $"another mod ({risky[0].owner}) hooks into {name}"; return false; }
             }
             safe = 1;
@@ -79,6 +81,27 @@ public static class BillPrecheck
         }
         catch (Exception e) { NotSafeReason = e.Message; return false; }
         finally { if (safe == 0) Log.Message($"[BigMapPathing] Workbench pre-check: off ({NotSafeReason})."); }
+    }
+
+    // v0.77: an "after" hook whose only writes are "result = null" (Simple Baby Carry cancels some jobs this way) can
+    // take jobs away but never add one. Checked in its code: every store through a reference must store null, and it
+    // may not overwrite its own arguments.
+    private static bool OnlyCancels(MethodInfo m)
+    {
+        try
+        {
+            if (m.ReturnType != typeof(void) && m.ReturnType != typeof(Job)) return false;
+            var code = PatchProcessor.GetOriginalInstructions(m).Where(c => c.opcode != OpCodes.Nop).ToList();
+            for (int k = 0; k < code.Count; k++)
+            {
+                var op = code[k].opcode;
+                if (op.Name.StartsWith("starg")) return false;
+                if (op.Name.StartsWith("stind") || op == OpCodes.Stobj) { if (k == 0 || code[k - 1].opcode != OpCodes.Ldnull) return false; }
+                if (op == OpCodes.Ret && m.ReturnType == typeof(Job)) return false; // a returned Job replaces the result
+            }
+            return true;
+        }
+        catch { return false; }
     }
 
     public static void ShouldSkip_Postfix(WorkGiver_DoBill __instance, Pawn pawn, bool forced, ref bool __result)
