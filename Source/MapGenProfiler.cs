@@ -70,6 +70,10 @@ public static class MapGenProfiler
             "Verse.GenSpawn:WipeExistingThings", "Verse.ListerThings:Remove", "Verse.Building:SpawnSetup", "RimWorld.Plant:DeSpawn",
             "Verse.ThingGrid:Deregister", "Verse.AI.Pathing:RecalculatePerceivedPathCostAt", "Verse.CoverGrid:Register", "Verse.EdificeGrid:Register",
             "RimWorld.ListerBuildings:Add",
+            "Verse.Thing:SpawnSetup", "Verse.ThingWithComps:SpawnSetup", "RimWorld.ListerHaulables:Notify_Spawned", "RimWorld.ListerHaulables:Check",
+            "RimWorld.ListerMergeables:Notify_Spawned", "RimWorld.ListerMergeables:Check", "Verse.ThingComp:PostSpawnSetup", "RimWorld.CompForbiddable:PostSpawnSetup",
+            "RimWorld.ResourceCounter:Notify_ThingSpawned", "Verse.FilthMaker:TryMakeFilth", "Verse.MapComponentUtility:MapComponentOnGUI",
+            "Verse.ListerThings:ThingsInGroup", "Verse.GridsUtility:GetFirstItem", "Verse.GridsUtility:GetEdifice", "RimWorld.World:NaturalRockTypesIn",
         };
         foreach (string c in calls)
         {
@@ -165,8 +169,32 @@ public static class MapGenProfiler
         return "game";
     }
 
+    private static bool ownersLogged;
+    // which mods hook into spawning (logged once, at the first map: by then every mod has patched)
+    private static void LogOwners()
+    {
+        ownersLogged = true;
+        try
+        {
+        foreach (var m in new MethodBase?[] { AccessTools.Method(typeof(GenSpawn), nameof(GenSpawn.Spawn), new[] { typeof(Thing), typeof(IntVec3), typeof(Map), typeof(Rot4), typeof(WipeMode), typeof(bool), typeof(bool) }),
+                                                 AccessTools.Method(typeof(Thing), nameof(Thing.SpawnSetup)), AccessTools.Method(typeof(ThingWithComps), nameof(ThingWithComps.SpawnSetup)) })
+            {
+                var info = m == null ? null : Harmony.GetPatchInfo(m);
+                if (info == null) continue;
+                var owners = new HashSet<string>();
+                foreach (var p in info.Prefixes) owners.Add(p.owner);
+                foreach (var p in info.Postfixes) owners.Add(p.owner);
+                foreach (var p in info.Transpilers) owners.Add(p.owner);
+                foreach (var p in info.Finalizers) owners.Add(p.owner);
+                Log.Message($"[BigMapPathing] Map generation timer: {m!.DeclaringType!.Name}.{m.Name} is also patched by: {string.Join(", ", owners)}");
+            }
+        }
+        catch (Exception e) { Log.Warning($"[BigMapPathing] Map generation timer: {e.Message}"); }
+    }
+
     public static void Map_Prefix()
     {
+        if (!ownersLogged) LogOwners();
         if (mapDepth++ == 0) { rows.Clear(); stack.Clear(); mapStart = Stopwatch.GetTimestamp(); foreach (var a in aggs) if (a != null) { a.depth = 0; a.seen = 0; } byStep.Clear(); topStep = "(outside the steps)"; }
     }
 
