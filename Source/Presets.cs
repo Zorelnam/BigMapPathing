@@ -32,7 +32,7 @@ public static class Presets
         s.alertCheckMs = bal ? 250 : 0;
         s.plantBatch = max ? 8 : bal ? 4 : 1;
         s.herdLod = s.herdMixedSpecies = s.lonerLod = s.wanderJump = max;
-        s.billsFromStorage = s.billWake = s.deepOthers = s.deepColonyAnimals = s.aggressiveMothball = max;
+        s.billStorageFirst = s.billListSearch = s.billWake = s.deepOthers = s.deepColonyAnimals = s.aggressiveMothball = max;
 
         FastSearch.SpeedAware = s.speedAwareHeuristic;
         FastSearch.TerrainAware = s.terrainAwareHeuristic;
@@ -51,7 +51,7 @@ public static class Presets
             if (s.wildlifeLod == bal && s.alertCheckMs == (bal ? 250 : 0) && s.plantBatch == (max ? 8 : bal ? 4 : 1)
                 && s.deepWildInterval == (bal ? 60 : 15) && s.windInterval == (bal ? 10 : 1) && s.groundWeatherFactor == (bal ? 4 : 1)
                 && s.workSkipTicks == (bal ? 600 : 0) && s.haulRecheckInterval == (bal ? 4 : 1) && s.longTripColonist == bal
-                && s.herdLod == max && s.billWake == max && s.lonerLod == max && s.wanderJump == max && s.billsFromStorage == max
+                && s.herdLod == max && s.billWake == max && s.lonerLod == max && s.wanderJump == max && s.billStorageFirst == max && s.billListSearch == max
                 && s.deepOthers == max && s.deepColonyAnimals == max && s.aggressiveMothball == max)
                 return Names[level];
         }

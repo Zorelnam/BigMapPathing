@@ -2,123 +2,82 @@ using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using RimWorld;
+using UnityEngine;
 using Verse;
+using Verse.AI;
 
 namespace BigMapPathing;
 
 /// <summary>
-/// v0.42 bills take ingredients from storage only (off by default). On a 1000x1000 map a bill whose ingredients
-/// aren't available made each colonist checking it search every region within the bill's radius (the whole map
-/// by default), 25-130 ms each time, again every ~500 ticks. With this on:
-///   1. a bill only uses ingredients in storage (stockpile zones and storage buildings such as shelves);
-///   2. before the game's search, a quick check over storage alone: if storage can't cover every ingredient
-///      (within the bill's radius, not forbidden), the bill fails at once, without walking the map.
-/// Surgery (medicine in pawns' inventories, beds) and self-contained workbenches are left alone.
-/// Ingredients lying outside storage (chunks, corpses on a battlefield) are used once hauled to storage.
+/// Crafting bill ingredient searches. On a 1000x1000 map the game's search walks the map region by region from the
+/// workbench, checking every haulable item it passes, 25-130 ms when the ingredients are far away or don't exist.
+///
+/// v0.55 fail fast (Exact tab, on): every item the bill could ever accept is added up from the game's own per-kind
+///   lists and haul sources, ignoring forbidden, reserved and unreachable (a count that can only be too high). If
+///   even that can't cover the recipe, the bill fails without the search.
+/// v0.56 storage first (Simulation tab, off; replaces v0.42 "storage only"): a bill first looks only in storage
+///   (stockpiles, shelves and other storage). Only if storage can't cover it does it look at the rest of the map,
+///   and that outside search runs at most once every 2000 ticks per bill.
+/// v0.56 search from a list (Simulation tab, off): instead of walking regions, candidates are taken straight from
+///   the per-kind lists, checked with the game's own rules (usable, in radius, not forbidden, reservable, reachable
+///   from the workbench), nearest first, until there is enough; the game's own chooser then picks from them. If
+///   that doesn't work out, the game's search runs as usual, so failures are always decided by the game.
+/// Surgery, pawn bills and self-running workbenches are left alone. Everything steps aside if another mod changes
+/// the ingredient search.
 /// </summary>
 public static class BillScan
 {
-    public static long QuickFails, Searches;
+    public static long QuickFails, Searches, MapQuickFails, MapChecks, MapMismatches, OutsideSearches, OutsideWaits, ListHits, ListFallbacks;
     private static readonly Dictionary<IngredientCount, float> have = new(); // bugcheck: ok R1 cleared every call
     private static readonly List<Thing> inner = new();
+    private static readonly HashSet<Thing> seen = new();
+    private static readonly Dictionary<Bill, int> lastOutside = new();
+    private static Game? game;
+    private static bool bypass, restrict;
+    private static bool? stepAside;
+    public static string StepAsideReason = "";
+    private const int OutsideInterval = 2000;
 
-    private static bool On => BigMapPathingMod.Settings.billsFromStorage;
+    private static BigMapPathingSettings S => BigMapPathingMod.Settings;
+
+    private delegate bool UsableFn(Thing t, Bill bill);
+    private delegate IntVec3 RootFn(Thing billGiver, Pawn forPawn);
+    private delegate bool InSetFn(List<Thing> available, Bill bill, List<ThingCount> chosen, IntVec3 rootCell, bool alreadySorted, List<IngredientCount> missing);
+    private static UsableFn? usable;
+    private static RootFn? rootCell;
+    private static InSetFn? inSet;
+    private static System.Reflection.MethodInfo? findMethod;
 
     public static void Apply(Harmony h)
     {
         var t = typeof(WorkGiver_DoBill);
-        h.Patch(AccessTools.Method(t, "TryFindBestBillIngredients"),
-            prefix: new HarmonyMethod(typeof(BillScan), nameof(Find_Prefix)));
-        h.Patch(AccessTools.Method(t, "IsUsableIngredient"),
-            postfix: new HarmonyMethod(typeof(BillScan), nameof(Usable_Postfix)));
-    }
-
-    private static bool Applies(Bill bill, Thing billGiver) =>
-        On && bill != null && !(bill is Bill_Medical) && !(billGiver is Pawn) && !(billGiver is Building_WorkTableAutonomous);
-
-    // 1. storage only
-    public static void Usable_Postfix(Thing t, Bill bill, ref bool __result)
-    {
-        if (!__result || !On || bill is Bill_Medical || bill?.billStack?.billGiver is Pawn) return;
-        if (t.Spawned && !t.IsInAnyStorage()) __result = false;
-    }
-
-    // 2. quick check over storage before the map-wide search
-    public static bool Find_Prefix(Bill bill, Pawn pawn, Thing billGiver, List<ThingCount> chosen, ref bool __result, bool __runOriginal)
-    {
-        if (!__runOriginal) return false;
-        if (bypass || bill == null || pawn?.Map == null || billGiver == null || FloatMenuMakerMap.makingFor == pawn) return true; // right-click menu: the game's search names what's missing
-        if (!Applies(bill, billGiver)) return MapPrefix(bill, pawn, billGiver, chosen, ref __result);
+        findMethod = AccessTools.Method(t, "TryFindBestBillIngredients");
+        h.Patch(findMethod, prefix: new HarmonyMethod(typeof(BillScan), nameof(Find_Prefix)));
+        h.Patch(AccessTools.Method(t, "IsUsableIngredient"), postfix: new HarmonyMethod(typeof(BillScan), nameof(Usable_Postfix)));
         try
         {
-            var ings = bill.recipe.ingredients;
-            if (ings == null || ings.Count == 0) return true;
-            Searches++;
-            Map map = pawn.Map;
-            float r = bill.ingredientSearchRadius, r2 = r * r;
-            IntVec3 at = billGiver.Position;
-            var getter = bill.recipe.IngredientValueGetter;
-            have.Clear();
-            for (int i = 0; i < ings.Count; i++) have[ings[i]] = 0f;
-            int satisfied = 0;
-            void Count(Thing t)
-            {
-                if (satisfied >= ings.Count) return;
-                if ((t.PositionHeld - at).LengthHorizontalSquared >= r2 || !bill.IsFixedOrAllowedIngredient(t)) return;
-                bool forbiddenChecked = false;
-                for (int i = 0; i < ings.Count; i++)
-                {
-                    var ing = ings[i];
-                    float need = ing.GetBaseCount();
-                    if (have[ing] >= need || !ing.filter.Allows(t)) continue;
-                    if (!forbiddenChecked) { if (t.IsForbidden(pawn)) return; forbiddenChecked = true; }
-                    float v = have[ing] + t.stackCount * getter.ValuePerUnitOf(t.def);
-                    have[ing] = v;
-                    if (v >= need) satisfied++;
-                }
-            }
-            var groups = map.haulDestinationManager.AllGroupsListForReading;
-            for (int g = 0; g < groups.Count && satisfied < ings.Count; g++)
-                foreach (Thing t in groups[g].HeldThings) { Count(t); if (satisfied >= ings.Count) break; }
-            // containers the game also searches (haul sources)
-            var sources = map.haulDestinationManager.AllHaulSourcesListForReading;
-            for (int i = 0; i < sources.Count && satisfied < ings.Count; i++)
-            {
-                if (!sources[i].HaulSourceEnabled) continue;
-                inner.Clear();
-                ThingOwnerUtility.GetAllThingsRecursively(sources[i], inner);
-                foreach (Thing t in inner) Count(t);
-                inner.Clear();
-            }
-            if (satisfied >= ings.Count) return true; // storage may cover it: the game's search picks the actual items
-            chosen.Clear();
-            QuickFails++;
-            BillWake.NoteNothingThere(bill);
-            __result = false;
-            return false;
+            usable = AccessTools.MethodDelegate<UsableFn>(AccessTools.Method(t, "IsUsableIngredient"));
+            rootCell = AccessTools.MethodDelegate<RootFn>(AccessTools.Method(t, "GetBillGiverRootCell"));
+            inSet = AccessTools.MethodDelegate<InSetFn>(AccessTools.Method(t, "TryFindBestBillIngredientsInSet"));
         }
-        catch (Exception e)
-        {
-            Log.ErrorOnce($"[BigMapPathing] Bill storage check failed, using the game's search: {e.Message}", 77140470);
-            return true;
-        }
+        catch (Exception e) { usable = null; rootCell = null; inSet = null; Log.Warning($"[BigMapPathing] Bill list search unavailable ({e.Message})."); }
     }
 
-    // ---------------- v0.55 fail fast: the ingredients don't exist anywhere ----------------
-    // Before the game's map-wide search, add up every item on the map (and in haul sources such as bookcases) that the
-    // bill could ever accept, ignoring forbidden, reserved and unreachable: a count that can only be too high. If even
-    // that can't cover every ingredient, the game's search would fail too, so the bill fails at once without it.
-    public static long MapQuickFails, MapChecks, MapMismatches;
-    private static bool bypass;
-    private static bool? stepAside;
-    public static string StepAsideReason = "";
-    private static readonly HashSet<Thing> seen = new();
+    private static bool Eligible(Bill bill, Thing billGiver) =>
+        !(bill is Bill_Medical) && !(billGiver is Pawn) && !(billGiver is Building_WorkTableAutonomous);
+
+    // While the storage pass runs, only items in storage count as usable.
+    public static void Usable_Postfix(Thing t, ref bool __result)
+    {
+        if (!__result || !restrict) return;
+        if (t.Spawned && !t.IsInAnyStorage()) __result = false;
+    }
 
     private static bool StepAside()
     {
         if (stepAside.HasValue) return stepAside.Value;
-        // Mods that add their own ingredient sources (mass storage, conveyor networks) patch the search; then a count
-        // of what this mod can see could be too low, so this check stays out of the way.
+        // Mods that add their own ingredient sources (mass storage, conveyor networks) patch the search; then counts
+        // of what this mod can see could be too low, so all of this stays out of the way.
         var t = typeof(WorkGiver_DoBill);
         foreach (var name in new[] { "TryFindBestBillIngredients", "TryFindBestIngredientsHelper", "TryFindBestBillIngredientsInSet", "TryFindBestBillIngredientsInSet_NoMix", "TryFindBestBillIngredientsInSet_AllowMix", "TryFindBestIngredientsInSet_NoMixHelper" })
         {
@@ -130,43 +89,126 @@ public static class BillScan
             foreach (var p in info.Transpilers) if (p.owner != "gabri.bigmappathing") { StepAsideReason = $"{name} is patched by {p.owner}"; stepAside = true; }
         }
         stepAside ??= false;
-        if (stepAside.Value) Log.Message($"[BigMapPathing] Bill fail-fast steps aside: {StepAsideReason}.");
+        if (stepAside.Value) Log.Message($"[BigMapPathing] Bill search speedups step aside: {StepAsideReason}.");
         return stepAside.Value;
     }
 
-    private static bool MapPrefix(Bill bill, Pawn pawn, Thing billGiver, List<ThingCount> chosen, ref bool __result)
+    public static bool Find_Prefix(Bill bill, Pawn pawn, Thing billGiver, List<ThingCount> chosen, List<IngredientCount> missingIngredients, ref bool __result, bool __runOriginal)
     {
-        if (!BigMapPathingMod.Settings.billFastFail || bill is Bill_Medical || billGiver is Pawn || billGiver is Building_WorkTableAutonomous) return true;
+        if (!__runOriginal) return false;
+        if (bypass || bill == null || pawn?.Map == null || billGiver == null || FloatMenuMakerMap.makingFor == pawn) return true; // right-click menu: the game's search names what's missing
+        if (!Eligible(bill, billGiver) || bill.recipe?.ingredients == null || bill.recipe.ingredients.Count == 0) return true;
+        if (!S.billFastFail && !S.billStorageFirst && !S.billListSearch) return true;
         if (StepAside()) return true;
+        if (!ReferenceEquals(game, Current.Game)) { lastOutside.Clear(); game = Current.Game; } // bugcheck: ok R6 cleared only when a different game is loaded
         try
         {
-            var ings = bill.recipe?.ingredients;
-            if (ings == null || ings.Count == 0) return true;
-            MapChecks++;
-            Map map = pawn.Map;
-            float r = bill.ingredientSearchRadius + 3f, r2 = r * r; // a little extra: the count must never be too low
-            bool limited = bill.ingredientSearchRadius < 999f;
-            IntVec3 at = billGiver.Position;
-            var getter = bill.recipe.IngredientValueGetter;
-            have.Clear();
-            for (int i = 0; i < ings.Count; i++) have[ings[i]] = 0f;
-            int satisfied = 0;
-            void Count(Thing t)
+            // 2. fail fast: not enough exists anywhere
+            if (S.billFastFail && !Exists(bill, pawn, billGiver, storageOnly: false))
             {
-                if (satisfied >= ings.Count) return;
-                if (limited && (t.PositionHeld - at).LengthHorizontalSquared >= r2) return;
-                if (!bill.IsFixedOrAllowedIngredient(t)) return;
-                for (int i = 0; i < ings.Count; i++)
-                {
-                    var ing = ings[i];
-                    float need = ing.GetBaseCount();
-                    if (have[ing] >= need || !ing.filter.Allows(t)) continue;
-                    float v = have[ing] + t.stackCount * getter.ValuePerUnitOf(t.def);
-                    have[ing] = v;
-                    if (v >= need) satisfied++;
-                }
+                if (Verify.Sample()) CheckAgainstGame(bill, pawn, billGiver);
+                MapQuickFails++;
+                return Fail(bill, chosen, ref __result, nothingThere: true);
             }
-            seen.Clear();
+            // 4. storage first
+            if (S.billStorageFirst)
+            {
+                Searches++;
+                if (Exists(bill, pawn, billGiver, storageOnly: true))
+                {
+                    restrict = true;
+                    bool found;
+                    try { found = Search(bill, pawn, billGiver, chosen, missingIngredients); }
+                    finally { restrict = false; }
+                    if (found) { __result = true; return false; }
+                }
+                else QuickFails++;
+                int now = Find.TickManager.TicksGame;
+                if (lastOutside.TryGetValue(bill, out int last) && now >= last && now - last < OutsideInterval) // bugcheck: ok R2 now >= last handled
+                {
+                    OutsideWaits++;
+                    return Fail(bill, chosen, ref __result, nothingThere: false);
+                }
+                lastOutside[bill] = now;
+                OutsideSearches++;
+            }
+            // 3. the outside (or whole-map) search from a list
+            if (S.billListSearch && ListSearch(bill, pawn, billGiver, chosen, missingIngredients)) { __result = true; return false; }
+            return true; // the game's own search
+        }
+        catch (Exception e)
+        {
+            restrict = false; seen.Clear(); inner.Clear();
+            Log.ErrorOnce($"[BigMapPathing] Bill search speedup failed, using the game's search: {e.Message}", 77140470);
+            return true;
+        }
+    }
+
+    private static bool Fail(Bill bill, List<ThingCount> chosen, ref bool __result, bool nothingThere)
+    {
+        chosen.Clear();
+        if (nothingThere) BillWake.NoteNothingThere(bill);
+        __result = false;
+        return false;
+    }
+
+    // A search in the current mode: from a list if that's on (falling back to the game's), else the game's own.
+    private static bool Search(Bill bill, Pawn pawn, Thing billGiver, List<ThingCount> chosen, List<IngredientCount> missing)
+    {
+        if (S.billListSearch && ListSearch(bill, pawn, billGiver, chosen, missing)) return true;
+        return CallGame(bill, pawn, billGiver, chosen, missing);
+    }
+
+    private static bool CallGame(Bill bill, Pawn pawn, Thing billGiver, List<ThingCount> chosen, List<IngredientCount> missing)
+    {
+        if (findMethod == null) return false;
+        bool was = bypass;
+        bypass = true;
+        try { return (bool)findMethod.Invoke(null, new object[] { bill, pawn, billGiver, chosen, missing })!; }
+        finally { bypass = was; }
+    }
+
+    // ---------------- counting (fail fast, storage check) ----------------
+    // Adds up what could be used, ignoring forbidden, reserved and unreachable for the whole-map count (so it can only
+    // be too high); the storage count also skips forbidden items, like v0.42.
+    private static bool Exists(Bill bill, Pawn pawn, Thing billGiver, bool storageOnly)
+    {
+        if (!storageOnly) MapChecks++;
+        var ings = bill.recipe.ingredients;
+        Map map = pawn.Map;
+        float r = bill.ingredientSearchRadius + 3f, r2 = r * r; // a little extra: the count must never be too low
+        bool limited = bill.ingredientSearchRadius < 999f;
+        IntVec3 at = billGiver.Position;
+        var getter = bill.recipe.IngredientValueGetter;
+        have.Clear();
+        for (int i = 0; i < ings.Count; i++) have[ings[i]] = 0f;
+        int satisfied = 0;
+        void Count(Thing t)
+        {
+            if (satisfied >= ings.Count) return;
+            if (limited && (t.PositionHeld - at).LengthHorizontalSquared >= r2) return;
+            if (!bill.IsFixedOrAllowedIngredient(t)) return;
+            bool forbiddenChecked = !storageOnly;
+            for (int i = 0; i < ings.Count; i++)
+            {
+                var ing = ings[i];
+                float need = ing.GetBaseCount();
+                if (have[ing] >= need || !ing.filter.Allows(t)) continue;
+                if (!forbiddenChecked) { if (t.IsForbidden(pawn)) return; forbiddenChecked = true; }
+                float v = have[ing] + t.stackCount * getter.ValuePerUnitOf(t.def);
+                have[ing] = v;
+                if (v >= need) satisfied++;
+            }
+        }
+        seen.Clear();
+        if (storageOnly)
+        {
+            var groups = map.haulDestinationManager.AllGroupsListForReading;
+            for (int g = 0; g < groups.Count && satisfied < ings.Count; g++)
+                foreach (Thing t in groups[g].HeldThings) { Count(t); if (satisfied >= ings.Count) break; }
+        }
+        else
+        {
             for (int i = 0; i < ings.Count && satisfied < ings.Count; i++)
                 foreach (ThingDef d in ings[i].filter.AllowedThingDefs)
                 {
@@ -175,48 +217,113 @@ public static class BillScan
                     for (int k = 0; k < list.Count && satisfied < ings.Count; k++) if (seen.Add(list[k])) Count(list[k]);
                     if (satisfied >= ings.Count) break;
                 }
-            var sources = map.haulDestinationManager.AllHaulSourcesListForReading;
-            for (int i = 0; i < sources.Count && satisfied < ings.Count; i++)
-            {
-                if (!sources[i].HaulSourceEnabled) continue;
-                inner.Clear();
-                ThingOwnerUtility.GetAllThingsRecursively(sources[i], inner);
-                foreach (Thing t in inner) if (seen.Add(t)) Count(t);
-                inner.Clear();
-            }
-            seen.Clear();
-            if (satisfied >= ings.Count) return true; // enough may exist: the game's search decides
-            if (Verify.Sample()) CheckAgainstGame(bill, pawn, billGiver);
-            chosen.Clear();
-            MapQuickFails++;
-            BillWake.NoteNothingThere(bill);
-            __result = false;
-            return false;
         }
-        catch (Exception e)
+        var sources = map.haulDestinationManager.AllHaulSourcesListForReading;
+        for (int i = 0; i < sources.Count && satisfied < ings.Count; i++)
         {
-            seen.Clear();
-            Log.ErrorOnce($"[BigMapPathing] Bill fail-fast check failed, using the game's search: {e.Message}", 77140471);
-            return true;
+            if (!sources[i].HaulSourceEnabled) continue;
+            inner.Clear();
+            ThingOwnerUtility.GetAllThingsRecursively(sources[i], inner);
+            foreach (Thing t in inner) if (seen.Add(t)) Count(t);
+            inner.Clear();
         }
+        seen.Clear();
+        return satisfied >= ings.Count;
     }
 
-    // Paranoid mode: when this check fails a bill, the game's own search must fail too.
-    private static System.Reflection.MethodInfo? findMethod;
+    // ---------------- 3. search from a list ----------------
+    private static readonly List<Thing> cands = new();
+    private static readonly List<Thing> pick = new();
+    private static readonly List<float> dist = new();
+
+    private static bool ListSearch(Bill bill, Pawn pawn, Thing billGiver, List<ThingCount> chosen, List<IngredientCount> missing)
+    {
+        if (usable == null || rootCell == null || inSet == null) return false;
+        Map map = pawn.Map;
+        var ings = bill.recipe.ingredients;
+        float radiusSq = bill.ingredientSearchRadius * bill.ingredientSearchRadius;
+        IntVec3 giverPos = billGiver.Position;
+        IntVec3 root = rootCell(billGiver, pawn);
+        var tp = TraverseParms.For(pawn);
+        // the game's own per-item rules (its base check): spawned, usable, in radius, not forbidden, reservable
+        bool Valid(Thing t) => t.Spawned && usable(t, bill) && (t.Position - giverPos).LengthHorizontalSquared < radiusSq
+                               && !t.IsForbidden(pawn) && pawn.CanReserve(t, 1, -1, null, false);
+        cands.Clear(); seen.Clear();
+        for (int i = 0; i < ings.Count; i++)
+            foreach (ThingDef d in ings[i].filter.AllowedThingDefs)
+            {
+                if (!bill.IsFixedOrAllowedIngredient(d)) continue;
+                var list = map.listerThings.ThingsOfDef(d);
+                for (int k = 0; k < list.Count; k++) { Thing t = list[k]; if (seen.Add(t) && Valid(t)) cands.Add(t); }
+            }
+        // haul sources (bookcases...): the game takes their contents first, by the same rules
+        var extra = new List<Thing>();
+        var sources = map.haulDestinationManager.AllHaulSourcesListForReading;
+        for (int i = 0; i < sources.Count; i++)
+        {
+            var src = sources[i];
+            if (!src.HaulSourceEnabled || !(src is Thing st) || !st.Spawned || !st.Position.InHorDistOf(giverPos, bill.ingredientSearchRadius) || st.IsForbidden(pawn)) continue;
+            inner.Clear();
+            ThingOwnerUtility.GetAllThingsRecursively(src, inner);
+            foreach (Thing t in inner) if (seen.Add(t) && !t.IsForbidden(pawn) && pawn.CanReserve(t, 1, -1, null, false) && usable(t, bill)) extra.Add(t);
+            inner.Clear();
+        }
+        seen.Clear();
+        if (cands.Count == 0 && extra.Count == 0) { cands.Clear(); return false; }
+        // nearest first, then take reachable ones until the recipe could be covered, and let the game choose from them
+        dist.Clear();
+        foreach (Thing t in cands) dist.Add((t.Position - root).LengthHorizontalSquared);
+        var order = new int[cands.Count];
+        for (int i = 0; i < order.Length; i++) order[i] = i;
+        Array.Sort(order, (a, b) => dist[a].CompareTo(dist[b]));
+        pick.Clear();
+        pick.AddRange(extra);
+        var getter = bill.recipe.IngredientValueGetter;
+        have.Clear();
+        for (int i = 0; i < ings.Count; i++) have[ings[i]] = 0f;
+        int satisfied = 0;
+        void Add(Thing t)
+        {
+            for (int i = 0; i < ings.Count; i++)
+            {
+                var ing = ings[i];
+                float need = ing.GetBaseCount();
+                if (have[ing] >= need || !ing.filter.Allows(t)) continue;
+                float v = have[ing] + t.stackCount * getter.ValuePerUnitOf(t.def);
+                have[ing] = v;
+                if (v >= need) satisfied++;
+            }
+        }
+        foreach (Thing t in extra) Add(t);
+        bool tried = false;
+        for (int n = 0; n < order.Length; n++)
+        {
+            Thing t = cands[order[n]];
+            if (!map.reachability.CanReach(root, t, PathEndMode.ClosestTouch, tp)) continue;
+            pick.Add(t);
+            Add(t);
+            // enough on paper: ask the game's chooser (it handles mixing rules); if it can't, keep adding a few more
+            if (satisfied >= ings.Count && (!tried || pick.Count % 8 == 0))
+            {
+                tried = true;
+                chosen.Clear(); missing?.Clear();
+                if (inSet(pick, bill, chosen, root, false, missing)) { ListHits++; cands.Clear(); pick.Clear(); return true; }
+            }
+        }
+        cands.Clear(); pick.Clear(); chosen.Clear();
+        ListFallbacks++;
+        return false; // the game's own search decides (and names what's missing)
+    }
+
+    // Paranoid mode: when the fail-fast count fails a bill, the game's own search must fail too.
     private static void CheckAgainstGame(Bill bill, Pawn pawn, Thing billGiver)
     {
-        findMethod ??= AccessTools.Method(typeof(WorkGiver_DoBill), "TryFindBestBillIngredients");
-        if (findMethod == null) return;
-        bypass = true;
         try
         {
-            var tmp = new List<ThingCount>();
-            var missing = new List<IngredientCount>();
-            bool found = (bool)findMethod.Invoke(null, new object[] { bill, pawn, billGiver, tmp, missing })!;
+            bool found = CallGame(bill, pawn, billGiver, new List<ThingCount>(), new List<IngredientCount>());
             if (found) { MapMismatches++; Verify.Bad("bill fail-fast", $"{bill.LabelCap} at {billGiver}: counted too few, but the game found ingredients"); }
             else Verify.Ok("bill fail-fast");
         }
         catch { }
-        finally { bypass = false; }
     }
 }

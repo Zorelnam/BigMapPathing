@@ -97,7 +97,7 @@ public class BigMapPathingSettings : ModSettings
     // Off-screen nature in groups (v0.38, experimental, off by default)
     public bool herdLod = false;
     public bool wanderJump = false;
-    public bool billsFromStorage = false;
+    public bool billStorageFirst = false, billListSearch = false; // v0.56 (storage first replaces v0.42 storage only)
     public int alertCheckMs = 0;
     public bool groupedBar = false;
     public bool colonyRowCollapsed = false;
@@ -209,7 +209,8 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref watchGameUpdates, "watchGameUpdates", false);
         Scribe_Values.Look(ref herdLod, "herdLod", false);
         Scribe_Values.Look(ref wanderJump, "wanderJump", false);
-        Scribe_Values.Look(ref billsFromStorage, "billsFromStorage", false);
+        Scribe_Values.Look(ref billStorageFirst, "billStorageFirst", false);
+        Scribe_Values.Look(ref billListSearch, "billListSearch", false);
         Scribe_Values.Look(ref alertCheckMs, "alertCheckMs", 0);
         Scribe_Values.Look(ref groupedBar, "groupedBar", false);
         Scribe_Values.Look(ref colonyRowCollapsed, "colonyRowCollapsed", false);
@@ -264,7 +265,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.55.0";
+    public const string ModVersion = "0.56.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -409,7 +410,7 @@ public class BigMapPathingMod : Mod
         if (Widgets.ButtonText(new Rect(row.x + bw + 10f, row.y, bw, 30f), "Balanced")) Presets.Apply(s, 1);
         TooltipHandler.TipRegion(new Rect(row.x + bw + 10f, row.y, bw, 30f), "Exact speed-ups plus the tested light trims: off-screen wildlife detail, wind, ground weather, work search memory, long colonist trips, alert limit 250 ms, wild plant batching 4.");
         if (Widgets.ButtonText(new Rect(row.x + 2f * (bw + 10f), row.y, bw, 30f), "Maximum speed")) Presets.Apply(s, 2);
-        TooltipHandler.TipRegion(new Rect(row.x + 2f * (bw + 10f), row.y, bw, 30f), "Balanced plus every experimental option: herds (mixed species), resting loners, wander jumps, plant batching 8, bills from storage only, slow updates for visitors and colony animals, aggressive world pawn mothballing.");
+        TooltipHandler.TipRegion(new Rect(row.x + 2f * (bw + 10f), row.y, bw, 30f), "Balanced plus every experimental option: herds (mixed species), resting loners, wander jumps, plant batching 8, bills: storage first, list search and wake-up, slow updates for visitors and colony animals, aggressive world pawn mothballing.");
         l.Gap(6f);
 
         Note(l, "Same results as vanilla, only faster. Hover any option for details.");
@@ -518,8 +519,10 @@ public class BigMapPathingMod : Mod
             "Every tick the game re-checks 4 stockpile cells and 4 storage buildings: for each item there, it searches all your storage for a better place (~0.11 ms per tick measured). This only matters when a better spot opens up for an item that's already stored; new, dropped, unforbidden or haul-designated items are still noticed immediately. 1 = vanilla.");
         Check(l, "Bills wake up when ingredients appear", ref s.billWake,
             "A bill that failed because its ingredients don't exist would retry every ~10 seconds (500-600 ticks). With this on it sleeps instead and wakes the moment something it could use appears on its map (spawned, dropped, hauled, or a usable stack grows), while you have its bill window open, or after 2500 ticks at the latest. Bills that failed because ingredients were forbidden, reserved or unreachable keep the normal retry. Nothing is saved.");
-        Check(l, "Bills take ingredients from storage only", ref s.billsFromStorage,
-            "Crafting bills only use ingredients in stockpiles and storage buildings, and a bill whose ingredients aren't in storage fails at once instead of searching the whole map (25-130 ms stutters on big maps). Ingredients lying outside storage, such as stone chunks or corpses on a battlefield, are only used after they're hauled to storage. Surgery is not affected.");
+        Check(l, "Bills look in storage first", ref s.billStorageFirst,
+            "A bill first looks for ingredients only in storage (stockpiles, shelves and other storage). Only if storage can't cover it does it look at the rest of the map (chunks, corpses, items lying around), and that outside search runs at most once every 2000 ticks per bill. Replaces the old \"storage only\" option: loose items are still used, just not searched for constantly. Surgery is not affected.");
+        Check(l, "Bills search from a list instead of walking the map", ref s.billListSearch,
+            "The game looks for ingredients by walking the map region by region from the workbench, checking every item it passes. With this on, the candidates come straight from the game's per-kind lists, are checked with the game's own rules (usable, in range, not forbidden, reservable, reachable from the workbench) nearest first, and the game's own chooser picks from them. If that doesn't work out, the game's search runs as usual. Colonists may pick a slightly different (straight-line nearest) stack than vanilla would.");
 
         Section(l, "Wildlife detail");
         Check(l, "Wildlife LOD: light updates for off-screen calm wild animals", ref s.wildlifeLod,
@@ -736,7 +739,7 @@ public class BigMapPathingMod : Mod
         Note(l, $"Wander jumps: {WanderJump.Jumps:N0} done, {WanderJump.Active:N0} on the way, {WanderJump.Interrupted:N0} interrupted, {WanderJump.FollowersMoved:N0} followers moved");
         Note(l, $"Wild plants: {PlantBatch.Batched:N0} batched updates, {PlantBatch.Skipped:N0} skipped");
         Note(l, $"Alert batches skipped: {UiTrims.AlertBatchesSkipped:N0}");
-        Note(l, $"Bills: {BillScan.Searches:N0} storage checks, {BillScan.QuickFails:N0} failed early; fail-fast {BillScan.MapChecks:N0} checks, {BillScan.MapQuickFails:N0} failed without a map search{(BillScan.StepAsideReason.Length > 0 ? " (stepped aside: " + BillScan.StepAsideReason + ")" : "")}; asleep now {BillWake.SleepingNow:N0}, slept {BillWake.Slept:N0}, woken by ingredients {BillWake.Woken:N0}, timed out {BillWake.TimedOut:N0}");
+        Note(l, $"Bills: storage first {BillScan.Searches:N0} ({BillScan.QuickFails:N0} not in storage, {BillScan.OutsideSearches:N0} outside searches, {BillScan.OutsideWaits:N0} waits); list search {BillScan.ListHits:N0} found, {BillScan.ListFallbacks:N0} left to the game; fail-fast {BillScan.MapChecks:N0} checks, {BillScan.MapQuickFails:N0} failed without a map search{(BillScan.StepAsideReason.Length > 0 ? " (stepped aside: " + BillScan.StepAsideReason + ")" : "")}; asleep now {BillWake.SleepingNow:N0}, slept {BillWake.Slept:N0}, woken by ingredients {BillWake.Woken:N0}, timed out {BillWake.TimedOut:N0}");
         Note(l, $"Work searches: {WorkSkip.Skipped:N0} work types skipped, {WorkSkip.Remembered:N0} remembered, reset by orders {WorkSkip.Clears:N0} times");
         Note(l, $"Reservations answered fast: {ReservationIndex.FastAnswers:N0}. Region moves skipped: {ColonyFast.RegionMovesSkipped:N0}. Beauty cached/computed: {ColonyFast.BeautyHits:N0}/{ColonyFast.BeautyMisses:N0}. Full storage cells skipped: {ColonyFast.StoreHits:N0}. Work candidates rejected early: {ColonyFast.WorkPrechecksRejected:N0}. Text cached/measured: {TextCache.Hits:N0}/{TextCache.Misses:N0}");
         Note(l, $"Spawned-thing removals: {FastSpawnedRemove.FastRemovals:N0} ({FastSpawnedRemove.UnorderedRemovals:N0} instant). List removals: {FastListRemove.FastHits:N0}, index rebuilds: {FastListRemove.Rebuilds:N0}");
