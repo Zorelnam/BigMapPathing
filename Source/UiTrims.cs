@@ -141,3 +141,75 @@ public static class AlertToggle
         return result;
     }
 }
+
+/// <summary>
+/// v0.53 portrait redraw limit. The interface profiler showed portraits being re-rendered ~14 times a second
+/// (~0.9 ms each, ~40% of all interface time): every change to a pawn's health conditions (HediffSet.DirtyCache),
+/// graphics, posture or downed state marks its portrait dirty, and many mods change conditions all the time.
+/// With this on, a pawn's portrait is marked dirty at most once per second; later requests within that second are
+/// held and applied when it is up, so the newest look always shows, at most a second late.
+/// </summary>
+public static class PortraitThrottle
+{
+    private const float Interval = 1f;
+    private static readonly System.Collections.Generic.Dictionary<Pawn, float> last = new();
+    private static readonly System.Collections.Generic.Dictionary<Pawn, int> counts = new();
+    private static readonly System.Collections.Generic.HashSet<Pawn> pending = new();
+    private static readonly System.Collections.Generic.List<Pawn> buf = new();
+    private static bool releasing;
+    public static long Passed, Held;
+
+    public static void Apply(Harmony h)
+    {
+        h.Patch(AccessTools.Method(typeof(PortraitsCache), nameof(PortraitsCache.SetDirty)),
+            prefix: new HarmonyMethod(typeof(PortraitThrottle), nameof(SetDirty_Prefix)) { priority = Priority.First });
+        h.Patch(AccessTools.Method(typeof(PortraitsCache), nameof(PortraitsCache.PortraitsCacheUpdate)),
+            postfix: new HarmonyMethod(typeof(PortraitThrottle), nameof(Update_Postfix)));
+    }
+
+    public static bool SetDirty_Prefix(Pawn __0, bool __runOriginal)
+    {
+        if (!__runOriginal) return false;
+        if (__0 == null) return true;
+        if (BigMapPathingMod.Settings.profileUi) { counts.TryGetValue(__0, out int c); counts[__0] = c + 1; }
+        if (!BigMapPathingMod.Settings.portraitLimit || releasing) { Passed++; return true; }
+        float now = Time.realtimeSinceStartup;
+        if (last.TryGetValue(__0, out float t) && now >= t && now - t < Interval) { pending.Add(__0); Held++; return false; } // bugcheck: ok R2 real-time seconds; now < t handled
+        last[__0] = now;
+        Passed++;
+        return true;
+    }
+
+    // Once a frame: requests held for a second or more go through (newest look shown).
+    public static void Update_Postfix()
+    {
+        if (pending.Count == 0) { if (last.Count > 512) last.Clear(); return; }
+        float now = Time.realtimeSinceStartup;
+        buf.Clear();
+        foreach (Pawn p in pending) if (!last.TryGetValue(p, out float t) || now < t || now - t >= Interval) buf.Add(p); // bugcheck: ok R2 real-time seconds; now < t handled
+        if (buf.Count == 0) return;
+        releasing = true;
+        try
+        {
+            foreach (Pawn p in buf)
+            {
+                pending.Remove(p);
+                last[p] = now;
+                if (!p.Destroyed) PortraitsCache.SetDirty(p);
+            }
+        }
+        catch (System.Exception e) { Log.ErrorOnce($"[BigMapPathing] Portrait redraw limit: {e.Message}", 0x9077A1); }
+        finally { releasing = false; buf.Clear(); }
+    }
+
+    /// <summary>Pawns whose portrait was marked dirty most often (counted while the interface profiler is on).</summary>
+    public static string Top()
+    {
+        if (counts.Count == 0) return "none counted (turn on the interface profiler)";
+        var l = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<Pawn, int>>(counts);
+        l.Sort((a, b) => b.Value.CompareTo(a.Value));
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < l.Count && i < 3; i++) sb.Append(i > 0 ? ", " : "").Append(l[i].Key.LabelShortCap).Append(' ').Append(l[i].Value);
+        return sb.ToString();
+    }
+}

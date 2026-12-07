@@ -105,6 +105,7 @@ public class BigMapPathingSettings : ModSettings
     public bool tidyHideItemLabels, tidyHideBedLabels, tidyHidePowerIcons, tidyHideFuelIcons, tidyHideForbiddenIcons;
     public List<string> tidyHiddenCats = new();
     public List<string> disabledAlerts = new(); // v0.52: alert type names switched off
+    public bool portraitLimit = false; // v0.53
     public int herdRadius = 10;
     public int herdMaxSize = 9;
     public bool herdMixedSpecies = false;
@@ -230,6 +231,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref tidyHideForbiddenIcons, "tidyHideForbiddenIcons", false);
         Scribe_Collections.Look(ref tidyHiddenCats, "tidyHiddenCats", LookMode.Value);
         tidyHiddenCats ??= new List<string>();
+        Scribe_Values.Look(ref portraitLimit, "portraitLimit", false);
         Scribe_Collections.Look(ref disabledAlerts, "disabledAlerts", LookMode.Value);
         disabledAlerts ??= new List<string>();
         Scribe_Values.Look(ref herdRadius, "herdRadius", 10);
@@ -254,7 +256,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.52.0";
+    public const string ModVersion = "0.53.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -626,6 +628,10 @@ public class BigMapPathingMod : Mod
             GroupBar.Relayout();
         }
         DrawTidy(l, s);
+        Section(l, "Portraits");
+        Check(l, "Redraw each colonist's portrait at most once per second", ref s.portraitLimit,
+            "Every change to a pawn's health conditions, clothes, posture or graphics makes the game redraw its portrait (~1 ms each), and many mods change conditions constantly: in testing portraits were redrawn ~14 times a second, ~40% of all interface time. With this on, each pawn's portrait is redrawn at most once per second; changes in between are kept and shown when the second is up, so the newest look always appears, at most a second late.");
+        Note(l, $"Portraits: {PortraitThrottle.Passed:N0} redraws allowed, {PortraitThrottle.Held:N0} held back. Most redraw requests (interface profiler on): {PortraitThrottle.Top()}");
         DrawAlerts(l, s);
     }
 
