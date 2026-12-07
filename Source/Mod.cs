@@ -296,7 +296,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.65.0";
+    public const string ModVersion = "0.66.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -861,6 +861,20 @@ public class BigMapPathingMod : Mod
         GcTuner.DrawSettings(l);
 
         Section(l, "Profiling and logs", "For measuring only; none of this makes the game faster. Unticked profilers aren't installed after a restart.");
+        // v0.66 profiler presets: one row of buttons, each switches everything off first, then on for one kind of problem
+        Note(l, "Profiler presets (separate from the speed presets): Current: " + ProfilerPresets.Current(s));
+        {
+            Rect row = l.GetRect(28f);
+            int n = ProfilerPresets.Names.Length;
+            float w = row.width / n;
+            for (int i = 0; i < n; i++)
+            {
+                Rect b = new Rect(row.x + i * w, row.y, w - 4f, row.height);
+                if (Widgets.ButtonText(b, ProfilerPresets.Names[i])) ProfilerPresets.Apply(s, i);
+                TooltipHandler.TipRegion(b, ProfilerPresets.Tips[i]);
+            }
+            l.Gap(4f);
+        }
         if (l.ButtonText("Turn off all logging and profilers"))
         {
             s.writeStats = s.writeSpeed = s.profilePlants = s.profilePawns = s.profileMap = s.profileStats = s.profileWorld = false;

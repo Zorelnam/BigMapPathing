@@ -121,11 +121,13 @@ public static class FrameCap
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Steady frame rate failed: {e}", 0xF2A3E); }
     }
 
+    private static readonly bool Waylith = AccessTools.TypeByName("Waylith.EngineApplication") != null;
+
     private static void Enforce()
     {
         int fps = Fps;
         if (savedTarget == int.MinValue) { savedTarget = Application.targetFrameRate; savedVsync = QualitySettings.vSyncCount; BudgetMs = 1000f / fps * 0.5f; }
-        if (QualitySettings.vSyncCount != 0) QualitySettings.vSyncCount = 0; // with vsync on, the frame cap is ignored
+        if (!Waylith && QualitySettings.vSyncCount != 0) QualitySettings.vSyncCount = 0; // with vsync on, the frame cap is ignored (Waylith has no vsync setting: it only logs a warning)
         if (Application.targetFrameRate != fps) Application.targetFrameRate = fps;
     }
 
@@ -135,7 +137,7 @@ public static class FrameCap
     {
         if (savedTarget == int.MinValue) return;
         Application.targetFrameRate = savedTarget;
-        if (savedVsync >= 0) QualitySettings.vSyncCount = savedVsync;
+        if (!Waylith && savedVsync >= 0) QualitySettings.vSyncCount = savedVsync;
         savedTarget = int.MinValue; savedVsync = -1;
     }
 

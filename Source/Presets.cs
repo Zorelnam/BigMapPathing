@@ -69,3 +69,88 @@ public static class Presets
         return "custom";
     }
 }
+
+/// <summary>
+/// v0.66 one-click profiler presets (Tools tab), separate from the speed presets: each one first switches every
+/// profiler and log off, then turns on the set for one kind of problem. Most profilers are installed at startup,
+/// so a restart is needed after changing them (the work giver profiler, cost per mod and the speed readout work
+/// at once). Cost per mod is never set by these (it slows the game); it stays a separate switch.
+/// </summary>
+public static class ProfilerPresets
+{
+    public static readonly string[] Names = { "Off", "Quick look", "Low FPS", "Low TPS", "New maps", "Stutters", "Bug hunt", "Everything" };
+    public static readonly string[] Tips =
+    {
+        "Everything off: for clean speed and memory numbers.",
+        "Speed readout, speed log and rare spikes/saves: a light check of how the game runs.",
+        "Drawing and interface: frame and interface profilers, speed readout, hitch catcher (50 ms).",
+        "Simulation: map systems, pawns, things, world, plants, work givers and combat, plus the speed readout and speed log.",
+        "Map generation timer only: make a new map, then send mapgen.csv.",
+        "Hitches: hitch catcher (30 ms), rare spikes and saves, work givers, slow path searches (20 ms) and the event timeline.",
+        "Correctness: paranoid mode (every speed-up checks itself against the game), diagnostics and the event timeline.",
+        "Every profiler and log except cost per mod, detailed pawn timers and path heat maps (slow; for one-off deep dives).",
+    };
+
+    public static void AllOff(BigMapPathingSettings s)
+    {
+        s.writeStats = s.writeSpeed = s.profilePlants = s.profilePawns = s.profileMap = s.profileStats = s.profileWorld = false;
+        s.profileWorkGivers = s.profileFrame = s.profileUi = s.profileMapGen = s.profileCombat = s.pathHeatmaps = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = s.profileDetail = false;
+        s.slowPathMs = 0; s.hitchMs = 0;
+        s.verifyMode = false; s.rateLog = false;
+    }
+
+    public static void Apply(BigMapPathingSettings s, int which)
+    {
+        AllOff(s);
+        Fill(s, which);
+        if (which != 0 && which != 4 && which != 6) s.speedReadout = true;
+        Verify.Configure(s.verifyMode, s.verifyRate);
+        WorkGiverProfiler.Sync();
+        SpeedReadout.Sync();
+        s.Write();
+        Messages.Message($"Big Map Pathing: profiler preset \"{Names[which]}\" set. Restart the game so the profilers are installed (or removed); the work giver profiler and the speed readout already work.", MessageTypeDefOf.NeutralEvent, false);
+    }
+
+    private static bool Same(BigMapPathingSettings a, BigMapPathingSettings b) =>
+        a.writeStats == b.writeStats && a.writeSpeed == b.writeSpeed && a.profilePlants == b.profilePlants && a.profilePawns == b.profilePawns
+        && a.profileMap == b.profileMap && a.profileStats == b.profileStats && a.profileWorld == b.profileWorld && a.profileWorkGivers == b.profileWorkGivers
+        && a.profileFrame == b.profileFrame && a.profileUi == b.profileUi && a.profileMapGen == b.profileMapGen && a.profileCombat == b.profileCombat
+        && a.pathHeatmaps == b.pathHeatmaps && a.profileSpikes == b.profileSpikes && a.profileThings == b.profileThings && a.profileEvents == b.profileEvents
+        && a.profileDiag == b.profileDiag && a.profileDetail == b.profileDetail && a.slowPathMs == b.slowPathMs && a.hitchMs == b.hitchMs
+        && a.verifyMode == b.verifyMode;
+
+    /// <summary>Which profiler preset the settings match (ignoring the speed readout), or "custom".</summary>
+    public static string Current(BigMapPathingSettings s)
+    {
+        var t = new BigMapPathingSettings();
+        for (int i = 0; i < Names.Length; i++)
+        {
+            CopyProfilers(s, t);
+            AllOff(t);
+            Fill(t, i);
+            if (Same(s, t)) return Names[i];
+        }
+        return "custom";
+    }
+
+    private static void CopyProfilers(BigMapPathingSettings from, BigMapPathingSettings to) { to.verifyRate = from.verifyRate; }
+
+    // the same choices as Apply, without the side effects
+    private static void Fill(BigMapPathingSettings s, int which)
+    {
+        switch (which)
+        {
+            case 1: s.writeSpeed = true; s.profileSpikes = true; break;
+            case 2: s.profileFrame = true; s.profileUi = true; s.hitchMs = 50; break;
+            case 3: s.writeSpeed = true; s.profileMap = s.profilePawns = s.profileThings = s.profileWorld = s.profilePlants = s.profileWorkGivers = s.profileCombat = true; break;
+            case 4: s.profileMapGen = true; break;
+            case 5: s.hitchMs = 30; s.profileSpikes = s.profileWorkGivers = s.profileEvents = true; s.slowPathMs = 20; break;
+            case 6: s.verifyMode = true; s.profileDiag = s.profileEvents = true; break;
+            case 7:
+                s.writeStats = s.writeSpeed = s.profilePlants = s.profilePawns = s.profileMap = s.profileStats = s.profileWorld = true;
+                s.profileWorkGivers = s.profileFrame = s.profileUi = s.profileMapGen = s.profileCombat = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = true;
+                s.hitchMs = 30; s.slowPathMs = 20;
+                break;
+        }
+    }
+}
