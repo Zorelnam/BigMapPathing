@@ -84,6 +84,7 @@ public class BigMapPathingSettings : ModSettings
     public bool selfChecks = true; // v0.71
     public bool fastThingCull = true, billPrecheck = true; // v0.72
     public bool watchUnknownHooks = true; // v0.78
+    public bool compatDbhSewage = true; // v0.79 Compatibility: Dubs Bad Hygiene
     public bool profileWorkGivers = false; // v0.61
     public bool modCost = false; // v0.61
     public int workSkipKeyedTicks = 0; // v0.61
@@ -208,6 +209,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastThingCull, "fastThingCull", true);
         Scribe_Values.Look(ref billPrecheck, "billPrecheck", true);
         Scribe_Values.Look(ref watchUnknownHooks, "watchUnknownHooks", true);
+        Scribe_Values.Look(ref compatDbhSewage, "compatDbhSewage", true);
         Scribe_Values.Look(ref offscreenFacing, "offscreenFacing", false);
         Scribe_Values.Look(ref profileWorkGivers, "profileWorkGivers", false);
         Scribe_Values.Look(ref modCost, "modCost", false);
@@ -309,7 +311,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.78.0";
+    public const string ModVersion = "0.79.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -872,6 +874,10 @@ public class BigMapPathingMod : Mod
         Section(l, "Combat Extended" + (Loaded("CETeam.CombatExtended") ? "  (loaded)" : "  (not loaded)"));
         Check(l, "Faster new maps", ref s.ceDeferMapGen,
             "Only with Combat Extended. CE keeps lists of tracked things sorted by position and adds each new thing by swapping it back one place at a time: ~10 s for the ~135,000 rocks and chunks of a new 1000x1000 map. While a map is being made, CE gets the things all at once at the end, in the order that gives exactly the same lists." + (CEDefer.Active ? "" : " (Combat Extended not loaded.)"));
+
+        Section(l, "Dubs Bad Hygiene" + (Loaded("dubwise.dubsbadhygiene") ? "  (loaded)" : "  (not loaded)"));
+        Check(l, "Sewage: no throwaway objects for empty cells (exact)", ref s.compatDbhSewage,
+            "Dubs Bad Hygiene visits ~600 map cells per tick (on 1000x1000) and, for each, makes a small helper object before checking whether the cell has any sewage; with none, it just sets the cell to 0. That's several MB of garbage per second at high speed, which makes the game's memory cleanups (the long freezes) come sooner. The same check now runs first without the object. Same result. Status: " + DbhCompat.Status + $", {DbhCompat.Skipped:N0} empty cells handled");
 
         Section(l, "Saves: empty grids from other mods", "Combat Extended (muzzle-flash light, danger) and Vanilla Gravship Expanded (vacuum-barrier roof colors).");
         Check(l, "Faster saves: skip empty mod grids", ref s.skipEmptySaveGrids,
