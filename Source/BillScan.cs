@@ -310,8 +310,22 @@ public static class BillScan
     // ---------------- counting (fail fast, storage check) ----------------
     // Adds up what could be used, ignoring forbidden, reserved and unreachable for the whole-map count (so it can only
     // be too high); the storage count also skips forbidden items, like v0.42.
+    // v0.77.3: the kinds of thing any ingredient of this bill can be. Checked first for every item in storage, haul
+    // sources and containers (a set lookup) before the full "usable for this bill" checks; a filter only ever accepts a
+    // thing whose kind (of the thing inside, for a packed-up building) it allows, so nothing usable is skipped.
+    private static readonly HashSet<ThingDef> allowedKinds = new();
+    private static void FillKinds(Bill bill)
+    {
+        allowedKinds.Clear();
+        foreach (var ing in bill.recipe.ingredients)
+            foreach (ThingDef d in ing.filter.AllowedThingDefs)
+                if (bill.IsFixedOrAllowedIngredient(d)) allowedKinds.Add(d);
+    }
+    private static bool Kind(Thing t) => allowedKinds.Contains(t.GetInnerIfMinified().def);
+
     private static bool Exists(Bill bill, Pawn pawn, Thing billGiver, bool storageOnly)
     {
+        FillKinds(bill);
         if (!storageOnly) MapChecks++;
         var ings = bill.recipe.ingredients;
         Map map = pawn.Map;
@@ -324,7 +338,7 @@ public static class BillScan
         int satisfied = 0;
         void Count(Thing t)
         {
-            if (satisfied >= ings.Count) return;
+            if (satisfied >= ings.Count || !Kind(t)) return;
             if (limited && (t.PositionHeld - at).LengthHorizontalSquared >= r2) return;
             if (!bill.IsFixedOrAllowedIngredient(t)) return;
             bool forbiddenChecked = !storageOnly;
@@ -363,7 +377,7 @@ public static class BillScan
             if (!sources[i].HaulSourceEnabled) continue;
             inner.Clear();
             ThingOwnerUtility.GetAllThingsRecursively(sources[i], inner);
-            foreach (Thing t in inner) if (seen.Add(t)) Count(t);
+            foreach (Thing t in inner) if (Kind(t) && seen.Add(t)) Count(t);
             inner.Clear();
         }
         if (!storageOnly && satisfied < ings.Count)
@@ -376,7 +390,7 @@ public static class BillScan
                 if (!(buildings[i] is IThingHolder holder)) continue;
                 inner.Clear();
                 ThingOwnerUtility.GetAllThingsRecursively(holder, inner, allowUnreal: false);
-                foreach (Thing t in inner) if (t != buildings[i] && seen.Add(t)) Count(t);
+                foreach (Thing t in inner) if (t != buildings[i] && Kind(t) && seen.Add(t)) Count(t);
                 inner.Clear();
             }
         }
@@ -393,6 +407,7 @@ public static class BillScan
     {
         lastNoCandidates = false;
         if (usable == null || rootCell == null || inSet == null) return Unknown;
+        FillKinds(bill);
         Map map = pawn.Map;
         var ings = bill.recipe.ingredients;
         float radiusSq = bill.ingredientSearchRadius * bill.ingredientSearchRadius;
@@ -419,7 +434,7 @@ public static class BillScan
             if (!src.HaulSourceEnabled || !(src is Thing st) || !st.Spawned || !st.Position.InHorDistOf(giverPos, bill.ingredientSearchRadius) || st.IsForbidden(pawn)) continue;
             inner.Clear();
             ThingOwnerUtility.GetAllThingsRecursively(src, inner);
-            foreach (Thing t in inner) if (seen.Add(t) && !t.IsForbidden(pawn) && pawn.CanReserve(t, 1, -1, null, false) && usable(t, bill)) extra.Add(t);
+            foreach (Thing t in inner) if (Kind(t) && seen.Add(t) && !t.IsForbidden(pawn) && pawn.CanReserve(t, 1, -1, null, false) && usable(t, bill)) extra.Add(t);
             inner.Clear();
         }
         seen.Clear();
