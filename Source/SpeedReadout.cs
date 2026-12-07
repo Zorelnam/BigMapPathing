@@ -128,6 +128,7 @@ public static class SpeedReadout
         parts.Sort((a, b) => b.Item2.CompareTo(a.Item2));
         o.Add("Time per real second:");
         foreach (var (name, v) in parts) if (v >= 0.5) o.Add($"  {name}: {v:0} ms ({v / 10.0:0}%)");
+        if (ModCost.Active && ModCost.Top.Length > 0) { o.Add("Most expensive mods (ms per real second):"); o.AddRange(ModCost.Top); }
         lines = o.ToArray();
         windowStart = now;
         Reset();

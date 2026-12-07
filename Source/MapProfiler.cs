@@ -48,6 +48,17 @@ public static class MapProfiler
         F("wildPlantSpawner", "WildPlantSpawnerTick");
         F("powerNetManager", "PowerNetsTick");
         F("steadyEnvironmentEffects", "SteadyEnvironmentEffectsTick");
+        // v0.61: what a ground weather cell visit costs
+        Profiler.AddAll(h, s, 2, "SteadyEnvironmentEffects", "DoCellSteadyEffects", "  SteadyEnvironmentEffects.DoCellSteadyEffects (one cell visit)");
+        Profiler.AddAll(h, s, 3, "SteadyEnvironmentEffects", "TryDoDeteriorate", "    SteadyEnvironmentEffects.TryDoDeteriorate");
+        Profiler.AddAll(h, s, 3, "SteadyEnvironmentEffects", "AddFallenSnowAt", "    SteadyEnvironmentEffects.AddFallenSnowAt");
+        Profiler.AddAll(h, s, 3, "GameConditionManager", "DoSteadyEffects", "    GameConditionManager.DoSteadyEffects (game conditions)");
+        Profiler.AddAll(h, s, 3, "GasUtility", "DoSteadyEffects", "    GasUtility.DoSteadyEffects (gas)");
+        Profiler.AddAll(h, s, 3, "WeatherBuildupUtility", "AddSnowRadial", "    WeatherBuildupUtility.AddSnowRadial");
+        Profiler.AddPatchesOf(h, s, 3, AccessTools.Method(typeof(SteadyEnvironmentEffects), "DoCellSteadyEffects"), "SteadyEnvironmentEffects.DoCellSteadyEffects");
+        // v0.61: "colony buildings by kind" lookups (each walks every colony building)
+        foreach (var lb in new[] { "ColonistsHaveBuilding", "ColonistsHaveBuildingWithPowerOn", "ColonistsHaveResearchBench", "AllBuildingsColonistOfDef", "AllBuildingsColonistOfClass", "AllColonistBuildingsOfType", "AllBuildingsColonistOfGroup" })
+            Profiler.AddAll(h, s, 1, "ListerBuildings", lb, "ListerBuildings." + lb + " (anywhere)");
         F("tempTerrain", "Tick");
         F("gasGrid", "Tick");
         F("pollutionGrid", "PollutionTick");
@@ -134,6 +145,16 @@ public static class MapProfiler
         // v0.29: inside DrawDynamicThings (1.43 s frame when 101 shamblers arrived): first-time graphics setup per pawn.
         Profiler.AddAll(h, s, 2, "DynamicDrawManager", "PreDrawVisibleThings", "  DynamicDrawManager.PreDrawVisibleThings");
         Profiler.AddAll(h, s, 2, "DynamicDrawManager", "ComputeCulledThings", "  DynamicDrawManager.ComputeCulledThings");
+        // v0.61: inside it: the record loop (where the on-screen cache works), the visibility job and the rest, and how many things
+        CullCache.SlotLoop = Profiler.Manual(s, 3, "    record loop (one record per live-drawn thing)");
+        CullCache.SlotRest = Profiler.Manual(s, 3, "    visibility job (all records) + rest");
+        CullCache.SlotThings = Profiler.Manual(s, 3, "    live-drawn things checked (calls = things)");
+        // v0.61: every map section layer rebuild, by layer kind (the game rebuilds only sections on screen)
+        foreach (var t in GenTypes.AllSubclassesNonAbstract(typeof(SectionLayer)))
+        {
+            var rm = t.GetMethod("Regenerate", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly);
+            if (rm != null && !t.ContainsGenericParameters) Profiler.Add(h, s, 3, $"    section rebuild: {t.Name} [{t.Assembly.GetName().Name}]", rm);
+        }
         Profiler.AddAll(h, s, 2, "DynamicDrawManager", "DrawSilhouettes", "  DynamicDrawManager.DrawSilhouettes");
         Profiler.AddAll(h, s, 3, "PawnRenderTree", "EnsureInitialized", "    PawnRenderTree.EnsureInitialized (first-time pawn graphics)");
         Profiler.AddAll(h, s, 3, "PawnRenderTree", "SetupDynamicNodes", "    PawnRenderTree.SetupDynamicNodes");

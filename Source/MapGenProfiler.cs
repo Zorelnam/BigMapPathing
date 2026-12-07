@@ -74,6 +74,12 @@ public static class MapGenProfiler
             "RimWorld.ListerMergeables:Notify_Spawned", "RimWorld.ListerMergeables:Check", "Verse.ThingComp:PostSpawnSetup", "RimWorld.CompForbiddable:PostSpawnSetup",
             "RimWorld.ResourceCounter:Notify_ThingSpawned", "Verse.FilthMaker:TryMakeFilth", "Verse.MapComponentUtility:MapComponentOnGUI",
             "Verse.ListerThings:ThingsInGroup", "Verse.GridsUtility:GetFirstItem", "Verse.GridsUtility:GetEdifice", "RimWorld.World:NaturalRockTypesIn",
+            // v0.61: inside region rebuilds and the plant density check
+            "Verse.RegionMaker:TryGenerateRegionFrom", "Verse.RegionAndRoomUpdater:CombineNewRegionsIntoContiguousGroups",
+            "Verse.RegionAndRoomUpdater:CreateOrAttachToExistingDistricts", "Verse.RegionAndRoomUpdater:CombineNewAndReusedDistrictsIntoContiguousRooms",
+            "Verse.RegionAndRoomUpdater:CreateOrAttachToExistingRooms", "Verse.RegionAndRoomUpdater:NotifyAffectedDistrictsAndRoomsAndUpdateTemperatureVacuum",
+            "Verse.RegionLinkDatabase:LinkFrom", "Verse.RegionTraverser:BreadthFirstTraverse", "RimWorld.WildPlantSpawner:GetDesiredPlantsCountIn",
+            "Verse.Region:GetBaseDesiredPlantsCount", "Verse.RegionDirtyer:Notify_ThingAffectingRegionsSpawned", "Verse.District:AddRegion", "Verse.Room:AddDistrict",
         };
         foreach (string c in calls)
         {
@@ -177,7 +183,17 @@ public static class MapGenProfiler
         try
         {
         foreach (var m in new MethodBase?[] { AccessTools.Method(typeof(GenSpawn), nameof(GenSpawn.Spawn), new[] { typeof(Thing), typeof(IntVec3), typeof(Map), typeof(Rot4), typeof(WipeMode), typeof(bool), typeof(bool) }),
-                                                 AccessTools.Method(typeof(Thing), nameof(Thing.SpawnSetup)), AccessTools.Method(typeof(ThingWithComps), nameof(ThingWithComps.SpawnSetup)) })
+                                                 AccessTools.Method(typeof(Thing), nameof(Thing.SpawnSetup)), AccessTools.Method(typeof(ThingWithComps), nameof(ThingWithComps.SpawnSetup)),
+                                                 // v0.61: who else hooks into plants and region building
+                                                 AccessTools.Method(typeof(RimWorld.Plant), nameof(RimWorld.Plant.SpawnSetup)),
+                                                 AccessTools.Method(typeof(RegionMaker), nameof(RegionMaker.TryGenerateRegionFrom)),
+                                                 AccessTools.Method(typeof(RegionAndRoomUpdater), "RegenerateNewRegionsFromDirtyCells"),
+                                                 AccessTools.Method(typeof(RegionAndRoomUpdater), "CreateOrUpdateRooms"),
+                                                 AccessTools.Method(typeof(RegionAndRoomUpdater), nameof(RegionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms)),
+                                                 AccessTools.Method(typeof(RegionAndRoomUpdater), nameof(RegionAndRoomUpdater.RebuildAllRegionsAndRooms)),
+                                                 AccessTools.Method(typeof(RegionDirtyer), "SetAllDirty"),
+                                                 AccessTools.Method(typeof(RimWorld.WildPlantSpawner), "SaturatedAt"),
+                                                 AccessTools.Method(typeof(RimWorld.WildPlantSpawner), nameof(RimWorld.WildPlantSpawner.CheckSpawnWildPlantAt)) })
             {
                 var info = m == null ? null : Harmony.GetPatchInfo(m);
                 if (info == null) continue;

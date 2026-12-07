@@ -71,6 +71,10 @@ public class BigMapPathingSettings : ModSettings
     public bool fastPlantClusters = true; // v0.58; v0.59.2 faster scan + lower-order memo, on again
     public bool fastDistricts = true; // v0.59
     public bool ceDeferMapGen = true; // v0.60
+    public bool fastOverlays = true; // v0.61
+    public bool profileWorkGivers = false; // v0.61
+    public bool modCost = false; // v0.61
+    public int workSkipKeyedTicks = 0; // v0.61
     public bool billFastFail = true, billWake = false; // v0.55
     public bool profileMapGen = false; // v0.54
     public bool skipFullSnow = true;
@@ -174,6 +178,10 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastPlantClusters, "fastPlantClusters", true);
         Scribe_Values.Look(ref fastDistricts, "fastDistricts", true);
         Scribe_Values.Look(ref ceDeferMapGen, "ceDeferMapGen", true);
+        Scribe_Values.Look(ref fastOverlays, "fastOverlays", true);
+        Scribe_Values.Look(ref profileWorkGivers, "profileWorkGivers", false);
+        Scribe_Values.Look(ref modCost, "modCost", false);
+        Scribe_Values.Look(ref workSkipKeyedTicks, "workSkipKeyedTicks", 0);
         Scribe_Values.Look(ref billFastFail, "billFastFail", true);
         Scribe_Values.Look(ref billWake, "billWake", false);
         Scribe_Values.Look(ref profileMapGen, "profileMapGen", false);
@@ -271,7 +279,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.60.0";
+    public const string ModVersion = "0.61.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -340,7 +348,12 @@ public class BigMapPathingMod : Mod
         FastSearch.LongTripColonist = Settings.longTripColonist;
         NearCellFast.Enabled = Settings.fastNearCellSearch;
         SpeedReadout.Sync();
+        // v0.61: after a game is loaded every mod has patched, so the optional per-mod and work giver timers go in then
+        try { harmony.Patch(AccessTools.Method(typeof(Game), nameof(Game.FinalizeInit)), postfix: new HarmonyMethod(typeof(BigMapPathingMod), nameof(GameReady_Postfix))); }
+        catch (System.Exception e) { Log.Warning($"[BigMapPathing] {e.Message}"); }
     }
+
+    public static void GameReady_Postfix() { ModCost.Sync(); WorkGiverProfiler.Sync(); }
 
     public override string SettingsCategory() => "Big Map Pathing";
 
@@ -468,6 +481,8 @@ public class BigMapPathingMod : Mod
             "The game builds a pawn's graphics the first time it is drawn; with hundreds of animals or a big raid coming into view at once, that froze the game for seconds. With this on, pawns on the current map get their graphics built a few at a time (about 1 ms per frame) before they're seen.");
         Check(l, "Faster \"what's on screen\" check", ref s.cullCache,
             "Every frame the game prepares a record (position, on-screen box, a few flags) for every live-drawn thing on the map before working out what is visible: thousands of calls per frame on a big map (~0.7 ms, ~13% of map drawing). Things that aren't pawns rarely move, so their record is kept while the thing stays in the same cell facing the same way, and redone every 30 frames anyway. Pawns are redone every frame. What gets drawn is the same.");
+        Check(l, "Faster map labels", ref s.fastOverlays,
+            "Every frame the game walks every labelled thing on the whole map (items with stack counts, pawns...) to find the few inside the view. With this on it only looks at pawns and at the things within 12 cells of the view, found again whenever that list changes, the view moves past that margin, or every 120 frames. The same labels are drawn in the same order.");
         Check(l, "Skip map-edge shading when no edge is on screen", ref s.skipEdgeClippers,
             "The dark planes outside the map are drawn every frame (measured ~4.7 ms per frame). They're skipped while the camera can't see any map edge, so nothing on screen changes.");
         Check(l, "Skip snowfall math on cells already full of snow", ref s.skipFullSnow,
@@ -527,6 +542,9 @@ public class BigMapPathingMod : Mod
         Section(l, "Colony work");
         s.workSkipTicks = IntSlider(l, s.workSkipTicks == 0 ? "Work search memory: off" : $"Work search memory: {s.workSkipTicks} ticks", s.workSkipTicks, 0, 2500,
             "One colonist work search costs ~4 ms on a 1000x1000 map: about 50 kinds of work each search the map, and most find nothing. Kinds that just found nothing are skipped in that colonist's next searches for this long. Firefighting, doctoring and patient care are never skipped, and placing designations, blueprints or bills resets the memory so new orders are picked up at once. 0 = off.");
+        if (s.workSkipTicks > 0)
+            s.workSkipKeyedTicks = IntSlider(l, s.workSkipKeyedTicks == 0 ? "    Longer memory while nothing changed: off" : $"    Longer memory while nothing changed: up to {s.workSkipKeyedTicks} ticks", s.workSkipKeyedTicks, 0, 5000,
+                "For kinds of work whose candidates come straight from one of the game's lists of things (frames, blueprints, corpses, plants...), a kind that found nothing stays skipped while that list hasn't changed at all (nothing added or removed), up to this long. Orders, forbidding, zones and areas reset it. Changes to things already on the list (materials delivered to a frame, a reservation released) are noticed when the time is up. 0 = off. Skipped so far: " + WorkSkip.KeyedSkipped.ToString("N0"));
         s.haulRecheckInterval = IntSlider(l, s.haulRecheckInterval <= 1 ? "Better-storage re-check: every tick (vanilla)" : $"Better-storage re-check: every {s.haulRecheckInterval} ticks", s.haulRecheckInterval, 1, 15,
             "Every tick the game re-checks 4 stockpile cells and 4 storage buildings: for each item there, it searches all your storage for a better place (~0.11 ms per tick measured). This only matters when a better spot opens up for an item that's already stored; new, dropped, unforbidden or haul-designated items are still noticed immediately. 1 = vanilla.");
         Check(l, "Bills wake up when ingredients appear", ref s.billWake,
@@ -742,9 +760,13 @@ public class BigMapPathingMod : Mod
             }
         }
 
+        Check(l, "Cost per mod (top 3 in the readout, all in mod_cost.csv)", ref s.modCost,
+            "Times every other mod's Harmony patches and the tick and update code of each mod's own things, comps, health effects and components, and adds it up per mod (time spent inside another mod's code goes to that mod). Patches that rewrite the game's own code can't be timed separately. Switching it on or off takes a few seconds and it slows the game a little while on. " + ModCost.Status);
+        ModCost.Sync();
+
         Section(l, "Status");
         Note(l, "Patches: " + Patches.Status);
-        Note(l, $"On-screen check: {(CullCache.Patched ? "active" : "not active")}, records reused {CullCache.Hits:N0}, rebuilt {CullCache.Misses:N0}. Map generation timer: {(s.profileMapGen ? MapGenProfiler.StepsTimed + " steps timed" : "off")}");
+        Note(l, $"On-screen check: {(CullCache.Patched ? "active" : "not active")}, records reused {CullCache.Hits:N0}, rebuilt {CullCache.Misses:N0}. Map labels: {OverlayFast.LastChecked:N0} of {OverlayFast.LastTotal:N0} labelled things looked at last frame. Map generation timer: {(s.profileMapGen ? MapGenProfiler.StepsTimed + " steps timed" : "off")}");
         Note(l, $"Resting loners: {HerdLod.LonersNow:N0} paused now, {HerdLod.LonerNaps:N0} pauses so far");
         Note(l, $"Wildlife LOD: {WildlifeLod.LightTicks:N0} light ticks (still), {WildlifeLod.LightTicksMoving:N0} (walking), {WildlifeLod.FullTicks:N0} full");
         Note(l, $"Herds: {HerdLod.LiveFollowers:N0} following now ({HerdLod.OffTickList:N0} off the tick list), {HerdLod.HerdsFormed:N0} formed, {HerdLod.Releases:N0} woken");
@@ -775,7 +797,7 @@ public class BigMapPathingMod : Mod
         if (l.ButtonText("Turn off all logging and profilers"))
         {
             s.writeStats = s.writeSpeed = s.profilePlants = s.profilePawns = s.profileMap = s.profileStats = s.profileWorld = false;
-            s.profileFrame = s.profileUi = s.profileMapGen = s.profileCombat = s.pathHeatmaps = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = s.profileDetail = false;
+            s.profileWorkGivers = s.modCost = s.profileFrame = s.profileUi = s.profileMapGen = s.profileCombat = s.pathHeatmaps = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = s.profileDetail = false;
             s.slowPathMs = 0; s.hitchMs = 0;
             s.verifyMode = false; s.rateLog = false; s.watchGameUpdates = false;
             Verify.Configure(false, s.verifyRate);
@@ -809,6 +831,9 @@ public class BigMapPathingMod : Mod
         Check(l, "    Plant ticks (profile_plants.csv)", ref s.profilePlants);
         Check(l, "    Stat lookups (profile_stats.csv)", ref s.profileStats);
         Check(l, "    Turrets and combat (profile_combat.csv)", ref s.profileCombat);
+        Check(l, "    Work givers: each kind of work's search cost (work_givers.csv)", ref s.profileWorkGivers,
+            "For every colonist work search: how long each kind of work took to check and scan, how often it found a job and the slowest single scan. Works without a restart. Searches timed: " + WorkGiverProfiler.Searches.ToString("N0"));
+        WorkGiverProfiler.Sync();
         Check(l, "    Map generation, each step (mapgen.csv)", ref s.profileMapGen,
             "Times every step of creating a new map (terrain, rocks, rivers, plants, animals, ruins, mod steps...) plus building map components and the final setup, and writes one block per new map to mapgen.csv. Costs nothing during normal play. Needs a restart.");
         Check(l, "    Rare spikes and saves (profile_spikes.csv, saves.csv)", ref s.profileSpikes,

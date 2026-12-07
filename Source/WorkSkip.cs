@@ -22,6 +22,14 @@ public static class WorkSkip
     [ThreadStatic] private static List<WorkGiver>? evaluated;
     [ThreadStatic] private static Pawn? searchingPawn;
     public static long Skipped, Remembered;
+    // v0.61 "nothing changed" memory: for givers whose candidates come straight from one ListerThings list, a giver
+    // that found nothing stays skipped while that list is unchanged (same list, same change counter), up to
+    // workSkipKeyedTicks. Orders, forbidding, zones and areas reset it like the normal memory.
+    private struct Keyed { public int tick; public List<Thing> list; public int version; }
+    private static readonly Dictionary<long, Keyed> keyed = new(); // bugcheck: ok R1 cleared with `until`
+    private static readonly Dictionary<WorkGiverDef, bool> listFed = new(); // bugcheck: ok R1 one entry per def
+    private static AccessTools.FieldRef<List<Thing>, int>? listVersion;
+    public static long KeyedSkipped;
 
     private static long Key(Pawn p, WorkGiver g) => ((long)p.thingIDNumber << 20) | g.def.index;
 
@@ -35,6 +43,16 @@ public static class WorkSkip
         h.Patch(AccessTools.Method(typeof(DesignationManager), nameof(DesignationManager.AddDesignation)), postfix: clear);
         h.Patch(AccessTools.DeclaredMethod(typeof(Blueprint), nameof(Blueprint.SpawnSetup)), postfix: clear);
         h.Patch(AccessTools.Method(typeof(BillStack), nameof(BillStack.AddBill)), postfix: clear);
+        // v0.61: forbidding, zones and areas also change what work exists
+        try
+        {
+            h.Patch(AccessTools.Method(typeof(ForbidUtility), nameof(ForbidUtility.SetForbidden), new[] { typeof(Thing), typeof(bool), typeof(bool) }), postfix: clear);
+            h.Patch(AccessTools.Method(typeof(Zone), nameof(Zone.AddCell)), postfix: clear);
+            h.Patch(AccessTools.Method(typeof(Zone), nameof(Zone.RemoveCell)), postfix: clear);
+            h.Patch(AccessTools.Method(typeof(Area), "set_Item", new[] { typeof(IntVec3), typeof(bool) }), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(ClearKeyed_Postfix)));
+            listVersion = AccessTools.FieldRefAccess<List<Thing>, int>("_version");
+        }
+        catch (Exception e) { Log.Warning($"[BigMapPathing] Work search memory: \"nothing changed\" part off ({e.Message})"); listVersion = null; }
         h.Patch(AccessTools.Method(typeof(JobGiver_Work), "PawnCanUseWorkGiver"),
             prefix: new HarmonyMethod(typeof(WorkSkip), nameof(CanUse_Prefix)),
             postfix: new HarmonyMethod(typeof(WorkSkip), nameof(CanUse_Postfix)));
@@ -52,7 +70,7 @@ public static class WorkSkip
 
     public static void Issue_Prefix(JobGiver_Work __instance, Pawn pawn)
     {
-        if (!ReferenceEquals(lastGame, Current.Game)) { lastGame = Current.Game; until.Clear(); } // bugcheck: ok R6 reset on game change, not per call
+        if (!ReferenceEquals(lastGame, Current.Game)) { lastGame = Current.Game; until.Clear(); keyed.Clear(); } // bugcheck: ok R6 reset on game change, not per call
         (evaluated ??= new List<WorkGiver>()).Clear();
         searchingPawn = Active(__instance, pawn) ? pawn : null;
     }
@@ -66,13 +84,16 @@ public static class WorkSkip
         // last one evaluated; every giver evaluated before it found nothing. With no job, none found anything.
         int n = __result.Job != null ? ev.Count - 1 : ev.Count;
         int expire = Find.TickManager.TicksGame + BigMapPathingMod.Settings.workSkipTicks;
-        if (until.Count > 100000) until.Clear();
+        if (until.Count > 100000) { until.Clear(); keyed.Clear(); }
         for (int i = 0; i < n; i++)
         {
             WorkGiver g = ev[i];
             if (Protected(g)) continue;
-            until[Key(pawn, g)] = expire;
+            long key = Key(pawn, g);
+            until[key] = expire;
             Remembered++;
+            if (BigMapPathingMod.Settings.workSkipKeyedTicks > 0 && SourceList(g, pawn) is List<Thing> l)
+                keyed[key] = new Keyed { tick = Find.TickManager.TicksGame, list = l, version = listVersion!(l) };
         }
         ev.Clear();
     }
@@ -88,14 +109,41 @@ public static class WorkSkip
             Skipped++;
             return false;
         }
+        int max = BigMapPathingMod.Settings.workSkipKeyedTicks;
+        if (max > 0 && keyed.TryGetValue(Key(pawn, giver), out var k) && now - k.tick >= 0 && now - k.tick < max // bugcheck: ok R2 cleared on game change, negative age rejected
+            && SourceList(giver, pawn) is List<Thing> l && ReferenceEquals(l, k.list) && listVersion!(l) == k.version)
+        {
+            __result = false;
+            KeyedSkipped++;
+            return false;
+        }
         return true;
     }
+
+    /// <summary>The ListerThings list a scanner's candidates come from, or null when they come from anywhere else.</summary>
+    private static List<Thing>? SourceList(WorkGiver g, Pawn pawn)
+    {
+        if (listVersion == null || g is not WorkGiver_Scanner sc || pawn.Map == null) return null;
+        if (!listFed.TryGetValue(g.def, out bool ok))
+        {
+            // candidates come from the lister only if the giver scans things, not cells, and doesn't supply its own set
+            var m = AccessTools.Method(g.GetType(), nameof(WorkGiver_Scanner.PotentialWorkThingsGlobal));
+            ok = g.def.scanThings && !g.def.scanCells && m != null && m.DeclaringType == typeof(WorkGiver_Scanner);
+            listFed[g.def] = ok;
+        }
+        if (!ok) return null;
+        ThingRequest req = sc.PotentialWorkThingRequest;
+        if (req.IsUndefined) return null;
+        return pawn.Map.listerThings.ThingsMatching(req);
+    }
+
+    public static void ClearKeyed_Postfix() { if (keyed.Count > 0) keyed.Clear(); }
 
     public static void CanUse_Postfix(Pawn pawn, WorkGiver giver, bool __result)
     {
         if (__result && searchingPawn == pawn) evaluated?.Add(giver);
     }
 
-    public static void Clear_Postfix() { if (until.Count > 0) { until.Clear(); Clears++; } }
+    public static void Clear_Postfix() { keyed.Clear(); if (until.Count > 0) { until.Clear(); Clears++; } }
     public static long Clears;
 }

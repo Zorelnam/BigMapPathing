@@ -34,6 +34,13 @@ public static class UiProfiler
         Profiler.AddAll(h, s, 1, "WindowStack", "WindowStackOnGUI", "WindowStack.WindowStackOnGUI (open windows, inspect pane)");
         Profiler.AddAll(h, s, 1, "MapInterface", "MapInterfaceOnGUI_BeforeMainTabs", "MapInterface.MapInterfaceOnGUI_BeforeMainTabs (labels and overlays on the map)");
         Profiler.AddAll(h, s, 2, "ThingOverlays", "ThingOverlaysOnGUI", "  ThingOverlays.ThingOverlaysOnGUI");
+        // v0.61: the label drawing itself, by thing class (the rest of the row above is the walk over the list)
+        foreach (var t in new[] { typeof(Thing) }.Concat(GenTypes.AllSubclasses(typeof(Thing))))
+        {
+            if (t.ContainsGenericParameters) continue;
+            var dm = t.GetMethod("DrawGUIOverlay", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly);
+            if (dm != null && !dm.IsAbstract) Profiler.Add(h, s, 3, $"    {t.Name}.DrawGUIOverlay [{t.Assembly.GetName().Name}]", dm);
+        }
         // v0.53.2: the rest of MapInterfaceOnGUI_BeforeMainTabs
         Profiler.AddAll(h, s, 2, "Map", "MapOnGUI", "  Map.MapOnGUI (pawn and item labels, map-level drawing)");
         Profiler.AddAll(h, s, 2, "MapComponentUtility", "MapComponentOnGUI", "  MapComponentUtility.MapComponentOnGUI (all map components, incl. mods)");

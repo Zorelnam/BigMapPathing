@@ -22,6 +22,11 @@ public static class CullCache
     private static Entry[] entries = new Entry[1024];
     private static DynamicDrawManager? lastManager;
     public static long Hits, Misses;
+    // v0.61: frame profiler rows (set by MapProfiler when the frame profiler is on)
+    public static Profiler.Slot? SlotLoop, SlotRest, SlotThings;
+    private static long tStart, tLoopEnd;
+    private static int expectCount;
+    private static AccessTools.FieldRef<DynamicDrawManager, List<Thing>>? drawThingsRef;
     public static bool Patched;
     private const int RefreshFrames = 30;
     private static Type? detailsType;
@@ -37,6 +42,7 @@ public static class CullCache
         detailsMethod = AccessTools.Method(typeof(CullCache), nameof(Details)).MakeGenericMethod(detailsType);
         h.Patch(AccessTools.Method(typeof(DynamicDrawManager), "ComputeCulledThings"),
             prefix: new HarmonyMethod(typeof(CullCache), nameof(Compute_Prefix)),
+            postfix: new HarmonyMethod(typeof(CullCache), nameof(Compute_Postfix)),
             transpiler: new HarmonyMethod(typeof(CullCache), nameof(Transpiler)));
     }
 
@@ -64,6 +70,24 @@ public static class CullCache
     public static void Compute_Prefix(DynamicDrawManager __instance)
     {
         if (!ReferenceEquals(__instance, lastManager)) { lastManager = __instance; Array.Clear(entries, 0, entries.Length); } // another map: start fresh
+        if (SlotLoop != null)
+        {
+            drawThingsRef ??= AccessTools.FieldRefAccess<DynamicDrawManager, List<Thing>>("drawThings");
+            expectCount = drawThingsRef(__instance).Count;
+            tLoopEnd = 0;
+            tStart = System.Diagnostics.Stopwatch.GetTimestamp();
+        }
+    }
+
+    public static void Compute_Postfix()
+    {
+        if (SlotLoop == null || SlotRest == null || SlotThings == null || tLoopEnd == 0) return;
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        Profiler.Record(SlotLoop, tLoopEnd - tStart);
+        Profiler.Record(SlotRest, now - tLoopEnd);
+        Profiler.Record(SlotThings, 0);
+        System.Threading.Interlocked.Add(ref SlotThings.Calls, expectCount - 1);
+        tLoopEnd = 0;
     }
 
     // Replaces the block that builds one record (from "initobj ThingCullDetails" up to the copy into the array
@@ -118,6 +142,13 @@ public static class CullCache
     private static T Make<T>(in In x) where T : struct => Maker<T>.Make(x.cell, x.bounds, x.hide, x.fog, x.shadows, x.offscreen);
 
     public static T Details<T>(Thing t, int index) where T : struct
+    {
+        T r = DetailsCore<T>(t, index);
+        if (SlotLoop != null && index == expectCount - 1) tLoopEnd = System.Diagnostics.Stopwatch.GetTimestamp();
+        return r;
+    }
+
+    private static T DetailsCore<T>(Thing t, int index) where T : struct
     {
         if (!BigMapPathingMod.Settings.cullCache || t is Pawn || index < 0) return Make<T>(Build(t));
         if (index >= entries.Length) Array.Resize(ref entries, Math.Max(index + 1, entries.Length * 2));
