@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
@@ -21,8 +22,11 @@ public static class ReservationIndex
     {
         public List<ReservationManager.Reservation>? list;
         public int version = int.MinValue;
-        public readonly HashSet<Thing> things = new(ReferenceEqualityComparer.Instance);
-        public readonly HashSet<IntVec3> cells = new();
+        // how many reservations each target has (a target can be reserved several times)
+        public readonly Dictionary<Thing, int> things = new(ReferenceEqualityComparer.Instance);
+        public readonly Dictionary<IntVec3, int> cells = new();
+        public ReservationManager.Reservation[] mirror = new ReservationManager.Reservation[64]; // the list as last seen
+        public int mirrorCount;
     }
 
     private static readonly ConditionalWeakTable<ReservationManager, Index> indexes = new();
@@ -58,17 +62,43 @@ public static class ReservationIndex
         var list = listRef(rm);
         if (!indexes.TryGetValue(rm, out var ix)) { ix = new Index(); indexes.Add(rm, ix); }
         int v = versionRef(list);
-        if (!ReferenceEquals(ix.list, list) || ix.version != v)
+        if (!ReferenceEquals(ix.list, list)) { ix.things.Clear(); ix.cells.Clear(); ix.mirrorCount = 0; ix.list = list; ix.version = v - 1; }
+        if (ix.version != v) Update(ix, list, v);
+        return target.Thing != null ? ix.things.ContainsKey(target.Thing) : ix.cells.ContainsKey(target.Cell);
+    }
+
+    // v0.75: only the reservations that came or went are counted in or out. The list as it was and as it is are walked
+    // side by side (a pointer compare per entry): an old entry that isn't next in the new list is gone; new entries
+    // left at the end are new. This counts exactly what changed whatever the edit was (removals keep the order,
+    // reservations are added at the end; anything else just counts a few extra out and back in).
+    private static void Update(Index ix, List<ReservationManager.Reservation> list, int v)
+    {
+        var old = ix.mirror;
+        int n = ix.mirrorCount, j = 0;
+        for (int i = 0; i < n; i++)
         {
-            ix.things.Clear(); ix.cells.Clear();
-            for (int i = 0; i < list.Count; i++)
-            {
-                LocalTargetInfo rt = list[i].Target;
-                if (rt.Thing != null) ix.things.Add(rt.Thing); else ix.cells.Add(rt.Cell);
-            }
-            ix.list = list; ix.version = v;
+            if (j < list.Count && ReferenceEquals(old[i], list[j])) { j++; continue; }
+            Count(ix, old[i], -1);
         }
-        return target.Thing != null ? ix.things.Contains(target.Thing) : ix.cells.Contains(target.Cell);
+        for (; j < list.Count; j++) Count(ix, list[j], +1);
+        if (old.Length < list.Count) ix.mirror = old = new ReservationManager.Reservation[Math.Max(list.Count, old.Length * 2)];
+        list.CopyTo(old);
+        if (n > list.Count) Array.Clear(old, list.Count, n - list.Count); // don't keep released reservations alive
+        ix.mirrorCount = list.Count;
+        ix.version = v;
+    }
+
+    private static void Count(Index ix, ReservationManager.Reservation r, int d)
+    {
+        LocalTargetInfo t = r.Target;
+        if (t.Thing != null) Bump(ix.things, t.Thing, d); else Bump(ix.cells, t.Cell, d);
+    }
+
+    private static void Bump<K>(Dictionary<K, int> map, K key, int d) where K : notnull
+    {
+        map.TryGetValue(key, out int c);
+        c += d;
+        if (c > 0) map[key] = c; else map.Remove(key);
     }
 
     private static bool Skip(ReservationManager rm, LocalTargetInfo target, bool runOriginal)

@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -56,6 +58,36 @@ public static class FastIce
         cellField = elem.GetField("cell", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
         if (tryPeek == null || dequeue == null || countGetter == null || cellField == null)
             throw new Exception("TempTerrainManager.terrainToRemove queue members not found");
+        drain = BuildDrain(qt, elem);
+    }
+
+    // v0.75: compiled once instead of four reflection calls (with boxing) every tick.
+    // while (q.Count > 0 && q.Peek().tick <= now) grid.RemoveTempTerrain(q.Dequeue().cell, ...defaults)
+    private static Action<TempTerrainManager, TerrainGrid, int>? drain;
+
+    private static Action<TempTerrainManager, TerrainGrid, int> BuildDrain(Type qt, Type elem)
+    {
+        var peek = qt.GetMethod("Peek", Type.EmptyTypes) ?? throw new Exception("queue Peek not found");
+        var tickField = elem.GetField("tick", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance) ?? throw new Exception("tick field not found");
+        var remove = typeof(TerrainGrid).GetMethods().FirstOrDefault(m => m.Name == nameof(TerrainGrid.RemoveTempTerrain) && m.GetParameters().Length >= 1 && m.GetParameters()[0].ParameterType == typeof(IntVec3)
+                         && m.GetParameters().Skip(1).All(x => x.HasDefaultValue)) ?? throw new Exception("RemoveTempTerrain not found");
+        var tm = Expression.Parameter(typeof(TempTerrainManager), "tm");
+        var grid = Expression.Parameter(typeof(TerrainGrid), "grid");
+        var now = Expression.Parameter(typeof(int), "now");
+        var q = Expression.Variable(qt, "q");
+        var brk = Expression.Label("done");
+        var args = new List<Expression> { Expression.Field(Expression.Call(q, dequeue!), cellField!) };
+        foreach (var p in remove.GetParameters().Skip(1)) args.Add(Expression.Constant(p.DefaultValue, p.ParameterType));
+        var body = Expression.Block(new[] { q },
+            Expression.Assign(q, Expression.Field(tm, queueField)),
+            Expression.Loop(
+                Expression.IfThenElse(
+                    Expression.AndAlso(Expression.GreaterThan(Expression.Property(q, "Count"), Expression.Constant(0)),
+                        Expression.LessThanOrEqual(Expression.Field(Expression.Call(q, peek), tickField), now)),
+                    Expression.Call(grid, remove, args),
+                    Expression.Break(brk)),
+                brk));
+        return Expression.Lambda<Action<TempTerrainManager, TerrainGrid, int>>(body, tm, grid, now).Compile();
     }
 
     public static bool Tick_Prefix(TempTerrainManager __instance, bool __runOriginal)
@@ -106,16 +138,7 @@ public static class FastIce
         Rebuild(st, map, ChunkPerTick);
 
         // "Temporary Terrain Removal", exactly as vanilla.
-        object q = queueField.GetValue(tm)!;
-        int now = Find.TickManager.TicksGame;
-        var args = new object?[] { null, null };
-        while ((int)countGetter!.Invoke(q, null)! > 0)
-        {
-            args[0] = null; args[1] = null;
-            if (!(bool)tryPeek!.Invoke(q, args)! || (int)args[1]! > now) break;
-            object e = dequeue!.Invoke(q, null)!;
-            map.terrainGrid.RemoveTempTerrain((IntVec3)cellField!.GetValue(e)!);
-        }
+        drain!(tm, map.terrainGrid, Find.TickManager.TicksGame); // the game's own loop: remove every queued ice whose time has come
         return false;
     }
 

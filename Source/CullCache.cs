@@ -157,7 +157,7 @@ public static class CullCache
 
     private static T DetailsCore<T>(Thing t, int index) where T : struct
     {
-        if (!BigMapPathingMod.Settings.cullCache || !SelfChecks.Cull.Active || index < 0) return Make<T>(Build(t));
+        if (!BigMapPathingMod.Settings.cullCache || !SelfChecks.Cull.Active || index < 0 || NearThings.ShortList) return Make<T>(Build(t)); // v0.75: with the short list (different every frame) remembering by position doesn't work, and far pawns aren't in it anyway
         if (t is Pawn) return PawnDetails<T>(t, index);
         if (index >= entries.Length) Array.Resize(ref entries, Math.Max(index + 1, entries.Length * 2));
         ref Entry e = ref entries[index];

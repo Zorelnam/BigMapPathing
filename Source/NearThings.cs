@@ -42,7 +42,8 @@ public static class NearThings
 
     private sealed class State
     {
-        public int bx, bz, always;
+        public int bx, bz, always, pawns; // two extra buckets after the map's: always checked, and pawns (checked when near)
+        public int pawnExt = 1, pawnExtFrame = -999999;
         public List<Info>[] buckets = null!;
         public readonly Dictionary<Thing, Info> infos = new Dictionary<Thing, Info>();
         public readonly List<Info> pending = new List<Info>();
@@ -53,7 +54,7 @@ public static class NearThings
         public Thing[] items = new Thing[256];
         public bool swapped, checking;
         public HashSet<Thing> included = new HashSet<Thing>();
-        public CellRect view;
+        public CellRect view, shadow;
     }
 
     private static readonly ConditionalWeakTable<DynamicDrawManager, State> states = new ConditionalWeakTable<DynamicDrawManager, State>();
@@ -124,7 +125,8 @@ public static class NearThings
         Map map = mapRef!(dm);
         st.real = listRef!(dm);
         st.bx = (map.Size.x >> Shift) + 1; st.bz = (map.Size.z >> Shift) + 1; st.always = st.bx * st.bz;
-        st.buckets = new List<Info>[st.always + 1];
+        st.pawns = st.always + 1;
+        st.buckets = new List<Info>[st.always + 2];
         for (int i = 0; i < st.buckets.Length; i++) st.buckets[i] = new List<Info>();
         st.infos.Clear(); st.pending.Clear(); st.nextSeq = 0; st.ext = 1;
         foreach (Thing t in st.real)
@@ -141,7 +143,15 @@ public static class NearThings
     {
         Thing t = info.thing;
         int b;
-        if (t is Pawn || t.def.drawOffscreen) b = st.always;
+        if (t.def.drawOffscreen) b = st.always;
+        else if (t is Pawn)
+        {
+            // pawns move every frame: kept in one list, and each frame only those near the view are handed on
+            int ext;
+            try { Vector2Ext(t, out ext); } catch { ext = MaxExt; }
+            b = ext > MaxExt ? st.always : st.pawns;
+            if (b == st.pawns && ext > st.pawnExt) st.pawnExt = ext;
+        }
         else
         {
             int ext;
@@ -304,6 +314,25 @@ public static class NearThings
             for (int z = z0; z <= z1; z++)
                 for (int x = x0; x <= x1; x++) AddAll(st.buckets[x + z * st.bx]);
         AddAll(st.buckets[st.always]);
+        // v0.75 pawns: the game draws a pawn when its drawing box (around its cell) touches the view, or its shadow when its
+        // drawn position is inside the sun-shadow view; pawns further than that (plus 8 cells of slack) are left out
+        RefreshPawnExt(st);
+        CellRect pawnNear = view.ExpandedBy(st.pawnExt + PawnSlack);
+        CellRect pawnShadow = ShadowRect(map, view).ExpandedBy(PawnSlack);
+        st.shadow = ShadowRect(map, view);
+        var pl = st.buckets[st.pawns];
+        if (n + pl.Count > st.keys.Length)
+        {
+            int size = Math.Max(st.keys.Length * 2, n + pl.Count);
+            Array.Resize(ref st.keys, size); Array.Resize(ref st.items, size);
+        }
+        for (int i = 0; i < pl.Count; i++)
+        {
+            Thing p = pl[i].thing;
+            IntVec3 c = p.Position;
+            if (!pawnNear.Contains(c) && !pawnShadow.Contains(c)) continue;
+            st.keys[n] = pl[i].seq; st.items[n] = p; n++;
+        }
         Array.Sort(st.keys, st.items, 0, n); // the game's order
         var shortList = st.shortList;
         shortList.Clear();
@@ -322,12 +351,14 @@ public static class NearThings
         ThingsLeftOut += st.real.Count - n;
         listRef(__instance) = shortList;
         st.swapped = true;
+        ShortList = true;
     }
 
     private static void PutBack(DynamicDrawManager dm)
     {
         if (!states.TryGetValue(dm, out var st)) return; // not TryState: the full list must go back even if the speed-up just turned off
         if (st.swapped) { listRef!(dm) = st.real; st.swapped = false; st.shortList.Clear(); }
+        ShortList = false;
         if (st.checking) { st.checking = false; Check(st); }
     }
 
@@ -340,6 +371,36 @@ public static class NearThings
     }
 
     // What the game's check draws (fog and snow only take things away): a thing whose drawing box touches the view.
+    private const int PawnSlack = 8;
+    /// <summary>True while the game draws from the short list (the older on-screen record reuse stays out of the way then).</summary>
+    public static bool ShortList;
+
+    // The game's sun-shadow view: the view stretched away from the sun (as SectionLayer_SunShadows does it, uncached).
+    private static CellRect ShadowRect(Map map, CellRect r)
+    {
+        UnityEngine.Vector2 v = GenCelestial.GetLightSourceInfo(map, (GenCelestial.LightType)0).vector;
+        if (v.x < 0f) r.maxX -= UnityEngine.Mathf.FloorToInt(v.x); else r.minX -= UnityEngine.Mathf.CeilToInt(v.x);
+        if (v.y < 0f) r.maxZ -= UnityEngine.Mathf.FloorToInt(v.y); else r.minZ -= UnityEngine.Mathf.CeilToInt(v.y);
+        return r;
+    }
+
+    // a pawn's drawing size changes as it grows or changes gear: re-measured every 250 frames
+    private static void RefreshPawnExt(State st)
+    {
+        int frame = UnityEngine.Time.frameCount;
+        if (frame - st.pawnExtFrame < 250 && frame >= st.pawnExtFrame) return;
+        st.pawnExtFrame = frame;
+        int e = 1;
+        var pl = st.buckets[st.pawns];
+        for (int i = 0; i < pl.Count; i++)
+        {
+            int x;
+            try { Vector2Ext(pl[i].thing, out x); } catch { x = MaxExt; }
+            if (x > e) e = x;
+        }
+        st.pawnExt = Math.Min(e, MaxExt);
+    }
+
     private static void Check(State st)
     {
         var real = st.real;
@@ -347,7 +408,8 @@ public static class NearThings
         {
             Thing t = real[i];
             if (st.included.Contains(t)) continue;
-            if (t is Pawn || t.def.drawOffscreen || st.view.Overlaps(t.OccupiedDrawRect()))
+            bool shadow = t is Pawn && t.def.HasSunShadows && st.shadow.ExpandedBy(2).Contains(t.DrawPos.ToIntVec3());
+            if (t.def.drawOffscreen || shadow || st.view.Overlaps(t.OccupiedDrawRect()))
             {
                 G.Trip($"{t.def.defName} at {t.Position} is on screen but wasn't in the short list ({t.GetType().Assembly.GetName().Name})");
                 Drop(st); // rebuild if it is ever turned back on
