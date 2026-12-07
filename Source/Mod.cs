@@ -74,6 +74,9 @@ public class BigMapPathingSettings : ModSettings
     public bool fastOverlays = true; // v0.61
     public bool fastGroundVisits = true; // v0.62
     public bool fastLazyScans = true; // v0.63
+    public int zoomOutMax = 60, zoomInMin = 11; // v0.64 camera
+    public bool pawnMarkers = false, markersReplacePawns = true, zoomHideLabels = false;
+    public int markerZoom = 40, markerSize = 14, labelHideZoom = 45;
     public bool profileWorkGivers = false; // v0.61
     public bool modCost = false; // v0.61
     public int workSkipKeyedTicks = 0; // v0.61
@@ -183,6 +186,14 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastOverlays, "fastOverlays", true);
         Scribe_Values.Look(ref fastGroundVisits, "fastGroundVisits", true);
         Scribe_Values.Look(ref fastLazyScans, "fastLazyScans", true);
+        Scribe_Values.Look(ref zoomOutMax, "zoomOutMax", 60);
+        Scribe_Values.Look(ref zoomInMin, "zoomInMin", 11);
+        Scribe_Values.Look(ref pawnMarkers, "pawnMarkers", false);
+        Scribe_Values.Look(ref markersReplacePawns, "markersReplacePawns", true);
+        Scribe_Values.Look(ref zoomHideLabels, "zoomHideLabels", false);
+        Scribe_Values.Look(ref markerZoom, "markerZoom", 40);
+        Scribe_Values.Look(ref markerSize, "markerSize", 14);
+        Scribe_Values.Look(ref labelHideZoom, "labelHideZoom", 45);
         Scribe_Values.Look(ref profileWorkGivers, "profileWorkGivers", false);
         Scribe_Values.Look(ref modCost, "modCost", false);
         Scribe_Values.Look(ref workSkipKeyedTicks, "workSkipKeyedTicks", 0);
@@ -283,7 +294,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.63.0";
+    public const string ModVersion = "0.64.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -686,6 +697,7 @@ public class BigMapPathingMod : Mod
                 "Longer = fewer redraws; a change (new clothes, an injury) can take up to this long to show on the portrait.");
         Note(l, $"Portraits: {PortraitThrottle.Passed:N0} redraws allowed, {PortraitThrottle.Held:N0} held back. Most redraw requests (interface profiler on): {PortraitThrottle.Top()}");
 
+        DrawCamera(l, s);
         DrawTidy(l, s);
         DrawAlerts(l, s);
     }
@@ -730,6 +742,30 @@ public class BigMapPathingMod : Mod
             s.barShowWeapons = true; s.barMoodColors = true; s.barGroupOutline = true;
             GroupBar.Relayout();
         }
+    }
+
+    // v0.64 camera
+    private static void DrawCamera(Listing_Standard l, BigMapPathingSettings s)
+    {
+        Section(l, "Camera", "Zoom levels: 11 = vanilla closest, 60 = vanilla furthest. Saves always store a vanilla zoom.");
+        s.zoomOutMax = IntSlider(l, s.zoomOutMax <= 60 ? "Zoom out up to: 60 (vanilla)" : $"Zoom out up to: {s.zoomOutMax}", s.zoomOutMax, 60, 250,
+            "Lets the camera zoom further out, to see more of a big map at once. Seeing more of the map also means drawing more of it, so frames get slower the further out you are.");
+        s.zoomInMin = IntSlider(l, s.zoomInMin >= 11 ? "Zoom in down to: 11 (vanilla)" : $"Zoom in down to: {s.zoomInMin}", s.zoomInMin, 3, 11);
+        bool ztm = Prefs.ZoomToMouse;
+        Check(l, "Zoom toward the mouse (the game's own option)", ref ztm, "The spot under the mouse stays where it is while you zoom. Same switch as in the game's options.");
+        if (ztm != Prefs.ZoomToMouse) { Prefs.ZoomToMouse = ztm; Prefs.Save(); }
+        Check(l, "Pawn markers when zoomed out", ref s.pawnMarkers,
+            "Past the zoom level below, every pawn on screen gets a coloured dot that stays the same size on screen: blue colonists, green colony animals, purple-blue colony mechs, orange prisoners and slaves, red hostiles, yellow wild animals, grey others; faded when downed. Only pawns inside the view are looked at, and fogged or invisible pawns get no dot. Markers drawn: " + CameraFeatures.MarkersDrawn.ToString("N0"));
+        if (s.pawnMarkers)
+        {
+            s.markerZoom = IntSlider(l, $"    Show markers from zoom level {s.markerZoom}", s.markerZoom, 15, 250);
+            s.markerSize = IntSlider(l, $"    Marker size: {s.markerSize} px", s.markerSize, 6, 40);
+            Check(l, "    Draw markers instead of the pawns themselves", ref s.markersReplacePawns,
+                "While the markers show, the pawns themselves (bodies, clothes, weapons) aren't drawn. Most of the time spent drawing a zoomed-out view of a big map goes to pawns, so this is where the saving is.");
+        }
+        Check(l, "Hide map labels when zoomed out", ref s.zoomHideLabels, "Names, stack counts and other map labels are skipped past the zoom level below (they're unreadable that far out anyway).");
+        if (s.zoomHideLabels)
+            s.labelHideZoom = IntSlider(l, $"    Hide labels from zoom level {s.labelHideZoom}", s.labelHideZoom, 15, 250);
     }
 
     // v0.52: switch off single alerts

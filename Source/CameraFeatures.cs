@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using HarmonyLib;
+using RimWorld;
+using UnityEngine;
+using Verse;
+
+namespace BigMapPathing;
+
+/// <summary>
+/// v0.64 camera features for big maps (Drawing and UI tab, all off by default).
+///  1. Wider zoom range: the normal map camera may zoom further out and closer in. Everything that depends on the
+///     zoom level (labels, sounds, detail) still uses the vanilla zoom steps, and saves only ever store a vanilla
+///     zoom (a wider zoom is written as the nearest vanilla one), so saves stay exactly vanilla.
+///  2. Zoom toward the mouse: the game's own option (Prefs.ZoomToMouse), switchable from here.
+///  3. Pawn markers when zoomed out: a coloured dot per pawn on screen (colonists, colony animals, prisoners and
+///     slaves, hostiles, wild animals, others), drawn from the pawns inside the view only. Optionally the pawns
+///     themselves are not drawn while the markers show (that is where most of the saving is). Fogged and
+///     invisible pawns get no marker.
+///  4. Labels when zoomed out: names, stack counts and other map labels are skipped past a zoom level.
+/// </summary>
+public static class CameraFeatures
+{
+    private static readonly Dictionary<CameraMapConfig, FloatRange> vanillaRange = new();
+    private static AccessTools.FieldRef<CameraDriver, float>? desiredSizeRef, rootSizeRef;
+    private static float savedDesired, savedRoot;
+    private static bool clampedForSave;
+    private static FloatRange lastVanilla = new FloatRange(11f, 60f);
+    public static bool MarkersNow;
+    public static long MarkersDrawn;
+
+    public static void Apply(Harmony h)
+    {
+        desiredSizeRef = AccessTools.FieldRefAccess<CameraDriver, float>("desiredSize");
+        rootSizeRef = AccessTools.FieldRefAccess<CameraDriver, float>("rootSize");
+        h.Patch(AccessTools.Method(typeof(CameraDriver), nameof(CameraDriver.Update)), prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Update_Prefix)));
+        h.Patch(AccessTools.Method(typeof(CameraDriver), nameof(CameraDriver.CameraDriverOnGUI)), prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Update_Prefix)));
+        h.Patch(AccessTools.PropertyGetter(typeof(CameraDriver), nameof(CameraDriver.CurrentZoom)), prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(CurrentZoom_Prefix)));
+        h.Patch(AccessTools.Method(typeof(CameraDriver), nameof(CameraDriver.Expose)),
+            prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Expose_Prefix)), finalizer: new HarmonyMethod(typeof(CameraFeatures), nameof(Expose_Finalizer)));
+        h.Patch(AccessTools.Method(typeof(RememberedCameraPos), nameof(RememberedCameraPos.ExposeData)),
+            prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Remembered_Prefix)), finalizer: new HarmonyMethod(typeof(CameraFeatures), nameof(Remembered_Finalizer)));
+        h.Patch(AccessTools.Method(typeof(DynamicDrawManager), nameof(DynamicDrawManager.DrawDynamicThings)),
+            prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Draw_Prefix)), postfix: new HarmonyMethod(typeof(CameraFeatures), nameof(Draw_Postfix)));
+        h.Patch(AccessTools.Method(typeof(Pawn), nameof(Pawn.DynamicDrawPhaseAt)), prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(PawnDraw_Prefix)) { priority = Priority.First });
+        h.Patch(AccessTools.Method(typeof(ThingOverlays), nameof(ThingOverlays.ThingOverlaysOnGUI)), prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Labels_Prefix)) { priority = Priority.First });
+    }
+
+    // ---------------- 1. zoom range ----------------
+    private static bool Widened(BigMapPathingSettings s) => s.zoomOutMax > 60 || s.zoomInMin < 11;
+
+    public static void Update_Prefix(CameraDriver __instance)
+    {
+        var cfg = __instance.config;
+        if (cfg is not CameraMapConfig_Normal) return;
+        if (!vanillaRange.TryGetValue(cfg, out var v)) { v = cfg.sizeRange; vanillaRange[cfg] = v; }
+        lastVanilla = v;
+        var s = BigMapPathingMod.Settings;
+        cfg.sizeRange = Widened(s) ? new FloatRange(Math.Min(v.min, s.zoomInMin), Math.Max(v.max, s.zoomOutMax)) : v;
+    }
+
+    // Zoom steps (used for labels, sounds, detail) keep the vanilla thresholds; anything wider is "Furthest" or "Closest".
+    public static bool CurrentZoom_Prefix(CameraDriver __instance, ref CameraZoomRange __result, bool __runOriginal)
+    {
+        if (!__runOriginal) return false;
+        if (!Widened(BigMapPathingMod.Settings)) return true;
+        float size = __instance.RootSize, min = lastVanilla.min, max = lastVanilla.max;
+        __result = size < min + 1f ? CameraZoomRange.Closest : size < max * 0.23f ? CameraZoomRange.Close : size < max * 0.7f ? CameraZoomRange.Middle
+            : size < max * 0.95f ? CameraZoomRange.Far : CameraZoomRange.Furthest;
+        return false;
+    }
+
+    // Saves only ever hold a vanilla zoom.
+    public static void Expose_Prefix(CameraDriver __instance)
+    {
+        clampedForSave = false;
+        if (Scribe.mode != LoadSaveMode.Saving || desiredSizeRef == null || rootSizeRef == null) return;
+        savedDesired = desiredSizeRef(__instance); savedRoot = rootSizeRef(__instance);
+        float c = Mathf.Clamp(savedDesired, lastVanilla.min, lastVanilla.max);
+        if (c == savedDesired) return;
+        desiredSizeRef(__instance) = c;
+        clampedForSave = true;
+    }
+
+    public static Exception? Expose_Finalizer(CameraDriver __instance, Exception? __exception)
+    {
+        if (clampedForSave && desiredSizeRef != null && rootSizeRef != null)
+        {
+            desiredSizeRef(__instance) = savedDesired;
+            rootSizeRef(__instance) = savedRoot;
+            clampedForSave = false;
+        }
+        return __exception;
+    }
+
+    public static void Remembered_Prefix(RememberedCameraPos __instance, out float __state)
+    {
+        __state = float.NaN;
+        if (Scribe.mode != LoadSaveMode.Saving) return;
+        float c = Mathf.Clamp(__instance.rootSize, lastVanilla.min, lastVanilla.max);
+        if (c == __instance.rootSize) return;
+        __state = __instance.rootSize;
+        __instance.rootSize = c;
+    }
+
+    public static Exception? Remembered_Finalizer(RememberedCameraPos __instance, float __state, Exception? __exception)
+    {
+        if (!float.IsNaN(__state)) __instance.rootSize = __state;
+        return __exception;
+    }
+
+    // ---------------- 3. pawn markers ----------------
+    public static void Draw_Prefix()
+    {
+        var s = BigMapPathingMod.Settings;
+        MarkersNow = s.pawnMarkers && Find.CameraDriver != null && Find.CameraDriver.RootSize >= s.markerZoom && Find.CurrentMap != null;
+    }
+
+    public static bool PawnDraw_Prefix(bool __runOriginal) => __runOriginal && !(MarkersNow && BigMapPathingMod.Settings.markersReplacePawns);
+
+    private static Material? baseMat;
+    private static readonly Dictionary<int, Material> mats = new(); // bugcheck: ok R1 at most ~14 colours
+    private static Material Mat(Color c)
+    {
+        int key = ((int)(c.r * 255) << 24) | ((int)(c.g * 255) << 16) | ((int)(c.b * 255) << 8) | (int)(c.a * 255);
+        if (mats.TryGetValue(key, out var m)) return m;
+        if (baseMat == null)
+        {
+            Texture2D tex;
+            try { tex = Circle(); }
+            catch { tex = BaseContent.WhiteTex; }
+            baseMat = MaterialPool.MatFrom(new MaterialRequest(tex, ShaderDatabase.Transparent, Color.white));
+        }
+        m = MaterialPool.MatFrom(new MaterialRequest(baseMat.mainTexture as Texture2D ?? BaseContent.WhiteTex, ShaderDatabase.Transparent, c));
+        mats[key] = m;
+        return m;
+    }
+
+    // a white dot with a dark rim and soft edge
+    private static Texture2D Circle()
+    {
+        const int n = 64;
+        var t = new Texture2D(n, n, TextureFormat.RGBA32, false);
+        var px = new Color32[n * n];
+        float r = n / 2f - 1f;
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float d = Mathf.Sqrt((x + 0.5f - n / 2f) * (x + 0.5f - n / 2f) + (y + 0.5f - n / 2f) * (y + 0.5f - n / 2f));
+                float a = Mathf.Clamp01(r - d + 0.5f);
+                byte v = d > r - 6f ? (byte)30 : (byte)255; // rim
+                px[y * n + x] = new Color32(v, v, v, (byte)(a * 255));
+            }
+        t.SetPixels32(px);
+        t.Apply(false, true);
+        return t;
+    }
+
+    private static Color ColorOf(Pawn p)
+    {
+        var player = Faction.OfPlayer;
+        if (p.IsPrisonerOfColony || p.IsSlaveOfColony) return new Color(1f, 0.6f, 0.2f);
+        var f = p.Faction;
+        if (f == player)
+        {
+            if (p.RaceProps.Humanlike) return new Color(0.35f, 0.8f, 1f);
+            if (p.RaceProps.IsMechanoid) return new Color(0.6f, 0.6f, 1f);
+            return new Color(0.4f, 1f, 0.45f);
+        }
+        if (p.HostileTo(player)) return new Color(1f, 0.25f, 0.25f);
+        if (f == null && p.RaceProps.Animal) return new Color(0.95f, 0.85f, 0.45f);
+        return new Color(0.9f, 0.9f, 0.9f);
+    }
+
+    public static void Draw_Postfix()
+    {
+        if (!MarkersNow) return;
+        try
+        {
+            var map = Find.CurrentMap;
+            var cam = Find.CameraDriver;
+            CellRect view = cam.CurrentViewRect.ExpandedBy(1);
+            float cell = cam.CellSizePixels;
+            if (cell <= 0f) return;
+            float size = BigMapPathingMod.Settings.markerSize / cell; // constant size on screen
+            float alt = AltitudeLayer.MetaOverlays.AltitudeFor();
+            var fog = map.fogGrid;
+            var pawns = map.mapPawns.AllPawnsSpawned;
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                Pawn p = pawns[i];
+                IntVec3 c = p.Position;
+                if (!view.Contains(c) || fog.IsFogged(c) || p.IsPsychologicallyInvisible()) continue;
+                Color col = ColorOf(p);
+                float sz = size;
+                if (p.Downed) { col.a = 0.55f; sz *= 0.8f; }
+                Vector3 pos = p.DrawPos; pos.y = alt;
+                Graphics.DrawMesh(MeshPool.plane10, Matrix4x4.TRS(pos, Quaternion.identity, new Vector3(sz, 1f, sz)), Mat(col), 0);
+                MarkersDrawn++;
+            }
+        }
+        catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Pawn markers failed: {e}", 0x5A7E10); }
+    }
+
+    // ---------------- 4. labels when zoomed out ----------------
+    public static bool Labels_Prefix(bool __runOriginal)
+    {
+        if (!__runOriginal) return false;
+        var s = BigMapPathingMod.Settings;
+        return !(s.zoomHideLabels && Find.CameraDriver != null && Find.CameraDriver.RootSize >= s.labelHideZoom);
+    }
+}
