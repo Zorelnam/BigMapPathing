@@ -66,6 +66,10 @@ public static class MapGenProfiler
             "Verse.RegionDirtyer:Notify_WalkabilityChanged", "Verse.RegionDirtyer:Notify_ThingAffectingRegionsSpawned", "Verse.RegionDirtyer:Notify_ThingAffectingRegionsDespawned",
             "Verse.RegionDirtyer:SetAllDirty", "Verse.RegionDirtyer:SetRegionDirty", "Verse.RegionAndRoomUpdater:RegenerateNewRegionsFromDirtyCells",
             "Verse.RegionAndRoomUpdater:CreateOrUpdateRooms", "Verse.GridsUtility:GetDistrict", "Verse.District:get_TouchesMapEdge",
+            "RimWorld.PlantUtility:CanEverPlantAt", "RimWorld.WildPlantSpawner:EnoughLowerOrderPlantsNearby", "Verse.Thing:Destroy", "Verse.Thing:DeSpawn",
+            "Verse.GenSpawn:WipeExistingThings", "Verse.ListerThings:Remove", "Verse.Building:SpawnSetup", "RimWorld.Plant:DeSpawn",
+            "Verse.ThingGrid:Deregister", "Verse.AI.Pathing:RecalculatePerceivedPathCostAt", "Verse.CoverGrid:Register", "Verse.EdificeGrid:Register",
+            "RimWorld.ListerBuildings:Add",
         };
         foreach (string c in calls)
         {
@@ -90,7 +94,10 @@ public static class MapGenProfiler
         Log.Message($"[BigMapPathing] Map generation timer on: {StepsTimed} map generation steps timed; results go to {FilePath} when a new map is made.");
     }
 
-    private sealed class Agg { public string label = ""; public int depth; }
+    private sealed class Agg { public string label = ""; public int depth; public long seen; }
+    // v0.59.1: after the first 1000 calls, only 1 in 16 is timed (all are counted) and the time is scaled up, so
+    // functions called millions of times don't drown the run in the timer's own overhead.
+    private const int SampleAfter = 1000, SampleEvery = 16;
     private static readonly List<Agg?> aggs = new();
     // v0.58: totals per function AND per step it ran in (the step at the bottom of the step stack)
     private static readonly Dictionary<(int, string), (long calls, long ticks)> byStep = new();
@@ -103,7 +110,8 @@ public static class MapGenProfiler
         if (mapDepth == 0 || id >= aggs.Count) return;
         var a = aggs[id];
         if (a == null || a.depth++ > 0) return;
-        __state = Stopwatch.GetTimestamp();
+        long n = ++a.seen;
+        __state = n <= SampleAfter || n % SampleEvery == 0 ? Stopwatch.GetTimestamp() : -1;
     }
 
     public static Exception? CallFin(int id, long __state, Exception? __exception)
@@ -115,7 +123,8 @@ public static class MapGenProfiler
             {
                 var key = (id, topStep);
                 byStep.TryGetValue(key, out var v);
-                byStep[key] = (v.calls + 1, v.ticks + Stopwatch.GetTimestamp() - __state);
+                long dt = __state > 0 ? (Stopwatch.GetTimestamp() - __state) * (a.seen <= SampleAfter ? 1 : SampleEvery) : 0;
+                byStep[key] = (v.calls + 1, v.ticks + dt);
             }
         }
         return __exception;
@@ -158,7 +167,7 @@ public static class MapGenProfiler
 
     public static void Map_Prefix()
     {
-        if (mapDepth++ == 0) { rows.Clear(); stack.Clear(); mapStart = Stopwatch.GetTimestamp(); foreach (var a in aggs) if (a != null) a.depth = 0; byStep.Clear(); topStep = "(outside the steps)"; }
+        if (mapDepth++ == 0) { rows.Clear(); stack.Clear(); mapStart = Stopwatch.GetTimestamp(); foreach (var a in aggs) if (a != null) { a.depth = 0; a.seen = 0; } byStep.Clear(); topStep = "(outside the steps)"; }
     }
 
     public static void Step_Prefix(GenStep __instance)
