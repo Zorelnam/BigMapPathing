@@ -42,6 +42,14 @@ public static class DrawFast
             prefix: new HarmonyMethod(typeof(DrawFast), nameof(Update_Prefix)) { priority = Priority.Last });
         h.Patch(AccessTools.Method(typeof(MapDrawer), nameof(MapDrawer.DrawMapMesh)),
             prefix: new HarmonyMethod(typeof(DrawFast), nameof(DrawMesh_Prefix)) { priority = Priority.Last });
+        // a section's drawing bounds are recomputed whenever its layers are rebuilt: note how far they reach
+        var noted = new HarmonyMethod(typeof(DrawFast), nameof(Rebuilt_Postfix));
+        foreach (var name in new[] { "RegenerateSingleLayer", "RegenerateAllLayers", "RegenerateDirtyLayers" })
+        {
+            var m = AccessTools.Method(typeof(Section), name);
+            if (m != null) h.Patch(m, postfix: noted);
+            else { drawSafe = 0; DrawNotSafeReason = "the game's section rebuild code looks different"; }
+        }
         ptvMap = AccessTools.FieldRefAccess<PostTickVisuals, Map>("map");
         h.Patch(AccessTools.Method(typeof(PostTickVisuals), nameof(PostTickVisuals.ProcessPostTickVisuals)),
             prefix: new HarmonyMethod(typeof(DrawFast), nameof(Visuals_Prefix)));
@@ -113,6 +121,7 @@ public static class DrawFast
                 Section s = arr[j, k];
                 if (s.dirtyFlags == 0uL) { skipped++; continue; }
                 if (s.TryUpdate(view)) any = true;
+                NoteUpdated(s);
             }
         if (!any)
         {
@@ -121,7 +130,9 @@ public static class DrawFast
                 {
                     Section s = arr[j, k];
                     if (s.dirtyFlags == 0uL) { skipped++; continue; }
-                    if (s.TryUpdate(view)) { SectionCallsSkipped += skipped; return false; }
+                    bool done = s.TryUpdate(view);
+                    NoteUpdated(s);
+                    if (done) { SectionCallsSkipped += skipped; return false; }
                 }
         }
         SectionCallsSkipped += skipped;
@@ -141,6 +152,20 @@ public static class DrawFast
     private static Func<Map, CellRect, CellRect>? shadowRect;
     public static string DrawNotSafeReason = "";
     public static long SectionsNotVisited;
+    public static Profiler.Slot? SlotGlobal, SlotReach, SlotWalk;
+    private static int reach, reachFrame = -999999;
+    private static MapDrawer? reachFor;
+
+    // how far a section's drawing bounds reach beyond its own 17x17 cells
+    private static int Reach(Section sec)
+    {
+        CellRect b = sec.Bounds;
+        int x = sec.botLeft.x, z = sec.botLeft.z;
+        return Math.Max(Math.Max(x - b.minX, b.maxX - (x + Section.Size - 1)), Math.Max(z - b.minZ, b.maxZ - (z + Section.Size - 1)));
+    }
+
+    internal static void NoteUpdated(Section sec) { int r = Reach(sec); if (r > reach) reach = r; }
+    public static void Rebuilt_Postfix(Section __instance) => NoteUpdated(__instance);
 
     private static bool DrawSafe()
     {
@@ -166,9 +191,11 @@ public static class DrawFast
             }
             shadowRect = AccessTools.MethodDelegate<Func<Map, CellRect, CellRect>>(AccessTools.Method(sunType, "GetSunShadowsViewRect"));
             drawSafe = 1;
+            Log.Message("[BigMapPathing] Draw only the map near the view: on.");
             return true;
         }
         catch (Exception e) { DrawNotSafeReason = e.Message; return false; }
+        finally { if (drawSafe == 0) Log.Message($"[BigMapPathing] Draw only the map near the view: off ({DrawNotSafeReason})."); }
     }
 
     public static bool DrawMesh_Prefix(MapDrawer __instance, bool __runOriginal)
@@ -178,6 +205,7 @@ public static class DrawFast
         CellRect view = viewRect!(__instance);
         if (WorldComponent_GravshipController.GravshipRenderInProgess)
             view = view.Encapsulate(WorldComponent_GravshipController.GravshipRenderBounds);
+        long t0 = SlotGlobal != null ? Stopwatch.GetTimestamp() : 0;
         // the global layers: exactly as the game does it
         var global = globalRef!(__instance);
         for (int i = 0; i < global.Count; i++)
@@ -187,20 +215,25 @@ public static class DrawFast
             if (layer.Dirty) { layer.Regenerate(); layer.RefreshSubMeshBounds(); }
             layer.DrawLayer();
         }
+        long t1 = SlotGlobal != null ? Stopwatch.GetTimestamp() : 0;
         Section[,] arr = sectionsRef(__instance);
         int nx = arr.GetLength(0), nz = arr.GetLength(1);
         if (nx == 0 || nz == 0) return false;
         Map map = arr[0, 0].map;
-        // how far any section's bounds reach beyond its own cells (checked every frame: cheap, and always right)
-        int margin = 0;
-        for (int j = 0; j < nx; j++)
-            for (int k = 0; k < nz; k++)
-            {
-                Section sec = arr[j, k];
-                CellRect b = sec.Bounds, c = sec.CellRect;
-                int m = Math.Max(Math.Max(c.minX - b.minX, b.maxX - c.maxX), Math.Max(c.minZ - b.minZ, b.maxZ - c.maxZ));
-                if (m > margin) margin = m;
-            }
+        // Bounds only change when a section is updated; the changed-map check reports those. A full measure every
+        // 120 frames (and whenever the changed-map check isn't the one doing the updates) keeps it right regardless.
+        int frame = UnityEngine.Time.frameCount;
+        bool full = !ReferenceEquals(reachFor, __instance) || frame - reachFrame >= 120 || frame < reachFrame
+            || !BigMapPathingMod.Settings.fastSectionScan || safe != 1;
+        if (full)
+        {
+            int r = 0;
+            for (int j = 0; j < nx; j++)
+                for (int k = 0; k < nz; k++) { int m = Reach(arr[j, k]); if (m > r) r = m; }
+            reach = r; reachFor = __instance; reachFrame = frame;
+        }
+        int margin = Math.Max(0, reach);
+        long t2 = SlotGlobal != null ? Stopwatch.GetTimestamp() : 0;
         CellRect near = view.ExpandedBy(margin);
         CellRect shadows = shadowRect!(map, view);
         int x0 = Math.Min(near.minX, shadows.minX), x1 = Math.Max(near.maxX, shadows.maxX);
@@ -215,6 +248,11 @@ public static class DrawFast
                 else section.DrawDynamicSections(view);
             }
         SectionsNotVisited += (long)nx * nz - (long)(j1 - j0 + 1) * (k1 - k0 + 1);
+        if (SlotGlobal != null && SlotReach != null && SlotWalk != null)
+        {
+            long t3 = Stopwatch.GetTimestamp();
+            Profiler.Record(SlotGlobal, t1 - t0); Profiler.Record(SlotReach, t2 - t1); Profiler.Record(SlotWalk, t3 - t2);
+        }
         return false;
     }
 
@@ -245,6 +283,9 @@ public static class DrawFast
 
     public static void AddLayerTimers(Harmony h, Profiler.Scope s)
     {
+        SlotGlobal = Profiler.Manual(s, 3, "    near-view drawing: whole-map layers");
+        SlotReach = Profiler.Manual(s, 3, "    near-view drawing: measuring section reach");
+        SlotWalk = Profiler.Manual(s, 3, "    near-view drawing: walking the sections near the view");
         var types = new[] { typeof(MapDrawLayer) }.Concat(GenTypes.AllSubclasses(typeof(MapDrawLayer))).Where(t => !t.ContainsGenericParameters).ToList();
         foreach (var t in types)
             if (!t.IsAbstract) slots[t] = Profiler.Manual(s, 3, $"    draw: {t.Name} [{t.Assembly.GetName().Name}]");
