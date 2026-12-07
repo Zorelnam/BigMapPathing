@@ -22,7 +22,6 @@ public static class Stubs
     private static int typeCount;
     private static readonly Dictionary<MethodBase, int> ids = new();
     public static readonly List<MethodBase> Methods = new();
-    private static readonly Dictionary<(MethodInfo, int), MethodInfo> made = new();
 
     public static int IdOf(MethodBase m)
     {

@@ -115,7 +115,7 @@ public static class FastGas
     public static bool Tick_Prefix(GasGrid __instance, bool __runOriginal)
     {
         if (!__runOriginal) return false; // another mod already replaced this call
-        if (!BigMapPathingMod.Settings.fastGas || StepAside()) return true;
+        if (!BigMapPathingMod.Settings.fastGas || Rewrites.Gas || StepAside()) return true;
         var g = __instance;
         if (!g.CalculateGasEffects) return false;
         Map map = mapRef(g);

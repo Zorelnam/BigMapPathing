@@ -61,7 +61,7 @@ public static class FastIce
     public static bool Tick_Prefix(TempTerrainManager __instance, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!BigMapPathingMod.Settings.freezeWaterOnly) return true;
+        if (!BigMapPathingMod.Settings.freezeWaterOnly || Rewrites.Ice) return true;
         var tm = __instance;
         Map map = mapRef(tm);
         if (map == null) return true;

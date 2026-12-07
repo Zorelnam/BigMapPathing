@@ -38,7 +38,7 @@ public static class NearCellFast
         ref bool __result, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!Enabled || !SelfChecks.NearCell.Active || Bypass || map == null || regionValidator != null || radius > 40f || radius < 0f || maxRegions < 2000
+        if (!Enabled || Rewrites.NearCell || !SelfChecks.NearCell.Active || Bypass || map == null || regionValidator != null || radius > 40f || radius < 0f || maxRegions < 2000
             || !UnityData.IsInMainThread)
         {
             return true;

@@ -307,7 +307,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.73.2";
+    public const string ModVersion = "0.74.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -370,7 +370,7 @@ public class BigMapPathingMod : Mod
         if (Settings.rateLog) try { RateLog.Apply(harmony); }
         catch (System.Exception e) { Log.Error($"[BigMapPathing] Rate log failed (fixes still active): {e}"); }
         Verify.Configure(Settings.verifyMode, Settings.verifyRate);
-        GameWatch.Run(harmony, ModVersion); // last: sees every patch made above
+        LongEventHandler.ExecuteWhenFinished(() => GameWatch.Run(harmony, ModVersion)); // after loading: also sees the speed-ups that patch late
         FastSearch.SpeedAware = Settings.speedAwareHeuristic;
         FastSearch.TerrainAware = Settings.terrainAwareHeuristic;
         FastSearch.LongTripColonist = Settings.longTripColonist;
@@ -453,11 +453,11 @@ public class BigMapPathingMod : Mod
     {
 
         Section(l, "Quick setup");
-        Note(l, "Presets set the (exact), (trim) and (experimental) options on the Speed, Colony, Nature, Drawing and Compatibility tabs, the world pawn options and the frame-rate tools. Vanilla-safe: exact speed-ups only. Balanced: adds the trims that are hard to notice, smooth camera, portrait limit and spread map redraws. Maximum speed: adds herds, loners, wander jumps, deeper mothballing, all bill speed-ups, longer work memory, and a steady 30 FPS with the rest of each frame going to TPS. Game speed caps, autosave, world size, the camera options, labels and tidy screen, the alert list, the colonist bar and tools are left alone. Current: " + Presets.Current(s));
+        Note(l, "Presets set the (exact), (trim) and (experimental) options on the Speed, Colony, Nature, Drawing and Compatibility tabs, the world pawn options and the frame-rate tools. Vanilla-safe: no trims (a few exact-in-spirit options choose equally valid paths or cells differently, see its tooltip). Balanced: adds the trims that are hard to notice, smooth camera, portrait limit and spread map redraws. Maximum speed: adds herds, loners, wander jumps, deeper mothballing, all bill speed-ups, longer work memory, and a steady 30 FPS with the rest of each frame going to TPS. Game speed caps, autosave, world size, the camera options, labels and tidy screen, the alert list, the colonist bar and tools are left alone. Current: " + Presets.Current(s));
         Rect row = l.GetRect(30f);
         float bw = (row.width - 20f) / 3f;
         if (Widgets.ButtonText(new Rect(row.x, row.y, bw, 30f), "Vanilla-safe")) Presets.Apply(s, 0);
-        TooltipHandler.TipRegion(new Rect(row.x, row.y, bw, 30f), "Only the exact speed-ups: the game plays exactly like vanilla.");
+        TooltipHandler.TipRegion(new Rect(row.x, row.y, bw, 30f), "No trims: nothing is simulated less. Almost everything here gives exactly vanilla's results; a few speed-ups make equally valid choices a little differently (path estimates that account for speed and terrain, which of several reachable cells is picked, the order of an internal thing list, world pawns put to sleep a little earlier). Untick those on the Speed tab for strict vanilla.");
         if (Widgets.ButtonText(new Rect(row.x + bw + 10f, row.y, bw, 30f), "Balanced")) Presets.Apply(s, 1);
         TooltipHandler.TipRegion(new Rect(row.x + bw + 10f, row.y, bw, 30f), "Exact speed-ups plus the tested light trims: off-screen wildlife detail, wind, ground weather, work search memory, long colonist trips, alert limit 250 ms, wild plant batching 4.");
         if (Widgets.ButtonText(new Rect(row.x + 2f * (bw + 10f), row.y, bw, 30f), "Maximum speed")) Presets.Apply(s, 2);
@@ -469,6 +469,7 @@ public class BigMapPathingMod : Mod
         Section(l, "Status and self-checks");
         Check(l, "Self-checks: speed-ups test themselves while you play", ref s.selfChecks,
             "Now and then a speed-up that skips work also does the full game work and compares. On the first difference (usually another mod doing something unusual) only that speed-up turns itself off until you restart, and the reason is shown here and in the log. Checks are frequent at first and rare once a speed-up has proved itself, so they cost very little. With this off, speed-ups that can't be checked from the code alone stay off instead.");
+        Note(l, "    Other mods' rewrites: " + Rewrites.Status);
         foreach (var g in Guard.All)
             Note(l, "    " + g.Name + ": " + (g.StatusText?.Invoke() ?? "not installed"));
 
@@ -526,7 +527,7 @@ public class BigMapPathingMod : Mod
         Check(l, "Fast spawned-things search", ref s.fastSpawnedSearch,
             "Removing a thing from the list of every spawned thing used a slow generic search. A direct reference scan is used instead. Same result and order.");
         Check(l, "Instant spawned-things removal", ref s.spawnedUnordered,
-            "Removing anything from the map also removes it from the map's list of every spawned thing, shifting the rest of a ~300k list. With this on it swaps the last entry into the hole instead (like the game's other thing lists already do), found through a position index. Only the order of that internal list changes.");
+            "Removing anything from the map also removes it from the map's list of every spawned thing, shifting the rest of a ~300k list. With this on it swaps the last entry into the hole instead (like the game's other thing lists already do), found through a position index. Only the order of that internal list changes, but that order is what a search walks through, so when two things are equally good a different one may be picked than in vanilla (not bit-for-bit vanilla).");
         Check(l, "Fast district and room bookkeeping", ref s.fastDistricts,
             "The open outdoors of a big map is one area holding tens of thousands of regions. Every time a region joins or leaves it (rocks, walls, any rebuild), the game walked that whole list twice, slowly: 35 s in one rebuild while a 1000x1000 map was made, 260 us per rock chunk. Membership is now answered from a set kept beside the list, and removal finds the entry directly. Same lists, same order. Same result as vanilla.");
         Check(l, "Fast wild plant spawning checks", ref s.fastPlantClusters,

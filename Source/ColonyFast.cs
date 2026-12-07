@@ -107,7 +107,7 @@ public static class ColonyFast
     {
         if (!__runOriginal) return false;
         var t = __instance;
-        if (!S.fastRegionMoves || !SelfChecks.RegionMoves.Active || t is not Pawn || !t.Spawned || value == t.Position || t.def.AffectsRegions) return true;
+        if (!S.fastRegionMoves || Rewrites.Position || !SelfChecks.RegionMoves.Active || t is not Pawn || !t.Spawned || value == t.Position || t.def.AffectsRegions) return true;
         Map map = t.Map;
         bool listable = ListerThings.EverListable(t.def, ListerThingsUse.Region);
         dirtyMesh(t, map);
@@ -230,7 +230,7 @@ public static class ColonyFast
     public static bool Beauty_Prefix(IntVec3 root, Map map, ref float __result, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!S.fastBeauty || Verify.Vanilla || map == null || !root.IsValid || !root.InBounds(map)) return true;
+        if (!S.fastBeauty || Rewrites.Beauty || Verify.Vanilla || map == null || !root.IsValid || !root.InBounds(map)) return true;
         var cs = For(map);
         var ci = map.cellIndices;
         int now = Find.TickManager.TicksGame;
@@ -350,7 +350,7 @@ public static class ColonyFast
     public static bool Mood_Prefix(SituationalThoughtHandler __instance, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!S.fastMood || moodDepth > 0) return true;
+        if (!S.fastMood || Rewrites.Mood || moodDepth > 0) return true;
         moodDepth++;
         try { MoodFast(__instance); }
         finally { moodDepth--; }

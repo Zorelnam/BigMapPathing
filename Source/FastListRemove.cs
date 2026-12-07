@@ -119,7 +119,7 @@ public static class FastListRemove
     public static bool Prefix(List<Thing> list, Thing t, bool __runOriginal)
     {
         if (!__runOriginal) return false; // another mod already replaced this call
-        if (!BigMapPathingMod.Settings.fastListRemove) return true;
+        if (!BigMapPathingMod.Settings.fastListRemove || Rewrites.ListRemove) return true;
         RemoveSwap(list, t);
         return false;
     }

@@ -123,7 +123,8 @@ public static class Patches
         Try("Map drawing speed-ups", () => DrawFast.Apply(harmony));
         Try("Check only things near the view", () => NearThings.Apply(harmony));
         Try("Workbench pre-check", () => BillPrecheck.Apply(harmony));
-        System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(SelfChecks).TypeHandle); // list every self-checked speed-up on the Overview tab
+        System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(SelfChecks).TypeHandle);
+        Rewrites.CheckWhenLoaded(); // after every mod has patched: replaced methods that another mod rewrites are left to the game // list every self-checked speed-up on the Overview tab
         Try("Fast plant cluster lookup", () => ClusterIndex.Apply(harmony));
         Try("Lower-order plant memo", () => LowerOrderMemo.Apply(harmony));
         Try("Combat Extended: faster new maps", () => CEDefer.Apply(harmony));
@@ -225,7 +226,7 @@ public static class Patches
         __state = Stopwatch.GetTimestamp();
         lastExpanded = -1;
         if (!__runOriginal) return false; // another mod already replaced this call
-        if (!BigMapPathingMod.Settings.fastReset)
+        if (!BigMapPathingMod.Settings.fastReset || Rewrites.PathSearch)
         {
             return true; // run vanilla, still timed by the postfix
         }

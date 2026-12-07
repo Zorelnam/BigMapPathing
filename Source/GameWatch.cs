@@ -61,7 +61,8 @@ public static class GameWatch
             }
 
             var hashes = new Dictionary<string, string>();
-            foreach (MethodBase m in h.GetPatchedMethods())
+            // every method any part of this mod patches (also the parts installed after startup), not only the main id's
+            foreach (MethodBase m in Harmony.GetAllPatchedMethods().Where(x => Harmony.GetPatchInfo(x)?.Owners.Any(o => o.StartsWith("gabri.bigmappathing")) == true))
             {
                 string name = Describe(m);
                 if (!hashes.ContainsKey(name)) hashes[name] = Fingerprint(m);

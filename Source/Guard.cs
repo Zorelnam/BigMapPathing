@@ -70,7 +70,6 @@ public static class SelfChecks
         ["near-cell search"] = NearCell, ["near-cell search (vanilla found more)"] = NearCell,
         ["text size cache"] = Text, ["text height cache"] = Text,
         ["region move skip"] = RegionMoves,
-        ["bill fail-fast"] = Bills,
         ["herd release"] = Herds,
         ["wander jump"] = Wander,
     };

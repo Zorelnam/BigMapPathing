@@ -162,7 +162,6 @@ public static class WorldTrims
         {
             st.lastCheckTick = now;
             float desired = map.wildPlantSpawner.CurrentWholeMapNumDesiredPlants;
-            if (s.plantEdgeFirst) desired *= s.plantPct / 100f; // density factor isn't reduced in this mode
             int have = map.listerThings.ThingsInGroup(ThingRequestGroup.Plant).Count;
             st.active = desired > 0 && have > desired * 1.05f;
             ThinStatus = st.active ? $"thinning: {have:N0} plants, target ~{desired:N0}" : $"at target: {have:N0} plants, target ~{desired:N0}";
