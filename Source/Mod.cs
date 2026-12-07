@@ -67,6 +67,8 @@ public class BigMapPathingSettings : ModSettings
     public bool fastWorkScans = true;
     public bool guiTextCache = true;
     public bool skipEdgeClippers = true;
+    public bool cullCache = true; // v0.54
+    public bool profileMapGen = false; // v0.54
     public bool skipFullSnow = true;
     public bool skipOffscreenFlecks = true;
     public int workSkipTicks = 600;
@@ -164,6 +166,8 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastWorkScans, "fastWorkScans", true);
         Scribe_Values.Look(ref guiTextCache, "guiTextCache", true);
         Scribe_Values.Look(ref skipEdgeClippers, "skipEdgeClippers", true);
+        Scribe_Values.Look(ref cullCache, "cullCache", true);
+        Scribe_Values.Look(ref profileMapGen, "profileMapGen", false);
         Scribe_Values.Look(ref skipFullSnow, "skipFullSnow", true);
         Scribe_Values.Look(ref skipOffscreenFlecks, "skipOffscreenFlecks", true);
         Scribe_Values.Look(ref workSkipTicks, "workSkipTicks", 600);
@@ -257,7 +261,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.53.2";
+    public const string ModVersion = "0.54.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -295,6 +299,8 @@ public class BigMapPathingMod : Mod
         catch (System.Exception e) { Log.Error($"[BigMapPathing] Save breakdown failed (fixes still active): {e}"); }
         if (Settings.profileThings) try { ThingProfiler.Apply(harmony); }
         catch (System.Exception e) { Log.Error($"[BigMapPathing] Thing tick timer failed (fixes still active): {e}"); }
+        if (Settings.profileMapGen) try { MapGenProfiler.Apply(harmony); }
+        catch (System.Exception e) { Log.Error($"[BigMapPathing] Map generation timer failed (fixes still active): {e}"); }
         if (Settings.profileCombat) try { CombatProfiler.Apply(harmony); }
         catch (System.Exception e) { Log.Error($"[BigMapPathing] Combat profiler failed (fixes still active): {e}"); }
         try { FrameCap.Apply(harmony); }
@@ -442,6 +448,8 @@ public class BigMapPathingMod : Mod
         Section(l, "Drawing and UI");
         Check(l, "Prepare pawn graphics in the background", ref s.prewarmPawnGraphics,
             "The game builds a pawn's graphics the first time it is drawn; with hundreds of animals or a big raid coming into view at once, that froze the game for seconds. With this on, pawns on the current map get their graphics built a few at a time (about 1 ms per frame) before they're seen.");
+        Check(l, "Faster \"what's on screen\" check", ref s.cullCache,
+            "Every frame the game prepares a record (position, on-screen box, a few flags) for every live-drawn thing on the map before working out what is visible: thousands of calls per frame on a big map (~0.7 ms, ~13% of map drawing). Things that aren't pawns rarely move, so their record is kept while the thing stays in the same cell facing the same way, and redone every 30 frames anyway. Pawns are redone every frame. What gets drawn is the same.");
         Check(l, "Skip map-edge shading when no edge is on screen", ref s.skipEdgeClippers,
             "The dark planes outside the map are drawn every frame (measured ~4.7 ms per frame). They're skipped while the camera can't see any map edge, so nothing on screen changes.");
         Check(l, "Skip snowfall math on cells already full of snow", ref s.skipFullSnow,
@@ -714,6 +722,7 @@ public class BigMapPathingMod : Mod
 
         Section(l, "Status");
         Note(l, "Patches: " + Patches.Status);
+        Note(l, $"On-screen check: {(CullCache.Patched ? "active" : "not active")}, records reused {CullCache.Hits:N0}, rebuilt {CullCache.Misses:N0}. Map generation timer: {(s.profileMapGen ? MapGenProfiler.StepsTimed + " steps timed" : "off")}");
         Note(l, $"Resting loners: {HerdLod.LonersNow:N0} paused now, {HerdLod.LonerNaps:N0} pauses so far");
         Note(l, $"Wildlife LOD: {WildlifeLod.LightTicks:N0} light ticks (still), {WildlifeLod.LightTicksMoving:N0} (walking), {WildlifeLod.FullTicks:N0} full");
         Note(l, $"Herds: {HerdLod.LiveFollowers:N0} following now ({HerdLod.OffTickList:N0} off the tick list), {HerdLod.HerdsFormed:N0} formed, {HerdLod.Releases:N0} woken");
@@ -744,7 +753,7 @@ public class BigMapPathingMod : Mod
         if (l.ButtonText("Turn off all logging and profilers"))
         {
             s.writeStats = s.writeSpeed = s.profilePlants = s.profilePawns = s.profileMap = s.profileStats = s.profileWorld = false;
-            s.profileFrame = s.profileUi = s.profileCombat = s.pathHeatmaps = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = s.profileDetail = false;
+            s.profileFrame = s.profileUi = s.profileMapGen = s.profileCombat = s.pathHeatmaps = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = s.profileDetail = false;
             s.slowPathMs = 0; s.hitchMs = 0;
             s.verifyMode = false; s.rateLog = false; s.watchGameUpdates = false;
             Verify.Configure(false, s.verifyRate);
@@ -778,6 +787,8 @@ public class BigMapPathingMod : Mod
         Check(l, "    Plant ticks (profile_plants.csv)", ref s.profilePlants);
         Check(l, "    Stat lookups (profile_stats.csv)", ref s.profileStats);
         Check(l, "    Turrets and combat (profile_combat.csv)", ref s.profileCombat);
+        Check(l, "    Map generation, each step (mapgen.csv)", ref s.profileMapGen,
+            "Times every step of creating a new map (terrain, rocks, rivers, plants, animals, ruins, mod steps...) plus building map components and the final setup, and writes one block per new map to mapgen.csv. Costs nothing during normal play. Needs a restart.");
         Check(l, "    Rare spikes and saves (profile_spikes.csv, saves.csv)", ref s.profileSpikes,
             "Times one-off heavy work outside the normal updates (new pawns and outfits, quests, incidents, map generation, saving) so the hitch catcher can name it, and breaks every save down by part.");
 

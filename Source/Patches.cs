@@ -112,6 +112,7 @@ public static class Patches
         Try("Alert check limit", () => UiTrims.Apply(harmony));
         Try("Switch off single alerts", () => AlertToggle.Apply(harmony));
         Try("Portrait redraw limit", () => PortraitThrottle.Apply(harmony));
+        Try("Faster on-screen check", () => CullCache.Apply(harmony));
         Try("Colonist bar groups", () => GroupBar.Apply(harmony));
         Try("Tidy screen (labels, icons, resource list)", () => ScreenTidy.Apply(harmony));
         Try("Plant batching", () => PlantBatch.Apply(harmony));
