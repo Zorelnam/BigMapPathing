@@ -77,7 +77,10 @@ public static class BillScan
 
     private static bool StepAside()
     {
-        if (stepAside.HasValue) return stepAside.Value;
+        // v0.79.3: this only ever reports (once). It used to return the cached "another mod patches the search" flag on
+        // every call after the first, which quietly switched all bill speed-ups off for the session whenever such a
+        // mod (Fortified here) was loaded. Our own checks (fail-fast, list search "none") verify themselves instead.
+        if (stepAside.HasValue) return false;
         // Mods that add their own ingredient sources (mass storage, conveyor networks) patch the search; then counts
         // of what this mod can see could be too low, so all of this stays out of the way.
         var t = typeof(WorkGiver_DoBill);
@@ -89,9 +92,9 @@ public static class BillScan
             var m = AccessTools.Method(t, name);
             var info = m == null ? null : Harmony.GetPatchInfo(m);
             if (info == null) continue;
-            foreach (var p in info.Prefixes) if (p.owner != "gabri.bigmappathing") { StepAsideReason = $"{name} is patched by {p.owner}"; stepAside = true; }
-            foreach (var p in info.Postfixes) if (p.owner != "gabri.bigmappathing") { StepAsideReason = $"{name} is patched by {p.owner}"; stepAside = true; }
-            foreach (var p in info.Transpilers) if (p.owner != "gabri.bigmappathing") { StepAsideReason = $"{name} is patched by {p.owner}"; stepAside = true; }
+            foreach (var p in info.Prefixes) if (!p.owner.StartsWith("gabri.bigmappathing")) { StepAsideReason = $"{name} is patched by {p.owner}"; stepAside = true; }
+            foreach (var p in info.Postfixes) if (!p.owner.StartsWith("gabri.bigmappathing")) { StepAsideReason = $"{name} is patched by {p.owner}"; stepAside = true; }
+            foreach (var p in info.Transpilers) if (!p.owner.StartsWith("gabri.bigmappathing")) { StepAsideReason = $"{name} is patched by {p.owner}"; stepAside = true; }
         }
         stepAside ??= false;
         // v0.57: our own rules win. The fail-fast count also looks inside every colony building that holds things
