@@ -146,7 +146,12 @@ public static class BillScan
                 OutsideSearches++;
             }
             // 3. the outside (or whole-map) search from a list
-            if (S.billListSearch && ListSearch(bill, pawn, billGiver, chosen, missingIngredients)) { __result = true; return false; }
+            if (S.billListSearch)
+            {
+                int r = ListSearch(bill, pawn, billGiver, chosen, missingIngredients);
+                if (r == Found) { __result = true; return false; }
+                if (r == None && NoneIsFinal(bill, pawn, billGiver, chosen, missingIngredients)) { ListNone++; return Fail(bill, chosen, ref __result, nothingThere: lastNoCandidates); }
+            }
             return true; // the game's own search
         }
         catch (Exception e)
@@ -255,8 +260,42 @@ public static class BillScan
     // A search in the current mode: from a list if that's on (falling back to the game's), else the game's own.
     private static bool Search(Bill bill, Pawn pawn, Thing billGiver, List<ThingCount> chosen, List<IngredientCount> missing)
     {
-        if (S.billListSearch && ListSearch(bill, pawn, billGiver, chosen, missing)) return true;
+        if (S.billListSearch)
+        {
+            int r = ListSearch(bill, pawn, billGiver, chosen, missing);
+            if (r == Found) return true;
+            if (r == None && NoneIsFinal(bill, pawn, billGiver, chosen, missing)) { ListNone++; chosen.Clear(); return false; } // nothing anywhere, so nothing in storage either
+        }
         return CallGame(bill, pawn, billGiver, chosen, missing);
+    }
+
+    // v0.76 "list search: none" is final. The list search looks at every thing of an allowed kind on the map (and in haul
+    // sources), keeps the ones the game's search could use (usable for the bill, in range, not forbidden, reservable,
+    // reachable) and tries the game's own picking on all of them. If even that finds no set, the game's search, which
+    // can only pick from those same things, finds none either; it used to run anyway (~17 ms, ~36,000 items checked on
+    // a 1000x1000 map) just to confirm. Every 50th time (and on paranoid samples) the game's search still runs and must
+    // agree; if it ever finds something, "none" is no longer trusted this session.
+    public const int Found = 1, None = 0, Unknown = -1;
+    public static long ListNone, ListNoneChecks;
+    public static string ListNoneBroken = "";
+    private static int noneCheck;
+    private static bool lastNoCandidates;
+
+    private static bool NoneIsFinal(Bill bill, Pawn pawn, Thing billGiver, List<ThingCount> chosen, List<IngredientCount> missing)
+    {
+        if (ListNoneBroken.Length > 0) return false;
+        if (++noneCheck % 50 != 0 && !Verify.Sample()) return true;
+        ListNoneChecks++;
+        bool found;
+        try { found = CallGame(bill, pawn, billGiver, chosen, missing); }
+        catch { return false; }
+        if (!found) { Verify.Ok("bill list search: none"); chosen.Clear(); return true; }
+        string what = chosen.Count > 0 && chosen[0].Thing != null ? chosen[0].Thing.ToString() : "?";
+        ListNoneBroken = $"{bill.LabelCap}: the game found {what}";
+        Verify.Bad("bill list search: none", $"{bill.LabelCap} at {billGiver}: list search found no set, the game found {what}");
+        Log.Warning($"[BigMapPathing] Bill list search said \"nothing usable\" for {bill.LabelCap} but the game found {what}; it won't be trusted for the rest of this session. Please report it.");
+        chosen.Clear();
+        return false; // the caller lets the game search (once more; cheap compared with being wrong)
     }
 
     private static bool CallGame(Bill bill, Pawn pawn, Thing billGiver, List<ThingCount> chosen, List<IngredientCount> missing)
@@ -350,9 +389,10 @@ public static class BillScan
     private static readonly List<Thing> pick = new();
     private static readonly List<float> dist = new();
 
-    private static bool ListSearch(Bill bill, Pawn pawn, Thing billGiver, List<ThingCount> chosen, List<IngredientCount> missing)
+    private static int ListSearch(Bill bill, Pawn pawn, Thing billGiver, List<ThingCount> chosen, List<IngredientCount> missing)
     {
-        if (usable == null || rootCell == null || inSet == null) return false;
+        lastNoCandidates = false;
+        if (usable == null || rootCell == null || inSet == null) return Unknown;
         Map map = pawn.Map;
         var ings = bill.recipe.ingredients;
         float radiusSq = bill.ingredientSearchRadius * bill.ingredientSearchRadius;
@@ -383,7 +423,7 @@ public static class BillScan
             inner.Clear();
         }
         seen.Clear();
-        if (cands.Count == 0 && extra.Count == 0) { cands.Clear(); return false; }
+        if (cands.Count == 0 && extra.Count == 0) { cands.Clear(); lastNoCandidates = true; return None; }
         // nearest first, then take reachable ones until the recipe could be covered, and let the game choose from them
         dist.Clear();
         foreach (Thing t in cands) dist.Add((t.Position - root).LengthHorizontalSquared);
@@ -410,6 +450,7 @@ public static class BillScan
         }
         foreach (Thing t in extra) Add(t);
         bool tried = false;
+        int triedWith = -1;
         for (int n = 0; n < order.Length; n++)
         {
             Thing t = cands[order[n]];
@@ -420,13 +461,20 @@ public static class BillScan
             if (satisfied >= ings.Count && (!tried || pick.Count % 8 == 0))
             {
                 tried = true;
+                triedWith = pick.Count;
                 chosen.Clear(); missing?.Clear();
-                if (inSet(pick, bill, chosen, root, false, missing)) { ListHits++; cands.Clear(); pick.Clear(); return true; }
+                if (inSet(pick, bill, chosen, root, false, missing)) { ListHits++; cands.Clear(); pick.Clear(); return Found; }
             }
+        }
+        // the last tries above were with every 8th addition; one more with everything usable, so "none" means none
+        if (satisfied >= ings.Count && triedWith != pick.Count)
+        {
+            chosen.Clear(); missing?.Clear();
+            if (inSet(pick, bill, chosen, root, false, missing)) { ListHits++; cands.Clear(); pick.Clear(); return Found; }
         }
         cands.Clear(); pick.Clear(); chosen.Clear();
         ListFallbacks++;
-        return false; // the game's own search decides (and names what's missing)
+        return None; // every usable thing was looked at (counted generously): the game's search can't do better
     }
 
     private static int selfCheck;

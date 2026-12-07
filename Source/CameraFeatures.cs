@@ -19,6 +19,7 @@ namespace BigMapPathing;
 ///     invisible pawns get no marker.
 ///  4. Labels when zoomed out: names, stack counts and other map labels are skipped past a zoom level.
 /// </summary>
+[StaticConstructorOnStartup] // holds a material (made on first use); tells the game its statics are only touched on the main thread
 public static class CameraFeatures
 {
     private static readonly Dictionary<CameraMapConfig, FloatRange> vanillaRange = new();

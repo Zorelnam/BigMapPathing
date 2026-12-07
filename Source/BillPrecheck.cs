@@ -65,9 +65,13 @@ public static class BillPrecheck
                 if (m == null) { NotSafeReason = $"the game's {name} is missing"; return false; }
                 if (i == null) continue;
                 bool mine(Patch p) => p.owner.StartsWith("gabri.bigmappathing");
-                // hooks that only run after the bench check, or only watch it, don't add jobs; anything else might
-                if (i.Transpilers.Any(p => !mine(p)) || (name != nameof(WorkGiver_DoBill.ShouldSkip) && i.Prefixes.Concat(i.Postfixes).Any(p => !mine(p))))
-                { NotSafeReason = $"another mod ({i.Prefixes.Concat(i.Postfixes).Concat(i.Transpilers).First(p => !mine(p)).owner}) hooks into {name}"; return false; }
+                // v0.76: a "before" hook that returns nothing and can't touch the result (VRE Androids sets an android's
+                // medical care there) can't make the game find a job; rewrites, "after" hooks and skipping hooks might
+                bool harmless(Patch p) => p.PatchMethod.ReturnType == typeof(void) && !p.PatchMethod.GetParameters().Any(x => x.Name == "__result" || x.Name == "__runOriginal" && x.ParameterType.IsByRef);
+                var risky = i.Transpilers.Where(p => !mine(p)).ToList();
+                if (name != nameof(WorkGiver_DoBill.ShouldSkip))
+                    risky.AddRange(i.Postfixes.Concat(i.Finalizers).Concat(i.Prefixes.Where(p => !harmless(p))).Where(p => !mine(p)));
+                if (risky.Count > 0) { NotSafeReason = $"another mod ({risky[0].owner}) hooks into {name}"; return false; }
             }
             safe = 1;
             Log.Message("[BigMapPathing] Workbench pre-check: on.");

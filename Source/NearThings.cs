@@ -103,12 +103,13 @@ public static class NearThings
                 return all.Any(p => !p.owner.StartsWith("gabri.bigmappathing"));
             }
             var t = typeof(DynamicDrawManager);
-            if (Foreign(AccessTools.Method(t, nameof(DynamicDrawManager.DrawDynamicThings)), false)) { NotSafeReason = "another mod rewrites the drawing of things"; return false; }
+            var draw = AccessTools.Method(t, nameof(DynamicDrawManager.DrawDynamicThings));
+            if (Foreign(draw, false)) { NotSafeReason = "another mod rewrites the drawing of things: " + string.Join(", ", Harmony.GetPatchInfo(draw)!.Transpilers.Select(p => p.owner).Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct()); return false; }
             foreach (var name in new[] { "ComputeCulledThings", "PreDrawVisibleThings", "DrawSilhouettes" })
             {
                 var m = AccessTools.Method(t, name);
                 if (m == null) { NotSafeReason = $"the game's {name} is missing"; return false; }
-                if (Foreign(m, true)) { NotSafeReason = $"another mod hooks into {name}"; return false; }
+                if (Foreign(m, true)) { var i = Harmony.GetPatchInfo(m)!; NotSafeReason = $"another mod hooks into {name}: " + string.Join(", ", i.Owners.Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct()); return false; }
             }
             safe = 1;
             Log.Message("[BigMapPathing] Check only things near the view: on.");
