@@ -1,3 +1,5 @@
+using System;
+using System.Reflection;
 using System.Linq;
 using HarmonyLib;
 using RimWorld;
@@ -32,6 +34,26 @@ public static class UiProfiler
         Profiler.AddAll(h, s, 1, "WindowStack", "WindowStackOnGUI", "WindowStack.WindowStackOnGUI (open windows, inspect pane)");
         Profiler.AddAll(h, s, 1, "MapInterface", "MapInterfaceOnGUI_BeforeMainTabs", "MapInterface.MapInterfaceOnGUI_BeforeMainTabs (labels and overlays on the map)");
         Profiler.AddAll(h, s, 2, "ThingOverlays", "ThingOverlaysOnGUI", "  ThingOverlays.ThingOverlaysOnGUI");
+        // v0.53.2: the rest of MapInterfaceOnGUI_BeforeMainTabs
+        Profiler.AddAll(h, s, 2, "Map", "MapOnGUI", "  Map.MapOnGUI (pawn and item labels, map-level drawing)");
+        Profiler.AddAll(h, s, 2, "MapComponentUtility", "MapComponentOnGUI", "  MapComponentUtility.MapComponentOnGUI (all map components, incl. mods)");
+        try
+        {
+            foreach (var t in GenTypes.AllSubclassesNonAbstract(typeof(MapComponent)))
+            {
+                var m = t.GetMethod("MapComponentOnGUI", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+                if (m != null && !m.IsAbstract) Profiler.Add(h, s, 3, $"    map component: {t.Name}.MapComponentOnGUI [{t.Assembly.GetName().Name}]", m);
+            }
+        }
+        catch (Exception e) { Log.Warning($"[BigMapPathing] Interface profiler: map components not listed ({e.Message})"); }
+        Profiler.AddAll(h, s, 2, "TooltipGiverList", "DispenseAllThingTooltips", "  TooltipGiverList.DispenseAllThingTooltips (tooltips of things under the mouse)");
+        Profiler.AddAll(h, s, 2, "Selector", "SelectorOnGUI_BeforeMainTabs", "  Selector.SelectorOnGUI_BeforeMainTabs");
+        Profiler.AddAll(h, s, 2, "DesignatorManager", "DesignationManagerOnGUI", "  DesignatorManager.DesignationManagerOnGUI");
+        Profiler.AddAll(h, s, 2, "Targeter", "TargeterOnGUI", "  Targeter.TargeterOnGUI");
+        Profiler.AddAll(h, s, 2, "DragBox", "DragBoxOnGUI", "  DragBox.DragBoxOnGUI");
+        Profiler.AddAll(h, s, 2, "FleckManager", "FleckManagerOnGUI", "  FleckManager.FleckManagerOnGUI");
+        Profiler.AddAll(h, s, 2, "BeautyDrawer", "BeautyDrawerOnGUI", "  BeautyDrawer.BeautyDrawerOnGUI");
+        Profiler.AddAll(h, s, 2, "MapGizmoUtility", "MapUIOnGUI", "  MapGizmoUtility.MapUIOnGUI");
         Profiler.AddAll(h, s, 2, "GenMapUI", "DrawPawnLabel", "  GenMapUI.DrawPawnLabel (pawn name labels)");
         Profiler.AddAll(h, s, 2, "GenMapUI", "DrawThingLabel", "  GenMapUI.DrawThingLabel (item labels)");
         Profiler.AddAll(h, s, 2, "SelectionDrawer", "DrawSelectionOverlays");
