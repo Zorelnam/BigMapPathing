@@ -23,11 +23,15 @@ public sealed class Guard
     public static Guard Add(string name) { var g = new Guard(name); All.Add(g); return g; }
 
     public bool Active => Tripped.Length == 0;
+    /// <summary>v0.78: checks still owed in a row (a speed-up running alongside another mod's unrecognised hook starts
+    /// with every use checked).</summary>
+    public int Probation;
 
     /// <summary>True when this call should also do the full game work and compare.</summary>
     public bool Due()
     {
         if (BigMapPathingMod.Settings?.selfChecks != true || !Active) return false;
+        if (Probation > 0) { Probation--; Checks++; countdown = 10; return true; }
         if (--countdown > 0) return false;
         Checks++;
         countdown = Checks < 30 ? 10 : Checks < 500 ? 120 : 600;

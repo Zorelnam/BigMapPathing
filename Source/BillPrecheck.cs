@@ -28,6 +28,8 @@ public static class BillPrecheck
     private static Func<WorkGiver_DoBill, Thing, bool>? usable;
     private static int safe = -1;
     public static string NotSafeReason = "";
+    private static readonly List<string> watched = new();
+    private const int WatchChecks = 300;
     public static long Skipped;
     private static Pawn? checkPawn;
     private static WorkGiver? checkGiver;
@@ -39,7 +41,8 @@ public static class BillPrecheck
         if (!G.Active) return "turned itself off: " + G.Tripped;
         if (safe < 0) return "waiting for a colonist to look for work";
         if (safe == 0) return "off: " + NotSafeReason;
-        return (BigMapPathingMod.Settings.selfChecks ? $"on, {G.Checks} self-checks passed" : "on (self-checks off)") + $", {Skipped} searches skipped";
+        return (BigMapPathingMod.Settings.selfChecks ? $"on, {G.Checks} self-checks passed" : "on (self-checks off)") + $", {Skipped} searches skipped"
+            + (watched.Count > 0 ? $"; watched because of {string.Join("; ", watched)}" + (G.Probation > 0 ? $" ({G.Probation} checks to go before it trusts itself)" : "") : "");
     }
 
     public static void Apply(Harmony h)
@@ -73,10 +76,23 @@ public static class BillPrecheck
                 var risky = i.Transpilers.Where(p => !mine(p)).ToList();
                 if (name != nameof(WorkGiver_DoBill.ShouldSkip))
                     risky.AddRange(i.Postfixes.Where(p => !OnlyCancels(p.PatchMethod)).Concat(i.Finalizers).Concat(i.Prefixes.Where(p => !harmless(p))).Where(p => !mine(p)));
-                if (risky.Count > 0) { NotSafeReason = $"another mod ({risky[0].owner}) hooks into {name}"; return false; }
+                if (risky.Count > 0)
+                {
+                    var owners = string.Join(", ", risky.Select(p => p.owner).Distinct());
+                    if (!BigMapPathingMod.Settings.watchUnknownHooks || !BigMapPathingMod.Settings.selfChecks)
+                    { NotSafeReason = $"another mod ({owners}) hooks into {name}"; return false; }
+                    watched.Add($"{owners} on {name}");
+                }
             }
             safe = 1;
-            Log.Message("[BigMapPathing] Workbench pre-check: on.");
+            if (watched.Count > 0)
+            {
+                // v0.78: run alongside hooks it can't read, watched: the first 300 skips still let the game search and
+                // must find nothing (so nothing is missed meanwhile); one job found turns the pre-check off
+                G.Probation = WatchChecks;
+                Log.Message($"[BigMapPathing] Workbench pre-check: on, watched (unrecognised hooks: {string.Join("; ", watched)}). The first {WatchChecks} skips are checked against the game's search, so nothing is missed while it proves itself.");
+            }
+            else Log.Message("[BigMapPathing] Workbench pre-check: on.");
             return true;
         }
         catch (Exception e) { NotSafeReason = e.Message; return false; }
