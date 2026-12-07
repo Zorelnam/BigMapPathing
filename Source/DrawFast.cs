@@ -196,6 +196,7 @@ public static class DrawFast
     public static void Rebuilt_Postfix(Section __instance) { Rebuilds++; NoteUpdated(__instance); }
 
     private static int extraMargin;
+    private static bool watched; // a mod layer whose reach couldn't be read: only safe while the self-check watches it
 
     /// <summary>Recognises an off-screen check that only asks "does my section overlap the view, widened by a fixed
     /// number of cells and stretched toward the sun shadow side like the game's sun shadows?" (for example
@@ -275,7 +276,7 @@ public static class DrawFast
                         if (n > extraMargin) extraMargin = n;
                         Log.Message($"[BigMapPathing] Near-view drawing: {t.Name} only draws within {n} cells of the view (and its sun shadow side), so it is kept.");
                     }
-                    else if (BigMapPathingMod.Settings.selfChecks)
+                    else if (BigMapPathingMod.Settings.selfChecks && (watched = true))
                         Log.Message($"[BigMapPathing] Near-view drawing: can't tell from its code where {t.Name} ({t.Assembly.GetName().Name}) draws; the self-check watches it while you play.");
                     else { DrawNotSafeReason = $"a mod adds its own off-screen drawing layer ({t.Name}) that isn't limited to the area near the view (turn self-checks on to try it anyway)"; return false; }
                 }
@@ -294,6 +295,7 @@ public static class DrawFast
     {
         if (!__runOriginal) return false;
         if (!BigMapPathingMod.Settings.fastMapDraw || sectionsRef == null || !GDraw.Active || !DrawSafe()) return true;
+        if (watched && !BigMapPathingMod.Settings.selfChecks) return true;
         CellRect view = viewRect!(__instance);
         if (WorldComponent_GravshipController.GravshipRenderInProgess)
             view = view.Encapsulate(WorldComponent_GravshipController.GravshipRenderBounds);

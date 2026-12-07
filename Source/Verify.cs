@@ -44,7 +44,7 @@ public static class Verify
     /// <summary>True for about 1 in N calls while paranoid mode is on (main thread only).</summary>
     public static bool Sample()
     {
-        if (Vanilla || (!On && !BigMapPathingMod.Settings.selfChecks) || !UnityData.IsInMainThread) return false;
+        if (Vanilla || (!On && BigMapPathingMod.Settings?.selfChecks != true) || !UnityData.IsInMainThread) return false;
         uint x = state; x ^= x << 13; x ^= x >> 17; x ^= x << 5; state = x; // xorshift: no game RNG used
         return (x & (uint)(On ? Mask : SelfCheckMask)) == 0;
     }

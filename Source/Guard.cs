@@ -27,7 +27,7 @@ public sealed class Guard
     /// <summary>True when this call should also do the full game work and compare.</summary>
     public bool Due()
     {
-        if (!BigMapPathingMod.Settings.selfChecks || !Active) return false;
+        if (BigMapPathingMod.Settings?.selfChecks != true || !Active) return false;
         if (--countdown > 0) return false;
         Checks++;
         countdown = Checks < 30 ? 10 : Checks < 500 ? 120 : 600;
@@ -87,6 +87,6 @@ public static class SelfChecks
 
     public static void Bad(string check, string detail)
     {
-        if (byCheck.TryGetValue(check, out var g) && BigMapPathingMod.Settings.selfChecks) { g.Checks++; g.Trip($"{check}: {detail}"); }
+        if (byCheck.TryGetValue(check, out var g) && BigMapPathingMod.Settings?.selfChecks == true) { g.Checks++; g.Trip($"{check}: {detail}"); }
     }
 }

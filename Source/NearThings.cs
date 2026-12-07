@@ -178,13 +178,20 @@ public static class NearThings
         info.bucket = -1; info.slot = -1;
     }
 
-    private static bool TryState(DynamicDrawManager dm, out State st) => states.TryGetValue(dm, out st!) && st.buckets != null;
+    private static bool TryState(DynamicDrawManager dm, out State st)
+    {
+        if (!states.TryGetValue(dm, out st!) || st.buckets == null) return false;
+        if (!BigMapPathingMod.Settings.fastThingCull || !G.Active) { Drop(st); return false; } // rebuilt when it's used again
+        return true;
+    }
+
+    private static void Drop(State st) { st.buckets = null!; st.pending.Clear(); st.infos.Clear(); }
 
     // While the short list is in place, registrations go to the game's full list (as they would without this).
     public static bool Register_Prefix(DynamicDrawManager __instance, Thing t, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!TryState(__instance, out var st) || !st.swapped || t.def.drawerType == DrawerType.None) return true;
+        if (!states.TryGetValue(__instance, out var st) || !st.swapped || t.def.drawerType == DrawerType.None) return true;
         Log.Warning($"Cannot register drawable {t} while drawing is in progress. Things shouldn't be spawned in Draw methods.");
         st.real.Add(t);
         Added(st, t);
@@ -199,16 +206,17 @@ public static class NearThings
 
     private static void Added(State st, Thing t)
     {
-        if (st.infos.ContainsKey(t)) { st.buckets = null!; return; } // listed twice: rebuild next frame
+        if (st.infos.ContainsKey(t)) { Drop(st); return; } // listed twice: rebuild next frame
         var info = new Info { thing = t, seq = st.nextSeq++, pending = true };
         st.infos[t] = info;
         st.pending.Add(info); // placed on the next frame, on the main thread
+        if (st.pending.Count > 20000 + st.infos.Count) Drop(st); // a map not drawn for a long time: rebuild when it is
     }
 
     public static bool DeRegister_Prefix(DynamicDrawManager __instance, Thing t, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!TryState(__instance, out var st) || !st.swapped || t.def.drawerType == DrawerType.None) return true;
+        if (!states.TryGetValue(__instance, out var st) || !st.swapped || t.def.drawerType == DrawerType.None) return true;
         Log.Warning($"Cannot deregister drawable {t} while drawing is in progress. Things shouldn't be despawned in Draw methods.");
         st.real.Remove(t);
         Removed(st, t);
@@ -306,7 +314,7 @@ public static class NearThings
 
     private static void PutBack(DynamicDrawManager dm)
     {
-        if (!TryState(dm, out var st)) return;
+        if (!states.TryGetValue(dm, out var st)) return; // not TryState: the full list must go back even if the speed-up just turned off
         if (st.swapped) { listRef!(dm) = st.real; st.swapped = false; st.shortList.Clear(); }
         if (st.checking) { st.checking = false; Check(st); }
     }
@@ -330,7 +338,7 @@ public static class NearThings
             if (t is Pawn || t.def.drawOffscreen || st.view.Overlaps(t.OccupiedDrawRect()))
             {
                 G.Trip($"{t.def.defName} at {t.Position} is on screen but wasn't in the short list ({t.GetType().Assembly.GetName().Name})");
-                st.buckets = null!; // rebuild if it is ever turned back on
+                Drop(st); // rebuild if it is ever turned back on
                 break;
             }
         }
