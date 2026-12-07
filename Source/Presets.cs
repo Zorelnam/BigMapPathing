@@ -18,7 +18,7 @@ public static class Presets
         s.fastGas = s.freezeWaterOnly = s.fastReservations = s.fastRegionMoves = s.fastMood = s.fastWorkScans = true;
         s.fastBeauty = s.fastStorageCells = s.fastApparelPicks = s.idleIdeoSkip = s.skipEmptySaveGrids = true;
         s.prewarmPawnGraphics = s.skipEdgeClippers = s.skipFullSnow = s.skipOffscreenFlecks = s.guiTextCache = s.fewerFishShadows = s.cullCache = true;
-        s.speedAwareHeuristic = s.terrainAwareHeuristic = s.fastNearCellSearch = true;
+        s.speedAwareHeuristic = s.terrainAwareHeuristic = s.fastNearCellSearch = s.billFastFail = true;
         s.earlyMothball = true;
 
         bool bal = level >= 1, max = level >= 2;
@@ -32,7 +32,7 @@ public static class Presets
         s.alertCheckMs = bal ? 250 : 0;
         s.plantBatch = max ? 8 : bal ? 4 : 1;
         s.herdLod = s.herdMixedSpecies = s.lonerLod = s.wanderJump = max;
-        s.billsFromStorage = s.deepOthers = s.deepColonyAnimals = s.aggressiveMothball = max;
+        s.billsFromStorage = s.billWake = s.deepOthers = s.deepColonyAnimals = s.aggressiveMothball = max;
 
         FastSearch.SpeedAware = s.speedAwareHeuristic;
         FastSearch.TerrainAware = s.terrainAwareHeuristic;
@@ -51,7 +51,7 @@ public static class Presets
             if (s.wildlifeLod == bal && s.alertCheckMs == (bal ? 250 : 0) && s.plantBatch == (max ? 8 : bal ? 4 : 1)
                 && s.deepWildInterval == (bal ? 60 : 15) && s.windInterval == (bal ? 10 : 1) && s.groundWeatherFactor == (bal ? 4 : 1)
                 && s.workSkipTicks == (bal ? 600 : 0) && s.haulRecheckInterval == (bal ? 4 : 1) && s.longTripColonist == bal
-                && s.herdLod == max && s.lonerLod == max && s.wanderJump == max && s.billsFromStorage == max
+                && s.herdLod == max && s.billWake == max && s.lonerLod == max && s.wanderJump == max && s.billsFromStorage == max
                 && s.deepOthers == max && s.deepColonyAnimals == max && s.aggressiveMothball == max)
                 return Names[level];
         }

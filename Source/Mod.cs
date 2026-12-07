@@ -68,6 +68,7 @@ public class BigMapPathingSettings : ModSettings
     public bool guiTextCache = true;
     public bool skipEdgeClippers = true;
     public bool cullCache = true; // v0.54
+    public bool billFastFail = true, billWake = false; // v0.55
     public bool profileMapGen = false; // v0.54
     public bool skipFullSnow = true;
     public bool skipOffscreenFlecks = true;
@@ -167,6 +168,8 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref guiTextCache, "guiTextCache", true);
         Scribe_Values.Look(ref skipEdgeClippers, "skipEdgeClippers", true);
         Scribe_Values.Look(ref cullCache, "cullCache", true);
+        Scribe_Values.Look(ref billFastFail, "billFastFail", true);
+        Scribe_Values.Look(ref billWake, "billWake", false);
         Scribe_Values.Look(ref profileMapGen, "profileMapGen", false);
         Scribe_Values.Look(ref skipFullSnow, "skipFullSnow", true);
         Scribe_Values.Look(ref skipOffscreenFlecks, "skipOffscreenFlecks", true);
@@ -261,7 +264,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.54.0";
+    public const string ModVersion = "0.55.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -426,6 +429,8 @@ public class BigMapPathingMod : Mod
             "Odyssey's freezing/melting checks temperature and room for ~600 random cells per tick on a 1000x1000 map. Only water, freezable terrain, ice and cells within 3 of ice can ever change, so only those are visited (same order), from a candidate list refreshed every ~250 ticks.");
 
         Section(l, "Colony");
+        Check(l, "Bills: fail at once when the ingredients don't exist", ref s.billFastFail,
+            "Before a crafting bill searches the map for ingredients (up to ~130 ms on a 1000x1000 map), every item the bill could ever use is added up from the game's own lists, ignoring forbidden, reserved and unreachable (so the count can only be too high). If even that isn't enough, the search would fail anyway, so the bill fails at once. Steps aside if another mod changes the ingredient search (mass storage mods). Surgery is not affected.");
         Check(l, "Fast reservation checks", ref s.fastReservations,
             "\"Is this reserved?\" is asked many times per tick and vanilla scans every reservation on the map each time. Unreserved targets (almost all of them) are answered from a set instead. Identical results.");
         Check(l, "Fast pawn steps between regions", ref s.fastRegionMoves,
@@ -511,6 +516,8 @@ public class BigMapPathingMod : Mod
             "One colonist work search costs ~4 ms on a 1000x1000 map: about 50 kinds of work each search the map, and most find nothing. Kinds that just found nothing are skipped in that colonist's next searches for this long. Firefighting, doctoring and patient care are never skipped, and placing designations, blueprints or bills resets the memory so new orders are picked up at once. 0 = off.");
         s.haulRecheckInterval = IntSlider(l, s.haulRecheckInterval <= 1 ? "Better-storage re-check: every tick (vanilla)" : $"Better-storage re-check: every {s.haulRecheckInterval} ticks", s.haulRecheckInterval, 1, 15,
             "Every tick the game re-checks 4 stockpile cells and 4 storage buildings: for each item there, it searches all your storage for a better place (~0.11 ms per tick measured). This only matters when a better spot opens up for an item that's already stored; new, dropped, unforbidden or haul-designated items are still noticed immediately. 1 = vanilla.");
+        Check(l, "Bills wake up when ingredients appear", ref s.billWake,
+            "A bill that failed because its ingredients don't exist would retry every ~10 seconds (500-600 ticks). With this on it sleeps instead and wakes the moment something it could use appears on its map (spawned, dropped, hauled, or a usable stack grows), while you have its bill window open, or after 2500 ticks at the latest. Bills that failed because ingredients were forbidden, reserved or unreachable keep the normal retry. Nothing is saved.");
         Check(l, "Bills take ingredients from storage only", ref s.billsFromStorage,
             "Crafting bills only use ingredients in stockpiles and storage buildings, and a bill whose ingredients aren't in storage fails at once instead of searching the whole map (25-130 ms stutters on big maps). Ingredients lying outside storage, such as stone chunks or corpses on a battlefield, are only used after they're hauled to storage. Surgery is not affected.");
 
@@ -729,7 +736,7 @@ public class BigMapPathingMod : Mod
         Note(l, $"Wander jumps: {WanderJump.Jumps:N0} done, {WanderJump.Active:N0} on the way, {WanderJump.Interrupted:N0} interrupted, {WanderJump.FollowersMoved:N0} followers moved");
         Note(l, $"Wild plants: {PlantBatch.Batched:N0} batched updates, {PlantBatch.Skipped:N0} skipped");
         Note(l, $"Alert batches skipped: {UiTrims.AlertBatchesSkipped:N0}");
-        Note(l, $"Bills: {BillScan.Searches:N0} checks, {BillScan.QuickFails:N0} failed early without a map search");
+        Note(l, $"Bills: {BillScan.Searches:N0} storage checks, {BillScan.QuickFails:N0} failed early; fail-fast {BillScan.MapChecks:N0} checks, {BillScan.MapQuickFails:N0} failed without a map search{(BillScan.StepAsideReason.Length > 0 ? " (stepped aside: " + BillScan.StepAsideReason + ")" : "")}; asleep now {BillWake.SleepingNow:N0}, slept {BillWake.Slept:N0}, woken by ingredients {BillWake.Woken:N0}, timed out {BillWake.TimedOut:N0}");
         Note(l, $"Work searches: {WorkSkip.Skipped:N0} work types skipped, {WorkSkip.Remembered:N0} remembered, reset by orders {WorkSkip.Clears:N0} times");
         Note(l, $"Reservations answered fast: {ReservationIndex.FastAnswers:N0}. Region moves skipped: {ColonyFast.RegionMovesSkipped:N0}. Beauty cached/computed: {ColonyFast.BeautyHits:N0}/{ColonyFast.BeautyMisses:N0}. Full storage cells skipped: {ColonyFast.StoreHits:N0}. Work candidates rejected early: {ColonyFast.WorkPrechecksRejected:N0}. Text cached/measured: {TextCache.Hits:N0}/{TextCache.Misses:N0}");
         Note(l, $"Spawned-thing removals: {FastSpawnedRemove.FastRemovals:N0} ({FastSpawnedRemove.UnorderedRemovals:N0} instant). List removals: {FastListRemove.FastHits:N0}, index rebuilds: {FastListRemove.Rebuilds:N0}");
