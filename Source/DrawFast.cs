@@ -167,6 +167,59 @@ public static class DrawFast
     internal static void NoteUpdated(Section sec) { int r = Reach(sec); if (r > reach) reach = r; }
     public static void Rebuilt_Postfix(Section __instance) => NoteUpdated(__instance);
 
+    private static int extraMargin;
+
+    /// <summary>Recognises an off-screen check that only asks "does my section overlap the view, widened by a fixed
+    /// number of cells and stretched toward the sun shadow side like the game's sun shadows?" (for example
+    /// <c>view.ExpandedBy(8)</c>, then the GenCelestial light vector, then <c>section.CellRect.Overlaps(rect)</c>).
+    /// Returns that number of cells, or -1 when the code does anything else.</summary>
+    internal static int NearViewMargin(MethodInfo m)
+    {
+        try
+        {
+            var code = PatchProcessor.GetOriginalInstructions(m).Where(c => c.opcode != OpCodes.Nop).ToList();
+            int margin = 0, expands = 0, lights = 0, floors = 0, ceils = 0, overlaps = 0;
+            for (int i = 0; i < code.Count; i++)
+            {
+                var c = code[i]; var op = c.opcode;
+                if (op == OpCodes.Call || op == OpCodes.Callvirt)
+                {
+                    if (!(c.operand is MethodInfo mi)) return -1;
+                    string name = mi.DeclaringType?.FullName + "::" + mi.Name;
+                    switch (name)
+                    {
+                        case "Verse.MapDrawLayer::get_Map": case "Verse.CellRect::op_Inequality": case "Verse.CellRect::op_Equality":
+                        case "Verse.Section::get_CellRect": break;
+                        case "Verse.CellRect::ExpandedBy":
+                            if (++expands > 1 || i == 0) return -1;
+                            int? k = code[i - 1].opcode == OpCodes.Ldc_I4_S || code[i - 1].opcode == OpCodes.Ldc_I4 ? Convert.ToInt32(code[i - 1].operand)
+                                : code[i - 1].opcode.Name.StartsWith("ldc.i4.") && code[i - 1].opcode.Name.Length == 8 && char.IsDigit(code[i - 1].opcode.Name[7]) ? code[i - 1].opcode.Name[7] - '0' : (int?)null;
+                            if (k == null || k < 0 || k > 64) return -1;
+                            margin = k.Value; break;
+                        case "RimWorld.GenCelestial::GetLightSourceInfo": if (++lights > 1) return -1; break;
+                        case "UnityEngine.Mathf::FloorToInt": if (++floors > 2) return -1; break;
+                        case "UnityEngine.Mathf::CeilToInt": if (++ceils > 2) return -1; break;
+                        case "Verse.CellRect::Overlaps": if (++overlaps > 1) return -1; break;
+                        default: return -1;
+                    }
+                    continue;
+                }
+                if (op == OpCodes.Stsfld) { if (!(c.operand is FieldInfo f) || f.DeclaringType != m.DeclaringType) return -1; continue; }
+                if (op == OpCodes.Ldsflda) { if (!(c.operand is FieldInfo f) || f.DeclaringType != m.DeclaringType) return -1; continue; }
+                string n = op.Name;
+                if (n.StartsWith("ldarg") || n.StartsWith("ldloc") || n.StartsWith("stloc") || n.StartsWith("ldc.") || n.StartsWith("b")
+                    || n == "ldsfld" || n == "ldfld" || n == "ldflda" || n == "ldind.i4" || n == "stind.i4" || n == "dup" || n == "pop" || n == "sub" || n == "ret")
+                {
+                    if (n.StartsWith("starg") ) return -1;
+                    continue;
+                }
+                return -1;
+            }
+            return overlaps == 1 ? margin : -1;
+        }
+        catch { return -1; }
+    }
+
     private static bool DrawSafe()
     {
         if (drawSafe >= 0) return drawSafe == 1;
@@ -185,8 +238,14 @@ public static class DrawFast
             foreach (var t in GenTypes.AllSubclassesNonAbstract(typeof(SectionLayer_Dynamic)))
             {
                 var m = t.GetMethod(nameof(SectionLayer_Dynamic.ShouldDrawDynamic), new[] { typeof(CellRect) });
-                if (m == null || sunType == null || (m.DeclaringType != sunType && m.DeclaringType != edgeType))
-                { DrawNotSafeReason = $"a mod adds its own off-screen drawing layer ({t.Name})"; return false; }
+                if (m == null || sunType == null) { DrawNotSafeReason = $"no off-screen check found on {t.Name}"; return false; }
+                if (m.DeclaringType != sunType && m.DeclaringType != edgeType)
+                {
+                    int n = NearViewMargin(m);
+                    if (n < 0) { DrawNotSafeReason = $"a mod adds its own off-screen drawing layer ({t.Name}) that isn't limited to the area near the view"; return false; }
+                    if (n > extraMargin) extraMargin = n;
+                    Log.Message($"[BigMapPathing] Near-view drawing: {t.Name} only draws within {n} cells of the view (and its sun shadow side), so it is kept.");
+                }
                 if (Foreign(m, true)) { DrawNotSafeReason = $"another mod hooks into {t.Name}"; return false; }
             }
             shadowRect = AccessTools.MethodDelegate<Func<Map, CellRect, CellRect>>(AccessTools.Method(sunType, "GetSunShadowsViewRect"));
@@ -236,6 +295,7 @@ public static class DrawFast
         long t2 = SlotGlobal != null ? Stopwatch.GetTimestamp() : 0;
         CellRect near = view.ExpandedBy(margin);
         CellRect shadows = shadowRect!(map, view);
+        if (extraMargin > 0) shadows = shadows.ExpandedBy(extraMargin + margin); // mod layers that draw a little past the view
         int x0 = Math.Min(near.minX, shadows.minX), x1 = Math.Max(near.maxX, shadows.maxX);
         int z0 = Math.Min(near.minZ, shadows.minZ), z1 = Math.Max(near.maxZ, shadows.maxZ);
         int j0 = Math.Max(0, x0 / Section.Size - 1), j1 = Math.Min(nx - 1, x1 / Section.Size + 1);
