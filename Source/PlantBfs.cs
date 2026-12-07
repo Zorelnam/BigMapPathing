@@ -74,16 +74,20 @@ public static class PlantBfs
         {
             if (!code[i].Calls(vanillaBfs)) continue;
             CodeInstruction load = radiusArg >= 0 ? new CodeInstruction(OpCodes.Ldarg_S, (byte)(radiusArg + 1)) : new CodeInstruction(OpCodes.Ldc_R4, 20f);
+            // SaturatedAt is the first check on a cell and the only one for ~30% of cells: it may use the region
+            // list if one is already built, but never builds one (building it costs more than its one walk)
+            var build = new CodeInstruction(__originalMethod.Name == "SaturatedAt" ? OpCodes.Ldc_I4_0 : OpCodes.Ldc_I4_1);
             code.Insert(i, load);
-            code[i + 1] = new CodeInstruction(OpCodes.Call, target) { labels = code[i + 1].labels, blocks = code[i + 1].blocks };
-            i++;
+            code.Insert(i + 1, build);
+            code[i + 2] = new CodeInstruction(OpCodes.Call, target) { labels = code[i + 2].labels, blocks = code[i + 2].blocks };
+            i += 2;
             replaced++;
         }
         if (replaced != 1) Log.Warning($"[BigMapPathing] Fast plant region walks: {__originalMethod.Name} looks different ({replaced} walks found); left as is where not matched.");
         return code;
     }
 
-    public static void Traverse(IntVec3 c, Map map, RegionEntryPredicate entry, RegionProcessor processor, int maxRegions, RegionType types, float radius)
+    public static void Traverse(IntVec3 c, Map map, RegionEntryPredicate entry, RegionProcessor processor, int maxRegions, RegionType types, float radius, bool mayBuild)
     {
         if (!BigMapPathingMod.Settings.fastPlantClusters || map == null)
         {
@@ -94,7 +98,15 @@ public static class PlantBfs
         if (root == null) return;
         Walks++;
         if (!(nbGen == gen && depth > 0 && nbCell == c && ReferenceEquals(nbMap, map) && nbTypes == types && nbRadius >= radius && regs.Count > 0 && ReferenceEquals(regs[0], root)))
+        {
+            if (!mayBuild)
+            {
+                Walks--; Fallbacks++;
+                RegionTraverser.BreadthFirstTraverse(c, map, entry, processor, maxRegions, types);
+                return;
+            }
             Build(c, map, root, types, Math.Max(radius, 25f));
+        }
         if (Verify.Sample()) Check(c, map, entry, types, radius, maxRegions);
         try { Walk(c, radius, maxRegions, processor); }
         catch (Exception ex) { Log.Error("Exception in BreadthFirstTraverse: " + ex.ToString()); }

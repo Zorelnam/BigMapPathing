@@ -149,6 +149,8 @@ public static class MapProfiler
         CullCache.SlotLoop = Profiler.Manual(s, 3, "    record loop (one record per live-drawn thing)");
         CullCache.SlotRest = Profiler.Manual(s, 3, "    visibility job (all records) + rest");
         CullCache.SlotThings = Profiler.Manual(s, 3, "    live-drawn things checked (calls = things)");
+        // v0.64.2: the zoomed-out pawn markers
+        Profiler.Add(h, s, 2, "  [BigMapPathing] pawn markers (zoomed out)", AccessTools.Method(typeof(CameraFeatures), nameof(CameraFeatures.Draw_Postfix)));
         // v0.61: every map section layer rebuild, by layer kind (the game rebuilds only sections on screen)
         foreach (var t in GenTypes.AllSubclasses(typeof(SectionLayer)))
         {
