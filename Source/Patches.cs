@@ -119,6 +119,7 @@ public static class Patches
         Try("Faster ground weather visits", () => GroundFast.Apply(harmony));
         Try("Faster all-things work scans", () => LazyScan.Apply(harmony));
         Try("Camera features", () => CameraFeatures.Apply(harmony));
+        Try("Spread map redraws", () => SectionSpread.Apply(harmony));
         Try("Fast plant cluster lookup", () => ClusterIndex.Apply(harmony));
         Try("Lower-order plant memo", () => LowerOrderMemo.Apply(harmony));
         Try("Combat Extended: faster new maps", () => CEDefer.Apply(harmony));

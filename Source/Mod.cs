@@ -77,6 +77,7 @@ public class BigMapPathingSettings : ModSettings
     public int zoomOutMax = 60, zoomInMin = 11; // v0.64 camera
     public bool pawnMarkers = false, markersReplacePawns = true, zoomHideLabels = false;
     public int markerZoom = 40, markerSize = 14, labelHideZoom = 45;
+    public int sectionsPerFrame = 0; // v0.65
     public bool profileWorkGivers = false; // v0.61
     public bool modCost = false; // v0.61
     public int workSkipKeyedTicks = 0; // v0.61
@@ -194,6 +195,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref markerZoom, "markerZoom", 40);
         Scribe_Values.Look(ref markerSize, "markerSize", 14);
         Scribe_Values.Look(ref labelHideZoom, "labelHideZoom", 45);
+        Scribe_Values.Look(ref sectionsPerFrame, "sectionsPerFrame", 0);
         Scribe_Values.Look(ref profileWorkGivers, "profileWorkGivers", false);
         Scribe_Values.Look(ref modCost, "modCost", false);
         Scribe_Values.Look(ref workSkipKeyedTicks, "workSkipKeyedTicks", 0);
@@ -294,7 +296,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.64.2";
+    public const string ModVersion = "0.65.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -439,7 +441,7 @@ public class BigMapPathingMod : Mod
     {
 
         Section(l, "Quick setup");
-        Note(l, "Presets set the (exact), (trim) and (experimental) options on the Speed, Colony, Nature and Drawing tabs, plus the world pawn options. Game speed, autosave, world size, portraits, map labels, alerts, the colonist bar and tools are left alone. Current: " + Presets.Current(s));
+        Note(l, "Presets set the (exact), (trim) and (experimental) options on the Speed, Colony, Nature and Drawing tabs, the world pawn options and the frame-rate tools. Vanilla-safe: exact speed-ups only. Balanced: adds the trims that are hard to notice, smooth camera, portrait limit and spread map redraws. Maximum speed: adds herds, loners, wander jumps, deeper mothballing, all bill speed-ups, longer work memory, and a steady 30 FPS with the rest of each frame going to TPS. Game speed caps, autosave, world size, the camera options, labels and tidy screen, the alert list, the colonist bar and tools are left alone. Current: " + Presets.Current(s));
         Rect row = l.GetRect(30f);
         float bw = (row.width - 20f) / 3f;
         if (Widgets.ButtonText(new Rect(row.x, row.y, bw, 30f), "Vanilla-safe")) Presets.Apply(s, 0);
@@ -697,6 +699,9 @@ public class BigMapPathingMod : Mod
                 "Longer = fewer redraws; a change (new clothes, an injury) can take up to this long to show on the portrait.");
         Note(l, $"Portraits: {PortraitThrottle.Passed:N0} redraws allowed, {PortraitThrottle.Held:N0} held back. Most redraw requests (interface profiler on): {PortraitThrottle.Top()}");
 
+        Section(l, "Map redraws (trim)");
+        s.sectionsPerFrame = IntSlider(l, s.sectionsPerFrame == 0 ? "Spread map redraws over frames: off" : $"Spread map redraws over frames: at most {s.sectionsPerFrame} changed map sections per frame", s.sectionsPerFrame, 0, 20,
+            "Every frame the game rebuilds every changed part of the map that's on screen. Zoomed out on a big map that's about 14 parts per frame (mostly growing plants), around 5 ms. With a limit, the rest wait for the next frames (never more than 10 frames), so a plant's new growth stage may show a fraction of a second later. 0 = off (vanilla). Waited so far: " + SectionSpread.Deferred.ToString("N0"));
         DrawCamera(l, s);
         DrawTidy(l, s);
         DrawAlerts(l, s);

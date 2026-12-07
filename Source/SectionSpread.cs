@@ -1,0 +1,42 @@
+using System.Collections.Generic;
+using HarmonyLib;
+using UnityEngine;
+using Verse;
+
+namespace BigMapPathing;
+
+/// <summary>
+/// v0.65 spread map redraws over frames (Drawing and UI tab, off by default). Every frame the game rebuilds every
+/// changed map section on screen; zoomed out on a big map that is ~14 per frame (growing plants mostly), ~4.8 ms.
+/// With a limit, at most that many sections on screen are rebuilt per frame and the rest wait for the next frames
+/// (a section never waits more than 10 frames). Only the timing of the picture changes: a plant's new growth stage
+/// shows a few frames later. Off-screen sections are left to the game (it only marks them).
+/// </summary>
+public static class SectionSpread
+{
+    private const int MaxWaitFrames = 10;
+    private static int frame = -1, used;
+    private static readonly Dictionary<Section, int> waiting = new();
+    public static long Deferred, Forced;
+
+    public static void Apply(Harmony h) =>
+        h.Patch(AccessTools.Method(typeof(Section), nameof(Section.TryUpdate)), prefix: new HarmonyMethod(typeof(SectionSpread), nameof(Prefix)));
+
+    public static bool Prefix(Section __instance, CellRect view, ref bool __result, bool __runOriginal)
+    {
+        if (!__runOriginal) return false;
+        int max = BigMapPathingMod.Settings.sectionsPerFrame;
+        if (max <= 0 || __instance.dirtyFlags == 0 || !__instance.Bounds.Overlaps(view)) return true;
+        int f = Time.frameCount;
+        if (f != frame) { frame = f; used = 0; if (waiting.Count > 20000) waiting.Clear(); } // bugcheck: ok R6 safety valve, sections just get redrawn on time
+        if (waiting.TryGetValue(__instance, out int since))
+        {
+            if (f - since >= MaxWaitFrames || f < since) { waiting.Remove(__instance); Forced++; used++; return true; } // bugcheck: ok R2 frame counter, a smaller value is handled
+        }
+        if (used < max) { used++; waiting.Remove(__instance); return true; }
+        if (!waiting.ContainsKey(__instance)) waiting[__instance] = f;
+        Deferred++;
+        __result = false;
+        return false;
+    }
+}

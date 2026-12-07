@@ -52,7 +52,7 @@ public static class BillScan
     {
         var t = typeof(WorkGiver_DoBill);
         findMethod = AccessTools.Method(t, "TryFindBestBillIngredients");
-        h.Patch(findMethod, prefix: new HarmonyMethod(typeof(BillScan), nameof(Find_Prefix)));
+        h.Patch(findMethod, prefix: new HarmonyMethod(typeof(BillScan), nameof(Find_Prefix)), postfix: new HarmonyMethod(typeof(BillScan), nameof(Find_Postfix)));
         h.Patch(AccessTools.Method(t, "IsUsableIngredient"), postfix: new HarmonyMethod(typeof(BillScan), nameof(Usable_Postfix)));
         try
         {
@@ -118,6 +118,7 @@ public static class BillScan
                 MapQuickFails++;
                 return Fail(bill, chosen, ref __result, nothingThere: true);
             }
+            if (S.billFastFail) existsYes = bill; // for the "why nothing" report below
             // 4. storage first
             if (S.billStorageFirst)
             {
@@ -152,8 +153,68 @@ public static class BillScan
         }
     }
 
+    // ---------------- v0.65: why did the search find nothing? (work giver profiler on) ----------------
+    // When usable-looking ingredients exist on the map but the game's search still found none, the log says why
+    // for each kind of bill (at most once a minute): forbidden, fogged, outside the colonist's allowed area,
+    // reserved, unreachable (first 25 checked), or something else (rot, ingredient rules, other mods' rules).
+    private static Bill? existsYes;
+    private static readonly Dictionary<RecipeDef, float> lastWhy = new(); // bugcheck: ok R1 one entry per recipe
+
+    public static void Find_Postfix(Bill bill, Pawn pawn, Thing billGiver, bool __result)
+    {
+        if (bypass) return;
+        bool mine = ReferenceEquals(existsYes, bill);
+        existsYes = null;
+        if (!mine || __result || !S.profileWorkGivers || bill?.recipe == null || pawn?.Map == null || billGiver == null) return;
+        float now = UnityEngine.Time.realtimeSinceStartup;
+        if (lastWhy.TryGetValue(bill.recipe, out float last) && now - last < 60f && now >= last) return; // bugcheck: ok R2 real-time clock, a smaller value is handled
+        lastWhy[bill.recipe] = now;
+        try { Why(bill, pawn, billGiver); }
+        catch (Exception e) { Log.Warning($"[BigMapPathing] Bill report failed: {e.Message}"); }
+    }
+
+    private static void Why(Bill bill, Pawn pawn, Thing billGiver)
+    {
+        Map map = pawn.Map;
+        float r = bill.ingredientSearchRadius, r2 = r * r;
+        bool limited = r < 999f;
+        IntVec3 at = billGiver.Position;
+        int total = 0, held = 0, forbidden = 0, fogged = 0, area = 0, reserved = 0, unreachable = 0, reachChecked = 0, other = 0, far = 0;
+        var areaRestr = pawn.playerSettings?.EffectiveAreaRestrictionInPawnCurrentMap;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        seen.Clear();
+        foreach (var ing in bill.recipe.ingredients)
+            foreach (ThingDef d in ing.filter.AllowedThingDefs)
+            {
+                if (!bill.IsFixedOrAllowedIngredient(d)) continue;
+                foreach (Thing t in map.listerThings.ThingsOfDef(d))
+                {
+                    if (!seen.Add(t) || !bill.IsFixedOrAllowedIngredient(t) || !ing.filter.Allows(t)) continue;
+                    total++;
+                    if (total > 400) continue;
+                    if (!t.Spawned) { held++; continue; }
+                    if (limited && (t.Position - at).LengthHorizontalSquared > r2) { far++; continue; }
+                    if (t.IsForbidden(pawn)) { forbidden++; continue; }
+                    if (t.Position.Fogged(map)) { fogged++; continue; }
+                    if (areaRestr != null && !areaRestr[t.Position]) { area++; continue; }
+                    if (!pawn.CanReserve(t)) { reserved++; continue; }
+                    if (reachChecked < 25)
+                    {
+                        reachChecked++;
+                        if (!pawn.CanReach(t, Verse.AI.PathEndMode.ClosestTouch, Danger.Some)) { unreachable++; continue; }
+                    }
+                    other++;
+                }
+            }
+        seen.Clear();
+        Log.Message($"[BigMapPathing] Bill search found nothing for \"{bill.LabelCap}\" ({pawn.LabelShort}): {total} matching things on the map"
+            + (total > 400 ? " (first 400 looked at)" : "") + $": forbidden {forbidden}, fogged {fogged}, outside allowed area {area}, reserved {reserved}, "
+            + $"unreachable {unreachable} of {reachChecked} checked, outside the bill's radius {far}, held in something {held}, other reasons {other}. ({sw.ElapsedMilliseconds} ms)");
+    }
+
     private static bool Fail(Bill bill, List<ThingCount> chosen, ref bool __result, bool nothingThere)
     {
+        existsYes = null; // our own decision, not the game's search: nothing to report
         chosen.Clear();
         if (nothingThere) BillWake.NoteNothingThere(bill);
         __result = false;

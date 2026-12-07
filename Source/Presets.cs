@@ -4,8 +4,10 @@ using Verse;
 namespace BigMapPathing;
 
 /// <summary>
-/// v0.49 one-click presets. They set the exact speed-ups, the simulation trims and world pawn mothballing.
-/// Game speed, autosave, world size (wildlife/plant density), the interface tab and the tools are not touched.
+/// v0.49 one-click presets, updated v0.65. They set the exact speed-ups, the simulation trims, world pawn
+/// mothballing, and (v0.65) the frame-rate tools: steady frame rate, smooth camera, portrait limit and spread map
+/// redraws. Game speed caps, autosave, world size (wildlife/plant density), the camera options, labels and the tidy
+/// screen, the alert list, the colonist bar and the tools are not touched.
 /// </summary>
 public static class Presets
 {
@@ -33,6 +35,12 @@ public static class Presets
         s.plantBatch = max ? 8 : bal ? 4 : 1;
         s.herdLod = s.herdMixedSpecies = s.lonerLod = s.wanderJump = max;
         s.billStorageFirst = s.billListSearch = s.billWake = s.deepOthers = s.deepColonyAnimals = s.aggressiveMothball = max;
+        // v0.65: newer tools
+        s.workSkipKeyedTicks = max ? 1500 : 0;      // longer work memory while nothing changed
+        s.portraitLimit = bal; s.portraitLimitSeconds = max ? 2 : 1;
+        s.smoothCamera = bal;                       // ticks step back while the camera moves
+        s.steadyFps = max; s.steadyFpsTarget = 30;   // hold 30 FPS, the rest of each frame goes to TPS
+        s.sectionsPerFrame = max ? 4 : bal ? 8 : 0; // spread map redraws over frames
 
         FastSearch.SpeedAware = s.speedAwareHeuristic;
         FastSearch.TerrainAware = s.terrainAwareHeuristic;
@@ -52,7 +60,10 @@ public static class Presets
                 && s.deepWildInterval == (bal ? 60 : 15) && s.windInterval == (bal ? 10 : 1) && s.groundWeatherFactor == (bal ? 4 : 1)
                 && s.workSkipTicks == (bal ? 600 : 0) && s.haulRecheckInterval == (bal ? 4 : 1) && s.longTripColonist == bal
                 && s.herdLod == max && s.billWake == max && s.lonerLod == max && s.wanderJump == max && s.billStorageFirst == max && s.billListSearch == max
-                && s.deepOthers == max && s.deepColonyAnimals == max && s.aggressiveMothball == max)
+                && s.deepOthers == max && s.deepColonyAnimals == max && s.aggressiveMothball == max
+                && s.workSkipKeyedTicks == (max ? 1500 : 0) && s.portraitLimit == bal && s.smoothCamera == bal && s.steadyFps == max
+                && s.sectionsPerFrame == (max ? 4 : bal ? 8 : 0)
+                && s.fastOverlays && s.fastGroundVisits && s.fastLazyScans && s.cullCache && s.fastPlantClusters && s.fastDistricts && s.ceDeferMapGen)
                 return Names[level];
         }
         return "custom";
