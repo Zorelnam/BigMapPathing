@@ -18,8 +18,7 @@ public static class Presets
         // Exact speed-ups: on in every preset (same results as vanilla).
         s.fastReset = s.fastListRemove = s.fastSpawnedRemove = s.fastSpawnedSearch = s.spawnedUnordered = true;
         s.fastGas = s.freezeWaterOnly = s.fastReservations = s.fastRegionMoves = s.fastMood = s.fastWorkScans = true;
-        s.fastBeauty = s.fastStorageCells = s.fastApparelPicks = s.idleIdeoSkip = true;
-        // v0.67: "skip empty mod grids" changes what is written to saves, so no preset turns it on
+        s.fastBeauty = s.fastStorageCells = s.fastApparelPicks = s.idleIdeoSkip = s.skipEmptySaveGrids = true;
         s.prewarmPawnGraphics = s.skipEdgeClippers = s.skipFullSnow = s.skipOffscreenFlecks = s.guiTextCache = s.fewerFishShadows = s.cullCache = s.fastDistricts = s.fastPlantClusters = s.ceDeferMapGen = s.fastOverlays = s.fastGroundVisits = s.fastLazyScans = true;
         s.speedAwareHeuristic = s.terrainAwareHeuristic = s.fastNearCellSearch = s.billFastFail = true;
         s.earlyMothball = true;

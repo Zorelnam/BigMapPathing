@@ -56,7 +56,7 @@ public class BigMapPathingSettings : ModSettings
     public int autosaveRealMinutes = 10;
     public bool fastApparelPicks = true;
     public bool idleIdeoSkip = true;
-    public bool skipEmptySaveGrids = false; // v0.67: off by default (it changes what is written to saves)
+    public bool skipEmptySaveGrids = true;
     public bool gcTuneApplied = false; // v0.30: remembers that the GC tuning button was used
     public bool gcRelaunch = false; // v0.33: restart once at launch with DOTNET_GCgen0size
     public bool profileThings = false;
@@ -169,7 +169,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref autosaveRealMinutes, "autosaveRealMinutes", 10);
         Scribe_Values.Look(ref fastApparelPicks, "fastApparelPicks", true);
         Scribe_Values.Look(ref idleIdeoSkip, "idleIdeoSkip", true);
-        Scribe_Values.Look(ref skipEmptySaveGrids, "skipEmptySaveGrids", false);
+        Scribe_Values.Look(ref skipEmptySaveGrids, "skipEmptySaveGrids", true);
         Scribe_Values.Look(ref gcTuneApplied, "gcTuneApplied", false);
         Scribe_Values.Look(ref gcRelaunch, "gcRelaunch", false);
         Scribe_Values.Look(ref profileThings, "profileThings", false);
@@ -296,7 +296,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.67.0";
+    public const string ModVersion = "0.67.1";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -563,7 +563,7 @@ public class BigMapPathingMod : Mod
             "New pawns (raids, visitors, traders) get their clothes one item at a time from every apparel x material combination. Vanilla re-checks every combination and rolls a random number for each one on every pick (~15 ms per pawn with big apparel mod lists). With this on, the checks are done once per outfit and each pick is a single roll. Every item keeps exactly the same chance.");
         Check(l, "Idle ideologies tick rarely", ref s.idleIdeoSkip,
             "Every ideology ticks all its roles and rituals every tick, including the dozens that belong only to faraway factions. Ideologies held by your faction or by anyone on a map, in a caravan or travelling keep ticking every tick; the rest tick once every 2000 ticks. Skipped so far: " + IdeoTrims.Skipped.ToString("N0"));
-        Check(l, "Faster saves: skip empty mod grids (changes what is written to saves)", ref s.skipEmptySaveGrids,
+        Check(l, "Faster saves: skip empty mod grids", ref s.skipEmptySaveGrids,
             "Some mods keep map grids (vacuum-barrier roof colors, muzzle-flash light, danger) that write one value per map cell (1,000,000 here) on every save, about 1.8 s together. When a grid holds nothing (default colors, no flash in the last 500 ticks, no danger left), it isn't written; those mods rebuild the same empty grid when loading. Skipped so far: " + SaveTrims.Skipped + " (~" + (SaveTrims.SkippedMsEstimate / 1000.0).ToString("F1") + " s)");
 
 
