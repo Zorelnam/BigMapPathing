@@ -264,7 +264,7 @@ public static class BillScan
         {
             int r = ListSearch(bill, pawn, billGiver, chosen, missing);
             if (r == Found) return true;
-            if (r == None && NoneIsFinal(bill, pawn, billGiver, chosen, missing)) { ListNone++; chosen.Clear(); return false; } // nothing anywhere, so nothing in storage either
+            if (r == None && NoneIsFinal(bill, pawn, billGiver, chosen, missing)) { ListNone++; chosen.Clear(); return false; } // storage-first step: usable() only accepts stored things here, so this is "nothing usable in storage", as the game's storage search would say
         }
         return CallGame(bill, pawn, billGiver, chosen, missing);
     }
