@@ -73,13 +73,12 @@ public static class MapGenProfiler
             "Verse.Thing:SpawnSetup", "Verse.ThingWithComps:SpawnSetup", "RimWorld.ListerHaulables:Notify_Spawned", "RimWorld.ListerHaulables:Check",
             "RimWorld.ListerMergeables:Notify_Spawned", "RimWorld.ListerMergeables:Check", "Verse.ThingComp:PostSpawnSetup", "RimWorld.CompForbiddable:PostSpawnSetup",
             "RimWorld.ResourceCounter:Notify_ThingSpawned", "Verse.FilthMaker:TryMakeFilth", "Verse.MapComponentUtility:MapComponentOnGUI",
-            "Verse.ListerThings:ThingsInGroup", "Verse.GridsUtility:GetFirstItem", "Verse.GridsUtility:GetEdifice", "RimWorld.World:NaturalRockTypesIn",
+            "RimWorld.World:NaturalRockTypesIn",
             // v0.61: inside region rebuilds and the plant density check
             "Verse.RegionMaker:TryGenerateRegionFrom", "Verse.RegionAndRoomUpdater:CombineNewRegionsIntoContiguousGroups",
             "Verse.RegionAndRoomUpdater:CreateOrAttachToExistingDistricts", "Verse.RegionAndRoomUpdater:CombineNewAndReusedDistrictsIntoContiguousRooms",
             "Verse.RegionAndRoomUpdater:CreateOrAttachToExistingRooms", "Verse.RegionAndRoomUpdater:NotifyAffectedDistrictsAndRoomsAndUpdateTemperatureVacuum",
-            "Verse.RegionLinkDatabase:LinkFrom", "Verse.RegionTraverser:BreadthFirstTraverse", "RimWorld.WildPlantSpawner:GetDesiredPlantsCountIn",
-            "Verse.Region:GetBaseDesiredPlantsCount", "Verse.RegionDirtyer:Notify_ThingAffectingRegionsSpawned", "Verse.District:AddRegion", "Verse.Room:AddDistrict",
+            "Verse.RegionLinkDatabase:LinkFrom", "Verse.RegionTraverser:BreadthFirstTraverse",             "Verse.RegionDirtyer:Notify_ThingAffectingRegionsSpawned", "Verse.District:AddRegion", "Verse.Room:AddDistrict",
         };
         foreach (string c in calls)
         {

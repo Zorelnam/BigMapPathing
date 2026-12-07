@@ -72,6 +72,7 @@ public class BigMapPathingSettings : ModSettings
     public bool fastDistricts = true; // v0.59
     public bool ceDeferMapGen = true; // v0.60
     public bool fastOverlays = true; // v0.61
+    public bool fastGroundVisits = true; // v0.62
     public bool profileWorkGivers = false; // v0.61
     public bool modCost = false; // v0.61
     public int workSkipKeyedTicks = 0; // v0.61
@@ -179,6 +180,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastDistricts, "fastDistricts", true);
         Scribe_Values.Look(ref ceDeferMapGen, "ceDeferMapGen", true);
         Scribe_Values.Look(ref fastOverlays, "fastOverlays", true);
+        Scribe_Values.Look(ref fastGroundVisits, "fastGroundVisits", true);
         Scribe_Values.Look(ref profileWorkGivers, "profileWorkGivers", false);
         Scribe_Values.Look(ref modCost, "modCost", false);
         Scribe_Values.Look(ref workSkipKeyedTicks, "workSkipKeyedTicks", 0);
@@ -279,7 +281,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.61.2";
+    public const string ModVersion = "0.62.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -497,9 +499,11 @@ public class BigMapPathingMod : Mod
         Check(l, "Fast district and room bookkeeping", ref s.fastDistricts,
             "The open outdoors of a big map is one area holding tens of thousands of regions. Every time a region joins or leaves it (rocks, walls, any rebuild), the game walked that whole list twice, slowly: 35 s in one rebuild while a 1000x1000 map was made, 260 us per rock chunk. Membership is now answered from a set kept beside the list, and removal finds the entry directly. Same lists, same order. Same result as vanilla.");
         Check(l, "Fast wild plant spawning checks", ref s.fastPlantClusters,
-            "Two checks made for every cell where a wild plant may spawn (about 20 s and 9 s of making a 1000x1000 map, and part of plant regrowth during play): (1) the distances to nearby plants that grow in clusters come from an index of those plants instead of a scan of ~1,300 cells; (2) \"enough lower-order plants nearby?\" is asked about 14 times per cell but only depends on the plant's order, so each answer is remembered for that cell. Same results as vanilla; paranoid mode compares both with the game's own answers.");
+            "Checks made for every cell where a wild plant may spawn (about 20 s and 9 s of making a 1000x1000 map, and part of plant regrowth during play): (1) the distances to nearby plants that grow in clusters come from an index of those plants instead of a scan of ~1,300 cells; (2) \"enough lower-order plants nearby?\" is asked about 14 times per cell but only depends on the plant's order, so each answer is remembered for that cell; (3) the three checks that walk the regions around a cell (about 10 walks per cell) find those regions once per cell and replay each walk over them, in the game's own order. Same results as vanilla; paranoid mode compares all three with the game's own answers.");
         Check(l, "Fast gas grid", ref s.fastGas,
             "While any gas exists (one rotting corpse's stink is enough), vanilla visits ~47,000 cells per tick on a 1000x1000 map to spread and fade it (~1 ms per tick). Only cells that actually hold gas are visited instead, in the same order. Identical gas and random numbers.");
+        Check(l, "Faster ground weather visits", ref s.fastGroundVisits,
+            "Each tick the game visits hundreds of cells for snow, rain, decay and game-condition effects. On every visit it asked each active game condition to act on the cell and checked every thing in it for decay, plants included. Now the condition step is skipped while no active condition has a per-cell effect, and things that can never decay (plants, buildings...) skip the decay check. Same results. Steps aside if another mod patches those effects. Skipped: " + GroundFast.ConditionSkips.ToString("N0") + " condition calls, " + GroundFast.DeteriorateSkips.ToString("N0") + " decay checks.");
         Check(l, "Freezing: only visit water and cells near ice", ref s.freezeWaterOnly,
             "Odyssey's freezing/melting checks temperature and room for ~600 random cells per tick on a 1000x1000 map. Only water, freezable terrain, ice and cells within 3 of ice can ever change, so only those are visited (same order), from a candidate list refreshed every ~250 ticks.");
 

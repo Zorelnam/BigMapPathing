@@ -23,7 +23,7 @@ public static class WorkGiverProfiler
     private static Harmony? harmony;
     public static bool Active => harmony != null;
 
-    private sealed class Agg { public string name = "", type = ""; public long checks, scans, found, ticks, max; }
+    private sealed class Agg { public string name = "", type = "", cls = "", mod = "", file = ""; public bool logged; public long checks, scans, found, ticks, max; }
     private static readonly Dictionary<WorkGiverDef, Agg> aggs = new();
     private static WorkGiver? cur;
     private static bool curScans;
@@ -56,7 +56,17 @@ public static class WorkGiverProfiler
 
     private static Agg For(WorkGiverDef d)
     {
-        if (!aggs.TryGetValue(d, out var a)) aggs[d] = a = new Agg { name = d.defName, type = d.workType?.defName ?? "" };
+        if (!aggs.TryGetValue(d, out var a))
+        {
+            aggs[d] = a = new Agg { name = d.defName, type = d.workType?.defName ?? "" };
+            var t = d.giverClass;
+            if (t != null)
+            {
+                a.cls = t.FullName ?? t.Name;
+                a.mod = d.modContentPack?.Name ?? "";
+                try { a.file = t.Assembly.Location; } catch { }
+            }
+        }
         return a;
     }
 
@@ -111,15 +121,22 @@ public static class WorkGiverProfiler
     private static void Write()
     {
         string path = Path.Combine(Path.GetDirectoryName(Stats.FilePath)!, "work_givers.csv");
+        if (File.Exists(path) && File.ReadLines(path).FirstOrDefault()?.Contains("assemblyFile") != true)
+            File.Move(path, Path.Combine(Path.GetDirectoryName(path)!, $"work_givers_old-{DateTime.Now:yyyyMMdd-HHmmss}.csv"));
         bool fresh = !File.Exists(path);
         double f = 1000.0 / Stopwatch.Frequency;
         using var w = new StreamWriter(path, append: true);
-        if (fresh) w.WriteLine("time,searches,workGiver,workType,checks,scans,foundJob,pctScansFoundNothing,msTotal,avgMsPerScan,maxMsOneScan");
+        if (fresh) w.WriteLine("time,searches,workGiver,workType,checks,scans,foundJob,pctScansFoundNothing,msTotal,avgMsPerScan,maxMsOneScan,class,defFromMod,assemblyFile");
         string t = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
         foreach (var a in aggs.Values.OrderByDescending(x => x.ticks).Take(40))
         {
             double pct = a.scans == 0 ? 0 : 100.0 * Math.Max(0, a.scans - a.found) / a.scans;
-            w.WriteLine($"{t},{Searches},\"{a.name}\",\"{a.type}\",{a.checks},{a.scans},{a.found},{pct:0},{a.ticks * f:0.0},{(a.scans == 0 ? 0 : a.ticks * f / a.scans):0.000},{a.max * f:0.00}");
+            w.WriteLine($"{t},{Searches},\"{a.name}\",\"{a.type}\",{a.checks},{a.scans},{a.found},{pct:0},{a.ticks * f:0.0},{(a.scans == 0 ? 0 : a.ticks * f / a.scans):0.000},{a.max * f:0.00},\"{a.cls}\",\"{a.mod}\",\"{a.file}\"");
+            if (!a.logged && a.scans >= 5 && a.ticks * f / a.scans >= 5.0)
+            {
+                a.logged = true;
+                Log.Message($"[BigMapPathing] Work giver profiler: {a.name} ({a.cls}, from {a.mod}, {a.file}) takes {a.ticks * f / a.scans:0.0} ms per scan, found a job in {a.found} of {a.scans} scans.");
+            }
         }
     }
 }

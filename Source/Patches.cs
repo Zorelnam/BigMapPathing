@@ -115,6 +115,8 @@ public static class Patches
         Try("Portrait redraw limit", () => PortraitThrottle.Apply(harmony));
         Try("Faster on-screen check", () => CullCache.Apply(harmony));
         Try("Faster map labels", () => OverlayFast.Apply(harmony));
+        Try("Fast plant region walks", () => PlantBfs.Apply(harmony));
+        Try("Faster ground weather visits", () => GroundFast.Apply(harmony));
         Try("Fast plant cluster lookup", () => ClusterIndex.Apply(harmony));
         Try("Lower-order plant memo", () => LowerOrderMemo.Apply(harmony));
         Try("Combat Extended: faster new maps", () => CEDefer.Apply(harmony));

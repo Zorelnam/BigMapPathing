@@ -70,6 +70,13 @@ public static class CullCache
     public static void Compute_Prefix(DynamicDrawManager __instance)
     {
         if (!ReferenceEquals(__instance, lastManager)) { lastManager = __instance; Array.Clear(entries, 0, entries.Length); } // another map: start fresh
+        try
+        {
+            lastView = Find.CameraDriver.CurrentViewRect;
+            farRect = lastView.ExpandedBy(FarMargin);
+            farOk = !Verse.WorldComponent_GravshipController.GravshipRenderInProgess;
+        }
+        catch { farOk = false; }
         if (SlotLoop != null)
         {
             drawThingsRef ??= AccessTools.FieldRefAccess<DynamicDrawManager, List<Thing>>("drawThings");
@@ -150,7 +157,8 @@ public static class CullCache
 
     private static T DetailsCore<T>(Thing t, int index) where T : struct
     {
-        if (!BigMapPathingMod.Settings.cullCache || t is Pawn || index < 0) return Make<T>(Build(t));
+        if (!BigMapPathingMod.Settings.cullCache || index < 0) return Make<T>(Build(t));
+        if (t is Pawn) return PawnDetails<T>(t, index);
         if (index >= entries.Length) Array.Resize(ref entries, Math.Max(index + 1, entries.Length * 2));
         ref Entry e = ref entries[index];
         int frame = Time.frameCount;
@@ -170,6 +178,42 @@ public static class CullCache
     }
 
     // Paranoid mode: a reused record must equal a fresh one.
+    // v0.62: pawns far from the view. A pawn's record uses its exact drawing position, so pawns were redone every
+    // frame: ~900 wild animals on a 1000x1000 map, ~0.7 us each, all of them off screen. A pawn whose last record
+    // put it more than 60 cells outside the view keeps that record for up to 8 frames; no walking pawn gets
+    // anywhere near the view in 8 frames, and the record is redone at once when the pawn is close or the view moves.
+    private const int FarMargin = 60, PawnFrames = 8;
+    private static CellRect farRect;
+    private static bool farOk;
+    public static long PawnHits;
+
+    private static T PawnDetails<T>(Thing t, int index) where T : struct
+    {
+        if (index >= entries.Length) Array.Resize(ref entries, Math.Max(index + 1, entries.Length * 2));
+        ref Entry e = ref entries[index];
+        int frame = Time.frameCount;
+        if (farOk && ReferenceEquals(e.thing, t) && frame - e.frame < PawnFrames && frame >= e.frame
+            && !e.input.offscreen && !farRect.Contains(e.input.cell))
+        {
+            PawnHits++;
+            if (Verify.Sample()) CheckFar(t);
+            return Make<T>(e.input);
+        }
+        e.thing = t; e.pos = t.Position; e.rot = t.Rotation;
+        e.frame = frame - (index % PawnFrames);
+        e.input = Build(t);
+        return Make<T>(e.input);
+    }
+
+    private static void CheckFar(Thing t)
+    {
+        var f = Build(t);
+        if (!lastView.ExpandedBy(10).Contains(f.cell)) Verify.Ok("on-screen check (far pawns)");
+        else Verify.Bad("on-screen check (far pawns)", $"{t} at {f.cell} is near the view but kept a far record");
+    }
+
+    private static CellRect lastView;
+
     private static void Check(Thing t, In d)
     {
         var f = Build(t);
