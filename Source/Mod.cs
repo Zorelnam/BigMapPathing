@@ -68,6 +68,7 @@ public class BigMapPathingSettings : ModSettings
     public bool guiTextCache = true;
     public bool skipEdgeClippers = true;
     public bool cullCache = true; // v0.54
+    public bool fastPlantClusters = true; // v0.58
     public bool billFastFail = true, billWake = false; // v0.55
     public bool profileMapGen = false; // v0.54
     public bool skipFullSnow = true;
@@ -168,6 +169,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref guiTextCache, "guiTextCache", true);
         Scribe_Values.Look(ref skipEdgeClippers, "skipEdgeClippers", true);
         Scribe_Values.Look(ref cullCache, "cullCache", true);
+        Scribe_Values.Look(ref fastPlantClusters, "fastPlantClusters", true);
         Scribe_Values.Look(ref billFastFail, "billFastFail", true);
         Scribe_Values.Look(ref billWake, "billWake", false);
         Scribe_Values.Look(ref profileMapGen, "profileMapGen", false);
@@ -265,7 +267,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.57.1";
+    public const string ModVersion = "0.58.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -424,6 +426,8 @@ public class BigMapPathingMod : Mod
             "Removing a thing from the list of every spawned thing used a slow generic search. A direct reference scan is used instead. Same result and order.");
         Check(l, "Instant spawned-things removal", ref s.spawnedUnordered,
             "Removing anything from the map also removes it from the map's list of every spawned thing, shifting the rest of a ~300k list. With this on it swaps the last entry into the hole instead (like the game's other thing lists already do), found through a position index. Only the order of that internal list changes.");
+        Check(l, "Fast plant cluster lookup", ref s.fastPlantClusters,
+            "Before a wild plant spawns (530,000 times while a 1000x1000 map is made, and regularly during play), the game checks every cell within ~20 cells for plants that grow in clusters, ~45 us each: about 24 s of making a new map. An index of those plants gives the game the same plants in the same order. Same result as vanilla.");
         Check(l, "Fast gas grid", ref s.fastGas,
             "While any gas exists (one rotting corpse's stink is enough), vanilla visits ~47,000 cells per tick on a 1000x1000 map to spread and fade it (~1 ms per tick). Only cells that actually hold gas are visited instead, in the same order. Identical gas and random numbers.");
         Check(l, "Freezing: only visit water and cells near ice", ref s.freezeWaterOnly,

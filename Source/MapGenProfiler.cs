@@ -63,6 +63,9 @@ public static class MapGenProfiler
             "Verse.MapDrawer:RegenerateEverythingNow", "Verse.CellFinderLoose:TryGetRandomCellWith", "Verse.Reachability:CanReach",
             "Verse.RegionAndRoomUpdater:TryRebuildDirtyRegionsAndRooms", "Verse.GenPlace:TryPlaceThing", "Verse.Reachability:CanReachMapEdge",
             "Verse.ReachabilityUtility:CanReach", "RimWorld.RCellFinder:TryFindRandomPawnEntryCell",
+            "Verse.RegionDirtyer:Notify_WalkabilityChanged", "Verse.RegionDirtyer:Notify_ThingAffectingRegionsSpawned", "Verse.RegionDirtyer:Notify_ThingAffectingRegionsDespawned",
+            "Verse.RegionDirtyer:SetAllDirty", "Verse.RegionDirtyer:SetRegionDirty", "Verse.RegionAndRoomUpdater:RegenerateNewRegionsFromDirtyCells",
+            "Verse.RegionAndRoomUpdater:CreateOrUpdateRooms", "Verse.GridsUtility:GetDistrict", "Verse.District:get_TouchesMapEdge",
         };
         foreach (string c in calls)
         {
@@ -87,8 +90,11 @@ public static class MapGenProfiler
         Log.Message($"[BigMapPathing] Map generation timer on: {StepsTimed} map generation steps timed; results go to {FilePath} when a new map is made.");
     }
 
-    private sealed class Agg { public string label = ""; public long calls, ticks; public int depth; public long start; }
+    private sealed class Agg { public string label = ""; public int depth; }
     private static readonly List<Agg?> aggs = new();
+    // v0.58: totals per function AND per step it ran in (the step at the bottom of the step stack)
+    private static readonly Dictionary<(int, string), (long calls, long ticks)> byStep = new();
+    private static string topStep = "(outside the steps)";
 
     // Only while a map is being generated; a function calling itself is timed once (outermost call).
     public static void CallPre(int id, out long __state)
@@ -105,7 +111,12 @@ public static class MapGenProfiler
         if (id < aggs.Count && aggs[id] is Agg a && a.depth > 0)
         {
             a.depth--;
-            if (__state != 0) { a.calls++; a.ticks += Stopwatch.GetTimestamp() - __state; }
+            if (__state != 0)
+            {
+                var key = (id, topStep);
+                byStep.TryGetValue(key, out var v);
+                byStep[key] = (v.calls + 1, v.ticks + Stopwatch.GetTimestamp() - __state);
+            }
         }
         return __exception;
     }
@@ -120,6 +131,7 @@ public static class MapGenProfiler
     private static void Push(string name, string cls, string mod)
     {
         if (mapDepth == 0) return;
+        if (stack.Count == 0) topStep = name;
         rows.Add(new Row { name = name, cls = cls, mod = mod, depth = stack.Count });
         stack.Push((rows.Count - 1, Stopwatch.GetTimestamp(), 0));
     }
@@ -134,6 +146,7 @@ public static class MapGenProfiler
         r.ownMs = (dt - child) * 1000.0 / Stopwatch.Frequency;
         rows[row] = r;
         if (stack.Count > 0) { var p = stack.Pop(); stack.Push((p.row, p.start, p.child + dt)); }
+        else topStep = "(outside the steps)";
     }
 
     private static string ModOf(Type t)
@@ -145,7 +158,7 @@ public static class MapGenProfiler
 
     public static void Map_Prefix()
     {
-        if (mapDepth++ == 0) { rows.Clear(); stack.Clear(); mapStart = Stopwatch.GetTimestamp(); foreach (var a in aggs) if (a != null) { a.calls = a.ticks = 0; a.depth = 0; } }
+        if (mapDepth++ == 0) { rows.Clear(); stack.Clear(); mapStart = Stopwatch.GetTimestamp(); foreach (var a in aggs) if (a != null) a.depth = 0; byStep.Clear(); topStep = "(outside the steps)"; }
     }
 
     public static void Step_Prefix(GenStep __instance)
@@ -182,13 +195,14 @@ public static class MapGenProfiler
         sb.AppendLine(string.Format(inv, "{0},{1},{2},0,{3},{4:F1},{5:F1},{6:F1}", when, size, Q("(whole map generation)"), Q("MapGenerator.GenerateMap"), Q("game"), totalMs, totalMs - top, 100.0));
         foreach (var r in rows)
             sb.AppendLine(string.Format(inv, "{0},{1},{2},{3},{4},{5:F1},{6:F1},{7:F1}", when, size, Q(new string(' ', 2 * r.depth) + r.name), r.depth, Q(r.cls + " [" + r.mod + "]"), r.ms, r.ownMs, totalMs > 0 ? 100.0 * r.ms / totalMs : 0));
-        var list = new List<Agg>();
-        foreach (var a in aggs) if (a != null && a.calls > 0) list.Add(a);
-        list.Sort((x, y) => y.ticks.CompareTo(x.ticks));
-        foreach (var a in list)
+        var list = new List<KeyValuePair<(int, string), (long calls, long ticks)>>(byStep);
+        list.Sort((x, y) => y.Value.ticks.CompareTo(x.Value.ticks));
+        foreach (var kv in list)
         {
-            double ms = a.ticks * 1000.0 / Stopwatch.Frequency;
-            sb.AppendLine(string.Format(inv, "{0},{1},{2},{3},{4},{5:F1},{6:F1},{7:F1}", when, size, Q("[calls] " + a.label + $" x{a.calls} ({1000.0 * ms / a.calls:F1} us each)"), 9, Q("inside the steps above"), ms, ms, totalMs > 0 ? 100.0 * ms / totalMs : 0));
+            var a = aggs[kv.Key.Item1];
+            if (a == null || kv.Value.calls == 0) continue;
+            double ms = kv.Value.ticks * 1000.0 / Stopwatch.Frequency;
+            sb.AppendLine(string.Format(inv, "{0},{1},{2},{3},{4},{5:F1},{6:F1},{7:F1}", when, size, Q($"[calls in {kv.Key.Item2}] " + a.label + $" x{kv.Value.calls} ({1000.0 * ms / kv.Value.calls:F1} us each)"), 9, Q("inside the steps above"), ms, ms, totalMs > 0 ? 100.0 * ms / totalMs : 0));
         }
         Stats.CreateDir();
         if (!File.Exists(FilePath)) File.AppendAllText(FilePath, "time,mapSize,step,depth,class,ms,ownMs,pctOfWhole\n");
