@@ -219,7 +219,7 @@ public static class SpeedReadout
             Text.Font = GameFont.Tiny; Text.Anchor = TextAnchor.UpperLeft;
             Rect r = new Rect(0f, 0f, W, h);
             Widgets.DrawBoxSolid(r, new Color(0f, 0f, 0f, 0.55f));
-            if (Mouse.IsOver(r)) TooltipHandler.TipRegion(r, "Drag to move. Position is kept; reset it in the mod settings (Tools tab).");
+            if (Mouse.IsOver(r)) TooltipHandler.TipRegion(r, "Drag to move. Position is kept; reset it in the mod settings (Overview tab).");
             var ls = lines;
             for (int i = 0; i < ls.Length; i++) Widgets.Label(new Rect(6f, 4f + i * LineH, W - 8f, LineH + 4f), ls[i]);
             Text.Font = oldFont; Text.Anchor = oldAnchor;

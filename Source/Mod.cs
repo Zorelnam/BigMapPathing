@@ -279,7 +279,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.61.0";
+    public const string ModVersion = "0.61.1";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -358,9 +358,9 @@ public class BigMapPathingMod : Mod
     public override string SettingsCategory() => "Big Map Pathing";
 
     // ---------------- settings window (v0.42.1: four tabs, short labels, details in tooltips) ----------------
-    private static readonly string[] TabNames = { "Exact", "Simulation", "World", "Interface", "Tools" };
-    private static readonly Vector2[] scrolls = new Vector2[5];
-    private static readonly float[] heights = { 2000f, 2000f, 2000f, 2000f, 2000f };
+    private static readonly string[] TabNames = { "Overview", "Speed", "Colony", "Nature", "Drawing and UI", "Colonist bar", "Tools" };
+    private static readonly Vector2[] scrolls = new Vector2[7];
+    private static readonly float[] heights = { 2000f, 2000f, 2000f, 2000f, 2000f, 2000f, 2000f };
     private static readonly Color Dim = new Color(0.65f, 0.65f, 0.65f);
 
     private static int IntSlider(Listing_Standard l, string label, int value, int min, int max, string? tip = null)
@@ -398,7 +398,7 @@ public class BigMapPathingMod : Mod
         var tabs = new List<TabRecord>();
         for (int i = 0; i < TabNames.Length; i++) { int k = i; tabs.Add(new TabRecord(TabNames[i], () => tab = k, tab == k)); }
         TabDrawer.DrawTabs(body, tabs);
-        if (tab < 0 || tab > 4) tab = 0;
+        if (tab < 0 || tab >= TabNames.Length) tab = 0;
         Rect inner = body.ContractedBy(8f);
         Rect view = new Rect(0f, 0f, inner.width - 20f, heights[tab]);
         Widgets.BeginScrollView(inner, ref scrolls[tab], view);
@@ -406,10 +406,12 @@ public class BigMapPathingMod : Mod
         l.Begin(view);
         switch (tab)
         {
-            case 0: DrawExact(l, s); break;
-            case 1: DrawSimulation(l, s); break;
-            case 2: DrawWorld(l, s); break;
-            case 3: DrawColonistBar(l, s); break;
+            case 0: DrawOverview(l, s); break;
+            case 1: DrawSpeed(l, s); break;
+            case 2: DrawColony(l, s); break;
+            case 3: DrawNature(l, s); break;
+            case 4: DrawDrawing(l, s); break;
+            case 5: DrawColonistBar(l, s); break;
             default: DrawTools(l, s); break;
         }
         heights[tab] = l.CurHeight + 40f;
@@ -417,11 +419,12 @@ public class BigMapPathingMod : Mod
         Widgets.EndScrollView();
     }
 
-    // ---------------- tab 1: exact speed-ups ----------------
-    private static void DrawExact(Listing_Standard l, BigMapPathingSettings s)
+    // ---------------- v0.61.1 tabs by topic; each section says whether it is exact or a trim ----------------
+    private static void DrawOverview(Listing_Standard l, BigMapPathingSettings s)
     {
+
         Section(l, "Quick setup");
-        Note(l, "Presets set the Exact, Simulation and World pawn options below and on the other tabs. Game speed, autosave, world size, interface and tools are left alone. Current: " + Presets.Current(s));
+        Note(l, "Presets set the (exact), (trim) and (experimental) options on the Speed, Colony, Nature and Drawing tabs, plus the world pawn options. Game speed, autosave, world size, portraits, map labels, alerts, the colonist bar and tools are left alone. Current: " + Presets.Current(s));
         Rect row = l.GetRect(30f);
         float bw = (row.width - 20f) / 3f;
         if (Widgets.ButtonText(new Rect(row.x, row.y, bw, 30f), "Vanilla-safe")) Presets.Apply(s, 0);
@@ -432,9 +435,55 @@ public class BigMapPathingMod : Mod
         TooltipHandler.TipRegion(new Rect(row.x + 2f * (bw + 10f), row.y, bw, 30f), "Balanced plus every experimental option: herds (mixed species), resting loners, wander jumps, plant batching 8, bills: storage first, list search and wake-up, slow updates for visitors and colony animals, aggressive world pawn mothballing.");
         l.Gap(6f);
 
-        Note(l, "Same results as vanilla, only faster. Hover any option for details.");
+        Note(l, "Section titles say what an option does to the game: (exact) = same results as vanilla, only faster; (trim) = small, mostly off-screen changes to how the game is simulated; (experimental) = bigger simplifications, off unless you pick them. Hover any option for details.");
 
-        Section(l, "Core");
+        Section(l, "Speed readout");
+        Check(l, "Show a speed readout on screen", ref s.speedReadout,
+            "A small box with real TPS against the speed's target, ms per tick, FPS and where each real second goes (wild animals, colonists, plants, drawing, interface...). Its timers are only installed while it's shown, and cost a little themselves (~2-5% at very high TPS).");
+        SpeedReadout.Sync();
+        if (s.speedReadout)
+        {
+            string[] corners = { "top left", "top right", "bottom left", "bottom right" };
+            Note(l, "Drag the box to move it; it stays where you leave it.");
+            if (l.ButtonText("Snap to corner: " + corners[Mathf.Clamp(s.speedReadoutCorner, 0, 3)] + " (click for the next corner)"))
+            {
+                s.speedReadoutCorner = (s.speedReadoutCorner + 1) % 4;
+                SpeedReadout.ResetPosition();
+            }
+        }
+
+        Check(l, "Cost per mod (top 3 in the readout, all in mod_cost.csv)", ref s.modCost,
+            "Times every other mod's Harmony patches and the tick and update code of each mod's own things, comps, health effects and components, and adds it up per mod (time spent inside another mod's code goes to that mod). Patches that rewrite the game's own code can't be timed separately. Switching it on or off takes a few seconds and it slows the game a little while on. " + ModCost.Status);
+        ModCost.Sync();
+
+    }
+
+    private static void DrawSpeed(Listing_Standard l, BigMapPathingSettings s)
+    {
+
+        Section(l, "Game speed and frame rate");
+        s.superfastMultiplier = IntSlider(l, $"Speed 3: {s.superfastMultiplier}x ({s.superfastMultiplier * 60} TPS target, vanilla 6x)", s.superfastMultiplier, 6, 30,
+            "The game never ticks faster than the speed setting. Once your colony simulates faster than that, the spare time is spent drawing extra frames. Raise this to let it run faster. Check speed.csv: if simBusyPct is well below 100, you're held back by this cap. Doubles when nothing is happening.");
+        s.ultrafastMultiplier = IntSlider(l, $"Speed 4 (dev): {s.ultrafastMultiplier}x ({s.ultrafastMultiplier * 60} TPS target, vanilla 15x)", s.ultrafastMultiplier, 15, 60);
+        Check(l, "Steady frame rate, everything else goes to TPS", ref s.steadyFps,
+            "Vanilla spends up to 45 ms per frame on ticks and then draws, so a busy colony runs at an uneven 15-20 FPS, and a quiet one draws as many frames as your monitor allows. With this on, the game holds the frame rate you pick below and adjusts every frame how long ticks may run: if a frame comes late, ticks get less time; if frames are on time and ticks used all of theirs, they get more. The speed's target TPS is still the upper limit (raise Speed 3 above if TPS sits at the target). Turns off vsync while on. Status: " + FrameCap.Status);
+        if (s.steadyFps)
+        {
+            Rect r = l.GetRect(28f);
+            float bw = (r.width - 10f) / 2f;
+            if (Widgets.RadioButtonLabeled(new Rect(r.x, r.y, bw, 28f), "    30 FPS (most TPS)", s.steadyFpsTarget < 60)) s.steadyFpsTarget = 30;
+            if (Widgets.RadioButtonLabeled(new Rect(r.x + bw + 10f, r.y, bw, 28f), "60 FPS (smoother)", s.steadyFpsTarget >= 60)) s.steadyFpsTarget = 60;
+            Note(l, "    " + FrameCap.Status);
+        }
+        Check(l, "Smooth camera: ticks step back while the camera moves", ref s.smoothCamera,
+            "While you pan or zoom the camera (and for a third of a second after), ticks get a smaller share of each frame so the movement stays smooth; the game catches up as soon as the camera stops. With steady frame rate on, ticks get 40% of their usual time (adjusting on its own if frames still come late); with it off, the 45 ms vanilla tick limit per frame drops to 8 ms. Nothing in the simulation changes, it only runs a little slower while you move the camera.");
+        Check(l, "Never slow down for events", ref s.neverSlowDown,
+            "Vanilla drops the game to normal speed for a few seconds when a raid or other threat starts, and speed 3 runs at half its usual rate while anything is going on. With this on, the game keeps your chosen speed. The game's own \"pause on\" settings still apply.");
+        s.autosaveRealMinutes = IntSlider(l, s.autosaveRealMinutes == 0 ? "Autosave: vanilla (every N game days)" : $"Autosave: every {s.autosaveRealMinutes} minutes of real play", s.autosaveRealMinutes, 0, 60,
+            "Saving this map freezes the game for about 3 seconds. Vanilla autosaves every N game days, and at 450+ TPS a game day only takes about 2 real minutes, so the faster the game runs, the more often it freezes. With this set, the autosave comes every N minutes of unpaused play instead. 0 = vanilla. Permadeath games always use vanilla's rules.");
+
+
+        Section(l, "Map and world bookkeeping (exact)");
         Check(l, "Fast path search reset", ref s.fastReset,
             "Vanilla clears a node array the size of the whole map before every path search. Only the cells a search touches are reset instead. Identical paths.");
         Check(l, "Fast thing removal (map thing lists)", ref s.fastListRemove,
@@ -454,7 +503,27 @@ public class BigMapPathingMod : Mod
         Check(l, "Freezing: only visit water and cells near ice", ref s.freezeWaterOnly,
             "Odyssey's freezing/melting checks temperature and room for ~600 random cells per tick on a 1000x1000 map. Only water, freezable terrain, ice and cells within 3 of ice can ever change, so only those are visited (same order), from a candidate list refreshed every ~250 ticks.");
 
-        Section(l, "Colony");
+
+        Section(l, "Pathfinding (trim: paths may differ slightly)");
+        Check(l, "Speed-aware path estimate", ref s.speedAwareHeuristic,
+            "Vanilla's path search guesses the remaining trip at 13 ticks per cell for every pawn. Slower pawns (most animals, walking pace, carrying) really need more, so the search floods most of a huge map: a wild animal leaving a 1000x1000 map took 200+ ms. Using the pawn's own speed for the guess makes those searches ~100x faster. Colonists still get the cheapest path; animals' paths are about as direct as vanilla gives fast pawns.");
+        FastSearch.SpeedAware = s.speedAwareHeuristic;
+        Check(l, "Terrain-aware path estimate (snow, mud)", ref s.terrainAwareHeuristic,
+            "Snow, mud, marsh and rubble make every step cost more than the search expects, so long searches flood the whole map again: in winter a trader caravan leaving a 1000x1000 map took ~190 ms per member, every second or two. With this on, the search samples the ground along the straight line to the goal and allows for it. Only visitors, raiders and animals use it; colonists keep vanilla's estimate.");
+        FastSearch.TerrainAware = s.terrainAwareHeuristic;
+        Check(l, "Faster long colonist trips (paths ~2-4% longer)", ref s.longTripColonist,
+            "Colonist trips over 300 cells could take 25-110 ms to plan, worst in snow. With this on, those trips only: the search allows for the ground cost (using the cheapest 10% of the ground along the way, so roads still get used) and leans 10% harder toward the goal. In testing, planning got 99% cheaper and paths about 2-4% longer. Trips under 300 cells stay exactly vanilla.");
+        FastSearch.LongTripColonist = s.longTripColonist;
+        Check(l, "Fast \"reachable cell near a spot\" search", ref s.fastNearCellSearch,
+            "When the game wants a random reachable cell near a spot, vanilla walks every region of the map before picking one nearby. Shambler and other entity swarms do this every tick to pull stragglers back to the group (~1.5 ms per tick on a 1000x1000 map). With this on, only the regions around the spot are looked at, and the game's own reachability check confirms the pawn can get there.");
+        NearCellFast.Enabled = s.fastNearCellSearch;
+
+    }
+
+    private static void DrawColony(Listing_Standard l, BigMapPathingSettings s)
+    {
+
+        Section(l, "Colony (exact)");
         Check(l, "Bills: fail at once when the ingredients don't exist", ref s.billFastFail,
             "Before a crafting bill searches the map for ingredients (up to ~130 ms on a 1000x1000 map), every item the bill could ever use is added up from the game's own lists, ignoring forbidden, reserved and unreachable (so the count can only be too high). If even that isn't enough, the search would fail anyway, so the bill fails at once. Also counts items held inside colony buildings (mod storage, containers). Checks itself against the game's search every 50th time and switches itself off for the session if it ever counted too few. Surgery is not affected.");
         Check(l, "Fast reservation checks", ref s.fastReservations,
@@ -476,70 +545,8 @@ public class BigMapPathingMod : Mod
         Check(l, "Faster saves: skip empty mod grids", ref s.skipEmptySaveGrids,
             "Some mods keep map grids (vacuum-barrier roof colors, muzzle-flash light, danger) that write one value per map cell (1,000,000 here) on every save, about 1.8 s together. When a grid holds nothing (default colors, no flash in the last 500 ticks, no danger left), it isn't written; those mods rebuild the same empty grid when loading. Skipped so far: " + SaveTrims.Skipped + " (~" + (SaveTrims.SkippedMsEstimate / 1000.0).ToString("F1") + " s)");
 
-        Section(l, "Drawing and UI");
-        Check(l, "Prepare pawn graphics in the background", ref s.prewarmPawnGraphics,
-            "The game builds a pawn's graphics the first time it is drawn; with hundreds of animals or a big raid coming into view at once, that froze the game for seconds. With this on, pawns on the current map get their graphics built a few at a time (about 1 ms per frame) before they're seen.");
-        Check(l, "Faster \"what's on screen\" check", ref s.cullCache,
-            "Every frame the game prepares a record (position, on-screen box, a few flags) for every live-drawn thing on the map before working out what is visible: thousands of calls per frame on a big map (~0.7 ms, ~13% of map drawing). Things that aren't pawns rarely move, so their record is kept while the thing stays in the same cell facing the same way, and redone every 30 frames anyway. Pawns are redone every frame. What gets drawn is the same.");
-        Check(l, "Faster map labels", ref s.fastOverlays,
-            "Every frame the game walks every labelled thing on the whole map (items with stack counts, pawns...) to find the few inside the view. With this on it only looks at pawns and at the things within 12 cells of the view, found again whenever that list changes, the view moves past that margin, or every 120 frames. The same labels are drawn in the same order.");
-        Check(l, "Skip map-edge shading when no edge is on screen", ref s.skipEdgeClippers,
-            "The dark planes outside the map are drawn every frame (measured ~4.7 ms per frame). They're skipped while the camera can't see any map edge, so nothing on screen changes.");
-        Check(l, "Skip snowfall math on cells already full of snow", ref s.skipFullSnow,
-            "While it snows, the game works out a snowfall amount for every outdoor cell it visits, even when the cell already has full snow and can't take any more. Skipping those changes nothing.");
-        Check(l, "Don't create particles off-screen", ref s.skipOffscreenFlecks,
-            "Breath puffs, heat glow, dust, sparks and similar purely visual particles aren't created when they'd appear more than 10 cells outside your view or on a map you're not looking at.");
-        Check(l, "Cache UI text measurement", ref s.guiTextCache,
-            "Windows and labels measure the same text every frame. Sizes are remembered per font, size, wrapping, text and width. Nothing on screen changes; smoother UI, especially in big lists.");
-        Check(l, "Fewer fish shadows (visual only)", ref s.fewerFishShadows);
-    }
 
-    // ---------------- tab 2: simulation trade-offs ----------------
-    private static void DrawSimulation(Listing_Standard l, BigMapPathingSettings s)
-    {
-        Note(l, "Small, mostly off-screen changes to how the game is simulated. Hover any option for details.");
-
-        Section(l, "Game speed");
-        s.superfastMultiplier = IntSlider(l, $"Speed 3: {s.superfastMultiplier}x ({s.superfastMultiplier * 60} TPS target, vanilla 6x)", s.superfastMultiplier, 6, 30,
-            "The game never ticks faster than the speed setting. Once your colony simulates faster than that, the spare time is spent drawing extra frames. Raise this to let it run faster. Check speed.csv: if simBusyPct is well below 100, you're held back by this cap. Doubles when nothing is happening.");
-        s.ultrafastMultiplier = IntSlider(l, $"Speed 4 (dev): {s.ultrafastMultiplier}x ({s.ultrafastMultiplier * 60} TPS target, vanilla 15x)", s.ultrafastMultiplier, 15, 60);
-        Check(l, "Steady frame rate, everything else goes to TPS", ref s.steadyFps,
-            "Vanilla spends up to 45 ms per frame on ticks and then draws, so a busy colony runs at an uneven 15-20 FPS, and a quiet one draws as many frames as your monitor allows. With this on, the game holds the frame rate you pick below and adjusts every frame how long ticks may run: if a frame comes late, ticks get less time; if frames are on time and ticks used all of theirs, they get more. The speed's target TPS is still the upper limit (raise Speed 3 above if TPS sits at the target). Turns off vsync while on. Status: " + FrameCap.Status);
-        if (s.steadyFps)
-        {
-            Rect r = l.GetRect(28f);
-            float bw = (r.width - 10f) / 2f;
-            if (Widgets.RadioButtonLabeled(new Rect(r.x, r.y, bw, 28f), "    30 FPS (most TPS)", s.steadyFpsTarget < 60)) s.steadyFpsTarget = 30;
-            if (Widgets.RadioButtonLabeled(new Rect(r.x + bw + 10f, r.y, bw, 28f), "60 FPS (smoother)", s.steadyFpsTarget >= 60)) s.steadyFpsTarget = 60;
-            Note(l, "    " + FrameCap.Status);
-        }
-        Check(l, "Smooth camera: ticks step back while the camera moves", ref s.smoothCamera,
-            "While you pan or zoom the camera (and for a third of a second after), ticks get a smaller share of each frame so the movement stays smooth; the game catches up as soon as the camera stops. With steady frame rate on, ticks get 40% of their usual time (adjusting on its own if frames still come late); with it off, the 45 ms vanilla tick limit per frame drops to 8 ms. Nothing in the simulation changes, it only runs a little slower while you move the camera.");
-        Check(l, "Never slow down for events", ref s.neverSlowDown,
-            "Vanilla drops the game to normal speed for a few seconds when a raid or other threat starts, and speed 3 runs at half its usual rate while anything is going on. With this on, the game keeps your chosen speed. The game's own \"pause on\" settings still apply.");
-        s.autosaveRealMinutes = IntSlider(l, s.autosaveRealMinutes == 0 ? "Autosave: vanilla (every N game days)" : $"Autosave: every {s.autosaveRealMinutes} minutes of real play", s.autosaveRealMinutes, 0, 60,
-            "Saving this map freezes the game for about 3 seconds. Vanilla autosaves every N game days, and at 450+ TPS a game day only takes about 2 real minutes, so the faster the game runs, the more often it freezes. With this set, the autosave comes every N minutes of unpaused play instead. 0 = vanilla. Permadeath games always use vanilla's rules.");
-
-        Section(l, "Interface");
-        s.alertCheckMs = IntSlider(l, s.alertCheckMs == 0 ? "Alert checks: every frame (vanilla)" : $"Alert checks: at most every {s.alertCheckMs} ms", s.alertCheckMs, 0, 1000,
-            "Vanilla re-checks 1/24 of all alerts (\"Need warm clothes\", \"Colonist idle\"...) every frame, and some modded alerts scan every animal or item on the map. With a limit, the next batch waits until this much real time has passed, so each alert is refreshed a little less often (at 250 ms, every ~6 seconds instead of every ~1.4 s at Superfast). Alerts on screen stay visible in between. 0 = vanilla.");
-
-
-        Section(l, "Pathfinding");
-        Check(l, "Speed-aware path estimate", ref s.speedAwareHeuristic,
-            "Vanilla's path search guesses the remaining trip at 13 ticks per cell for every pawn. Slower pawns (most animals, walking pace, carrying) really need more, so the search floods most of a huge map: a wild animal leaving a 1000x1000 map took 200+ ms. Using the pawn's own speed for the guess makes those searches ~100x faster. Colonists still get the cheapest path; animals' paths are about as direct as vanilla gives fast pawns.");
-        FastSearch.SpeedAware = s.speedAwareHeuristic;
-        Check(l, "Terrain-aware path estimate (snow, mud)", ref s.terrainAwareHeuristic,
-            "Snow, mud, marsh and rubble make every step cost more than the search expects, so long searches flood the whole map again: in winter a trader caravan leaving a 1000x1000 map took ~190 ms per member, every second or two. With this on, the search samples the ground along the straight line to the goal and allows for it. Only visitors, raiders and animals use it; colonists keep vanilla's estimate.");
-        FastSearch.TerrainAware = s.terrainAwareHeuristic;
-        Check(l, "Faster long colonist trips (paths ~2-4% longer)", ref s.longTripColonist,
-            "Colonist trips over 300 cells could take 25-110 ms to plan, worst in snow. With this on, those trips only: the search allows for the ground cost (using the cheapest 10% of the ground along the way, so roads still get used) and leans 10% harder toward the goal. In testing, planning got 99% cheaper and paths about 2-4% longer. Trips under 300 cells stay exactly vanilla.");
-        FastSearch.LongTripColonist = s.longTripColonist;
-        Check(l, "Fast \"reachable cell near a spot\" search", ref s.fastNearCellSearch,
-            "When the game wants a random reachable cell near a spot, vanilla walks every region of the map before picking one nearby. Shambler and other entity swarms do this every tick to pull stragglers back to the group (~1.5 ms per tick on a 1000x1000 map). With this on, only the regions around the spot are looked at, and the game's own reachability check confirms the pawn can get there.");
-        NearCellFast.Enabled = s.fastNearCellSearch;
-
-        Section(l, "Colony work");
+        Section(l, "Colony work (trim: timing changes)");
         s.workSkipTicks = IntSlider(l, s.workSkipTicks == 0 ? "Work search memory: off" : $"Work search memory: {s.workSkipTicks} ticks", s.workSkipTicks, 0, 2500,
             "One colonist work search costs ~4 ms on a 1000x1000 map: about 50 kinds of work each search the map, and most find nothing. Kinds that just found nothing are skipped in that colonist's next searches for this long. Firefighting, doctoring and patient care are never skipped, and placing designations, blueprints or bills resets the memory so new orders are picked up at once. 0 = off.");
         if (s.workSkipTicks > 0)
@@ -554,7 +561,12 @@ public class BigMapPathingMod : Mod
         Check(l, "Bills search from a list instead of walking the map", ref s.billListSearch,
             "The game looks for ingredients by walking the map region by region from the workbench, checking every item it passes. With this on, the candidates come straight from the game's per-kind lists, are checked with the game's own rules (usable, in range, not forbidden, reservable, reachable from the workbench) nearest first, and the game's own chooser picks from them. If that doesn't work out, the game's search runs as usual. Colonists may pick a slightly different (straight-line nearest) stack than vanilla would.");
 
-        Section(l, "Wildlife detail");
+    }
+
+    private static void DrawNature(Listing_Standard l, BigMapPathingSettings s)
+    {
+
+        Section(l, "Wildlife detail (trim)");
         Check(l, "Wildlife LOD: light updates for off-screen calm wild animals", ref s.wildlifeLod,
             "Off-screen, calm, healthy wild animals get their full per-tick update once every N ticks. On the other ticks their job still runs exactly as vanilla; combat, health, effects, sounds and mod per-tick add-ons are skipped.");
         if (s.wildlifeLod)
@@ -574,6 +586,7 @@ public class BigMapPathingMod : Mod
             "Same slow updates for calm, off-screen pawns of factions that aren't hostile to you. Never prisoners, guests you host, or anyone hostile.");
         Check(l, "    Also off-screen colony animals", ref s.deepColonyAnimals,
             "Same slow updates for your own calm, off-screen animals. They may start a new job (e.g. hauling, eating) up to N ticks later.");
+
 
         Section(l, "Off-screen nature (experimental)");
         Check(l, "Herds: one leader simulated, the rest stand still", ref s.herdLod,
@@ -595,19 +608,14 @@ public class BigMapPathingMod : Mod
         s.plantBatch = IntSlider(l, s.plantBatch <= 1 ? "Wild plant batching: off" : $"Wild plant batching: every {s.plantBatch} turns, {s.plantBatch}x growth", s.plantBatch, 1, 8,
             "Plants update once every 2000 ticks. Wild plants (not crops, not in growing zones or hydroponics) can instead update once every N turns with N times the growth, age and dying damage, so they end up in the same place and cost about 1/N. Takes effect at once.");
 
-        Section(l, "Map systems");
+
+        Section(l, "Weather and wind (trim)");
         s.windInterval = IntSlider(l, $"Wind: recalculate every {s.windInterval} ticks (1 = vanilla)", s.windInterval, 1, 30,
             "Wind speed barely changes tick to tick. The plant sway animation still advances every tick.");
         s.groundWeatherFactor = IntSlider(l, $"Ground weather: 1/{s.groundWeatherFactor} the cells, {s.groundWeatherFactor}x the effect (1 = vanilla)", s.groundWeatherFactor, 1, 8,
             "Snow, sand, melting, terrain heat and outdoor item deterioration visit 600 cells per tick on a 1000x1000 map. Visiting 1/k as often with each visit k times stronger keeps the same average rates, in coarser steps. Filth washing and rare random fires happen slightly less often.");
-    }
 
-    // ---------------- tab 3: world size ----------------
-    private static void DrawWorld(Listing_Standard l, BigMapPathingSettings s)
-    {
-        Note(l, "These change how much exists in the world. 100% = vanilla.");
-
-        Section(l, "Wildlife");
+        Section(l, "Wild animal population (world size)", "World size options change how much exists in the world. 100% = vanilla.");
         s.wildlifePct = IntSlider(l, $"Wild animal population: {s.wildlifePct}%", s.wildlifePct, 10, 100,
             "The wild animal target grows with map area (~750 animals on 1000x1000). Lower it to have fewer animals. Existing animals aren't removed unless you press the button below; the spawner just stops refilling.");
         if (Current.ProgramState == ProgramState.Playing && Find.CurrentMap != null && l.ButtonText("Remove excess wild animals now (off-screen, farthest first)"))
@@ -615,7 +623,7 @@ public class BigMapPathingMod : Mod
         s.corpseCleanupDays = IntSlider(l, s.corpseCleanupDays == 0 ? "Old wild animal corpses: kept" : $"Old wild animal corpses: removed after {s.corpseCleanupDays} days", s.corpseCleanupDays, 0, 30,
             "Wild animal corpses older than this, off-screen, outside your home area and not reserved or designated are removed. 0 = off. Removed so far: " + WorldTrims.CorpsesRemoved.ToString("N0"));
 
-        Section(l, "Wild plants");
+        Section(l, "Wild plant density (world size)");
         s.plantPct = IntSlider(l, $"Wild plant density: {s.plantPct}%", s.plantPct, 10, 100,
             "Wild plants regrow to this fraction of vanilla density (~310k plants on 1000x1000). Crops and plants in growing zones or your home area are never touched.");
         Check(l, "    Keep plants in the middle, clear the edges first", ref s.plantEdgeFirst,
@@ -626,7 +634,7 @@ public class BigMapPathingMod : Mod
             s.thinPerTick = IntSlider(l, $"    Thinning speed: {s.thinPerTick} plants per tick", s.thinPerTick, 1, 20);
         Note(l, $"Thinning: {WorldTrims.ThinStatus}. Removed so far: {WorldTrims.PlantsThinned:N0}" + (s.plantEdgeFirst ? $" (working {WorldTrims.ThinRing} cells in from the edge)" : ""));
 
-        Section(l, "World pawns");
+        Section(l, "World pawns (trim)");
         Check(l, "Put idle world pawns to sleep right after big arrivals", ref s.earlyMothball,
             "The game checks which off-map pawns can be frozen (\"mothballed\") only every 15000 ticks. After a big event (a new map, a raid or caravan leaving) many idle pawns are simulated at full rate until then. With this on, the game's own check runs as soon as 10 or more new pawns are awake. Frozen pawns still age exactly as long as really passed.");
         Check(l, "Aggressive mothballing (injured off-map pawns too)", ref s.aggressiveMothball,
@@ -636,9 +644,47 @@ public class BigMapPathingMod : Mod
         if (lastAction.Length > 0) Note(l, lastAction);
     }
 
-    // ---------------- tab 4: colonist bar ----------------
+    private static void DrawDrawing(Listing_Standard l, BigMapPathingSettings s)
+    {
+
+        Section(l, "Drawing (exact)");
+        Check(l, "Prepare pawn graphics in the background", ref s.prewarmPawnGraphics,
+            "The game builds a pawn's graphics the first time it is drawn; with hundreds of animals or a big raid coming into view at once, that froze the game for seconds. With this on, pawns on the current map get their graphics built a few at a time (about 1 ms per frame) before they're seen.");
+        Check(l, "Faster \"what's on screen\" check", ref s.cullCache,
+            "Every frame the game prepares a record (position, on-screen box, a few flags) for every live-drawn thing on the map before working out what is visible: thousands of calls per frame on a big map (~0.7 ms, ~13% of map drawing). Things that aren't pawns rarely move, so their record is kept while the thing stays in the same cell facing the same way, and redone every 30 frames anyway. Pawns are redone every frame. What gets drawn is the same.");
+        Check(l, "Faster map labels", ref s.fastOverlays,
+            "Every frame the game walks every labelled thing on the whole map (items with stack counts, pawns...) to find the few inside the view. With this on it only looks at pawns and at the things within 12 cells of the view, found again whenever that list changes, the view moves past that margin, or every 120 frames. The same labels are drawn in the same order.");
+        Check(l, "Skip map-edge shading when no edge is on screen", ref s.skipEdgeClippers,
+            "The dark planes outside the map are drawn every frame (measured ~4.7 ms per frame). They're skipped while the camera can't see any map edge, so nothing on screen changes.");
+        Check(l, "Skip snowfall math on cells already full of snow", ref s.skipFullSnow,
+            "While it snows, the game works out a snowfall amount for every outdoor cell it visits, even when the cell already has full snow and can't take any more. Skipping those changes nothing.");
+        Check(l, "Don't create particles off-screen", ref s.skipOffscreenFlecks,
+            "Breath puffs, heat glow, dust, sparks and similar purely visual particles aren't created when they'd appear more than 10 cells outside your view or on a map you're not looking at.");
+        Check(l, "Cache UI text measurement", ref s.guiTextCache,
+            "Windows and labels measure the same text every frame. Sizes are remembered per font, size, wrapping, text and width. Nothing on screen changes; smoother UI, especially in big lists.");
+        Check(l, "Fewer fish shadows (visual only)", ref s.fewerFishShadows);
+
+        Section(l, "Alert checks (trim)");
+        s.alertCheckMs = IntSlider(l, s.alertCheckMs == 0 ? "Alert checks: every frame (vanilla)" : $"Alert checks: at most every {s.alertCheckMs} ms", s.alertCheckMs, 0, 1000,
+            "Vanilla re-checks 1/24 of all alerts (\"Need warm clothes\", \"Colonist idle\"...) every frame, and some modded alerts scan every animal or item on the map. With a limit, the next batch waits until this much real time has passed, so each alert is refreshed a little less often (at 250 ms, every ~6 seconds instead of every ~1.4 s at Superfast). Alerts on screen stay visible in between. 0 = vanilla.");
+
+
+
+        Section(l, "Portraits (trim)");
+        Check(l, "Limit how often each colonist's portrait is redrawn", ref s.portraitLimit,
+            "Every change to a pawn's health conditions, clothes, posture or graphics makes the game redraw its portrait (~1 ms each), and many mods change conditions constantly: in testing portraits were redrawn ~14 times a second, ~40% of all interface time. With this on, each pawn's portrait is redrawn at most once per second; changes in between are kept and shown when the second is up, so the newest look always appears, at most a second late.");
+        if (s.portraitLimit)
+            s.portraitLimitSeconds = IntSlider(l, $"    At most once every {s.portraitLimitSeconds} s per pawn", s.portraitLimitSeconds, 1, 10,
+                "Longer = fewer redraws; a change (new clothes, an injury) can take up to this long to show on the portrait.");
+        Note(l, $"Portraits: {PortraitThrottle.Passed:N0} redraws allowed, {PortraitThrottle.Held:N0} held back. Most redraw requests (interface profiler on): {PortraitThrottle.Top()}");
+
+        DrawTidy(l, s);
+        DrawAlerts(l, s);
+    }
+
     private static void DrawColonistBar(Listing_Standard l, BigMapPathingSettings s)
     {
+
         Note(l, "Groups on the colonist bar. Right-click a portrait to make groups; changes here show at once.");
 
         Section(l, "Groups");
@@ -676,15 +722,6 @@ public class BigMapPathingMod : Mod
             s.barShowWeapons = true; s.barMoodColors = true; s.barGroupOutline = true;
             GroupBar.Relayout();
         }
-        DrawTidy(l, s);
-        Section(l, "Portraits");
-        Check(l, "Limit how often each colonist's portrait is redrawn", ref s.portraitLimit,
-            "Every change to a pawn's health conditions, clothes, posture or graphics makes the game redraw its portrait (~1 ms each), and many mods change conditions constantly: in testing portraits were redrawn ~14 times a second, ~40% of all interface time. With this on, each pawn's portrait is redrawn at most once per second; changes in between are kept and shown when the second is up, so the newest look always appears, at most a second late.");
-        if (s.portraitLimit)
-            s.portraitLimitSeconds = IntSlider(l, $"    At most once every {s.portraitLimitSeconds} s per pawn", s.portraitLimitSeconds, 1, 10,
-                "Longer = fewer redraws; a change (new clothes, an injury) can take up to this long to show on the portrait.");
-        Note(l, $"Portraits: {PortraitThrottle.Passed:N0} redraws allowed, {PortraitThrottle.Held:N0} held back. Most redraw requests (interface profiler on): {PortraitThrottle.Top()}");
-        DrawAlerts(l, s);
     }
 
     // v0.52: switch off single alerts
@@ -742,28 +779,9 @@ public class BigMapPathingMod : Mod
         }
     }
 
-    // ---------------- tab 5: tools (status, self-test, memory, profiling, bug finder) ----------------
+    // ---------------- tools (status, self-test, memory, profiling, bug finder) ----------------
     private static void DrawTools(Listing_Standard l, BigMapPathingSettings s)
     {
-        Section(l, "Speed readout");
-        Check(l, "Show a speed readout on screen", ref s.speedReadout,
-            "A small box with real TPS against the speed's target, ms per tick, FPS and where each real second goes (wild animals, colonists, plants, drawing, interface...). Its timers are only installed while it's shown, and cost a little themselves (~2-5% at very high TPS).");
-        SpeedReadout.Sync();
-        if (s.speedReadout)
-        {
-            string[] corners = { "top left", "top right", "bottom left", "bottom right" };
-            Note(l, "Drag the box to move it; it stays where you leave it.");
-            if (l.ButtonText("Snap to corner: " + corners[Mathf.Clamp(s.speedReadoutCorner, 0, 3)] + " (click for the next corner)"))
-            {
-                s.speedReadoutCorner = (s.speedReadoutCorner + 1) % 4;
-                SpeedReadout.ResetPosition();
-            }
-        }
-
-        Check(l, "Cost per mod (top 3 in the readout, all in mod_cost.csv)", ref s.modCost,
-            "Times every other mod's Harmony patches and the tick and update code of each mod's own things, comps, health effects and components, and adds it up per mod (time spent inside another mod's code goes to that mod). Patches that rewrite the game's own code can't be timed separately. Switching it on or off takes a few seconds and it slows the game a little while on. " + ModCost.Status);
-        ModCost.Sync();
-
         Section(l, "Status");
         Note(l, "Patches: " + Patches.Status);
         Note(l, $"On-screen check: {(CullCache.Patched ? "active" : "not active")}, records reused {CullCache.Hits:N0}, rebuilt {CullCache.Misses:N0}. Map labels: {OverlayFast.LastChecked:N0} of {OverlayFast.LastTotal:N0} labelled things looked at last frame. Map generation timer: {(s.profileMapGen ? MapGenProfiler.StepsTimed + " steps timed" : "off")}");
