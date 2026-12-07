@@ -116,6 +116,7 @@ public static class Patches
         Try("Faster on-screen check", () => CullCache.Apply(harmony));
         Try("Fast plant cluster lookup", () => ClusterIndex.Apply(harmony));
         Try("Lower-order plant memo", () => LowerOrderMemo.Apply(harmony));
+        Try("Combat Extended: faster new maps", () => CEDefer.Apply(harmony));
         Try("Fast district and room bookkeeping", () => FastMembership.Apply(harmony));
         Try("Colonist bar groups", () => GroupBar.Apply(harmony));
         Try("Tidy screen (labels, icons, resource list)", () => ScreenTidy.Apply(harmony));

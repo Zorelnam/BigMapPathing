@@ -3,7 +3,7 @@
   <name>Big Map Pathing (Experimental)</name>
   <author>gabri, Claude</author>
   <packageId>gabri.bigmappathing</packageId>
-  <modVersion>0.59.4</modVersion>
+  <modVersion>0.60.0</modVersion>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
@@ -40,6 +40,7 @@ v0.6:
 - Wildlife LOD: healthy, calm, still, off-screen wild animals get their full per-tick update every N ticks (default 4). On the other ticks their job still runs exactly as vanilla; only movement/combat/health/effects/sounds are skipped. They return to full updates the moment anything changes.
 - v0.7: Wildlife LOD also covers off-screen walking wild animals (movement still updates every tick). New profiles: map systems and mod map components (profile_map.csv), stat lookups per stat (profile_stats.csv).
 - v0.8: map-system trims (wind, ground weather, freezing, fish shadows), deep LOD for off-screen wildlife, and optional world-size sliders (wild animal population, wild plant density with gradual thinning, old corpse cleanup).
+- v0.60.0: Combat Extended: faster new maps (about 10 s less on a 1000x1000 map with Combat Extended).
 - v0.59.0: fast district and room bookkeeping (much faster new maps, building and mining on big maps).
 - v0.58.0: fast plant cluster lookup (faster new maps and plant regrowth).
 - v0.57.0: bill speedups use their own rules even when other mods patch the search, with a built-in self-check.

@@ -85,7 +85,11 @@ public static class MapProfiler
         }
         Profiler.AddPatchesOf(h, s, 1, AccessTools.Method(typeof(Map), nameof(Map.MapPostTick)), "MapPostTick");
         // Our own map-tick work too (it was the hidden 45 ms hitch until v0.25.2).
-        Profiler.Add(h, s, 1, "[BigMapPathing] plant thinning + corpse cleanup (MapPostTick postfix)", AccessTools.Method(typeof(WorldTrims), nameof(WorldTrims.MapPostTick_Postfix)));
+        Profiler.Add(h, s, 1, "[BigMapPathing] all map-tick trims (MapPostTick postfix)", AccessTools.Method(typeof(WorldTrims), nameof(WorldTrims.MapPostTick_Postfix)));
+        Profiler.Add(h, s, 1, "[BigMapPathing]   plant thinning", AccessTools.Method(typeof(WorldTrims), "ThinTick"));
+        Profiler.Add(h, s, 1, "[BigMapPathing]   corpse cleanup", AccessTools.Method(typeof(WorldTrims), "CorpseTick"));
+        Profiler.Add(h, s, 1, "[BigMapPathing]   herd simulation", AccessTools.Method(typeof(HerdLod), nameof(HerdLod.MapTick)));
+        Profiler.Add(h, s, 1, "[BigMapPathing]   wander jumps", AccessTools.Method(typeof(WanderJump), nameof(WanderJump.MapTick)));
         Profiler.AddPatchesOf(h, s, 1, AccessTools.Method(typeof(Map), nameof(Map.MapPreTick)), "MapPreTick");
 
         // Each map component type that overrides MapComponentTick, vanilla and modded.

@@ -70,6 +70,7 @@ public class BigMapPathingSettings : ModSettings
     public bool cullCache = true; // v0.54
     public bool fastPlantClusters = true; // v0.58; v0.59.2 faster scan + lower-order memo, on again
     public bool fastDistricts = true; // v0.59
+    public bool ceDeferMapGen = true; // v0.60
     public bool billFastFail = true, billWake = false; // v0.55
     public bool profileMapGen = false; // v0.54
     public bool skipFullSnow = true;
@@ -172,6 +173,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref cullCache, "cullCache", true);
         Scribe_Values.Look(ref fastPlantClusters, "fastPlantClusters", true);
         Scribe_Values.Look(ref fastDistricts, "fastDistricts", true);
+        Scribe_Values.Look(ref ceDeferMapGen, "ceDeferMapGen", true);
         Scribe_Values.Look(ref billFastFail, "billFastFail", true);
         Scribe_Values.Look(ref billWake, "billWake", false);
         Scribe_Values.Look(ref profileMapGen, "profileMapGen", false);
@@ -269,7 +271,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.59.4";
+    public const string ModVersion = "0.60.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -428,6 +430,8 @@ public class BigMapPathingMod : Mod
             "Removing a thing from the list of every spawned thing used a slow generic search. A direct reference scan is used instead. Same result and order.");
         Check(l, "Instant spawned-things removal", ref s.spawnedUnordered,
             "Removing anything from the map also removes it from the map's list of every spawned thing, shifting the rest of a ~300k list. With this on it swaps the last entry into the hole instead (like the game's other thing lists already do), found through a position index. Only the order of that internal list changes.");
+        Check(l, "Combat Extended: faster new maps", ref s.ceDeferMapGen,
+            "Only with Combat Extended. CE keeps lists of tracked things sorted by position and adds each new thing by swapping it back one place at a time: ~10 s for the ~135,000 rocks and chunks of a new 1000x1000 map. While a map is being made, CE gets the things all at once at the end, in the order that gives exactly the same lists." + (CEDefer.Active ? "" : " (Combat Extended not loaded.)"));
         Check(l, "Fast district and room bookkeeping", ref s.fastDistricts,
             "The open outdoors of a big map is one area holding tens of thousands of regions. Every time a region joins or leaves it (rocks, walls, any rebuild), the game walked that whole list twice, slowly: 35 s in one rebuild while a 1000x1000 map was made, 260 us per rock chunk. Membership is now answered from a set kept beside the list, and removal finds the entry directly. Same lists, same order. Same result as vanilla.");
         Check(l, "Fast wild plant spawning checks", ref s.fastPlantClusters,
