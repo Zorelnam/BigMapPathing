@@ -73,6 +73,7 @@ public class BigMapPathingSettings : ModSettings
     public bool ceDeferMapGen = true; // v0.60
     public bool fastOverlays = true; // v0.61
     public bool fastGroundVisits = true; // v0.62
+    public bool fastLazyScans = true; // v0.63
     public bool profileWorkGivers = false; // v0.61
     public bool modCost = false; // v0.61
     public int workSkipKeyedTicks = 0; // v0.61
@@ -181,6 +182,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref ceDeferMapGen, "ceDeferMapGen", true);
         Scribe_Values.Look(ref fastOverlays, "fastOverlays", true);
         Scribe_Values.Look(ref fastGroundVisits, "fastGroundVisits", true);
+        Scribe_Values.Look(ref fastLazyScans, "fastLazyScans", true);
         Scribe_Values.Look(ref profileWorkGivers, "profileWorkGivers", false);
         Scribe_Values.Look(ref modCost, "modCost", false);
         Scribe_Values.Look(ref workSkipKeyedTicks, "workSkipKeyedTicks", 0);
@@ -281,7 +283,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.62.0";
+    public const string ModVersion = "0.63.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -536,6 +538,8 @@ public class BigMapPathingMod : Mod
             "Vanilla takes a pawn out of every region list and puts it back on every step, even when it stays in the same regions. Only real changes are applied. Same membership.");
         Check(l, "Fast mood thought update", ref s.fastMood,
             "Situational mood thoughts were matched by rescanning the pawn's thought list for every possible thought. A set lookup is used instead. Identical result.");
+        Check(l, "Faster work scans that check every thing on the map", ref s.fastLazyScans,
+            "Some kinds of work (from mods) look for their targets by checking every thing on the map (~1.4 million on 1000x1000) for one kind of object, such as a special fire. With none of those on the map, every colonist work search still walked the whole map to find nothing (23 ms each time, measured). Such kinds of work are recognised from their code at startup; while nothing of the kind they look for exists, they get an empty list straight away. Same result. Recognised: " + LazyScan.Recognised + ", walks skipped: " + LazyScan.Skipped.ToString("N0"));
         Check(l, "Map-wide work search: job check before path check", ref s.fastWorkScans,
             "When a nearby search for work finds nothing, vanilla scans the whole map and checks whether each candidate is reachable before whether it's even a valid job. Valid-job is checked first, so only real candidates pay for the reachability check, and each candidate's job check runs once. Same result. Restart needed to switch the map-wide part on or off.");
         Check(l, "Beauty cell cache", ref s.fastBeauty,

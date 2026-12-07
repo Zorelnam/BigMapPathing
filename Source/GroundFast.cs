@@ -33,10 +33,13 @@ public static class GroundFast
 
     private static void ApplyNow(Harmony h)
     {
+        var owners = new List<string>();
         bool Others(System.Reflection.MethodBase? m)
         {
             var info = m == null ? null : Harmony.GetPatchInfo(m);
-            return info != null && info.Owners.Any(o => !o.StartsWith("gabri.bigmappathing"));
+            var o = info == null ? new List<string>() : info.Owners.Where(x => !x.StartsWith("gabri.bigmappathing")).ToList();
+            owners.AddRange(o);
+            return o.Count > 0;
         }
         var baseCell = AccessTools.Method(typeof(GameCondition), nameof(GameCondition.DoCellSteadyEffects));
         var finalRate = AccessTools.Method(typeof(SteadyEnvironmentEffects), nameof(SteadyEnvironmentEffects.FinalDeteriorationRate),
@@ -50,7 +53,7 @@ public static class GroundFast
         if (deteriorateOk)
             h.Patch(tryDet, prefix: new HarmonyMethod(typeof(GroundFast), nameof(Deteriorate_Prefix)) { priority = Priority.First });
         if (!conditionsOk || !deteriorateOk)
-            Log.Message($"[BigMapPathing] Faster ground weather visits: conditions {(conditionsOk ? "on" : "left to the game (another mod patches them)")}, deterioration {(deteriorateOk ? "on" : "left to the game (another mod patches it)")}");
+            Log.Message($"[BigMapPathing] Faster ground weather visits: conditions {(conditionsOk ? "on" : "left to the game (another mod patches them)")}, deterioration {(deteriorateOk ? "on" : "left to the game (another mod patches it)")}. Patched by: {string.Join(", ", owners.Distinct())}");
     }
 
     private static bool Acts(GameCondition gc)
