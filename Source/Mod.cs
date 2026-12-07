@@ -81,6 +81,7 @@ public class BigMapPathingSettings : ModSettings
     public int sectionsPerFrame = 0; // v0.65
     public bool fastSectionScan = true, offscreenFacing = false; // v0.69
     public bool fastMapDraw = true; // v0.70
+    public bool selfChecks = true; // v0.71
     public bool profileWorkGivers = false; // v0.61
     public bool modCost = false; // v0.61
     public int workSkipKeyedTicks = 0; // v0.61
@@ -201,6 +202,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref sectionsPerFrame, "sectionsPerFrame", 0);
         Scribe_Values.Look(ref fastSectionScan, "fastSectionScan", true);
         Scribe_Values.Look(ref fastMapDraw, "fastMapDraw", true);
+        Scribe_Values.Look(ref selfChecks, "selfChecks", true);
         Scribe_Values.Look(ref offscreenFacing, "offscreenFacing", false);
         Scribe_Values.Look(ref profileWorkGivers, "profileWorkGivers", false);
         Scribe_Values.Look(ref modCost, "modCost", false);
@@ -302,7 +304,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.70.2";
+    public const string ModVersion = "0.71.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -460,6 +462,12 @@ public class BigMapPathingMod : Mod
         l.Gap(6f);
 
         Note(l, "Section titles say what an option does to the game: (exact) = same results as vanilla, only faster; (trim) = small, mostly off-screen changes to how the game is simulated; (experimental) = bigger simplifications, off unless you pick them. Hover any option for details.");
+
+        Section(l, "Status and self-checks");
+        Check(l, "Self-checks: speed-ups test themselves while you play", ref s.selfChecks,
+            "Now and then a speed-up that skips work also does the full game work and compares. On the first difference (usually another mod doing something unusual) only that speed-up turns itself off until you restart, and the reason is shown here and in the log. Checks are frequent at first and rare once a speed-up has proved itself, so they cost very little. With this off, speed-ups that can't be checked from the code alone stay off instead.");
+        foreach (var g in Guard.All)
+            Note(l, "    " + g.Name + ": " + DrawFast.Status(g));
 
         Section(l, "Speed readout");
         Check(l, "Show a speed readout on screen", ref s.speedReadout,

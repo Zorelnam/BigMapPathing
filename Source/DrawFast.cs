@@ -31,10 +31,27 @@ public static class DrawFast
     private static int safe = -1; // -1 unknown, 0 no, 1 yes
     public static string NotSafeReason = "";
     public static long SectionCallsSkipped, FacingSkipped;
+    public static long Rebuilds; // every section layer rebuild (for the self-check)
+    public static readonly Guard GScan = Guard.Add("Faster changed-map check");
+    public static readonly Guard GDraw = Guard.Add("Draw only the map near the view");
+    private static AccessTools.FieldRef<Section, List<SectionLayer_Dynamic>>? dynRef;
+
+    /// <summary>One line for the Overview tab's status list.</summary>
+    public static string Status(Guard g)
+    {
+        bool scan = g == GScan;
+        if (!(scan ? BigMapPathingMod.Settings.fastSectionScan : BigMapPathingMod.Settings.fastMapDraw)) return "off in settings";
+        if (!g.Active) return "turned itself off: " + g.Tripped;
+        int st = scan ? safe : drawSafe;
+        if (st < 0) return "waiting for a map";
+        if (st == 0) return "off: " + (scan ? NotSafeReason : DrawNotSafeReason);
+        return BigMapPathingMod.Settings.selfChecks ? $"on, {g.Checks} self-checks passed" : "on (self-checks off)";
+    }
 
     public static void Apply(Harmony h)
     {
         sectionsRef = AccessTools.FieldRefAccess<MapDrawer, Section[,]>("sections");
+        dynRef = AccessTools.FieldRefAccess<Section, List<SectionLayer_Dynamic>>("dynamic");
         globalRef = AccessTools.FieldRefAccess<MapDrawer, List<MapDrawLayer>>("global");
         globalFlagsRef = AccessTools.FieldRefAccess<MapDrawer, ulong>("globalDirtyFlags");
         viewRect = AccessTools.MethodDelegate<Func<MapDrawer, CellRect>>(AccessTools.PropertyGetter(typeof(MapDrawer), "ViewRect"));
@@ -97,7 +114,8 @@ public static class DrawFast
     public static bool Update_Prefix(MapDrawer __instance, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!BigMapPathingMod.Settings.fastSectionScan || sectionsRef == null || !Safe()) return true;
+        if (!BigMapPathingMod.Settings.fastSectionScan || sectionsRef == null || !GScan.Active || !Safe()) return true;
+        bool check = GScan.Due(); // this frame, unchanged sections get the game's call too, and must do nothing
         // the global layers: exactly as the game does it
         if (globalFlagsRef!(__instance) != 0uL)
         {
@@ -119,7 +137,16 @@ public static class DrawFast
             for (int k = 0; k < nz; k++)
             {
                 Section s = arr[j, k];
-                if (s.dirtyFlags == 0uL) { skipped++; continue; }
+                if (s.dirtyFlags == 0uL)
+                {
+                    if (!check) { skipped++; continue; }
+                    long before = Rebuilds;
+                    bool r = s.TryUpdate(view);
+                    if (r || Rebuilds != before) GScan.Trip($"an unchanged section at {s.botLeft} was redrawn by the game's check (a mod changes what it does)");
+                    if (r) any = true;
+                    NoteUpdated(s);
+                    continue;
+                }
                 if (s.TryUpdate(view)) any = true;
                 NoteUpdated(s);
             }
@@ -165,7 +192,7 @@ public static class DrawFast
     }
 
     internal static void NoteUpdated(Section sec) { int r = Reach(sec); if (r > reach) reach = r; }
-    public static void Rebuilt_Postfix(Section __instance) => NoteUpdated(__instance);
+    public static void Rebuilt_Postfix(Section __instance) { Rebuilds++; NoteUpdated(__instance); }
 
     private static int extraMargin;
 
@@ -242,9 +269,14 @@ public static class DrawFast
                 if (m.DeclaringType != sunType && m.DeclaringType != edgeType)
                 {
                     int n = NearViewMargin(m);
-                    if (n < 0) { DrawNotSafeReason = $"a mod adds its own off-screen drawing layer ({t.Name}) that isn't limited to the area near the view"; return false; }
-                    if (n > extraMargin) extraMargin = n;
-                    Log.Message($"[BigMapPathing] Near-view drawing: {t.Name} only draws within {n} cells of the view (and its sun shadow side), so it is kept.");
+                    if (n >= 0)
+                    {
+                        if (n > extraMargin) extraMargin = n;
+                        Log.Message($"[BigMapPathing] Near-view drawing: {t.Name} only draws within {n} cells of the view (and its sun shadow side), so it is kept.");
+                    }
+                    else if (BigMapPathingMod.Settings.selfChecks)
+                        Log.Message($"[BigMapPathing] Near-view drawing: can't tell from its code where {t.Name} ({t.Assembly.GetName().Name}) draws; the self-check watches it while you play.");
+                    else { DrawNotSafeReason = $"a mod adds its own off-screen drawing layer ({t.Name}) that isn't limited to the area near the view (turn self-checks on to try it anyway)"; return false; }
                 }
                 if (Foreign(m, true)) { DrawNotSafeReason = $"another mod hooks into {t.Name}"; return false; }
             }
@@ -260,7 +292,7 @@ public static class DrawFast
     public static bool DrawMesh_Prefix(MapDrawer __instance, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!BigMapPathingMod.Settings.fastMapDraw || sectionsRef == null || !DrawSafe()) return true;
+        if (!BigMapPathingMod.Settings.fastMapDraw || sectionsRef == null || !GDraw.Active || !DrawSafe()) return true;
         CellRect view = viewRect!(__instance);
         if (WorldComponent_GravshipController.GravshipRenderInProgess)
             view = view.Encapsulate(WorldComponent_GravshipController.GravshipRenderBounds);
@@ -308,12 +340,39 @@ public static class DrawFast
                 else section.DrawDynamicSections(view);
             }
         SectionsNotVisited += (long)nx * nz - (long)(j1 - j0 + 1) * (k1 - k0 + 1);
+        if (GDraw.Due()) CheckSkipped(arr, view, j0, j1, k0, k1); // would the game have drawn anything in the sections we skipped?
         if (SlotGlobal != null && SlotReach != null && SlotWalk != null)
         {
             long t3 = Stopwatch.GetTimestamp();
             Profiler.Record(SlotGlobal, t1 - t0); Profiler.Record(SlotReach, t2 - t1); Profiler.Record(SlotWalk, t3 - t2);
         }
         return false;
+    }
+
+    // The game's walk for the sections outside the box; anything it would draw there is a failed check (and is drawn now).
+    private static void CheckSkipped(Section[,] arr, CellRect view, int j0, int j1, int k0, int k1)
+    {
+        int nx = arr.GetLength(0), nz = arr.GetLength(1);
+        for (int j = 0; j < nx; j++)
+            for (int k = 0; k < nz; k++)
+            {
+                if (j >= j0 && j <= j1 && k >= k0 && k <= k1) continue;
+                Section sec = arr[j, k];
+                if (view.Overlaps(sec.Bounds))
+                {
+                    GDraw.Trip($"a section at {sec.botLeft} draws into the view from farther away than measured");
+                    sec.DrawSection();
+                    continue;
+                }
+                var dyn = dynRef!(sec);
+                for (int i = 0; i < dyn.Count; i++)
+                    if (dyn[i].ShouldDrawDynamic(view))
+                    {
+                        var t = dyn[i].GetType();
+                        GDraw.Trip($"{t.Name} ({t.Assembly.GetName().Name}) draws far from the view, at {sec.botLeft}");
+                        dyn[i].DrawLayer();
+                    }
+            }
     }
 
     // ---------------- 3. off-screen pawn facing ----------------
