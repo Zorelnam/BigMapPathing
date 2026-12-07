@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
@@ -69,6 +70,7 @@ public static class BillScan
     // While the storage pass runs, only items in storage count as usable.
     public static void Usable_Postfix(Thing t, ref bool __result)
     {
+        if (slowWatch) { usableCalls++; if (__result) usableYes++; }
         if (!__result || !restrict) return;
         if (t.Spawned && !t.IsInAnyStorage()) __result = false;
     }
@@ -102,6 +104,7 @@ public static class BillScan
     public static bool Find_Prefix(Bill bill, Pawn pawn, Thing billGiver, List<ThingCount> chosen, List<IngredientCount> missingIngredients, ref bool __result, bool __runOriginal)
     {
         if (!__runOriginal) return false;
+        if (!bypass && S.profileWorkGivers) { slowWatch = true; usableCalls = usableYes = 0; slowStart = System.Diagnostics.Stopwatch.GetTimestamp(); }
         if (bypass || bill == null || pawn?.Map == null || billGiver == null || FloatMenuMakerMap.makingFor == pawn) return true; // right-click menu: the game's search names what's missing
         if (!Eligible(bill, billGiver) || bill.recipe?.ingredients == null || bill.recipe.ingredients.Count == 0) return true;
         if (!S.billFastFail && !S.billStorageFirst && !S.billListSearch) return true;
@@ -160,9 +163,36 @@ public static class BillScan
     private static Bill? existsYes;
     private static readonly Dictionary<RecipeDef, float> lastWhy = new(); // bugcheck: ok R1 one entry per recipe
 
-    public static void Find_Postfix(Bill bill, Pawn pawn, Thing billGiver, bool __result)
+    // v0.66.1: slow searches (work giver profiler on): how long, how many things the game looked at, how far the
+    // chosen ingredient was. At most once a minute per kind of bill, only for searches of 10 ms or more.
+    private static bool slowWatch;
+    private static int usableCalls, usableYes;
+    private static long slowStart;
+    private static readonly Dictionary<RecipeDef, float> lastSlow = new(); // bugcheck: ok R1 one entry per recipe
+
+    public static void Find_Postfix(Bill bill, Pawn pawn, Thing billGiver, bool __result, List<ThingCount> chosen)
     {
         if (bypass) return;
+        if (slowWatch)
+        {
+            slowWatch = false;
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - slowStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            float nowR = UnityEngine.Time.realtimeSinceStartup;
+            if (ms >= 10.0 && bill?.recipe != null && pawn != null && billGiver != null
+                && !(lastSlow.TryGetValue(bill.recipe, out float ls) && nowR - ls < 60f && nowR >= ls)) // bugcheck: ok R2 real-time clock, a smaller value is handled
+            {
+                lastSlow[bill.recipe] = nowR;
+                string dist = "";
+                if (__result && chosen != null && chosen.Count > 0)
+                    dist = ", nearest chosen ingredient " + chosen.Where(c => c.Thing != null && c.Thing.Spawned).Select(c => (c.Thing.Position - billGiver.Position).LengthHorizontal).DefaultIfEmpty(-1f).Min().ToString("0") + " cells from the workbench";
+                int matching = 0;
+                foreach (var ing in bill.recipe.ingredients)
+                    foreach (ThingDef d in ing.filter.AllowedThingDefs)
+                        if (bill.IsFixedOrAllowedIngredient(d)) matching += pawn.Map.listerThings.ThingsOfDef(d).Count;
+                Log.Message($"[BigMapPathing] Slow bill search: \"{bill.LabelCap}\" ({pawn.LabelShort}) took {ms:0.0} ms, {(__result ? "found ingredients" : "found nothing")}; "
+                    + $"the game checked {usableCalls} things ({usableYes} usable) out of {matching} of the allowed kinds on the map{dist}; search radius {bill.ingredientSearchRadius:0}.");
+            }
+        }
         bool mine = ReferenceEquals(existsYes, bill);
         existsYes = null;
         if (!mine || __result || !S.profileWorkGivers || bill?.recipe == null || pawn?.Map == null || billGiver == null) return;
