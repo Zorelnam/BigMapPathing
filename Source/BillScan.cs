@@ -92,8 +92,11 @@ public static class BillScan
             foreach (var p in info.Transpilers) if (p.owner != "gabri.bigmappathing") { StepAsideReason = $"{name} is patched by {p.owner}"; stepAside = true; }
         }
         stepAside ??= false;
-        if (stepAside.Value) Log.Message($"[BigMapPathing] Bill search speedups step aside: {StepAsideReason}.");
-        return stepAside.Value;
+        // v0.57: our own rules win. The fail-fast count also looks inside every colony building that holds things
+        // (so a mod's own storage is counted too), and it checks itself against the game's search now and then;
+        // the list search and storage-first fall back to the game's search whenever they come up short.
+        if (stepAside.Value) Log.Message($"[BigMapPathing] Bill search: {StepAsideReason}; the bill speedups stay on and check themselves against the game's search.");
+        return false;
     }
 
     public static bool Find_Prefix(Bill bill, Pawn pawn, Thing billGiver, List<ThingCount> chosen, List<IngredientCount> missingIngredients, ref bool __result, bool __runOriginal)
@@ -107,9 +110,11 @@ public static class BillScan
         try
         {
             // 2. fail fast: not enough exists anywhere
-            if (S.billFastFail && !Exists(bill, pawn, billGiver, storageOnly: false))
+            if (S.billFastFail && FailFastBroken.Length == 0 && !Exists(bill, pawn, billGiver, storageOnly: false))
             {
-                if (Verify.Sample()) CheckAgainstGame(bill, pawn, billGiver);
+                // v0.57 self-check: every 50th fail-fast (and paranoid samples) also runs the game's search; if the game
+                // finds what this count missed, the fail-fast check turns itself off for the session.
+                if ((++selfCheck % 50 == 0 || Verify.Sample()) && CheckAgainstGame(bill, pawn, billGiver, chosen, missingIngredients)) { __result = true; return false; }
                 MapQuickFails++;
                 return Fail(bill, chosen, ref __result, nothingThere: true);
             }
@@ -230,6 +235,20 @@ public static class BillScan
             foreach (Thing t in inner) if (seen.Add(t)) Count(t);
             inner.Clear();
         }
+        if (!storageOnly && satisfied < ings.Count)
+        {
+            // v0.57: everything held inside colony buildings (mod storage, hoppers, containers...): counting more can
+            // only make this check say "maybe" more often, never fail a bill the game could do.
+            var buildings = map.listerBuildings.allBuildingsColonist;
+            for (int i = 0; i < buildings.Count && satisfied < ings.Count; i++)
+            {
+                if (!(buildings[i] is IThingHolder holder)) continue;
+                inner.Clear();
+                ThingOwnerUtility.GetAllThingsRecursively(holder, inner, allowUnreal: false);
+                foreach (Thing t in inner) if (t != buildings[i] && seen.Add(t)) Count(t);
+                inner.Clear();
+            }
+        }
         seen.Clear();
         return satisfied >= ings.Count;
     }
@@ -318,15 +337,26 @@ public static class BillScan
         return false; // the game's own search decides (and names what's missing)
     }
 
-    // Paranoid mode: when the fail-fast count fails a bill, the game's own search must fail too.
-    private static void CheckAgainstGame(Bill bill, Pawn pawn, Thing billGiver)
+    private static int selfCheck;
+    public static long SelfChecks;
+    public static string FailFastBroken = "";
+
+    // The game's own search behind a fail-fast decision. True: the game found ingredients our count missed (its
+    // choice is used, and the fail-fast check switches itself off for the rest of the session).
+    private static bool CheckAgainstGame(Bill bill, Pawn pawn, Thing billGiver, List<ThingCount> chosen, List<IngredientCount> missing)
     {
         try
         {
-            bool found = CallGame(bill, pawn, billGiver, new List<ThingCount>(), new List<IngredientCount>());
-            if (found) { MapMismatches++; Verify.Bad("bill fail-fast", $"{bill.LabelCap} at {billGiver}: counted too few, but the game found ingredients"); }
-            else Verify.Ok("bill fail-fast");
+            SelfChecks++;
+            bool found = CallGame(bill, pawn, billGiver, chosen, missing);
+            if (!found) { Verify.Ok("bill fail-fast"); return false; }
+            MapMismatches++;
+            string what = chosen.Count > 0 && chosen[0].Thing != null ? $"{chosen[0].Thing} ({(chosen[0].Thing.Spawned ? "on the map" : "held by " + chosen[0].Thing.ParentHolder)})" : "?";
+            FailFastBroken = $"{bill.LabelCap}: the game found {what}";
+            Verify.Bad("bill fail-fast", $"{bill.LabelCap} at {billGiver}: counted too few, but the game found {what}");
+            Log.Warning($"[BigMapPathing] Bill fail-fast counted too few for {bill.LabelCap} (the game found {what}); it is off for the rest of this session. Please report which mod holds that item.");
+            return true;
         }
-        catch { }
+        catch { return false; }
     }
 }
