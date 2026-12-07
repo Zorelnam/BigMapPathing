@@ -53,10 +53,10 @@ public static class SelfChecks
     public static readonly Guard Cull = Std("Faster on-screen check (record reuse)", () => S.cullCache);
     public static readonly Guard Plants = Std("Faster plant clusters and plant region walks", () => S.fastPlantClusters);
     public static readonly Guard Districts = Std("Fast district and room bookkeeping", () => S.fastDistricts);
-    public static readonly Guard Reservations = Std("Fast reservation lookups", () => S.fastReservations);
-    public static readonly Guard NearCell = Std("Fast nearby-cell search", () => NearCellFast.Enabled);
+    public static readonly Guard Reservations = Std("Fast reservation lookups", () => S.fastReservations, () => Rewrites.Reservations);
+    public static readonly Guard NearCell = Std("Fast nearby-cell search", () => NearCellFast.Enabled, () => Rewrites.NearCell);
     public static readonly Guard Text = Std("Interface text size cache", () => S.guiTextCache);
-    public static readonly Guard RegionMoves = Std("Skip unchanged region moves", () => S.fastRegionMoves);
+    public static readonly Guard RegionMoves = Std("Skip unchanged region moves", () => S.fastRegionMoves, () => Rewrites.Position);
     public static readonly Guard Bills = Std("Bill ingredient search speed-ups", () => S.billFastFail || S.billStorageFirst || S.billListSearch);
     public static readonly Guard Herds = Std("Herds", () => S.herdLod);
     public static readonly Guard Wander = Std("Wander jumps", () => S.wanderJump);
@@ -74,10 +74,11 @@ public static class SelfChecks
         ["wander jump"] = Wander,
     };
 
-    private static Guard Std(string name, System.Func<bool> setting)
+    private static Guard Std(string name, System.Func<bool> setting, System.Func<bool>? standsAside = null)
     {
         var g = Guard.Add(name);
         g.StatusText = () => !setting() ? "off in settings" : !g.Active ? "turned itself off: " + g.Tripped
+            : standsAside != null && standsAside() ? "off: another mod rewrites the game code it replaces (see the line above)"
             : BigMapPathingMod.Settings.selfChecks ? $"on, {g.Checks} self-checks passed" : "on (self-checks off)";
         return g;
     }
