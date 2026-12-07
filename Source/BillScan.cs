@@ -313,9 +313,10 @@ public static class BillScan
     {
         if (findMethod == null) return false;
         bool was = bypass;
+        string outer = path; // the nested call tags itself; keep the caller's route for its own log line
         bypass = true;
         try { return (bool)findMethod.Invoke(null, new object[] { bill, pawn, billGiver, chosen, missing })!; }
-        finally { bypass = was; }
+        finally { bypass = was; path = outer; }
     }
 
     // ---------------- counting (fail fast, storage check) ----------------
