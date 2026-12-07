@@ -79,7 +79,10 @@ public static class BillScan
         // Mods that add their own ingredient sources (mass storage, conveyor networks) patch the search; then counts
         // of what this mod can see could be too low, so all of this stays out of the way.
         var t = typeof(WorkGiver_DoBill);
-        foreach (var name in new[] { "TryFindBestBillIngredients", "TryFindBestIngredientsHelper", "TryFindBestBillIngredientsInSet", "TryFindBestBillIngredientsInSet_NoMix", "TryFindBestBillIngredientsInSet_AllowMix", "TryFindBestIngredientsInSet_NoMixHelper" })
+        // v0.56.2: only patches on the search itself (where items come from) count. Patches on the chooser
+        // (TryFindBestBillIngredientsInSet*) only decide which of the found items to take; the list search hands its
+        // candidates to that same (patched) chooser, and the fail-fast count is an over-count either way.
+        foreach (var name in new[] { "TryFindBestBillIngredients", "TryFindBestIngredientsHelper" })
         {
             var m = AccessTools.Method(t, name);
             var info = m == null ? null : Harmony.GetPatchInfo(m);

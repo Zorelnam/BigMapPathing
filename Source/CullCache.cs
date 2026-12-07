@@ -74,13 +74,16 @@ public static class CullCache
         int init = code.FindIndex(c => c.opcode == OpCodes.Initobj && c.operand is Type t && t == detailsType);
         int isinst = init < 0 ? -1 : code.FindIndex(init, c => c.opcode == OpCodes.Isinst && c.operand is Type t && t == typeof(Pawn));
         int getItem = init < 0 ? -1 : code.FindLastIndex(init, c => (c.opcode == OpCodes.Callvirt || c.opcode == OpCodes.Call) && c.operand is System.Reflection.MethodInfo m && m.Name == "get_Item");
+        // the end: "ldloc <record>; stloc <copy>" — the first store whose value is the record local itself
+        // (v0.56.2: the earlier version gave up between two field stores and never patched)
         int lastStfld = -1, end = -1;
+        object? recordLocal = init > 0 ? code[init - 1].operand : null;
         if (init >= 0)
             for (int i = init + 1; i < code.Count; i++)
             {
                 if (code[i].opcode == OpCodes.Stfld && code[i].operand is System.Reflection.FieldInfo f && f.DeclaringType == detailsType) { lastStfld = i; continue; }
-                if (lastStfld > 0 && code[i].IsStloc()) { end = i; break; }
-                if (lastStfld > 0 && i > lastStfld + 2) break;
+                if (lastStfld > 0 && code[i].IsStloc() && code[i - 1].IsLdloc() && Equals(code[i - 1].operand, recordLocal)) { end = i; break; }
+                if (i > init + 80) break;
             }
         bool ok = detailsMethod != null && init > 0 && isinst > init && getItem > 0 && getItem < init && end > lastStfld && lastStfld > init
                   && code[init - 1].opcode.Name.StartsWith("ldloca") && code[end - 1].IsLdloc() && code[isinst - 1].IsLdloc() && code[getItem - 1].IsLdloc();

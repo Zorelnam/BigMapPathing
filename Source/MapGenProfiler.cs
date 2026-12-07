@@ -47,6 +47,7 @@ public static class MapGenProfiler
         }
         Named(h, AccessTools.Method(typeof(Map), nameof(Map.ConstructComponents)), nameof(Components_Prefix));
         Named(h, AccessTools.Method(typeof(Map), nameof(Map.FinalizeInit)), nameof(Finalize_Prefix));
+        Log.Message($"[BigMapPathing] Map generation timer on: {StepsTimed} map generation steps timed; results go to {FilePath} when a new map is made.");
     }
 
     private static void Named(Harmony h, MethodInfo? m, string prefix)
