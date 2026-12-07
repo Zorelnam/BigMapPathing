@@ -1,8 +1,8 @@
 # Big Map Pathing (Experimental)
 
-RimWorld 1.7 mod (`gabri.bigmappathing`) that raises TPS on huge maps (built and tested on 1000×1000 with ~96 mods). Requires Harmony; load right after it.
+RimWorld 1.7 mod (`gabri.bigmappathing`) that raises TPS and FPS on huge maps (built and tested on 1000×1000 with ~100 mods, on the Waylith / .NET 10 build). Requires Harmony; load right after it.
 
-Exact optimizations (same results as vanilla) are on by default; options that trim the simulation are labeled in the settings. Every feature has its own toggle, and **Run self-test now** (bottom of the settings page) checks the optimizations against vanilla on your live map and writes `selftest.txt`.
+Exact optimizations (same results as vanilla) are on by default; options that trim the simulation are labeled in the settings. Every feature has its own toggle. **Self-checks** (Overview tab, on by default) make speed-ups that skip work compare themselves with the game's own code now and then and turn off on the first difference; the Overview tab lists each one's status. **Paranoid mode** and the **self-test** (Tools tab) check much more often, for bug hunting.
 
 ## Folder layout
 | Path | What |
@@ -17,7 +17,7 @@ Exact optimizations (same results as vanilla) are on by default; options that tr
 
 ## Output files
 Written to `%USERPROFILE%\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\BigMapPathing\`:
-`stats.csv` (pathfinding, TPS), `speed.csv` (speed cap vs tick cost), `slow_paths.csv`, `profile_*.csv`, `world_pawns.csv`, `selftest.txt`.
+only while the matching log or profiler is on (all off by default): `stats.csv`, `speed.csv`, `slow_paths.csv`, `profile_*.csv`, `hitches.csv`, `mismatches.csv`, `world_pawns.csv`, `selftest.txt` and others listed on the Tools tab.
 
 ## Building
 `build.sh` expects the game's managed DLLs (Assembly-CSharp, UnityStubs, Waylith, System.*) and Harmony's `0Harmony.dll` in the paths at the top of the script; adjust them for your machine. On Windows the same `csc` command works with the .NET SDK installed. The compiled DLL is committed, so building is only needed after code changes.

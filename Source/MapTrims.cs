@@ -272,7 +272,8 @@ public static class MapTrims
         if (FastIce.InSweep || !BigMapPathingMod.Settings.freezeWaterOnly || freezeMapRef == null) return true;
         Map map = freezeMapRef(__instance);
         if (map == null) return true;
-        if (c.GetTerrain(map).IsWater) return true;
+        var terrain = c.GetTerrain(map);
+        if (terrain.IsWater || terrain.canFreeze) return true; // v0.80: the game freezes by canFreeze (FreezeManager.CanEverFreeze), not by IsWater
         var tg = map.terrainGrid;
         if (tg.TempTerrainAt(c) != null) return true;
         if (!MapHasTempTerrain(map)) return false;

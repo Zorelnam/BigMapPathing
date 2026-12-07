@@ -3,7 +3,7 @@
   <name>Big Map Pathing (Experimental)</name>
   <author>gabri, Claude</author>
   <packageId>gabri.bigmappathing</packageId>
-  <modVersion>0.79.4</modVersion>
+  <modVersion>0.80.0</modVersion>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
@@ -18,115 +18,21 @@
   <loadAfter>
     <li>brrainz.harmony</li>
   </loadAfter>
-  <description>Experimental pathfinding performance mod for very large maps (RimWorld 1.7 / Waylith).
+  <description>Raises TPS and FPS on very large maps (built and tested on 1000x1000 with ~100 mods, RimWorld 1.7).
 
-v0.1:
-- Fast search reset: vanilla wipes a map-sized node array before every single path search. This version skips the wipe and lazily resets only the cells a search actually touches. Paths are identical to vanilla.
-- Stats logger: writes pathfinding timings and TPS every 5 seconds to [RimWorld save folder]/BigMapPathing/stats.csv.
+Exact speed-ups (same results as the game, only faster; on by default):
+- Path searches reset only the cells they touch; thing lists, spawned-thing removal, district and room bookkeeping, reservations, gas, ice, mood and region moves use indexes instead of scanning everything.
+- Map drawing: only the map near the view is walked, only things near the view are checked for drawing, unchanged map parts are skipped, map labels only look near the view.
+- New maps: plant spawning checks, district bookkeeping and (with Combat Extended) CE's thing tracking are much faster.
+- Colony: bill ingredient searches fail at once when nothing usable exists and search from a list; a workbench pre-check skips bench searches that can't give a job; map-wide work scans check the job before the path.
 
-v0.2:
-- Plant profiler: times each step inside the plant long tick and writes the breakdown to [RimWorld save folder]/BigMapPathing/plants.csv.
+Self-checks (on by default): speed-ups that skip work compare themselves with the game's own code now and then; on the first difference only that speed-up turns itself off, with the reason on the Overview tab and in the log. Speed-ups that replace a game method stand aside when another mod rewrites it.
 
-v0.3:
-- Fast thing removal: vanilla searches the map's lists of every thing / every plant one by one whenever something is removed (e.g. a plant dies). On huge maps that is ~1 ms per removal. Removal is now instant, with the same result and order as vanilla.
+Trims (labelled in the settings, presets: Vanilla-safe / Balanced / Maximum speed): lighter updates for off-screen calm wildlife and far hostiles, wind and ground weather in coarser steps, work search memory, path estimates that account for speed and terrain, optional herds, plant batching and more.
 
-v0.4:
-- Fast spawned-things search: removing a thing from the map's list of every spawned thing used a slow generic equality search (~5 ms per plant death on a 1000x1000 map). Now a direct reference scan. Same result, same list order.
+Also: higher game speed caps, steady frame rate, autosave by real time, camera zoom range and pawn markers, colonist bar groups, tidy screen, and profilers (all off) that write CSV files for finding what is slow.
 
-v0.5:
-- Pawn profiler: times every part of the pawn update and splits totals by colonists, wild animals and other pawns. Writes [RimWorld save folder]/BigMapPathing/profile_pawns.csv.
+The mod keeps no data of its own in your save; the only change to what gets written is that empty grids from Combat Extended and Vanilla Gravship Expanded are left out of it (those mods rebuild the same empty grid on load; can be turned off on the Compatibility tab).
 
-v0.6:
-- Wildlife LOD: healthy, calm, still, off-screen wild animals get their full per-tick update every N ticks (default 4). On the other ticks their job still runs exactly as vanilla; only movement/combat/health/effects/sounds are skipped. They return to full updates the moment anything changes.
-- v0.7: Wildlife LOD also covers off-screen walking wild animals (movement still updates every tick). New profiles: map systems and mod map components (profile_map.csv), stat lookups per stat (profile_stats.csv).
-- v0.8: map-system trims (wind, ground weather, freezing, fish shadows), deep LOD for off-screen wildlife, and optional world-size sliders (wild animal population, wild plant density with gradual thinning, old corpse cleanup).
-- v0.70.0: draw only the map near the view.
-- v0.69.0: faster changed-map check, off-screen pawn facing (option), layer draw timers.
-- v0.68.0: new Compatibility tab for speed-ups made for specific mods.
-- v0.67.0: bill and workbench profiler; bug-check fixes.
-- v0.66.0: profiler presets.
-- v0.65.0: spread map redraws over frames, bill search report, presets updated.
-- v0.64.0: camera: wider zoom range, zoom toward the mouse, pawn markers when zoomed out, hide labels when zoomed out.
-- v0.63.0: faster work scans that check every thing on the map.
-- v0.62.0: faster plant region walks for new maps, faster ground weather visits, off-screen pawns in the on-screen check.
-- v0.61.1: settings reorganized into tabs by topic (Overview, Speed, Colony, Nature, Drawing and UI, Colonist bar, Tools).
-- v0.61.0: faster map labels, cost per mod in the speed readout, work giver profiler.
-- v0.60.0: Combat Extended: faster new maps (about 10 s less on a 1000x1000 map with Combat Extended).
-- v0.59.0: fast district and room bookkeeping (much faster new maps, building and mining on big maps).
-- v0.58.0: fast plant cluster lookup (faster new maps and plant regrowth).
-- v0.57.0: bill speedups use their own rules even when other mods patch the search, with a built-in self-check.
-- v0.56.0: bills look in storage first (replaces storage only) and can search from a list instead of walking the map.
-- v0.55.0: bills fail at once when their ingredients don't exist; optional bill wake-up when ingredients appear.
-- v0.54.0: faster on-screen check (Exact tab), map generation timer (Tools tab).
-- v0.53.0: portrait redraw limit (Interface tab).
-- v0.52.0: switch off single alerts (Interface tab).
-- v0.51.0: smooth camera option (ticks step back while the camera moves).
-- v0.50.0: steady frame rate option (30 or 60 FPS held, every spare millisecond goes to ticks).
-- v0.49.0: on-screen speed readout (Tools tab), one-click presets (Vanilla-safe / Balanced / Maximum speed), experimental resting loners pause off the tick list.
-- v0.48.0: optional tidy screen (hide labels and icons, resource-list categories).
-- v0.47.0: optional mixed-species herds.
-- v0.46.0: optional colonist bar groups (named groups on the game's own bar, stored outside the save).
-- v0.45.0: optional limit on how often alerts are re-checked.
-- v0.44.0: interface profiler (profile_ui.csv).
-- v0.43.1: grazing, resting and hungry (not starving) animals can join herds.
-- v0.43.0: herd followers share the leader's needs and skip almost everything else; herd size up to 40.
-- v0.42.1: settings window reorganized into four tabs (Exact, Simulation, World, Tools).
-- v0.42.0: off by default: bills take ingredients from storage only, and fail at once when storage lacks them instead of searching the whole map.
-- v0.41.0: experimental, off by default: off-screen wild animals make wander trips in one jump instead of pathing and walking; their herd comes along.
-- v0.40.0: pawn graphics are prepared in the background (no multi-second freeze when many pawns come into view); idle world pawns are put to sleep right after big arrivals.
-- v0.39.0: herd followers are taken off the game's tick list (no per-tick call at all); the mod drives their slow updates.
-- v0.38.2: fixed profiler timers that had recorded nothing or nonsense since v0.35 (tick phases, map/world/combat/spike timers, pawn categories, comp timers).
-- v0.38.1: diagnostics also write herds.csv (herd followers, wild job starts, plant batching per tick).
-- v0.38.0: experimental, off by default: herd simulation (off-screen wild herds simulate one leader, the others stand still until anything touches them) and wild plant batching (off-screen wild plants update every N turns with N times the growth).
-- v0.37.0: map-wide work searches check each candidate's job once, before the path check, without creating garbage per candidate (the game's own check is reordered at load).
-- v0.36.2: rate log counted one extra condition/filth call per cell visit with the ground weather option (counting only, no gameplay change).
-- v0.36.1: fix found by the rate log: with fewer ground weather checks, world-wide conditions like toxic fallout hit each cell 7 times per visit instead of 4; paranoid mode writes paranoid_summary.csv.
-- v0.36.0: bug finder (Profiling &amp; logs tab): game update watcher (on by default, costs nothing between updates), paranoid mode that double-checks a sample of the mod's answers against vanilla, and a per-day rate log.
-- v0.35.4: bug fixes from a full code review: fewer-ground-weather-checks option now also scales fires, rain washing filth and toxic fallout, and keeps deadlife dust at full rate; indoor water in a cold room freezes while it's warm outside; stored animal corpses are never cleaned up; off-screen wild animals keep laying eggs at the normal rate; edge plant thinning always pauses when done.
-- v0.35.3: more fixes for loading another save: plant thinning no longer pauses, the freezing shortcut no longer reuses another save's answer, ideologies update right after a load.
-- v0.35.2: fixes from a contributor: no stale caches or skipped work after loading another save, wild animal slider at 15 is truly off, log folder recreated if missing.
-- v0.35.1: wording cleanup.
-- v0.35.0: lighter profilers (no garbage per timed call); settings split into Optimizations and Profiling &amp; logs tabs; speed log on its own switch; one button turns off all logging.
-- v0.34.1: allocation numbers also discount untimed profiler passes.
-- v0.34.0: allocation numbers corrected for the timers own overhead; pawn ticks split by job.
-- v0.33.0: optional restart at launch with a larger memory cleanup threshold (Memory section).
-- v0.32.0: thing tick timer also times every comp tick (finds what makes doors allocate).
-- v0.31.1: garbage collector tuning also raises the gen0 maximum budget.
-- v0.31.0: profilers also measure memory allocated by each timer and each kind of ticking thing.
-- v0.30.0: garbage collector tuning button (Memory section of the settings).
-- v0.29.0: detailed pawn timers can measure hostiles; GC settings logged at startup.
-- v0.28.0: faster saves: empty mod map grids are not written (~1.8 s per save).
-- v0.27.1: fix: v0.26/v0.27 broke game startup (outfit patch touched the outfit generator too early).
-- v0.27.0: idle ideologies tick rarely; new thing tick timer (profile_things.csv) and save breakdown (saves.csv).
-- v0.26.0: faster outfit generation for new pawns (raids, visitors, traders); same odds.
-- v0.25.2: fixed our own ~45 ms hitch every ~1.5 s (whole-map plant count in plant thinning).
-- v0.25.1: more timers: tile mutators, other mods' patches on map and pawn ticks, path-cost upkeep per source.
-- v0.25.0: autosave by real play time (default every 10 minutes); hitch catcher logs only slow single ticks or drawing pauses; tick phase and slow-thing timers; save timers.
-- v0.24.0: TPS-adaptive light updates; rare spike timers (new pawns, outfits, quests, incidents, saving).
-- v0.23.0: new profilers: hitch catcher, slow path heat maps, event timeline, diagnostics (memory/GC, pawn census, map rebuilds, job searches, cost by mod).
-- v0.22.0: downed wild animals (e.g. collapsed from the cold) get light updates off-screen; health still exact.
-- v0.21.0: winter trims: no snowfall math on full-snow cells; no particles created off-screen.
-- v0.20.0: faster long colonist trips (300+ cells): ground-aware estimate plus a 10% lean toward the goal; paths about 2-4% longer, shorter trips exactly vanilla.
-- v0.19.0: hostile LOD: far-away, off-screen hostiles that are not fighting get light updates (like wildlife LOD).
-- v0.18.0: fast "reachable cell near a spot" search: shambler and other entity swarms no longer walk the whole region map every tick.
-- v0.17.1: terrain-aware estimate no longer applies to colonists (their paths stay the cheapest).
-- v0.17.0: terrain-aware path search estimate: long searches through snow no longer flood the map (winter caravans leaving took ~190 ms per member).
-- v0.16.1: map-edge shading not drawn while no map edge is on screen.
-- v0.16: winter fixes: thinned-out snow no longer forces map redraws; wild animals with non-bleeding injuries or hypothermia keep their light ticks; more frame timers.
-- v0.15: stored-item better-storage re-check every 4 ticks (setting); turret and combat profiler (off by default).
-- v0.14.2: all profiling and stats files off by default (turned off once for existing installs).
-- v0.14.1: profilers that are turned off are not installed at all (no overhead).
-- v0.14: work search memory (colonists skip work types they just found nothing for; player orders reset it).
-- v0.13.1: option to never slow down for events.
-- v0.13: plant sway pushed to the shader once per frame instead of every tick; lighter ice; colonist-focused detailed profiling.
-- v0.12.2: edge-first plant clearing works even when the map is already under its plant target; self-test fix.
-- v0.12.1: settings page shows every option again (it was wrapping into an off-screen second column); in-game self-test button.
-- v0.12: colony speedups (reservation checks, pawn steps between regions, beauty cache, full storage cells, mood thoughts, map-wide work searches) and UI text measurement cache.
-- v0.11: game speed caps adjustable (speed 3 and dev speed 4) with speed.csv showing whether the cap or tick cost limits you; ice/freezing only visits water and cells near ice; optional slow updates for off-screen visitors and colony animals; wild plants kept in the middle of the map and cleared from the edges inward; timers for systems other performance mods optimize.
-- v0.10.1: plays nicely with other performance mods (respects calls another mod already replaced; leaves gas to a mod that already replaces it).
-- v0.10: speed-aware path search estimate (fixes 200+ ms searches of slow animals crossing huge maps); exact fast gas grid (~1 ms/tick saved whenever any gas or rot stink exists); optional aggressive world pawn mothballing; world, world pawn and per-frame (lighting) profiles.
-- v0.9: instant removal from the map's spawned-things list (order of that internal list may change); slow path search log (slow_paths.csv) to find stutters.
-- Profiling is now cheap by default (totals only). Detailed timers are an opt-in setting (restart required).
-
-All can be toggled in Mod Settings, live, without restarting.</description>
+Some options need a restart; the settings say which. Full history: CHANGELOG.md in the mod folder.</description>
 </ModMetaData>

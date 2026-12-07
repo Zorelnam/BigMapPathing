@@ -38,7 +38,7 @@ public static class OverlayFast
     public static bool Prefix(bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!BigMapPathingMod.Settings.fastOverlays || version == null) return true;
+        if (!BigMapPathingMod.Settings.fastOverlays || Rewrites.Overlays || version == null) return true;
         if (Event.current.type != EventType.Repaint) return false;
         Map? m = Find.CurrentMap;
         if (m == null) return true;

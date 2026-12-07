@@ -72,7 +72,8 @@ public static class BillPrecheck
                 bool mine(Patch p) => p.owner.StartsWith("gabri.bigmappathing");
                 // v0.76: a "before" hook that returns nothing and can't touch the result (VRE Androids sets an android's
                 // medical care there) can't make the game find a job; rewrites, "after" hooks and skipping hooks might
-                bool harmless(Patch p) => p.PatchMethod.ReturnType == typeof(void) && !p.PatchMethod.GetParameters().Any(x => x.Name == "__result" || x.Name == "__runOriginal" && x.ParameterType.IsByRef);
+                // v0.80: nor any argument taken by reference (it could change the method's own arguments); only __state may be
+                bool harmless(Patch p) => p.PatchMethod.ReturnType == typeof(void) && !p.PatchMethod.GetParameters().Any(x => x.Name == "__result" || (x.ParameterType.IsByRef && x.Name != "__state"));
                 var risky = i.Transpilers.Where(p => !mine(p)).ToList();
                 if (name != nameof(WorkGiver_DoBill.ShouldSkip))
                     risky.AddRange(i.Postfixes.Where(p => !OnlyCancels(p.PatchMethod)).Concat(i.Finalizers).Concat(i.Prefixes.Where(p => !harmless(p))).Where(p => !mine(p)));

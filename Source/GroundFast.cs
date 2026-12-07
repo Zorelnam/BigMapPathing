@@ -71,7 +71,7 @@ public static class GroundFast
     public static bool Conditions_Prefix(GameConditionManager __instance, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!BigMapPathingMod.Settings.fastGroundVisits) return true;
+        if (!BigMapPathingMod.Settings.fastGroundVisits || Rewrites.Conditions) return true;
         for (var m = __instance; m != null; m = m.Parent)
         {
             var list = m.ActiveConditions;

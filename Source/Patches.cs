@@ -125,7 +125,7 @@ public static class Patches
         Try("Workbench pre-check", () => BillPrecheck.Apply(harmony));
         Try("Dubs Bad Hygiene: sewage cells", () => DbhCompat.Apply(harmony));
         System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(SelfChecks).TypeHandle);
-        Rewrites.CheckWhenLoaded(); // after every mod has patched: replaced methods that another mod rewrites are left to the game // list every self-checked speed-up on the Overview tab
+        Rewrites.CheckWhenLoaded(); // after every mod has patched: replaced methods that another mod rewrites are left to the game
         Try("Fast plant cluster lookup", () => ClusterIndex.Apply(harmony));
         Try("Lower-order plant memo", () => LowerOrderMemo.Apply(harmony));
         Try("Combat Extended: faster new maps", () => CEDefer.Apply(harmony));
@@ -240,7 +240,7 @@ public static class Patches
     public static void Execute_Postfix(ref PathFinderJob __instance, long __state)
     {
         long elapsed = Stopwatch.GetTimestamp() - __state;
-        Stats.AddSearch(elapsed, __instance.path.Length, BigMapPathingMod.Settings.fastReset);
+        Stats.AddSearch(elapsed, __instance.path.Length, BigMapPathingMod.Settings.fastReset && !Rewrites.PathSearch);
         SlowPathLog.Note(ref __instance, elapsed * 1000.0 / Stopwatch.Frequency, lastExpanded);
     }
 

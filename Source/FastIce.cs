@@ -17,7 +17,8 @@ namespace BigMapPathing;
 /// checks temperature and room for each, although only water and cells near ice can ever change.
 /// This keeps a bitset of candidate cells (water, freezable terrain, ice, and cells whose 7x7
 /// surroundings had ice on the last pass) and visits only those, in vanilla's order. The candidate
-/// set is rebuilt in the background, 4096 cells per tick (a full pass every ~245 ticks on 1000x1000).
+/// set is rebuilt in the background, 1024 cells per tick (a full pass every ~980 ticks on 1000x1000; ice can only
+/// form on water or freezable ground, which are always candidates).
 /// The scheduled removal of temporary terrain runs exactly as vanilla.
 /// </summary>
 public static class FastIce

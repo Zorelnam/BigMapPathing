@@ -226,7 +226,6 @@ public static class LowerOrderMemo
     private struct Key { public IntVec3 c; public float density, radius, order; }
     private static readonly List<(Key k, bool v)> memo = new();
     private static IntVec3 cell = IntVec3.Invalid;
-    private static Map? map;
     public static long Hits, Misses;
 
     public static void Apply(Harmony h)

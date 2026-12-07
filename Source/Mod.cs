@@ -311,7 +311,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.79.4";
+    public const string ModVersion = "0.80.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -461,7 +461,7 @@ public class BigMapPathingMod : Mod
         Rect row = l.GetRect(30f);
         float bw = (row.width - 20f) / 3f;
         if (Widgets.ButtonText(new Rect(row.x, row.y, bw, 30f), "Vanilla-safe")) Presets.Apply(s, 0);
-        TooltipHandler.TipRegion(new Rect(row.x, row.y, bw, 30f), "No trims: nothing is simulated less. Almost everything here gives exactly vanilla's results; a few speed-ups make equally valid choices a little differently (path estimates that account for speed and terrain, which of several reachable cells is picked, the order of an internal thing list, world pawns put to sleep a little earlier). Untick those on the Speed tab for strict vanilla.");
+        TooltipHandler.TipRegion(new Rect(row.x, row.y, bw, 30f), "No trims: nothing is simulated less. Almost everything here gives exactly vanilla's results; a few speed-ups make equally valid choices a little differently (path estimates that account for speed and terrain, which of several reachable cells is picked, the order of an internal thing list, world pawns put to sleep a little earlier, ideologies nobody on your maps follows updating every 2000 ticks, beauty and full-storage-cell values remembered for a few seconds). Untick those for strict vanilla.");
         if (Widgets.ButtonText(new Rect(row.x + bw + 10f, row.y, bw, 30f), "Balanced")) Presets.Apply(s, 1);
         TooltipHandler.TipRegion(new Rect(row.x + bw + 10f, row.y, bw, 30f), "Exact speed-ups plus the tested light trims: off-screen wildlife detail, wind, ground weather, work search memory, long colonist trips, alert limit 250 ms, wild plant batching 4.");
         if (Widgets.ButtonText(new Rect(row.x + 2f * (bw + 10f), row.y, bw, 30f), "Maximum speed")) Presets.Apply(s, 2);
@@ -544,7 +544,7 @@ public class BigMapPathingMod : Mod
         Check(l, "Faster ground weather visits", ref s.fastGroundVisits,
             "Each tick the game visits hundreds of cells for snow, rain, decay and game-condition effects. On every visit it asked each active game condition to act on the cell and checked every thing in it for decay, plants included. Now the condition step is skipped while no active condition has a per-cell effect, and things that can never decay (plants, buildings...) skip the decay check. Same results. Steps aside if another mod patches those effects. Skipped: " + GroundFast.ConditionSkips.ToString("N0") + " condition calls, " + GroundFast.DeteriorateSkips.ToString("N0") + " decay checks.");
         Check(l, "Freezing: only visit water and cells near ice", ref s.freezeWaterOnly,
-            "Odyssey's freezing/melting checks temperature and room for ~600 random cells per tick on a 1000x1000 map. Only water, freezable terrain, ice and cells within 3 of ice can ever change, so only those are visited (same order), from a candidate list refreshed every ~250 ticks.");
+            "Odyssey's freezing/melting checks temperature and room for ~600 random cells per tick on a 1000x1000 map. Only water, freezable terrain, ice and cells within 3 of ice can ever change, so only those are visited (same order), from a candidate list refreshed in the background (a full pass every ~1,000 ticks on 1000x1000; water and freezable ground are always on it).");
 
 
         Section(l, "Pathfinding (trim: paths may differ slightly)");
@@ -568,7 +568,7 @@ public class BigMapPathingMod : Mod
 
         Section(l, "Colony (exact)");
         Check(l, "Workbench pre-check", ref s.billPrecheck,
-            "Before a colonist searches all workbenches of one kind for a bill, check first whether any of them has a bill this colonist could start or resume now (not waiting for ingredients, colonist allowed, skill high enough). If none does, the search is skipped; it would have found nothing. Benches that need refuelling still go through the full search. Not used for right-click menus or forced orders. Same result as vanilla; off by itself if another mod hooks into the bench check. Status: " + BillPrecheck.Status());
+            "Before a colonist searches all workbenches of one kind for a bill, check first whether any of them has a bill this colonist could start or resume now (not waiting for ingredients, colonist allowed, skill high enough). If none does, the search is skipped; it would have found nothing. Benches that need refuelling still go through the full search. Not used for right-click menus or forced orders. Same result as vanilla. If another mod hooks into the bench check in a way this mod can't read, it either stays off or (with \"watched\" on, Overview tab) runs with every skip checked against the game until it has proved itself. Status: " + BillPrecheck.Status());
         Check(l, "Bills: fail at once when the ingredients don't exist", ref s.billFastFail,
             "Before a crafting bill searches the map for ingredients (up to ~130 ms on a 1000x1000 map), every item the bill could ever use is added up from the game's own lists, ignoring forbidden, reserved and unreachable (so the count can only be too high). If even that isn't enough, the search would fail anyway, so the bill fails at once. Also counts items held inside colony buildings (mod storage, containers). Checks itself against the game's search every 50th time and switches itself off for the session if it ever counted too few. Surgery is not affected.");
         Check(l, "Fast reservation checks", ref s.fastReservations,
@@ -581,17 +581,17 @@ public class BigMapPathingMod : Mod
             "Some kinds of work (from mods) look for their targets by checking every thing on the map (~1.4 million on 1000x1000) for one kind of object, such as a special fire. With none of those on the map, every colonist work search still walked the whole map to find nothing (23 ms each time, measured). Such kinds of work are recognised from their code at startup; while nothing of the kind they look for exists, they get an empty list straight away. Same result. Recognised: " + LazyScan.Recognised + ", walks skipped: " + LazyScan.Skipped.ToString("N0"));
         Check(l, "Map-wide work search: job check before path check", ref s.fastWorkScans,
             "When a nearby search for work finds nothing, vanilla scans the whole map and checks whether each candidate is reachable before whether it's even a valid job. Valid-job is checked first, so only real candidates pay for the reachability check, and each candidate's job check runs once. Same result. Restart needed to switch the map-wide part on or off.");
-        Check(l, "Beauty cell cache", ref s.fastBeauty,
+        Check(l, "Beauty cell cache (at most 500 ticks old)", ref s.fastBeauty,
             "Beauty re-adds the beauty of ~250 cells around a pawn each update. Each cell's value is remembered until something in it changes (things, stacks, terrain), roofs or rooms change, or 500 ticks pass.");
-        Check(l, "Skip full storage cells when hauling", ref s.fastStorageCells,
+        Check(l, "Skip full storage cells when hauling (rechecked within 250 ticks)", ref s.fastStorageCells,
             "Cells that can't take any item at all (full stacks at max items, or blocked) are remembered until something in them changes or 250 ticks pass, so hauling searches don't re-check them one by one.");
         Check(l, "Faster outfits for new pawns", ref s.fastApparelPicks,
             "New pawns (raids, visitors, traders) get their clothes one item at a time from every apparel x material combination. Vanilla re-checks every combination and rolls a random number for each one on every pick (~15 ms per pawn with big apparel mod lists). With this on, the checks are done once per outfit and each pick is a single roll. Every item keeps exactly the same chance.");
-        Check(l, "Idle ideologies tick rarely", ref s.idleIdeoSkip,
-            "Every ideology ticks all its roles and rituals every tick, including the dozens that belong only to faraway factions. Ideologies held by your faction or by anyone on a map, in a caravan or travelling keep ticking every tick; the rest tick once every 2000 ticks. Skipped so far: " + IdeoTrims.Skipped.ToString("N0"));
 
 
         Section(l, "Colony work (trim: timing changes)");
+        Check(l, "Idle ideologies tick rarely", ref s.idleIdeoSkip,
+            "Every ideology ticks all its roles and rituals every tick, including the dozens that belong only to faraway factions. Ideologies held by your faction or by anyone on a map, in a caravan or travelling keep ticking every tick; the rest tick once every 2000 ticks. Skipped so far: " + IdeoTrims.Skipped.ToString("N0"));
         s.workSkipTicks = IntSlider(l, s.workSkipTicks == 0 ? "Work search memory: off" : $"Work search memory: {s.workSkipTicks} ticks", s.workSkipTicks, 0, 2500,
             "One colonist work search costs ~4 ms on a 1000x1000 map: about 50 kinds of work each search the map, and most find nothing. Kinds that just found nothing are skipped in that colonist's next searches for this long. Firefighting, doctoring and patient care are never skipped, and placing designations, blueprints or bills resets the memory so new orders are picked up at once. 0 = off.");
         if (s.workSkipTicks > 0)
@@ -713,7 +713,7 @@ public class BigMapPathingMod : Mod
             "Breath puffs, heat glow, dust, sparks and similar purely visual particles aren't created when they'd appear more than 10 cells outside your view or on a map you're not looking at.");
         Check(l, "Cache UI text measurement", ref s.guiTextCache,
             "Windows and labels measure the same text every frame. Sizes are remembered per font, size, wrapping, text and width. Nothing on screen changes; smoother UI, especially in big lists.");
-        Check(l, "Fewer fish shadows (visual only)", ref s.fewerFishShadows);
+        Check(l, "Fewer fish shadows (visual only: their animation updates every 4th tick)", ref s.fewerFishShadows);
 
         Section(l, "Alert checks (trim)");
         s.alertCheckMs = IntSlider(l, s.alertCheckMs == 0 ? "Alert checks: every frame (vanilla)" : $"Alert checks: at most every {s.alertCheckMs} ms", s.alertCheckMs, 0, 1000,

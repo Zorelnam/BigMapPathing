@@ -35,7 +35,6 @@ public static class BillScan
     private static readonly Dictionary<Bill, int> lastOutside = new();
     private static Game? game;
     private static bool bypass, restrict;
-    private static bool? stepAside;
     public static string StepAsideReason = "";
     private const int OutsideInterval = 2000;
 
@@ -75,33 +74,25 @@ public static class BillScan
         if (t.Spawned && !t.IsInAnyStorage()) __result = false;
     }
 
-    private static bool StepAside()
+    // Reports once (log + Tools tab) when another mod patches the ingredient search itself. v0.79.3: this used to switch
+    // all bill speed-ups off for the session (Fortified here); our own checks (fail-fast, list search "none") verify
+    // themselves against the game's search instead, so it only reports. Patches on the chooser
+    // (TryFindBestBillIngredientsInSet*) don't count: the list search hands its candidates to that same chooser.
+    private static bool reported;
+    private static void ReportOtherPatches()
     {
-        // v0.79.3: this only ever reports (once). It used to return the cached "another mod patches the search" flag on
-        // every call after the first, which quietly switched all bill speed-ups off for the session whenever such a
-        // mod (Fortified here) was loaded. Our own checks (fail-fast, list search "none") verify themselves instead.
-        if (stepAside.HasValue) return false;
-        // Mods that add their own ingredient sources (mass storage, conveyor networks) patch the search; then counts
-        // of what this mod can see could be too low, so all of this stays out of the way.
+        if (reported) return;
+        reported = true;
         var t = typeof(WorkGiver_DoBill);
-        // v0.56.2: only patches on the search itself (where items come from) count. Patches on the chooser
-        // (TryFindBestBillIngredientsInSet*) only decide which of the found items to take; the list search hands its
-        // candidates to that same (patched) chooser, and the fail-fast count is an over-count either way.
         foreach (var name in new[] { "TryFindBestBillIngredients", "TryFindBestIngredientsHelper" })
         {
             var m = AccessTools.Method(t, name);
             var info = m == null ? null : Harmony.GetPatchInfo(m);
             if (info == null) continue;
-            foreach (var p in info.Prefixes) if (!p.owner.StartsWith("gabri.bigmappathing")) { StepAsideReason = $"{name} is patched by {p.owner}"; stepAside = true; }
-            foreach (var p in info.Postfixes) if (!p.owner.StartsWith("gabri.bigmappathing")) { StepAsideReason = $"{name} is patched by {p.owner}"; stepAside = true; }
-            foreach (var p in info.Transpilers) if (!p.owner.StartsWith("gabri.bigmappathing")) { StepAsideReason = $"{name} is patched by {p.owner}"; stepAside = true; }
+            foreach (var p in info.Prefixes.Concat(info.Postfixes).Concat(info.Transpilers))
+                if (!p.owner.StartsWith("gabri.bigmappathing")) StepAsideReason = $"{name} is patched by {p.owner}";
         }
-        stepAside ??= false;
-        // v0.57: our own rules win. The fail-fast count also looks inside every colony building that holds things
-        // (so a mod's own storage is counted too), and it checks itself against the game's search now and then;
-        // the list search and storage-first fall back to the game's search whenever they come up short.
-        if (stepAside.Value) Log.Message($"[BigMapPathing] Bill search: {StepAsideReason}; the bill speedups stay on and check themselves against the game's search.");
-        return false;
+        if (StepAsideReason.Length > 0) Log.Message($"[BigMapPathing] Bill search: {StepAsideReason}; the bill speedups stay on and check themselves against the game's search.");
     }
 
     public static bool Find_Prefix(Bill bill, Pawn pawn, Thing billGiver, List<ThingCount> chosen, List<IngredientCount> missingIngredients, ref bool __result, bool __runOriginal)
@@ -113,7 +104,7 @@ public static class BillScan
         if (!Eligible(bill, billGiver) || bill.recipe?.ingredients == null || bill.recipe.ingredients.Count == 0) { path = "game: not handled (medical, pawn or autonomous bench)"; return Game(); }
         if (!S.billFastFail && !S.billStorageFirst && !S.billListSearch) { path = "game: bill speed-ups off"; return Game(); }
         if (!BigMapPathing.SelfChecks.Bills.Active) { path = "game: self-check turned the speed-ups off"; return Game(); }
-        if (StepAside()) { path = "game: stepping aside"; return Game(); }
+        ReportOtherPatches();
         if (!ReferenceEquals(game, Current.Game)) { lastOutside.Clear(); game = Current.Game; } // bugcheck: ok R6 cleared only when a different game is loaded
         try
         {
