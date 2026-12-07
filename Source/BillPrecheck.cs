@@ -108,6 +108,25 @@ public static class BillPrecheck
         {
             if (m.ReturnType != typeof(void) && m.ReturnType != typeof(Job)) return false;
             var code = PatchProcessor.GetOriginalInstructions(m).Where(c => c.opcode != OpCodes.Nop).ToList();
+            // v0.79.4: the result slot may only be read or set to null right where it is loaded (handing it to another
+            // method could let that method put a job there)
+            var ps = m.GetParameters();
+            int res = Array.FindIndex(ps, x => x.Name == "__result");
+            if (res >= 0)
+            {
+                int argNo = res + (m.IsStatic ? 0 : 1);
+                for (int k = 0; k < code.Count; k++)
+                {
+                    var c = code[k];
+                    int? n = c.opcode == OpCodes.Ldarg_0 ? 0 : c.opcode == OpCodes.Ldarg_1 ? 1 : c.opcode == OpCodes.Ldarg_2 ? 2 : c.opcode == OpCodes.Ldarg_3 ? 3
+                        : (c.opcode == OpCodes.Ldarg_S || c.opcode == OpCodes.Ldarg) ? (c.operand is ParameterInfo pi ? pi.Position + (m.IsStatic ? 0 : 1) : Convert.ToInt32(c.operand)) : (int?)null;
+                    if (c.opcode == OpCodes.Ldarga || c.opcode == OpCodes.Ldarga_S) return false;
+                    if (n != argNo) continue;
+                    bool read = k + 1 < code.Count && code[k + 1].opcode == OpCodes.Ldind_Ref;
+                    bool clear = k + 2 < code.Count && code[k + 1].opcode == OpCodes.Ldnull && code[k + 2].opcode == OpCodes.Stind_Ref;
+                    if (!read && !clear) return false;
+                }
+            }
             for (int k = 0; k < code.Count; k++)
             {
                 var op = code[k].opcode;

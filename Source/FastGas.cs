@@ -45,7 +45,7 @@ public static class FastGas
             var info = Harmony.GetPatchInfo(AccessTools.Method(typeof(GasGrid), nameof(GasGrid.Tick)));
             if (info != null)
                 foreach (var p in info.Prefixes)
-                    if (p.owner != "gabri.bigmappathing" && p.PatchMethod.ReturnType == typeof(bool))
+                    if (!p.owner.StartsWith("gabri.bigmappathing") && p.PatchMethod.ReturnType == typeof(bool))
                     {
                         stepAside = 1;
                         Owner = p.owner;
