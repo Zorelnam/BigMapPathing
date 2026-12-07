@@ -187,14 +187,45 @@ public static class MapGenProfiler
                 foreach (var p in info.Transpilers) owners.Add(p.owner);
                 foreach (var p in info.Finalizers) owners.Add(p.owner);
                 Log.Message($"[BigMapPathing] Map generation timer: {m!.DeclaringType!.Name}.{m.Name} is also patched by: {string.Join(", ", owners)}");
+                // v0.59.4: time every other mod's hook on these spawning methods individually
+                foreach (var list in new[] { info.Prefixes, info.Postfixes, info.Finalizers })
+                    foreach (var p in list)
+                        if (p.owner != "gabri.bigmappathing") TimeMethod(p.PatchMethod, $"[{p.owner}] hook on {m.DeclaringType!.Name}.{m.Name}: ");
             }
         }
         catch (Exception e) { Log.Warning($"[BigMapPathing] Map generation timer: {e.Message}"); }
     }
 
+    private static Harmony? lateHarmony;
+    private static void TimeMethod(MethodInfo m, string prefix)
+    {
+        try
+        {
+            lateHarmony ??= new Harmony("gabri.bigmappathing.mapgen");
+            int id = Stubs.IdOf(m);
+            while (aggs.Count <= id) aggs.Add(null);
+            if (aggs[id] != null) return;
+            aggs[id] = new Agg { label = prefix + m.DeclaringType?.Name + "." + m.Name };
+            var (pre, fin) = Stubs.Pair(AccessTools.Method(typeof(MapGenProfiler), nameof(CallPre)), AccessTools.Method(typeof(MapGenProfiler), nameof(CallFin)), id);
+            lateHarmony.Patch(m, prefix: new HarmonyMethod(pre) { priority = Priority.First }, finalizer: new HarmonyMethod(fin) { priority = Priority.Last });
+        }
+        catch (Exception e) { Log.Warning($"[BigMapPathing] Map generation timer: can't time {m.DeclaringType?.Name}.{m.Name} ({e.Message})"); }
+    }
+
     public static void Map_Prefix()
     {
-        if (!ownersLogged) LogOwners();
+        if (!ownersLogged)
+        {
+            LogOwners();
+            int n = 0;
+            foreach (var t in GenTypes.AllSubclassesNonAbstract(typeof(ThingComp)))
+            {
+                if (t.ContainsGenericParameters) continue;
+                var m = t.GetMethod("PostSpawnSetup", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+                if (m != null && !m.IsAbstract) { TimeMethod(m, $"[comp, {t.Assembly.GetName().Name}] "); n++; }
+            }
+            Log.Message($"[BigMapPathing] Map generation timer: also timing {n} component setups and the other mods' spawn hooks.");
+        }
         if (mapDepth++ == 0) { rows.Clear(); stack.Clear(); mapStart = Stopwatch.GetTimestamp(); foreach (var a in aggs) if (a != null) { a.depth = 0; a.seen = 0; } byStep.Clear(); topStep = "(outside the steps)"; }
     }
 
