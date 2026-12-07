@@ -115,6 +115,7 @@ public static class Patches
         Try("Portrait redraw limit", () => PortraitThrottle.Apply(harmony));
         Try("Faster on-screen check", () => CullCache.Apply(harmony));
         Try("Fast plant cluster lookup", () => ClusterIndex.Apply(harmony));
+        Try("Fast district and room bookkeeping", () => FastMembership.Apply(harmony));
         Try("Colonist bar groups", () => GroupBar.Apply(harmony));
         Try("Tidy screen (labels, icons, resource list)", () => ScreenTidy.Apply(harmony));
         Try("Plant batching", () => PlantBatch.Apply(harmony));
