@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using RimWorld;
 using HarmonyLib;
@@ -296,7 +297,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.67.1";
+    public const string ModVersion = "0.68.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -375,9 +376,9 @@ public class BigMapPathingMod : Mod
     public override string SettingsCategory() => "Big Map Pathing";
 
     // ---------------- settings window (v0.42.1: four tabs, short labels, details in tooltips) ----------------
-    private static readonly string[] TabNames = { "Overview", "Speed", "Colony", "Nature", "Drawing and UI", "Colonist bar", "Tools" };
-    private static readonly Vector2[] scrolls = new Vector2[7];
-    private static readonly float[] heights = { 2000f, 2000f, 2000f, 2000f, 2000f, 2000f, 2000f };
+    private static readonly string[] TabNames = { "Overview", "Speed", "Colony", "Nature", "Drawing and UI", "Colonist bar", "Compatibility", "Tools" };
+    private static readonly Vector2[] scrolls = new Vector2[8];
+    private static readonly float[] heights = { 2000f, 2000f, 2000f, 2000f, 2000f, 2000f, 2000f, 2000f };
     private static readonly Color Dim = new Color(0.65f, 0.65f, 0.65f);
 
     private static int IntSlider(Listing_Standard l, string label, int value, int min, int max, string? tip = null)
@@ -429,6 +430,7 @@ public class BigMapPathingMod : Mod
             case 3: DrawNature(l, s); break;
             case 4: DrawDrawing(l, s); break;
             case 5: DrawColonistBar(l, s); break;
+            case 6: DrawCompatibility(l, s); break;
             default: DrawTools(l, s); break;
         }
         heights[tab] = l.CurHeight + 40f;
@@ -441,7 +443,7 @@ public class BigMapPathingMod : Mod
     {
 
         Section(l, "Quick setup");
-        Note(l, "Presets set the (exact), (trim) and (experimental) options on the Speed, Colony, Nature and Drawing tabs, the world pawn options and the frame-rate tools. Vanilla-safe: exact speed-ups only. Balanced: adds the trims that are hard to notice, smooth camera, portrait limit and spread map redraws. Maximum speed: adds herds, loners, wander jumps, deeper mothballing, all bill speed-ups, longer work memory, and a steady 30 FPS with the rest of each frame going to TPS. Game speed caps, autosave, world size, the camera options, labels and tidy screen, the alert list, the colonist bar and tools are left alone. Current: " + Presets.Current(s));
+        Note(l, "Presets set the (exact), (trim) and (experimental) options on the Speed, Colony, Nature, Drawing and Compatibility tabs, the world pawn options and the frame-rate tools. Vanilla-safe: exact speed-ups only. Balanced: adds the trims that are hard to notice, smooth camera, portrait limit and spread map redraws. Maximum speed: adds herds, loners, wander jumps, deeper mothballing, all bill speed-ups, longer work memory, and a steady 30 FPS with the rest of each frame going to TPS. Game speed caps, autosave, world size, the camera options, labels and tidy screen, the alert list, the colonist bar and tools are left alone. Current: " + Presets.Current(s));
         Rect row = l.GetRect(30f);
         float bw = (row.width - 20f) / 3f;
         if (Widgets.ButtonText(new Rect(row.x, row.y, bw, 30f), "Vanilla-safe")) Presets.Apply(s, 0);
@@ -509,8 +511,6 @@ public class BigMapPathingMod : Mod
             "Removing a thing from the list of every spawned thing used a slow generic search. A direct reference scan is used instead. Same result and order.");
         Check(l, "Instant spawned-things removal", ref s.spawnedUnordered,
             "Removing anything from the map also removes it from the map's list of every spawned thing, shifting the rest of a ~300k list. With this on it swaps the last entry into the hole instead (like the game's other thing lists already do), found through a position index. Only the order of that internal list changes.");
-        Check(l, "Combat Extended: faster new maps", ref s.ceDeferMapGen,
-            "Only with Combat Extended. CE keeps lists of tracked things sorted by position and adds each new thing by swapping it back one place at a time: ~10 s for the ~135,000 rocks and chunks of a new 1000x1000 map. While a map is being made, CE gets the things all at once at the end, in the order that gives exactly the same lists." + (CEDefer.Active ? "" : " (Combat Extended not loaded.)"));
         Check(l, "Fast district and room bookkeeping", ref s.fastDistricts,
             "The open outdoors of a big map is one area holding tens of thousands of regions. Every time a region joins or leaves it (rocks, walls, any rebuild), the game walked that whole list twice, slowly: 35 s in one rebuild while a 1000x1000 map was made, 260 us per rock chunk. Membership is now answered from a set kept beside the list, and removal finds the entry directly. Same lists, same order. Same result as vanilla.");
         Check(l, "Fast wild plant spawning checks", ref s.fastPlantClusters,
@@ -563,8 +563,6 @@ public class BigMapPathingMod : Mod
             "New pawns (raids, visitors, traders) get their clothes one item at a time from every apparel x material combination. Vanilla re-checks every combination and rolls a random number for each one on every pick (~15 ms per pawn with big apparel mod lists). With this on, the checks are done once per outfit and each pick is a single roll. Every item keeps exactly the same chance.");
         Check(l, "Idle ideologies tick rarely", ref s.idleIdeoSkip,
             "Every ideology ticks all its roles and rituals every tick, including the dozens that belong only to faraway factions. Ideologies held by your faction or by anyone on a map, in a caravan or travelling keep ticking every tick; the rest tick once every 2000 ticks. Skipped so far: " + IdeoTrims.Skipped.ToString("N0"));
-        Check(l, "Faster saves: skip empty mod grids", ref s.skipEmptySaveGrids,
-            "Some mods keep map grids (vacuum-barrier roof colors, muzzle-flash light, danger) that write one value per map cell (1,000,000 here) on every save, about 1.8 s together. When a grid holds nothing (default colors, no flash in the last 500 ticks, no danger left), it isn't written; those mods rebuild the same empty grid when loading. Skipped so far: " + SaveTrims.Skipped + " (~" + (SaveTrims.SkippedMsEstimate / 1000.0).ToString("F1") + " s)");
 
 
         Section(l, "Colony work (trim: timing changes)");
@@ -827,6 +825,23 @@ public class BigMapPathingMod : Mod
                 ScreenTidy.CatsVersion++;
             }
         }
+    }
+
+    // ---------------- v0.68 compatibility: patches made for specific other mods ----------------
+    private static bool Loaded(string packageIdPart) =>
+        ModsConfig.ActiveModsInLoadOrder.Any(m => m.PackageIdPlayerFacing.IndexOf(packageIdPart, System.StringComparison.OrdinalIgnoreCase) >= 0);
+
+    private static void DrawCompatibility(Listing_Standard l, BigMapPathingSettings s)
+    {
+        Note(l, "Speed-ups made for specific other mods. Each one only does anything while that mod is loaded, and steps aside if that mod's code doesn't look the way it was checked against. Everything else in Big Map Pathing works with any mods.");
+
+        Section(l, "Combat Extended" + (Loaded("CETeam.CombatExtended") ? "  (loaded)" : "  (not loaded)"));
+        Check(l, "Faster new maps", ref s.ceDeferMapGen,
+            "Only with Combat Extended. CE keeps lists of tracked things sorted by position and adds each new thing by swapping it back one place at a time: ~10 s for the ~135,000 rocks and chunks of a new 1000x1000 map. While a map is being made, CE gets the things all at once at the end, in the order that gives exactly the same lists." + (CEDefer.Active ? "" : " (Combat Extended not loaded.)"));
+
+        Section(l, "Saves: empty grids from other mods", "Combat Extended (muzzle-flash light, danger) and Vanilla Gravship Expanded (vacuum-barrier roof colors).");
+        Check(l, "Faster saves: skip empty mod grids", ref s.skipEmptySaveGrids,
+            "Some mods keep map grids (vacuum-barrier roof colors, muzzle-flash light, danger) that write one value per map cell (1,000,000 here) on every save, about 1.8 s together. When a grid holds nothing (default colors, no flash in the last 500 ticks, no danger left), it isn't written; those mods rebuild the same empty grid when loading. Skipped so far: " + SaveTrims.Skipped + " (~" + (SaveTrims.SkippedMsEstimate / 1000.0).ToString("F1") + " s)");
     }
 
     // ---------------- tools (status, self-test, memory, profiling, bug finder) ----------------
