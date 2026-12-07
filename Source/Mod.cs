@@ -80,6 +80,7 @@ public class BigMapPathingSettings : ModSettings
     public int markerZoom = 40, markerSize = 14, labelHideZoom = 45;
     public int sectionsPerFrame = 0; // v0.65
     public bool fastSectionScan = true, offscreenFacing = false; // v0.69
+    public bool fastMapDraw = true; // v0.70
     public bool profileWorkGivers = false; // v0.61
     public bool modCost = false; // v0.61
     public int workSkipKeyedTicks = 0; // v0.61
@@ -199,6 +200,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref labelHideZoom, "labelHideZoom", 45);
         Scribe_Values.Look(ref sectionsPerFrame, "sectionsPerFrame", 0);
         Scribe_Values.Look(ref fastSectionScan, "fastSectionScan", true);
+        Scribe_Values.Look(ref fastMapDraw, "fastMapDraw", true);
         Scribe_Values.Look(ref offscreenFacing, "offscreenFacing", false);
         Scribe_Values.Look(ref profileWorkGivers, "profileWorkGivers", false);
         Scribe_Values.Look(ref modCost, "modCost", false);
@@ -300,7 +302,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.69.0";
+    public const string ModVersion = "0.70.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -674,6 +676,8 @@ public class BigMapPathingMod : Mod
             "The game builds a pawn's graphics the first time it is drawn; with hundreds of animals or a big raid coming into view at once, that froze the game for seconds. With this on, pawns on the current map get their graphics built a few at a time (about 1 ms per frame) before they're seen.");
         Check(l, "Faster \"what's on screen\" check", ref s.cullCache,
             "Every frame the game prepares a record (position, on-screen box, a few flags) for every live-drawn thing on the map before working out what is visible: thousands of calls per frame on a big map (~0.7 ms, ~13% of map drawing). Things that aren't pawns rarely move, so their record is kept while the thing stays in the same cell facing the same way, and redone every 30 frames anyway. Pawns are redone every frame. What gets drawn is the same.");
+        Check(l, "Draw only the map near the view", ref s.fastMapDraw,
+            "Every frame the game walks every part of the map (about 4,000 on 1000x1000) to draw it: parts in view draw everything, and every other part asks its shadow layers whether their shadows reach into view, about 8,000 questions per frame (~1.2 ms). Now only the parts near the view and its shadows are walked, in the same order; the rest could not draw anything anyway. Same picture. Stays off by itself if a mod adds its own off-screen drawing layer or hooks into this. " + (DrawFast.DrawNotSafeReason.Length > 0 ? "Currently off: " + DrawFast.DrawNotSafeReason + ". " : "") + "Map parts not visited: " + DrawFast.SectionsNotVisited.ToString("N0"));
         Check(l, "Faster changed-map check", ref s.fastSectionScan,
             "Every frame the game asks every part of the map (about 4,000 on 1000x1000) whether it changed, twice, through a method call each. Parts that haven't changed are now skipped without the call, which is all the call would do for them. Same result. Stays off by itself if another mod's code on that call could act on unchanged parts. " + (DrawFast.NotSafeReason.Length > 0 ? "Currently off: " + DrawFast.NotSafeReason + ". " : "") + "Calls skipped: " + DrawFast.SectionCallsSkipped.ToString("N0"));
         Check(l, "Faster map labels", ref s.fastOverlays,

@@ -40,6 +40,8 @@ public static class DrawFast
         viewRect = AccessTools.MethodDelegate<Func<MapDrawer, CellRect>>(AccessTools.PropertyGetter(typeof(MapDrawer), "ViewRect"));
         h.Patch(AccessTools.Method(typeof(MapDrawer), nameof(MapDrawer.MapMeshDrawerUpdate_First)),
             prefix: new HarmonyMethod(typeof(DrawFast), nameof(Update_Prefix)) { priority = Priority.Last });
+        h.Patch(AccessTools.Method(typeof(MapDrawer), nameof(MapDrawer.DrawMapMesh)),
+            prefix: new HarmonyMethod(typeof(DrawFast), nameof(DrawMesh_Prefix)) { priority = Priority.Last });
         ptvMap = AccessTools.FieldRefAccess<PostTickVisuals, Map>("map");
         h.Patch(AccessTools.Method(typeof(PostTickVisuals), nameof(PostTickVisuals.ProcessPostTickVisuals)),
             prefix: new HarmonyMethod(typeof(DrawFast), nameof(Visuals_Prefix)));
@@ -123,6 +125,96 @@ public static class DrawFast
                 }
         }
         SectionCallsSkipped += skipped;
+        return false;
+    }
+
+    // ---------------- 4. v0.70 draw only the sections near the view (exact) ----------------
+    // The game walks every section each frame: sections whose bounds touch the view draw all their layers; every
+    // other section asks its "dynamic" layers whether to draw anyway. In vanilla those are the sun and edge
+    // shadows, which say yes only if the section touches the shadow view rect (the view stretched toward the sun's
+    // shadows). So outside a box around both (the view widened by the largest amount any section's bounds stick
+    // out of its own cells, and the shadow view rect) nothing is drawn, and only that box is walked, in the same
+    // order. Used only while every dynamic layer is one of those two and no other mod hooks into the walk.
+    private static int drawSafe = -1;
+    private static readonly Type? sunType = AccessTools.TypeByName("Verse.SectionLayer_SunShadows");
+    private static readonly Type? edgeType = AccessTools.TypeByName("Verse.SectionLayer_EdgeShadows");
+    private static Func<Map, CellRect, CellRect>? shadowRect;
+    public static string DrawNotSafeReason = "";
+    public static long SectionsNotVisited;
+
+    private static bool DrawSafe()
+    {
+        if (drawSafe >= 0) return drawSafe == 1;
+        drawSafe = 0;
+        try
+        {
+            bool Foreign(MethodBase? m, bool anyKind)
+            {
+                var i = m == null ? null : Harmony.GetPatchInfo(m);
+                if (i == null) return false;
+                var all = anyKind ? i.Prefixes.Concat(i.Postfixes).Concat(i.Finalizers).Concat(i.Transpilers) : i.Transpilers;
+                return all.Any(p => !p.owner.StartsWith("gabri.bigmappathing"));
+            }
+            if (Foreign(AccessTools.Method(typeof(MapDrawer), nameof(MapDrawer.DrawMapMesh)), false)) { DrawNotSafeReason = "another mod rewrites the map drawing"; return false; }
+            if (Foreign(AccessTools.Method(typeof(Section), nameof(Section.DrawDynamicSections)), true)) { DrawNotSafeReason = "another mod hooks into off-screen section drawing"; return false; }
+            foreach (var t in GenTypes.AllSubclassesNonAbstract(typeof(SectionLayer_Dynamic)))
+            {
+                var m = t.GetMethod(nameof(SectionLayer_Dynamic.ShouldDrawDynamic), new[] { typeof(CellRect) });
+                if (m == null || sunType == null || (m.DeclaringType != sunType && m.DeclaringType != edgeType))
+                { DrawNotSafeReason = $"a mod adds its own off-screen drawing layer ({t.Name})"; return false; }
+                if (Foreign(m, true)) { DrawNotSafeReason = $"another mod hooks into {t.Name}"; return false; }
+            }
+            shadowRect = AccessTools.MethodDelegate<Func<Map, CellRect, CellRect>>(AccessTools.Method(sunType, "GetSunShadowsViewRect"));
+            drawSafe = 1;
+            return true;
+        }
+        catch (Exception e) { DrawNotSafeReason = e.Message; return false; }
+    }
+
+    public static bool DrawMesh_Prefix(MapDrawer __instance, bool __runOriginal)
+    {
+        if (!__runOriginal) return false;
+        if (!BigMapPathingMod.Settings.fastMapDraw || sectionsRef == null || !DrawSafe()) return true;
+        CellRect view = viewRect!(__instance);
+        if (WorldComponent_GravshipController.GravshipRenderInProgess)
+            view = view.Encapsulate(WorldComponent_GravshipController.GravshipRenderBounds);
+        // the global layers: exactly as the game does it
+        var global = globalRef!(__instance);
+        for (int i = 0; i < global.Count; i++)
+        {
+            MapDrawLayer layer = global[i];
+            if (!layer.Visible) continue;
+            if (layer.Dirty) { layer.Regenerate(); layer.RefreshSubMeshBounds(); }
+            layer.DrawLayer();
+        }
+        Section[,] arr = sectionsRef(__instance);
+        int nx = arr.GetLength(0), nz = arr.GetLength(1);
+        if (nx == 0 || nz == 0) return false;
+        Map map = arr[0, 0].map;
+        // how far any section's bounds reach beyond its own cells (checked every frame: cheap, and always right)
+        int margin = 0;
+        for (int j = 0; j < nx; j++)
+            for (int k = 0; k < nz; k++)
+            {
+                Section sec = arr[j, k];
+                CellRect b = sec.Bounds, c = sec.CellRect;
+                int m = Math.Max(Math.Max(c.minX - b.minX, b.maxX - c.maxX), Math.Max(c.minZ - b.minZ, b.maxZ - c.maxZ));
+                if (m > margin) margin = m;
+            }
+        CellRect near = view.ExpandedBy(margin);
+        CellRect shadows = shadowRect!(map, view);
+        int x0 = Math.Min(near.minX, shadows.minX), x1 = Math.Max(near.maxX, shadows.maxX);
+        int z0 = Math.Min(near.minZ, shadows.minZ), z1 = Math.Max(near.maxZ, shadows.maxZ);
+        int j0 = Math.Max(0, x0 / Section.Size - 1), j1 = Math.Min(nx - 1, x1 / Section.Size + 1);
+        int k0 = Math.Max(0, z0 / Section.Size - 1), k1 = Math.Min(nz - 1, z1 / Section.Size + 1);
+        for (int j = j0; j <= j1; j++)
+            for (int k = k0; k <= k1; k++)
+            {
+                Section section = arr[j, k];
+                if (view.Overlaps(section.Bounds)) section.DrawSection();
+                else section.DrawDynamicSections(view);
+            }
+        SectionsNotVisited += (long)nx * nz - (long)(j1 - j0 + 1) * (k1 - k0 + 1);
         return false;
     }
 
