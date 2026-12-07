@@ -79,6 +79,7 @@ public class BigMapPathingSettings : ModSettings
     public bool pawnMarkers = false, markersReplacePawns = true, zoomHideLabels = false;
     public int markerZoom = 40, markerSize = 14, labelHideZoom = 45;
     public int sectionsPerFrame = 0; // v0.65
+    public bool fastSectionScan = true, offscreenFacing = false; // v0.69
     public bool profileWorkGivers = false; // v0.61
     public bool modCost = false; // v0.61
     public int workSkipKeyedTicks = 0; // v0.61
@@ -197,6 +198,8 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref markerSize, "markerSize", 14);
         Scribe_Values.Look(ref labelHideZoom, "labelHideZoom", 45);
         Scribe_Values.Look(ref sectionsPerFrame, "sectionsPerFrame", 0);
+        Scribe_Values.Look(ref fastSectionScan, "fastSectionScan", true);
+        Scribe_Values.Look(ref offscreenFacing, "offscreenFacing", false);
         Scribe_Values.Look(ref profileWorkGivers, "profileWorkGivers", false);
         Scribe_Values.Look(ref modCost, "modCost", false);
         Scribe_Values.Look(ref workSkipKeyedTicks, "workSkipKeyedTicks", 0);
@@ -297,7 +300,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.68.0";
+    public const string ModVersion = "0.69.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -671,6 +674,8 @@ public class BigMapPathingMod : Mod
             "The game builds a pawn's graphics the first time it is drawn; with hundreds of animals or a big raid coming into view at once, that froze the game for seconds. With this on, pawns on the current map get their graphics built a few at a time (about 1 ms per frame) before they're seen.");
         Check(l, "Faster \"what's on screen\" check", ref s.cullCache,
             "Every frame the game prepares a record (position, on-screen box, a few flags) for every live-drawn thing on the map before working out what is visible: thousands of calls per frame on a big map (~0.7 ms, ~13% of map drawing). Things that aren't pawns rarely move, so their record is kept while the thing stays in the same cell facing the same way, and redone every 30 frames anyway. Pawns are redone every frame. What gets drawn is the same.");
+        Check(l, "Faster changed-map check", ref s.fastSectionScan,
+            "Every frame the game asks every part of the map (about 4,000 on 1000x1000) whether it changed, twice, through a method call each. Parts that haven't changed are now skipped without the call, which is all the call would do for them. Same result. Stays off by itself if another mod's code on that call could act on unchanged parts. " + (DrawFast.NotSafeReason.Length > 0 ? "Currently off: " + DrawFast.NotSafeReason + ". " : "") + "Calls skipped: " + DrawFast.SectionCallsSkipped.ToString("N0"));
         Check(l, "Faster map labels", ref s.fastOverlays,
             "Every frame the game walks every labelled thing on the whole map (items with stack counts, pawns...) to find the few inside the view. With this on it only looks at pawns and at the things within 12 cells of the view, found again whenever that list changes, the view moves past that margin, or every 120 frames. The same labels are drawn in the same order.");
         Check(l, "Skip map-edge shading when no edge is on screen", ref s.skipEdgeClippers,
@@ -696,6 +701,10 @@ public class BigMapPathingMod : Mod
             s.portraitLimitSeconds = IntSlider(l, $"    At most once every {s.portraitLimitSeconds} s per pawn", s.portraitLimitSeconds, 1, 10,
                 "Longer = fewer redraws; a change (new clothes, an injury) can take up to this long to show on the portrait.");
         Note(l, $"Portraits: {PortraitThrottle.Passed:N0} redraws allowed, {PortraitThrottle.Held:N0} held back. Most redraw requests (interface profiler on): {PortraitThrottle.Top()}");
+
+        Section(l, "Off-screen pawns (trim)");
+        Check(l, "Off-screen pawns don't turn to face where they're going", ref s.offscreenFacing,
+            "After each tick the game works out which way every pawn on the map faces (about 900 wild animals on a 1000x1000 map), even off screen, where nobody sees it. With this on, pawns more than 10 cells outside the view skip it, and face the right way again as soon as they come near the view. Only the facing is skipped; other mods that read a far-off pawn's facing would see the last one. Skipped: " + DrawFast.FacingSkipped.ToString("N0"));
 
         Section(l, "Map redraws (trim)");
         s.sectionsPerFrame = IntSlider(l, s.sectionsPerFrame == 0 ? "Spread map redraws over frames: off" : $"Spread map redraws over frames: at most {s.sectionsPerFrame} changed map sections per frame", s.sectionsPerFrame, 0, 20,

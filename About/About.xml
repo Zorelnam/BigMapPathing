@@ -3,7 +3,7 @@
   <name>Big Map Pathing (Experimental)</name>
   <author>gabri, Claude</author>
   <packageId>gabri.bigmappathing</packageId>
-  <modVersion>0.68.0</modVersion>
+  <modVersion>0.69.0</modVersion>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
@@ -40,6 +40,7 @@ v0.6:
 - Wildlife LOD: healthy, calm, still, off-screen wild animals get their full per-tick update every N ticks (default 4). On the other ticks their job still runs exactly as vanilla; only movement/combat/health/effects/sounds are skipped. They return to full updates the moment anything changes.
 - v0.7: Wildlife LOD also covers off-screen walking wild animals (movement still updates every tick). New profiles: map systems and mod map components (profile_map.csv), stat lookups per stat (profile_stats.csv).
 - v0.8: map-system trims (wind, ground weather, freezing, fish shadows), deep LOD for off-screen wildlife, and optional world-size sliders (wild animal population, wild plant density with gradual thinning, old corpse cleanup).
+- v0.69.0: faster changed-map check, off-screen pawn facing (option), layer draw timers.
 - v0.68.0: new Compatibility tab for speed-ups made for specific mods.
 - v0.67.0: bill and workbench profiler; bug-check fixes.
 - v0.66.0: profiler presets.
