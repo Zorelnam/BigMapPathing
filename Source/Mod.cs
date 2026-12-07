@@ -279,7 +279,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.61.1";
+    public const string ModVersion = "0.61.2";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -453,7 +453,7 @@ public class BigMapPathingMod : Mod
         }
 
         Check(l, "Cost per mod (top 3 in the readout, all in mod_cost.csv)", ref s.modCost,
-            "Times every other mod's Harmony patches and the tick and update code of each mod's own things, comps, health effects and components, and adds it up per mod (time spent inside another mod's code goes to that mod). Patches that rewrite the game's own code can't be timed separately. Switching it on or off takes a few seconds and it slows the game a little while on. " + ModCost.Status);
+            "Times every other mod's Harmony patches and the tick and update code of each mod's own things, comps, health effects and components, and adds it up per mod (time spent inside another mod's code goes to that mod). Patches that rewrite the game's own code can't be timed separately. Switching it on or off takes a few seconds, and while on it slows the game (more with mods that patch very busy game code), so turn it off after measuring. " + ModCost.Status);
         ModCost.Sync();
 
     }

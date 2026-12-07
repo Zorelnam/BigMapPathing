@@ -150,7 +150,7 @@ public static class MapProfiler
         CullCache.SlotRest = Profiler.Manual(s, 3, "    visibility job (all records) + rest");
         CullCache.SlotThings = Profiler.Manual(s, 3, "    live-drawn things checked (calls = things)");
         // v0.61: every map section layer rebuild, by layer kind (the game rebuilds only sections on screen)
-        foreach (var t in GenTypes.AllSubclassesNonAbstract(typeof(SectionLayer)))
+        foreach (var t in GenTypes.AllSubclasses(typeof(SectionLayer)))
         {
             var rm = t.GetMethod("Regenerate", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly);
             if (rm != null && !t.ContainsGenericParameters) Profiler.Add(h, s, 3, $"    section rebuild: {t.Name} [{t.Assembly.GetName().Name}]", rm);
