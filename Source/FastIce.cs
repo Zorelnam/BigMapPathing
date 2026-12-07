@@ -143,7 +143,7 @@ public static class FastIce
         return false;
     }
 
-    /// <summary>Self-test: water/freezable/ice cells, and how many are missing from the candidate set.</summary>
+    /// <summary>Paranoid mode: water/freezable/ice cells, and how many are missing from the candidate set.</summary>
     /// <param name="permanentOnly">Only water and freezable ground; temporary ice that formed since the last
     /// rebuild pass joins the set on the next pass (a few hundred ticks), so it isn't counted as missing.</param>
     public static (int cells, int missing, bool built) Coverage(Map map, bool permanentOnly = false)

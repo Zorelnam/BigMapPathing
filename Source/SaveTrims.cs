@@ -109,12 +109,13 @@ public static class SaveTrims
         return Expression.Lambda<Func<object, int, bool>>(body, obj, now).Compile();
     }
 
-    private static bool Saving => BigMapPathingMod.Settings.skipEmptySaveGrids && Scribe.mode == LoadSaveMode.Saving;
+    private static bool Saving => BigMapPathingMod.Settings.skipEmptySaveGrids && Scribe.mode == LoadSaveMode.Saving;   // Combat Extended
+    private static bool SavingVge => BigMapPathingMod.Settings.skipEmptySaveGridsVge && Scribe.mode == LoadSaveMode.Saving; // v0.81
 
     public static bool Vac_Prefix(object __instance, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!Saving) return true;
+        if (!SavingVge) return true;
         try
         {
             if (vacGrid!.GetValue(__instance) is not List<Color> grid) return true;
@@ -153,23 +154,6 @@ public static class SaveTrims
             return false;
         }
         catch { return true; }
-    }
-
-    // Self-test: the flash check on a tiny made-up grid. null detail = that mod isn't installed.
-    public static (bool ok, string? detail) Check()
-    {
-        var rec = AccessTools.TypeByName("CombatExtended.MuzzleRecord");
-        if (anyRecentFlash == null || rec == null) return (true, null);
-        var created = AccessTools.Field(rec, "createdAt"); var inten = AccessTools.Field(rec, "intensity");
-        int now = Find.TickManager.TicksGame;
-        Array a = Array.CreateInstance(rec, 3);
-        object Make(int c, float i) { object o = Activator.CreateInstance(rec)!; created.SetValue(o, c); inten.SetValue(o, i); return o; }
-        bool empty = anyRecentFlash(a, now);
-        a.SetValue(Make(now - 600, 1f), 1); bool old = anyRecentFlash(a, now);
-        a.SetValue(Make(now - 100, 0f), 2); bool zero = anyRecentFlash(a, now);
-        a.SetValue(Make(now - 100, 1f), 0); bool fresh = anyRecentFlash(a, now);
-        bool ok = !empty && !old && !zero && fresh;
-        return (ok, $"muzzle flashes: empty grid {(empty ? "kept" : "skipped")}, 600-tick-old flash {(old ? "kept" : "skipped")}, zero-strength flash {(zero ? "kept" : "skipped")}, 100-tick-old flash {(fresh ? "kept" : "skipped")} (expected skipped/skipped/skipped/kept)");
     }
 
     private static void Skip(double ms) { Skipped++; SkippedMsEstimate += ms; }

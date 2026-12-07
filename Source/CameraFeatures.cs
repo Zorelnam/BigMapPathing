@@ -45,11 +45,18 @@ public static class CameraFeatures
             prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Expose_Prefix)), finalizer: new HarmonyMethod(typeof(CameraFeatures), nameof(Expose_Finalizer)));
         h.Patch(AccessTools.Method(typeof(RememberedCameraPos), nameof(RememberedCameraPos.ExposeData)),
             prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Remembered_Prefix)), finalizer: new HarmonyMethod(typeof(CameraFeatures), nameof(Remembered_Finalizer)));
+    }
+
+    // v0.81: hooked in only while switched on (UiHooks); the zoom range above is always hooked (it restores vanilla's range itself)
+    public static void ApplyMarkers(Harmony h)
+    {
         h.Patch(AccessTools.Method(typeof(DynamicDrawManager), nameof(DynamicDrawManager.DrawDynamicThings)),
             prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Draw_Prefix)), postfix: new HarmonyMethod(typeof(CameraFeatures), nameof(Draw_Postfix)));
         h.Patch(AccessTools.Method(typeof(Pawn), nameof(Pawn.DynamicDrawPhaseAt)), prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(PawnDraw_Prefix)) { priority = Priority.First });
-        h.Patch(AccessTools.Method(typeof(ThingOverlays), nameof(ThingOverlays.ThingOverlaysOnGUI)), prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Labels_Prefix)) { priority = Priority.First });
     }
+
+    public static void ApplyLabels(Harmony h) =>
+        h.Patch(AccessTools.Method(typeof(ThingOverlays), nameof(ThingOverlays.ThingOverlaysOnGUI)), prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Labels_Prefix)) { priority = Priority.First });
 
     // ---------------- 1. zoom range ----------------
     private static bool Widened(BigMapPathingSettings s) => s.zoomOutMax > 60 || s.zoomInMin < 11;

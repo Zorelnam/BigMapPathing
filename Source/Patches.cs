@@ -110,10 +110,6 @@ public static class Patches
         Try("Off-screen wander jumps", () => WanderJump.Apply(harmony));
         Try("Bills from storage", () => BillScan.Apply(harmony));
         Try("Bill wake-up", () => BillWake.Apply(harmony));
-        Try("Alert check limit", () => UiTrims.Apply(harmony));
-        Try("Switch off single alerts", () => AlertToggle.Apply(harmony));
-        Try("Portrait redraw limit", () => PortraitThrottle.Apply(harmony));
-        Try("Faster on-screen check", () => CullCache.Apply(harmony));
         Try("Faster map labels", () => OverlayFast.Apply(harmony));
         Try("Fast plant region walks", () => PlantBfs.Apply(harmony));
         Try("Faster ground weather visits", () => GroundFast.Apply(harmony));
@@ -130,8 +126,7 @@ public static class Patches
         Try("Lower-order plant memo", () => LowerOrderMemo.Apply(harmony));
         Try("Combat Extended: faster new maps", () => CEDefer.Apply(harmony));
         Try("Fast district and room bookkeeping", () => FastMembership.Apply(harmony));
-        Try("Colonist bar groups", () => GroupBar.Apply(harmony));
-        Try("Tidy screen (labels, icons, resource list)", () => ScreenTidy.Apply(harmony));
+        Try("Interface options (hooked in only while on)", UiHooks.Register);
         Try("Plant batching", () => PlantBatch.Apply(harmony));
         Try("FreezeManager.DoCellSteadyEffects", () =>
         {

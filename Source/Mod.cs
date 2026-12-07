@@ -9,6 +9,9 @@ namespace BigMapPathing;
 
 public class BigMapPathingSettings : ModSettings
 {
+    // v0.81: a fresh install starts exactly as the Vanilla-safe preset (field values below). The defaults given to
+    // Scribe_Values in ExposeData are the OLD defaults on purpose: the game doesn't write a value equal to its default,
+    // so an existing settings file without a key means "the old default" and must keep reading as that.
     // Exact optimizations
     public bool fastReset = true;
     public bool fastListRemove = true;
@@ -18,18 +21,18 @@ public class BigMapPathingSettings : ModSettings
     public int slowPathMs = 0;
     public bool speedAwareHeuristic = true;
     public bool terrainAwareHeuristic = true;
-    public bool longTripColonist = true;
+    public bool longTripColonist = false;
     public bool fastGas = true;
 
     // Wildlife LOD
-    public bool wildlifeLod = true;
+    public bool wildlifeLod = false;
     public int lodInterval = 4;
     public bool lodMoving = true;
-    public int deepWildInterval = 60;
+    public int deepWildInterval = 15;
 
     // Map systems (v0.8)
-    public int windInterval = 10;
-    public int groundWeatherFactor = 4;
+    public int windInterval = 1;
+    public int groundWeatherFactor = 1;
     public bool freezeWaterOnly = true;
     public bool fewerFishShadows = true;
 
@@ -51,13 +54,14 @@ public class BigMapPathingSettings : ModSettings
     public bool fastReservations = true;
     public bool fastRegionMoves = true;
     public bool fastNearCellSearch = true;
-    public bool hostileLod = true;
-    public bool lodDowned = true;
-    public bool adaptiveLod = true;
+    public bool hostileLod = false;
+    public bool lodDowned = false;
+    public bool adaptiveLod = false;
     public int autosaveRealMinutes = 10;
     public bool fastApparelPicks = true;
     public bool idleIdeoSkip = true;
-    public bool skipEmptySaveGrids = true;
+    public bool skipEmptySaveGrids = true; // Combat Extended grids (muzzle flashes, danger)
+    public bool skipEmptySaveGridsVge = true; // v0.81: Vanilla Gravship Expanded grid, split from the above
     public bool gcTuneApplied = false; // v0.30: remembers that the GC tuning button was used
     public bool gcRelaunch = false; // v0.33: restart once at launch with DOTNET_GCgen0size
     public bool profileThings = false;
@@ -68,7 +72,6 @@ public class BigMapPathingSettings : ModSettings
     public bool fastWorkScans = true;
     public bool guiTextCache = true;
     public bool skipEdgeClippers = true;
-    public bool cullCache = true; // v0.54
     public bool fastPlantClusters = true; // v0.58; v0.59.2 faster scan + lower-order memo, on again
     public bool fastDistricts = true; // v0.59
     public bool ceDeferMapGen = true; // v0.60
@@ -92,7 +95,7 @@ public class BigMapPathingSettings : ModSettings
     public bool profileMapGen = false; // v0.54
     public bool skipFullSnow = true;
     public bool skipOffscreenFlecks = true;
-    public int workSkipTicks = 600;
+    public int workSkipTicks = 0;
 
     // Profiling
     public bool writeStats = false;
@@ -112,7 +115,7 @@ public class BigMapPathingSettings : ModSettings
     public bool pathHeatmaps = false;
     public bool profileEvents = false;
     public bool profileDiag = false;
-    public int haulRecheckInterval = 4;
+    public int haulRecheckInterval = 1;
 
     // Off-screen nature in groups (v0.38, experimental, off by default)
     public bool herdLod = false;
@@ -177,6 +180,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastApparelPicks, "fastApparelPicks", true);
         Scribe_Values.Look(ref idleIdeoSkip, "idleIdeoSkip", true);
         Scribe_Values.Look(ref skipEmptySaveGrids, "skipEmptySaveGrids", true);
+        Scribe_Values.Look(ref skipEmptySaveGridsVge, "skipEmptySaveGridsVge", true);
         Scribe_Values.Look(ref gcTuneApplied, "gcTuneApplied", false);
         Scribe_Values.Look(ref gcRelaunch, "gcRelaunch", false);
         Scribe_Values.Look(ref profileThings, "profileThings", false);
@@ -187,7 +191,6 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastWorkScans, "fastWorkScans", true);
         Scribe_Values.Look(ref guiTextCache, "guiTextCache", true);
         Scribe_Values.Look(ref skipEdgeClippers, "skipEdgeClippers", true);
-        Scribe_Values.Look(ref cullCache, "cullCache", true);
         Scribe_Values.Look(ref fastPlantClusters, "fastPlantClusters", true);
         Scribe_Values.Look(ref fastDistricts, "fastDistricts", true);
         Scribe_Values.Look(ref ceDeferMapGen, "ceDeferMapGen", true);
@@ -311,7 +314,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.80.0";
+    public const string ModVersion = "0.81.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -326,6 +329,13 @@ public class BigMapPathingMod : Mod
             Settings.profileStats = Settings.profileWorld = Settings.profileFrame = Settings.profileDetail = false;
             Settings.slowPathMs = 0;
             Settings.settingsVersion = 2;
+            WriteSettings();
+        }
+        if (Settings.settingsVersion < 3)
+        {
+            // v0.81: the one "skip empty mod grids" switch became one per mod; the new one starts as the old one was
+            Settings.skipEmptySaveGridsVge = Settings.skipEmptySaveGrids;
+            Settings.settingsVersion = 3;
             WriteSettings();
         }
         var harmony = new Harmony("gabri.bigmappathing");
@@ -448,6 +458,7 @@ public class BigMapPathingMod : Mod
             default: DrawTools(l, s); break;
         }
         heights[tab] = l.CurHeight + 40f;
+        UiHooks.Sync(); // v0.81: interface options hook in or out as they are switched
         l.End();
         Widgets.EndScrollView();
     }
@@ -695,8 +706,6 @@ public class BigMapPathingMod : Mod
         Section(l, "Drawing (exact)");
         Check(l, "Prepare pawn graphics in the background", ref s.prewarmPawnGraphics,
             "The game builds a pawn's graphics the first time it is drawn; with hundreds of animals or a big raid coming into view at once, that froze the game for seconds. With this on, pawns on the current map get their graphics built a few at a time (about 1 ms per frame) before they're seen.");
-        Check(l, "Faster \"what's on screen\" check", ref s.cullCache,
-            "Every frame the game prepares a record (position, on-screen box, a few flags) for every live-drawn thing on the map before working out what is visible: thousands of calls per frame on a big map (~0.7 ms, ~13% of map drawing). Things that aren't pawns rarely move, so their record is kept while the thing stays in the same cell facing the same way, and redone every 30 frames anyway. Pawns are redone every frame. What gets drawn is the same.");
         Check(l, "Check only things near the view", ref s.fastThingCull,
             "Every frame the game checks every live-drawn thing on the map (items, machines, pawns, projectiles...) to see whether it's on screen: the largest frame cost left on a big map. Things are kept sorted by map area, so only the ones near the view (plus all pawns and anything that always draws) are checked, in the game's order, by the game's own code. Same picture. Off by itself if another mod rewrites this drawing; the self-check compares with the full check now and then. Status: " + NearThings.Status());
         Check(l, "Draw only the map near the view", ref s.fastMapDraw,
@@ -875,21 +884,25 @@ public class BigMapPathingMod : Mod
         Check(l, "Faster new maps", ref s.ceDeferMapGen,
             "Only with Combat Extended. CE keeps lists of tracked things sorted by position and adds each new thing by swapping it back one place at a time: ~10 s for the ~135,000 rocks and chunks of a new 1000x1000 map. While a map is being made, CE gets the things all at once at the end, in the order that gives exactly the same lists." + (CEDefer.Active ? "" : " (Combat Extended not loaded.)"));
 
+        Check(l, "Faster saves: skip empty grids (exact on load)", ref s.skipEmptySaveGrids,
+            "Combat Extended keeps two map grids (muzzle-flash light and danger) that write one value per map cell (1,000,000 here) on every save, about 1 s together. When a grid holds nothing (no flash in the last 500 ticks, no danger left), it isn't written; Combat Extended rebuilds the same empty grid when loading. This is the one option that changes what goes into a save file (only by leaving out empty data). Skipped so far: " + SaveTrims.Skipped + " grids (~" + (SaveTrims.SkippedMsEstimate / 1000.0).ToString("F1") + " s, both mods)");
+
         Section(l, "Dubs Bad Hygiene" + (Loaded("dubwise.dubsbadhygiene") ? "  (loaded)" : "  (not loaded)"));
         Check(l, "Sewage: no throwaway objects for empty cells (exact)", ref s.compatDbhSewage,
             "Dubs Bad Hygiene visits ~600 map cells per tick (on 1000x1000) and, for each, makes a small helper object before checking whether the cell has any sewage; with none, it just sets the cell to 0. That's several MB of garbage per second at high speed, which makes the game's memory cleanups (the long freezes) come sooner. The same check now runs first without the object. Same result. Status: " + DbhCompat.Status + $", {DbhCompat.Skipped:N0} empty cells handled");
 
-        Section(l, "Saves: empty grids from other mods", "Combat Extended (muzzle-flash light, danger) and Vanilla Gravship Expanded (vacuum-barrier roof colors).");
-        Check(l, "Faster saves: skip empty mod grids", ref s.skipEmptySaveGrids,
-            "Some mods keep map grids (vacuum-barrier roof colors, muzzle-flash light, danger) that write one value per map cell (1,000,000 here) on every save, about 1.8 s together. When a grid holds nothing (default colors, no flash in the last 500 ticks, no danger left), it isn't written; those mods rebuild the same empty grid when loading. Skipped so far: " + SaveTrims.Skipped + " (~" + (SaveTrims.SkippedMsEstimate / 1000.0).ToString("F1") + " s)");
+
+        Section(l, "Vanilla Gravship Expanded" + (Loaded("vanillaexpanded.gravship") ? "  (loaded)" : "  (not loaded)"));
+        Check(l, "Faster saves: skip the empty vacuum-barrier roof grid (exact on load)", ref s.skipEmptySaveGridsVge,
+            "Vanilla Gravship Expanded keeps a vacuum-barrier roof color for every map cell (1,000,000 here) and writes all of them on every save, about 0.8 s. While every cell still has the default color, the grid isn't written; the mod rebuilds the same default grid when loading. This changes what goes into a save file (only by leaving out default data).");
     }
 
-    // ---------------- tools (status, self-test, memory, profiling, bug finder) ----------------
+    // ---------------- tools (status, memory, profiling, bug finder) ----------------
     private static void DrawTools(Listing_Standard l, BigMapPathingSettings s)
     {
         Section(l, "Status");
         Note(l, "Patches: " + Patches.Status);
-        Note(l, $"On-screen check: {(CullCache.Patched ? "active" : "not active")}, records reused {CullCache.Hits:N0}, rebuilt {CullCache.Misses:N0}. Map labels: {OverlayFast.LastChecked:N0} of {OverlayFast.LastTotal:N0} labelled things looked at last frame. Map generation timer: {(s.profileMapGen ? MapGenProfiler.StepsTimed + " steps timed" : "off")}");
+        Note(l, $"Check only things near the view: {NearThings.ThingsLeftOut:N0} thing checks skipped. Map labels: {OverlayFast.LastChecked:N0} of {OverlayFast.LastTotal:N0} labelled things looked at last frame. Map generation timer: {(s.profileMapGen ? MapGenProfiler.StepsTimed + " steps timed" : "off")}");
         Note(l, $"Resting loners: {HerdLod.LonersNow:N0} paused now, {HerdLod.LonerNaps:N0} pauses so far");
         Note(l, $"Wildlife LOD: {WildlifeLod.LightTicks:N0} light ticks (still), {WildlifeLod.LightTicksMoving:N0} (walking), {WildlifeLod.FullTicks:N0} full");
         Note(l, $"Herds: {HerdLod.LiveFollowers:N0} following now ({HerdLod.OffTickList:N0} off the tick list), {HerdLod.HerdsFormed:N0} formed, {HerdLod.Releases:N0} woken");
@@ -903,14 +916,6 @@ public class BigMapPathingMod : Mod
         Note(l, $"Ice: {FastIce.Ticks:N0} ticks, {FastIce.Visits:N0} cells, {FastIce.WarmSkips:N0} skipped. Gas: {(FastGas.Owner.Length > 0 ? "handled by " + FastGas.Owner + ", " : "")}{FastGas.Ticks:N0} ticks, {FastGas.Visits:N0} cells");
         Note(l, $"World pawns: {WorldPawnTrims.ExtraMothballed:N0} extra mothballed, {WorldPawnTrims.EarlyPasses:N0} early passes. Pawn graphics prepared ahead: {PawnPrewarm.Prepared:N0}");
         Note(l, $"Path searches since launch: {Stats.LifetimeSearches:N0} (fast: {Stats.LifetimeFast:N0})");
-
-        Section(l, "Self-test");
-        if (Current.ProgramState == ProgramState.Playing && Find.CurrentMap != null)
-        {
-            if (l.ButtonText("Run self-test (checks every optimization against vanilla on this map)")) SelfTest.Run();
-        }
-        else Note(l, "Load a save to run the self-test.");
-        if (SelfTest.LastSummary.Length > 0) Note(l, SelfTest.LastSummary);
 
         Section(l, "Memory");
         GcTuner.DrawRelaunch(l);

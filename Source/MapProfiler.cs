@@ -145,10 +145,6 @@ public static class MapProfiler
         // v0.29: inside DrawDynamicThings (1.43 s frame when 101 shamblers arrived): first-time graphics setup per pawn.
         Profiler.AddAll(h, s, 2, "DynamicDrawManager", "PreDrawVisibleThings", "  DynamicDrawManager.PreDrawVisibleThings");
         Profiler.AddAll(h, s, 2, "DynamicDrawManager", "ComputeCulledThings", "  DynamicDrawManager.ComputeCulledThings");
-        // v0.61: inside it: the record loop (where the on-screen cache works), the visibility job and the rest, and how many things
-        CullCache.SlotLoop = Profiler.Manual(s, 3, "    record loop (one record per live-drawn thing)");
-        CullCache.SlotRest = Profiler.Manual(s, 3, "    visibility job (all records) + rest");
-        CullCache.SlotThings = Profiler.Manual(s, 3, "    live-drawn things checked (calls = things)");
         // v0.69: time spent drawing each kind of map layer
         DrawFast.AddLayerTimers(h, s);
         // v0.64.2: the zoomed-out pawn markers

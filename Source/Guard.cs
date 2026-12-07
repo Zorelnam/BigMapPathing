@@ -54,7 +54,6 @@ public sealed class Guard
 public static class SelfChecks
 {
     private static BigMapPathingSettings S => BigMapPathingMod.Settings;
-    public static readonly Guard Cull = Std("Faster on-screen check (record reuse)", () => S.cullCache);
     public static readonly Guard Plants = Std("Faster plant clusters and plant region walks", () => S.fastPlantClusters);
     public static readonly Guard Districts = Std("Fast district and room bookkeeping", () => S.fastDistricts);
     public static readonly Guard Reservations = Std("Fast reservation lookups", () => S.fastReservations, () => Rewrites.Reservations);
@@ -67,7 +66,6 @@ public static class SelfChecks
 
     private static readonly Dictionary<string, Guard> byCheck = new Dictionary<string, Guard>
     {
-        ["on-screen check"] = Cull, ["on-screen check (far pawns)"] = Cull,
         ["plant clusters"] = Plants, ["lower-order plants"] = Plants, ["plant region walk"] = Plants,
         ["district bookkeeping"] = Districts,
         ["reservations: index"] = Reservations, ["reservations: CanReserve"] = Reservations,

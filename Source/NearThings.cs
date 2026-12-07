@@ -354,14 +354,12 @@ public static class NearThings
         ThingsLeftOut += st.real.Count - n;
         listRef(__instance) = shortList;
         st.swapped = true;
-        ShortList = true;
     }
 
     private static void PutBack(DynamicDrawManager dm)
     {
         if (!states.TryGetValue(dm, out var st)) return; // not TryState: the full list must go back even if the speed-up just turned off
         if (st.swapped) { listRef!(dm) = st.real; st.swapped = false; st.shortList.Clear(); }
-        ShortList = false;
         if (st.checking) { st.checking = false; Check(st); }
     }
 
@@ -410,8 +408,6 @@ public static class NearThings
     }
 
     private const int PawnSlack = 8;
-    /// <summary>True while the game draws from the short list (the older on-screen record reuse stays out of the way then).</summary>
-    public static bool ShortList;
 
     // The game's sun-shadow view: the view stretched away from the sun (as SectionLayer_SunShadows does it, uncached).
     private static CellRect ShadowRect(Map map, CellRect r)

@@ -96,7 +96,7 @@ public static class FastGas
         if ((uint)index < (uint)s.scan.Area && densityRef(__instance)[index] != 0) s.scan.Mark(index);
     }
 
-    /// <summary>Self-test: cells holding gas, and how many of them the bitset is missing.</summary>
+    /// <summary>Paranoid mode: cells holding gas, and how many of them the bitset is missing.</summary>
     public static (int gasCells, int missing, bool built) Coverage(Map map)
     {
         var g = map.gasGrid;

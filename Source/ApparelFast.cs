@@ -133,17 +133,4 @@ public static class ApparelFast
         }
         return lastPositive; // rounding guard
     }
-
-    /// <summary>Self-test: pick frequencies match the weights.</summary>
-    public static (bool ok, string detail) Check()
-    {
-        var w = new List<float> { 0f, 1f, 3f, 0f, 6f };
-        var counts = new int[w.Count];
-        var rng = new System.Random(12345);
-        const int n = 20000;
-        for (int i = 0; i < n; i++) counts[PickIndex(w, (float)rng.NextDouble())]++;
-        bool ok = counts[0] == 0 && counts[3] == 0
-            && Math.Abs(counts[1] / (double)n - 0.1) < 0.01 && Math.Abs(counts[2] / (double)n - 0.3) < 0.015 && Math.Abs(counts[4] / (double)n - 0.6) < 0.015;
-        return (ok, $"weights 0/1/3/0/6 picked {counts[0]}/{counts[1]}/{counts[2]}/{counts[3]}/{counts[4]} of {n} (expected 0/10%/30%/0/60%)");
-    }
 }

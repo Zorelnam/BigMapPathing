@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ModMetaData>
-  <name>Big Map Pathing (Experimental)</name>
+  <name>Big Map Pathing</name>
   <author>gabri, Claude</author>
   <packageId>gabri.bigmappathing</packageId>
-  <modVersion>0.80.0</modVersion>
+  <modVersion>0.81.0</modVersion>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
@@ -32,7 +32,7 @@ Trims (labelled in the settings, presets: Vanilla-safe / Balanced / Maximum spee
 
 Also: higher game speed caps, steady frame rate, autosave by real time, camera zoom range and pawn markers, colonist bar groups, tidy screen, and profilers (all off) that write CSV files for finding what is slow.
 
-The mod keeps no data of its own in your save; the only change to what gets written is that empty grids from Combat Extended and Vanilla Gravship Expanded are left out of it (those mods rebuild the same empty grid on load; can be turned off on the Compatibility tab).
+The mod keeps no data of its own in your save; the only change to what gets written is that empty grids from Combat Extended and Vanilla Gravship Expanded are left out of it (those mods rebuild the same empty grid on load; each can be turned off on the Compatibility tab, under that mod).
 
 Some options need a restart; the settings say which. Full history: CHANGELOG.md in the mod folder.</description>
 </ModMetaData>

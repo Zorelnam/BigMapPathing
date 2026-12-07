@@ -202,6 +202,16 @@ public static class PortraitThrottle
         finally { releasing = false; buf.Clear(); }
     }
 
+    /// <summary>v0.81: the limit was switched off (its hooks are being removed): held redraws go through now.</summary>
+    public static void ReleaseAll()
+    {
+        if (pending.Count == 0) return;
+        buf.Clear(); buf.AddRange(pending); pending.Clear();
+        try { foreach (Pawn p in buf) if (!p.Destroyed) PortraitsCache.SetDirty(p); }
+        catch (System.Exception e) { Log.ErrorOnce($"[BigMapPathing] Portrait redraw limit: {e.Message}", 0x9077A2); }
+        finally { buf.Clear(); }
+    }
+
     /// <summary>Pawns whose portrait was marked dirty most often (counted while the interface profiler is on).</summary>
     public static string Top()
     {

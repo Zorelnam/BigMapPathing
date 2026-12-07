@@ -18,8 +18,8 @@ public static class Presets
         // Exact speed-ups: on in every preset (same results as vanilla).
         s.fastReset = s.fastListRemove = s.fastSpawnedRemove = s.fastSpawnedSearch = s.spawnedUnordered = true;
         s.fastGas = s.freezeWaterOnly = s.fastReservations = s.fastRegionMoves = s.fastMood = s.fastWorkScans = true;
-        s.fastBeauty = s.fastStorageCells = s.fastApparelPicks = s.idleIdeoSkip = s.skipEmptySaveGrids = true;
-        s.prewarmPawnGraphics = s.skipEdgeClippers = s.skipFullSnow = s.skipOffscreenFlecks = s.guiTextCache = s.fewerFishShadows = s.cullCache = s.fastDistricts = s.fastPlantClusters = s.ceDeferMapGen = s.fastOverlays = s.fastGroundVisits = s.fastLazyScans = s.fastSectionScan = s.fastMapDraw = s.fastThingCull = s.billPrecheck = true;
+        s.fastBeauty = s.fastStorageCells = s.fastApparelPicks = s.idleIdeoSkip = s.skipEmptySaveGrids = s.skipEmptySaveGridsVge = true;
+        s.prewarmPawnGraphics = s.skipEdgeClippers = s.skipFullSnow = s.skipOffscreenFlecks = s.guiTextCache = s.fewerFishShadows = s.fastDistricts = s.fastPlantClusters = s.ceDeferMapGen = s.fastOverlays = s.fastGroundVisits = s.fastLazyScans = s.fastSectionScan = s.fastMapDraw = s.fastThingCull = s.billPrecheck = true;
         s.speedAwareHeuristic = s.terrainAwareHeuristic = s.fastNearCellSearch = s.billFastFail = true;
         s.earlyMothball = true;
 
@@ -43,6 +43,7 @@ public static class Presets
         s.sectionsPerFrame = max ? 4 : bal ? 8 : 0; // spread map redraws over frames
         s.offscreenFacing = max;                    // off-screen pawns skip turning to face
         SectionSpread.Sync();
+        UiHooks.Sync();
 
         FastSearch.SpeedAware = s.speedAwareHeuristic;
         FastSearch.TerrainAware = s.terrainAwareHeuristic;
@@ -65,7 +66,7 @@ public static class Presets
                 && s.deepOthers == max && s.deepColonyAnimals == max && s.aggressiveMothball == max
                 && s.workSkipKeyedTicks == (max ? 1500 : 0) && s.portraitLimit == bal && s.smoothCamera == bal && s.steadyFps == max
                 && s.sectionsPerFrame == (max ? 4 : bal ? 8 : 0) && s.offscreenFacing == max
-                && s.fastOverlays && s.fastGroundVisits && s.fastLazyScans && s.cullCache && s.fastPlantClusters && s.fastDistricts && s.ceDeferMapGen)
+                && s.fastOverlays && s.fastGroundVisits && s.fastLazyScans && s.fastPlantClusters && s.fastDistricts && s.ceDeferMapGen)
                 return Names[level];
         }
         return "custom";

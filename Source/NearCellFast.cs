@@ -107,26 +107,4 @@ public static class NearCellFast
     }
 
     private static float math_min(float a, float b) => a < b ? a : b;
-
-    /// <summary>Self-test: same success/failure as vanilla, and every result is valid.</summary>
-    public static (int same, int tested, int invalid) Compare(Map map, Pawn pawn, System.Random rng)
-    {
-        int same = 0, tested = 0, invalid = 0;
-        var tp = TraverseParms.For(pawn);
-        for (int k = 0; k < 40; k++)
-        {
-            IntVec3 target = CellFinder.RandomCell(map);
-            float radius = 3 + rng.Next(10);
-            bool v;
-            IntVec3 vr;
-            Bypass = true;
-            try { v = CellFinder.TryFindRandomReachableCellNearPosition(pawn.Position, target, map, radius, tp, null, null, out vr, 999999); }
-            finally { Bypass = false; }
-            bool f = Find(pawn.Position, target, map, radius, tp, null, out IntVec3 fr);
-            tested++;
-            if (v == f) same++;
-            if (f && ((fr - target).LengthHorizontalSquared > radius * radius || !map.reachability.CanReach(pawn.Position, fr, PathEndMode.OnCell, tp))) invalid++;
-        }
-        return (same, tested, invalid);
-    }
 }
