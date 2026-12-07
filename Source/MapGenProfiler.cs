@@ -47,7 +47,67 @@ public static class MapGenProfiler
         }
         Named(h, AccessTools.Method(typeof(Map), nameof(Map.ConstructComponents)), nameof(Components_Prefix));
         Named(h, AccessTools.Method(typeof(Map), nameof(Map.FinalizeInit)), nameof(Finalize_Prefix));
+        // v0.57.1: totals for functions the slow steps call many times (plants, animals, rock chunks, final setup)
+        string[] calls =
+        {
+            "RimWorld.WildPlantSpawner:CheckSpawnWildPlantAt", "RimWorld.WildPlantSpawner:SaturatedAt", "RimWorld.WildPlantSpawner:CalculatePlantsWhichCanGrowAt",
+            "RimWorld.WildPlantSpawner:CalculateDistancesToNearbyClusters", "RimWorld.WildPlantSpawner:PlantChoiceWeight", "RimWorld.WildPlantSpawner:SpawnPlant",
+            "RimWorld.WildPlantSpawner:GoodRoofForCavePlant",
+            "RimWorld.RCellFinder:RandomAnimalSpawnCell_MapGen", "RimWorld.WildAnimalSpawner:SpawnRandomWildAnimalAt", "Verse.PawnGenerator:GeneratePawn",
+            "Verse.Pawn:SpawnSetup", "Verse.CellFinder:RandomClosewalkCellNear", "Verse.CellFinder:TryFindRandomReachableNearbyCell",
+            "RimWorld.GenStep_RockChunks:GrowLowRockFormationFrom",
+            "Verse.GenSpawn:Spawn", "Verse.ListerThings:Add", "Verse.ThingGrid:Register", "Verse.MapDrawer:MapMeshDirty",
+            "Verse.AI.Pathing:RecalculateAllPerceivedPathCosts", "Verse.RegionAndRoomUpdater:RebuildAllRegionsAndRooms", "Verse.AI.AvoidGrid:Regenerate",
+            "RimWorld.MapPlantGrowthRateCalculator:BuildFor", "Verse.Thing:PostMapInit", "Verse.ResourceCounter:UpdateResourceCounts",
+            "RimWorld.WealthWatcher:ForceRecount", "Verse.AnimalPenManager:RebuildAllPens", "Verse.Game:AddMap", "Verse.RoofGrid:SetRoof",
+            "Verse.MapDrawer:RegenerateEverythingNow", "Verse.CellFinderLoose:TryGetRandomCellWith", "Verse.Reachability:CanReach",
+            "Verse.RegionAndRoomUpdater:TryRebuildDirtyRegionsAndRooms", "Verse.GenPlace:TryPlaceThing", "Verse.Reachability:CanReachMapEdge",
+            "Verse.ReachabilityUtility:CanReach", "RimWorld.RCellFinder:TryFindRandomPawnEntryCell",
+        };
+        foreach (string c in calls)
+        {
+            int k = c.IndexOf(':');
+            var type = AccessTools.TypeByName(c.Substring(0, k));
+            if (type == null) continue;
+            foreach (var m in AccessTools.GetDeclaredMethods(type))
+            {
+                if (m.Name != c.Substring(k + 1) || m.IsAbstract || m.IsGenericMethodDefinition) continue;
+                try
+                {
+                    int id = Stubs.IdOf(m);
+                    while (aggs.Count <= id) aggs.Add(null);
+                    string label = $"{type.Name}.{m.Name}({string.Join(",", Array.ConvertAll(m.GetParameters(), p => p.ParameterType.Name))})";
+                    aggs[id] = new Agg { label = label };
+                    var (pre, fin) = Stubs.Pair(AccessTools.Method(typeof(MapGenProfiler), nameof(CallPre)), AccessTools.Method(typeof(MapGenProfiler), nameof(CallFin)), id);
+                    h.Patch(m, prefix: new HarmonyMethod(pre) { priority = Priority.First }, finalizer: new HarmonyMethod(fin) { priority = Priority.Last });
+                }
+                catch (Exception e) { Log.Warning($"[BigMapPathing] Map generation timer: can't time {c} ({e.Message})"); }
+            }
+        }
         Log.Message($"[BigMapPathing] Map generation timer on: {StepsTimed} map generation steps timed; results go to {FilePath} when a new map is made.");
+    }
+
+    private sealed class Agg { public string label = ""; public long calls, ticks; public int depth; public long start; }
+    private static readonly List<Agg?> aggs = new();
+
+    // Only while a map is being generated; a function calling itself is timed once (outermost call).
+    public static void CallPre(int id, out long __state)
+    {
+        __state = 0;
+        if (mapDepth == 0 || id >= aggs.Count) return;
+        var a = aggs[id];
+        if (a == null || a.depth++ > 0) return;
+        __state = Stopwatch.GetTimestamp();
+    }
+
+    public static Exception? CallFin(int id, long __state, Exception? __exception)
+    {
+        if (id < aggs.Count && aggs[id] is Agg a && a.depth > 0)
+        {
+            a.depth--;
+            if (__state != 0) { a.calls++; a.ticks += Stopwatch.GetTimestamp() - __state; }
+        }
+        return __exception;
     }
 
     private static void Named(Harmony h, MethodInfo? m, string prefix)
@@ -85,7 +145,7 @@ public static class MapGenProfiler
 
     public static void Map_Prefix()
     {
-        if (mapDepth++ == 0) { rows.Clear(); stack.Clear(); mapStart = Stopwatch.GetTimestamp(); }
+        if (mapDepth++ == 0) { rows.Clear(); stack.Clear(); mapStart = Stopwatch.GetTimestamp(); foreach (var a in aggs) if (a != null) { a.calls = a.ticks = 0; a.depth = 0; } }
     }
 
     public static void Step_Prefix(GenStep __instance)
@@ -122,6 +182,14 @@ public static class MapGenProfiler
         sb.AppendLine(string.Format(inv, "{0},{1},{2},0,{3},{4:F1},{5:F1},{6:F1}", when, size, Q("(whole map generation)"), Q("MapGenerator.GenerateMap"), Q("game"), totalMs, totalMs - top, 100.0));
         foreach (var r in rows)
             sb.AppendLine(string.Format(inv, "{0},{1},{2},{3},{4},{5:F1},{6:F1},{7:F1}", when, size, Q(new string(' ', 2 * r.depth) + r.name), r.depth, Q(r.cls + " [" + r.mod + "]"), r.ms, r.ownMs, totalMs > 0 ? 100.0 * r.ms / totalMs : 0));
+        var list = new List<Agg>();
+        foreach (var a in aggs) if (a != null && a.calls > 0) list.Add(a);
+        list.Sort((x, y) => y.ticks.CompareTo(x.ticks));
+        foreach (var a in list)
+        {
+            double ms = a.ticks * 1000.0 / Stopwatch.Frequency;
+            sb.AppendLine(string.Format(inv, "{0},{1},{2},{3},{4},{5:F1},{6:F1},{7:F1}", when, size, Q("[calls] " + a.label + $" x{a.calls} ({1000.0 * ms / a.calls:F1} us each)"), 9, Q("inside the steps above"), ms, ms, totalMs > 0 ? 100.0 * ms / totalMs : 0));
+        }
         Stats.CreateDir();
         if (!File.Exists(FilePath)) File.AppendAllText(FilePath, "time,mapSize,step,depth,class,ms,ownMs,pctOfWhole\n");
         File.AppendAllText(FilePath, sb.ToString());
