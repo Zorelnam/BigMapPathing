@@ -50,6 +50,7 @@ public static class DrawFast
 
     public static void Apply(Harmony h)
     {
+        GScan.StatusText = () => Status(GScan); GDraw.StatusText = () => Status(GDraw);
         sectionsRef = AccessTools.FieldRefAccess<MapDrawer, Section[,]>("sections");
         dynRef = AccessTools.FieldRefAccess<Section, List<SectionLayer_Dynamic>>("dynamic");
         globalRef = AccessTools.FieldRefAccess<MapDrawer, List<MapDrawLayer>>("global");

@@ -121,6 +121,8 @@ public static class Patches
         Try("Camera features", () => CameraFeatures.Apply(harmony));
         Try("Spread map redraws", () => SectionSpread.Apply(harmony));
         Try("Map drawing speed-ups", () => DrawFast.Apply(harmony));
+        Try("Check only things near the view", () => NearThings.Apply(harmony));
+        Try("Workbench pre-check", () => BillPrecheck.Apply(harmony));
         Try("Fast plant cluster lookup", () => ClusterIndex.Apply(harmony));
         Try("Lower-order plant memo", () => LowerOrderMemo.Apply(harmony));
         Try("Combat Extended: faster new maps", () => CEDefer.Apply(harmony));

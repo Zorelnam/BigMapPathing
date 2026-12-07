@@ -14,6 +14,7 @@ public sealed class Guard
     public readonly string Name;
     public string Tripped = "";        // set once a check failed: the speed-up stays off this session
     public long Checks;
+    public System.Func<string>? StatusText;
     private int countdown;
 
     private Guard(string name) { Name = name; }

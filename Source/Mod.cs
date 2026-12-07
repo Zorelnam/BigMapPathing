@@ -82,6 +82,7 @@ public class BigMapPathingSettings : ModSettings
     public bool fastSectionScan = true, offscreenFacing = false; // v0.69
     public bool fastMapDraw = true; // v0.70
     public bool selfChecks = true; // v0.71
+    public bool fastThingCull = true, billPrecheck = true; // v0.72
     public bool profileWorkGivers = false; // v0.61
     public bool modCost = false; // v0.61
     public int workSkipKeyedTicks = 0; // v0.61
@@ -203,6 +204,8 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastSectionScan, "fastSectionScan", true);
         Scribe_Values.Look(ref fastMapDraw, "fastMapDraw", true);
         Scribe_Values.Look(ref selfChecks, "selfChecks", true);
+        Scribe_Values.Look(ref fastThingCull, "fastThingCull", true);
+        Scribe_Values.Look(ref billPrecheck, "billPrecheck", true);
         Scribe_Values.Look(ref offscreenFacing, "offscreenFacing", false);
         Scribe_Values.Look(ref profileWorkGivers, "profileWorkGivers", false);
         Scribe_Values.Look(ref modCost, "modCost", false);
@@ -304,7 +307,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.71.0";
+    public const string ModVersion = "0.72.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -467,7 +470,7 @@ public class BigMapPathingMod : Mod
         Check(l, "Self-checks: speed-ups test themselves while you play", ref s.selfChecks,
             "Now and then a speed-up that skips work also does the full game work and compares. On the first difference (usually another mod doing something unusual) only that speed-up turns itself off until you restart, and the reason is shown here and in the log. Checks are frequent at first and rare once a speed-up has proved itself, so they cost very little. With this off, speed-ups that can't be checked from the code alone stay off instead.");
         foreach (var g in Guard.All)
-            Note(l, "    " + g.Name + ": " + DrawFast.Status(g));
+            Note(l, "    " + g.Name + ": " + (g.StatusText?.Invoke() ?? "not installed"));
 
         Section(l, "Speed readout");
         Check(l, "Show a speed readout on screen", ref s.speedReadout,
@@ -556,6 +559,8 @@ public class BigMapPathingMod : Mod
     {
 
         Section(l, "Colony (exact)");
+        Check(l, "Workbench pre-check", ref s.billPrecheck,
+            "Before a colonist searches all workbenches of one kind for a bill, check first whether any of them has a bill this colonist could start or resume now (not waiting for ingredients, colonist allowed, skill high enough). If none does, the search is skipped; it would have found nothing. Benches that need refuelling still go through the full search. Not used for right-click menus or forced orders. Same result as vanilla; off by itself if another mod hooks into the bench check. Status: " + BillPrecheck.Status());
         Check(l, "Bills: fail at once when the ingredients don't exist", ref s.billFastFail,
             "Before a crafting bill searches the map for ingredients (up to ~130 ms on a 1000x1000 map), every item the bill could ever use is added up from the game's own lists, ignoring forbidden, reserved and unreachable (so the count can only be too high). If even that isn't enough, the search would fail anyway, so the bill fails at once. Also counts items held inside colony buildings (mod storage, containers). Checks itself against the game's search every 50th time and switches itself off for the session if it ever counted too few. Surgery is not affected.");
         Check(l, "Fast reservation checks", ref s.fastReservations,
@@ -684,6 +689,8 @@ public class BigMapPathingMod : Mod
             "The game builds a pawn's graphics the first time it is drawn; with hundreds of animals or a big raid coming into view at once, that froze the game for seconds. With this on, pawns on the current map get their graphics built a few at a time (about 1 ms per frame) before they're seen.");
         Check(l, "Faster \"what's on screen\" check", ref s.cullCache,
             "Every frame the game prepares a record (position, on-screen box, a few flags) for every live-drawn thing on the map before working out what is visible: thousands of calls per frame on a big map (~0.7 ms, ~13% of map drawing). Things that aren't pawns rarely move, so their record is kept while the thing stays in the same cell facing the same way, and redone every 30 frames anyway. Pawns are redone every frame. What gets drawn is the same.");
+        Check(l, "Check only things near the view", ref s.fastThingCull,
+            "Every frame the game checks every live-drawn thing on the map (items, machines, pawns, projectiles...) to see whether it's on screen: the largest frame cost left on a big map. Things are kept sorted by map area, so only the ones near the view (plus all pawns and anything that always draws) are checked, in the game's order, by the game's own code. Same picture. Off by itself if another mod rewrites this drawing; the self-check compares with the full check now and then. Status: " + NearThings.Status());
         Check(l, "Draw only the map near the view", ref s.fastMapDraw,
             "Every frame the game walks every part of the map (about 4,000 on 1000x1000) to draw it: parts in view draw everything, and every other part asks its shadow layers whether their shadows reach into view, about 8,000 questions per frame (~1.2 ms). Now only the parts near the view and its shadows are walked, in the same order; the rest could not draw anything anyway. Same picture. Stays off by itself if a mod adds its own off-screen drawing layer or hooks into this. " + (DrawFast.DrawNotSafeReason.Length > 0 ? "Currently off: " + DrawFast.DrawNotSafeReason + ". " : "") + "Map parts not visited: " + DrawFast.SectionsNotVisited.ToString("N0"));
         Check(l, "Faster changed-map check", ref s.fastSectionScan,

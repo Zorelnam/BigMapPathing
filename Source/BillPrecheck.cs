@@ -1,0 +1,148 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using RimWorld;
+using Verse;
+using Verse.AI;
+
+namespace BigMapPathing;
+
+/// <summary>
+/// v0.72 "Workbench pre-check" (exact, on by default). Before a colonist searches the map's workbenches of one kind
+/// for a bill, the game only asks "does any workbench have a bill that should be done now?". When yes, it then
+/// looks at every bench of that kind, one by one, and each one turns the colonist down when none of its bills is
+/// for them (bill paused for ingredients, colonist not allowed, skill too low, other work type).
+///
+/// This adds the colonist's part of that answer up front: if no usable bench of this kind has a bill this colonist
+/// could start or resume now, a bench that needs refuelling, or a bill the game would delete as impossible, the
+/// search is skipped; it would have found nothing. Not used for right-click menus (they show the reasons) or for
+/// forced orders, nor when another mod hooks into the bench check itself. A self-check now and then lets the
+/// search run anyway and confirms it found nothing.
+/// </summary>
+public static class BillPrecheck
+{
+    public static readonly Guard G = Guard.Add("Workbench pre-check");
+    private static Func<WorkGiver_DoBill, Thing, bool>? usable;
+    private static int safe = -1;
+    public static string NotSafeReason = "";
+    public static long Skipped;
+    private static Pawn? checkPawn;
+    private static WorkGiver? checkGiver;
+    private static int checkTick = -1;
+
+    public static string Status()
+    {
+        if (!BigMapPathingMod.Settings.billPrecheck) return "off in settings";
+        if (!G.Active) return "turned itself off: " + G.Tripped;
+        if (safe < 0) return "waiting for a colonist to look for work";
+        if (safe == 0) return "off: " + NotSafeReason;
+        return (BigMapPathingMod.Settings.selfChecks ? $"on, {G.Checks} self-checks passed" : "on (self-checks off)") + $", {Skipped} searches skipped";
+    }
+
+    public static void Apply(Harmony h)
+    {
+        G.StatusText = Status;
+        var t = typeof(WorkGiver_DoBill);
+        usable = AccessTools.MethodDelegate<Func<WorkGiver_DoBill, Thing, bool>>(AccessTools.Method(t, "ThingIsUsableBillGiver"));
+        h.Patch(AccessTools.Method(t, nameof(WorkGiver_DoBill.ShouldSkip)),
+            postfix: new HarmonyMethod(typeof(BillPrecheck), nameof(ShouldSkip_Postfix)) { priority = Priority.Last });
+        h.Patch(AccessTools.Method(t, nameof(WorkGiver_DoBill.JobOnThing)),
+            postfix: new HarmonyMethod(typeof(BillPrecheck), nameof(JobOnThing_Postfix)) { priority = Priority.Last });
+    }
+
+    private static bool Safe()
+    {
+        if (safe >= 0) return safe == 1;
+        safe = 0;
+        try
+        {
+            var t = typeof(WorkGiver_DoBill);
+            foreach (var name in new[] { nameof(WorkGiver_DoBill.JobOnThing), "StartOrResumeBillJob", nameof(WorkGiver_DoBill.ShouldSkip) })
+            {
+                var m = AccessTools.Method(t, name);
+                var i = m == null ? null : Harmony.GetPatchInfo(m);
+                if (m == null) { NotSafeReason = $"the game's {name} is missing"; return false; }
+                if (i == null) continue;
+                bool mine(Patch p) => p.owner.StartsWith("gabri.bigmappathing");
+                // hooks that only run after the bench check, or only watch it, don't add jobs; anything else might
+                if (i.Transpilers.Any(p => !mine(p)) || (name != nameof(WorkGiver_DoBill.ShouldSkip) && i.Prefixes.Concat(i.Postfixes).Any(p => !mine(p))))
+                { NotSafeReason = $"another mod ({i.Prefixes.Concat(i.Postfixes).Concat(i.Transpilers).First(p => !mine(p)).owner}) hooks into {name}"; return false; }
+            }
+            safe = 1;
+            Log.Message("[BigMapPathing] Workbench pre-check: on.");
+            return true;
+        }
+        catch (Exception e) { NotSafeReason = e.Message; return false; }
+        finally { if (safe == 0) Log.Message($"[BigMapPathing] Workbench pre-check: off ({NotSafeReason})."); }
+    }
+
+    public static void ShouldSkip_Postfix(WorkGiver_DoBill __instance, Pawn pawn, bool forced, ref bool __result)
+    {
+        if (__result || forced || !BigMapPathingMod.Settings.billPrecheck || !G.Active || usable == null) return;
+        if (FloatMenuMakerMap.makingFor != null || pawn == null || pawn.Map == null) return;
+        if (!GameSearch(__instance.GetType())) return; // a mod's own kind of bench search may find jobs differently
+        if (!Safe()) return;
+        if (AnyForPawn(__instance, pawn)) return;
+        if (G.Due())
+        {
+            // let the search run and confirm it finds nothing
+            checkPawn = pawn; checkGiver = __instance; checkTick = Find.TickManager.TicksGame;
+            return;
+        }
+        Skipped++;
+        __result = true;
+    }
+
+    public static void JobOnThing_Postfix(WorkGiver_DoBill __instance, Pawn pawn, Job __result)
+    {
+        if (__result == null || checkPawn == null || pawn != checkPawn || __instance != checkGiver) return;
+        if (Find.TickManager.TicksGame != checkTick) { checkPawn = null; return; }
+        G.Trip($"{pawn.LabelShort} got a {__result.def.defName} job from {__instance.def.defName} although no bench had a bill for them");
+        checkPawn = null;
+    }
+
+    private static readonly Dictionary<Type, bool> gameSearch = new Dictionary<Type, bool>();
+    private static bool GameSearch(Type type)
+    {
+        if (type == typeof(WorkGiver_DoBill)) return true;
+        if (gameSearch.TryGetValue(type, out bool ok)) return ok;
+        ok = true;
+        foreach (var name in new[] { nameof(WorkGiver_DoBill.JobOnThing), nameof(WorkGiver_DoBill.ShouldSkip), nameof(WorkGiver_DoBill.PotentialWorkThingsGlobal),
+            nameof(WorkGiver_DoBill.HasJobOnThing), "get_PotentialWorkThingRequest", nameof(WorkGiver_DoBill.NonScanJob), nameof(WorkGiver_DoBill.JobOnCell), nameof(WorkGiver_DoBill.PotentialWorkCellsGlobal) })
+        {
+            var mine = AccessTools.Method(type, name); var game = AccessTools.Method(typeof(WorkGiver_DoBill), name);
+            if (mine?.DeclaringType != game?.DeclaringType) { ok = false; break; }
+        }
+        gameSearch[type] = ok;
+        return ok;
+    }
+
+    // Could any usable bench of this kind give this colonist a job now? Mirrors the game's bench check and bill loop.
+    private static bool AnyForPawn(WorkGiver_DoBill wg, Pawn pawn)
+    {
+        var givers = pawn.Map.listerThings.ThingsInGroup(ThingRequestGroup.PotentialBillGiver);
+        int now = Find.TickManager.TicksGame;
+        var workType = wg.def.workType;
+        for (int i = 0; i < givers.Count; i++)
+        {
+            Thing t = givers[i];
+            if (!(t is IBillGiver bg) || !usable!(wg, t)) continue;
+            var stack = bg.BillStack;
+            if (!stack.AnyShouldDoNow) continue;
+            var fuel = t.TryGetComp<CompRefuelable>();
+            if (fuel != null && !fuel.HasFuel) return true; // the game may give a refuel job here
+            for (int b = 0; b < stack.Count; b++)
+            {
+                Bill bill = stack[b];
+                if (!bill.CompletableEver) return true; // the game would delete it here
+                if (bill.recipe.requiredGiverWorkType != null && bill.recipe.requiredGiverWorkType != workType) continue;
+                if (now <= bill.nextTickToSearchForIngredients) continue;
+                if (!bill.ShouldDoNow() || !bill.PawnAllowedToStartAnew(pawn)) continue;
+                if (bill.recipe.FirstSkillRequirementPawnDoesntSatisfy(pawn) != null) continue;
+                return true;
+            }
+        }
+        return false;
+    }
+}

@@ -1,0 +1,339 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using HarmonyLib;
+using RimWorld;
+using Verse;
+
+namespace BigMapPathing;
+
+/// <summary>
+/// v0.72 "Check only things near the view" (exact, on by default). Every frame the game prepares an on-screen check
+/// for every live-drawn thing on the map (items, buildings with moving parts, pawns, projectiles, motes...), then
+/// draws the ones whose drawing box touches the view. On a 1000x1000 map that's the largest frame cost left.
+///
+/// Here the map's live-drawn things are also kept in 16x16-cell buckets by position, together with their order in the
+/// game's list. For the frame, the game's list is swapped for a short list of the same things in the same order:
+/// those in buckets near the view (widened by the largest drawing size seen), plus every pawn and every thing marked
+/// "draw even off screen". The game's own code then runs unchanged on that list; things left out are ones it would
+/// not draw. The full list is put back before any other mod's code after the draw runs.
+///
+/// Off unless every other mod's hook on this drawing is a simple before/after hook. A self-check runs the game's
+/// full version now and then and confirms nothing that it drew was missing from the short list.
+/// </summary>
+public static class NearThings
+{
+    private const int Shift = 4, MaxExt = 40;
+    public static readonly Guard G = Guard.Add("Check only things near the view");
+    private static AccessTools.FieldRef<DynamicDrawManager, List<Thing>>? listRef;
+    private static AccessTools.FieldRef<DynamicDrawManager, Map>? mapRef;
+    private static int safe = -1;
+    public static string NotSafeReason = "";
+    public static long ThingsLeftOut;
+
+    private sealed class Info
+    {
+        public Thing thing = null!;
+        public long seq;
+        public int bucket = -1, slot = -1; // bucket == always: pawns, draw-offscreen and very large things
+        public bool pending;
+    }
+
+    private sealed class State
+    {
+        public int bx, bz, always;
+        public List<Info>[] buckets = null!;
+        public readonly Dictionary<Thing, Info> infos = new Dictionary<Thing, Info>();
+        public readonly List<Info> pending = new List<Info>();
+        public long nextSeq;
+        public int ext = 1;
+        public List<Thing> real = null!, shortList = new List<Thing>();
+        public long[] keys = new long[256];
+        public Thing[] items = new Thing[256];
+        public bool swapped, checking;
+        public HashSet<Thing> included = new HashSet<Thing>();
+        public CellRect view;
+    }
+
+    private static readonly ConditionalWeakTable<DynamicDrawManager, State> states = new ConditionalWeakTable<DynamicDrawManager, State>();
+    private static State? current;
+
+    public static string Status()
+    {
+        if (!BigMapPathingMod.Settings.fastThingCull) return "off in settings";
+        if (!G.Active) return "turned itself off: " + G.Tripped;
+        if (safe < 0) return "waiting for a map";
+        if (safe == 0) return "off: " + NotSafeReason;
+        return BigMapPathingMod.Settings.selfChecks ? $"on, {G.Checks} self-checks passed" : "on (self-checks off)";
+    }
+
+    public static void Apply(Harmony h)
+    {
+        G.StatusText = Status;
+        listRef = AccessTools.FieldRefAccess<DynamicDrawManager, List<Thing>>("drawThings");
+        mapRef = AccessTools.FieldRefAccess<DynamicDrawManager, Map>("map");
+        var draw = AccessTools.Method(typeof(DynamicDrawManager), nameof(DynamicDrawManager.DrawDynamicThings));
+        h.Patch(draw,
+            prefix: new HarmonyMethod(typeof(NearThings), nameof(Draw_Prefix)) { priority = Priority.Last },
+            postfix: new HarmonyMethod(typeof(NearThings), nameof(Draw_Postfix)) { priority = 1000 },
+            finalizer: new HarmonyMethod(typeof(NearThings), nameof(Draw_Finalizer)));
+        h.Patch(AccessTools.Method(typeof(DynamicDrawManager), nameof(DynamicDrawManager.RegisterDrawable)),
+            prefix: new HarmonyMethod(typeof(NearThings), nameof(Register_Prefix)),
+            postfix: new HarmonyMethod(typeof(NearThings), nameof(Register_Postfix)));
+        h.Patch(AccessTools.Method(typeof(DynamicDrawManager), nameof(DynamicDrawManager.DeRegisterDrawable)),
+            prefix: new HarmonyMethod(typeof(NearThings), nameof(DeRegister_Prefix)),
+            postfix: new HarmonyMethod(typeof(NearThings), nameof(DeRegister_Postfix)));
+        h.Patch(AccessTools.PropertySetter(typeof(Thing), nameof(Thing.Position)),
+            postfix: new HarmonyMethod(typeof(NearThings), nameof(Position_Postfix)));
+    }
+
+    private static bool Safe()
+    {
+        if (safe >= 0) return safe == 1;
+        safe = 0;
+        try
+        {
+            bool Foreign(System.Reflection.MethodBase? m, bool anyKind)
+            {
+                var i = m == null ? null : Harmony.GetPatchInfo(m);
+                if (i == null) return false;
+                var all = anyKind ? i.Prefixes.Concat(i.Postfixes).Concat(i.Finalizers).Concat(i.Transpilers) : i.Transpilers;
+                return all.Any(p => !p.owner.StartsWith("gabri.bigmappathing"));
+            }
+            var t = typeof(DynamicDrawManager);
+            if (Foreign(AccessTools.Method(t, nameof(DynamicDrawManager.DrawDynamicThings)), false)) { NotSafeReason = "another mod rewrites the drawing of things"; return false; }
+            foreach (var name in new[] { "ComputeCulledThings", "PreDrawVisibleThings", "DrawSilhouettes" })
+            {
+                var m = AccessTools.Method(t, name);
+                if (m == null) { NotSafeReason = $"the game's {name} is missing"; return false; }
+                if (Foreign(m, true)) { NotSafeReason = $"another mod hooks into {name}"; return false; }
+            }
+            safe = 1;
+            Log.Message("[BigMapPathing] Check only things near the view: on.");
+            return true;
+        }
+        catch (Exception e) { NotSafeReason = e.Message; return false; }
+        finally { if (safe == 0) Log.Message($"[BigMapPathing] Check only things near the view: off ({NotSafeReason})."); }
+    }
+
+    // ---------------- index upkeep ----------------
+    private static State Init(DynamicDrawManager dm)
+    {
+        var st = states.GetValue(dm, _ => new State());
+        Map map = mapRef!(dm);
+        st.real = listRef!(dm);
+        st.bx = (map.Size.x >> Shift) + 1; st.bz = (map.Size.z >> Shift) + 1; st.always = st.bx * st.bz;
+        st.buckets = new List<Info>[st.always + 1];
+        for (int i = 0; i < st.buckets.Length; i++) st.buckets[i] = new List<Info>();
+        st.infos.Clear(); st.pending.Clear(); st.nextSeq = 0; st.ext = 1;
+        foreach (Thing t in st.real)
+        {
+            if (st.infos.ContainsKey(t)) continue; // listed twice: the index can't keep the order; caught by the count check
+            var info = new Info { thing = t, seq = st.nextSeq++ };
+            st.infos[t] = info;
+            Place(st, info);
+        }
+        return st;
+    }
+
+    private static void Place(State st, Info info)
+    {
+        Thing t = info.thing;
+        int b;
+        if (t is Pawn || t.def.drawOffscreen) b = st.always;
+        else
+        {
+            Vector2Ext(t, out int ext);
+            if (ext > MaxExt) b = st.always;
+            else
+            {
+                if (ext > st.ext) st.ext = ext;
+                IntVec3 c = t.Position;
+                int x = c.x >> Shift, z = c.z >> Shift;
+                b = x < 0 || z < 0 || x >= st.bx || z >= st.bz ? st.always : x + z * st.bx;
+            }
+        }
+        if (b == info.bucket) return;
+        Remove(st, info);
+        var list = st.buckets[b];
+        info.bucket = b; info.slot = list.Count; list.Add(info);
+    }
+
+    // how far the drawing box can reach from the thing's cell, in any direction and rotation
+    private static void Vector2Ext(Thing t, out int ext)
+    {
+        var s = t.DrawSize;
+        ext = Math.Max(UnityEngine.Mathf.CeilToInt(s.x), UnityEngine.Mathf.CeilToInt(s.y)) + 1;
+        try { var r = t.def.size; ext = Math.Max(ext, Math.Max(r.x, r.z) + 1); } catch { }
+    }
+
+    private static void Remove(State st, Info info)
+    {
+        if (info.bucket < 0) return;
+        var list = st.buckets[info.bucket];
+        int last = list.Count - 1;
+        if (info.slot != last) { var moved = list[last]; list[info.slot] = moved; moved.slot = info.slot; }
+        list.RemoveAt(last);
+        info.bucket = -1; info.slot = -1;
+    }
+
+    private static bool TryState(DynamicDrawManager dm, out State st) => states.TryGetValue(dm, out st!) && st.buckets != null;
+
+    // While the short list is in place, registrations go to the game's full list (as they would without this).
+    public static bool Register_Prefix(DynamicDrawManager __instance, Thing t, bool __runOriginal)
+    {
+        if (!__runOriginal) return false;
+        if (!TryState(__instance, out var st) || !st.swapped || t.def.drawerType == DrawerType.None) return true;
+        Log.Warning($"Cannot register drawable {t} while drawing is in progress. Things shouldn't be spawned in Draw methods.");
+        st.real.Add(t);
+        Added(st, t);
+        return false;
+    }
+
+    public static void Register_Postfix(DynamicDrawManager __instance, Thing t, bool __runOriginal)
+    {
+        if (!__runOriginal || t.def.drawerType == DrawerType.None || !TryState(__instance, out var st) || st.swapped) return;
+        Added(st, t);
+    }
+
+    private static void Added(State st, Thing t)
+    {
+        if (st.infos.ContainsKey(t)) { st.buckets = null!; return; } // listed twice: rebuild next frame
+        var info = new Info { thing = t, seq = st.nextSeq++, pending = true };
+        st.infos[t] = info;
+        st.pending.Add(info); // placed on the next frame, on the main thread
+    }
+
+    public static bool DeRegister_Prefix(DynamicDrawManager __instance, Thing t, bool __runOriginal)
+    {
+        if (!__runOriginal) return false;
+        if (!TryState(__instance, out var st) || !st.swapped || t.def.drawerType == DrawerType.None) return true;
+        Log.Warning($"Cannot deregister drawable {t} while drawing is in progress. Things shouldn't be despawned in Draw methods.");
+        st.real.Remove(t);
+        Removed(st, t);
+        return false;
+    }
+
+    public static void DeRegister_Postfix(DynamicDrawManager __instance, Thing t, bool __runOriginal)
+    {
+        if (!__runOriginal || t.def.drawerType == DrawerType.None || !TryState(__instance, out var st) || st.swapped) return;
+        Removed(st, t);
+    }
+
+    private static void Removed(State st, Thing t)
+    {
+        if (!st.infos.TryGetValue(t, out var info)) return;
+        st.infos.Remove(t);
+        Remove(st, info);
+        info.pending = false;
+    }
+
+    public static void Position_Postfix(Thing __instance)
+    {
+        if (current == null || __instance is Pawn || !__instance.Spawned) return;
+        var dm = __instance.Map?.dynamicDrawManager;
+        if (dm == null || !TryState(dm, out var st) || st.swapped) return;
+        if (!st.infos.TryGetValue(__instance, out var info) || info.pending) return;
+        info.pending = true;
+        st.pending.Add(info);
+    }
+
+    // ---------------- the frame ----------------
+    public static void Draw_Prefix(DynamicDrawManager __instance, bool __runOriginal)
+    {
+        if (!__runOriginal || !BigMapPathingMod.Settings.fastThingCull || !G.Active || listRef == null || !Safe()) return;
+        if (!DebugViewSettings.drawThingsDynamic) return;
+        Map map = mapRef!(__instance);
+        if (map == null || map.Disposed) return;
+        if (!TryState(__instance, out var st) || !ReferenceEquals(st.real, listRef(__instance))) st = Init(__instance);
+        current = st;
+        for (int i = 0; i < st.pending.Count; i++)
+        {
+            var info = st.pending[i];
+            if (!info.pending) continue; // removed meanwhile
+            info.pending = false;
+            Place(st, info);
+        }
+        st.pending.Clear();
+        if (st.infos.Count != st.real.Count)
+        {
+            st = Init(__instance); // someone changed the list another way: start over
+            if (st.infos.Count != st.real.Count) { G.Trip("the game's list holds the same thing twice, so its order can't be kept"); return; }
+        }
+        current = st;
+
+        CellRect view = Find.CameraDriver.CurrentViewRect.ExpandedBy(1);
+        if (WorldComponent_GravshipController.GravshipRenderInProgess)
+            view = view.Encapsulate(WorldComponent_GravshipController.GravshipRenderBounds);
+        st.view = view;
+        CellRect near = view.ExpandedBy(st.ext + 1);
+        int x0 = Math.Max(0, near.minX >> Shift), x1 = Math.Min(st.bx - 1, Math.Max(0, near.maxX) >> Shift);
+        int z0 = Math.Max(0, near.minZ >> Shift), z1 = Math.Min(st.bz - 1, Math.Max(0, near.maxZ) >> Shift);
+        int n = 0;
+        void AddAll(List<Info> list)
+        {
+            if (n + list.Count > st.keys.Length)
+            {
+                int size = Math.Max(st.keys.Length * 2, n + list.Count);
+                Array.Resize(ref st.keys, size); Array.Resize(ref st.items, size);
+            }
+            for (int i = 0; i < list.Count; i++) { st.keys[n] = list[i].seq; st.items[n] = list[i].thing; n++; }
+        }
+        if (near.minX <= near.maxX && near.minZ <= near.maxZ)
+            for (int z = z0; z <= z1; z++)
+                for (int x = x0; x <= x1; x++) AddAll(st.buckets[x + z * st.bx]);
+        AddAll(st.buckets[st.always]);
+        Array.Sort(st.keys, st.items, 0, n); // the game's order
+        var shortList = st.shortList;
+        shortList.Clear();
+        if (shortList.Capacity < n) shortList.Capacity = n;
+        for (int i = 0; i < n; i++) shortList.Add(st.items[i]);
+        Array.Clear(st.items, 0, n);
+
+        if (G.Due())
+        {
+            // this frame: the game's full version, then confirm everything it could draw was in the short list
+            st.checking = true;
+            st.included.Clear();
+            for (int i = 0; i < shortList.Count; i++) st.included.Add(shortList[i]);
+            return;
+        }
+        ThingsLeftOut += st.real.Count - n;
+        listRef(__instance) = shortList;
+        st.swapped = true;
+    }
+
+    private static void PutBack(DynamicDrawManager dm)
+    {
+        if (!TryState(dm, out var st)) return;
+        if (st.swapped) { listRef!(dm) = st.real; st.swapped = false; st.shortList.Clear(); }
+        if (st.checking) { st.checking = false; Check(st); }
+    }
+
+    public static void Draw_Postfix(DynamicDrawManager __instance) => PutBack(__instance);
+
+    public static Exception? Draw_Finalizer(DynamicDrawManager __instance, Exception? __exception)
+    {
+        try { PutBack(__instance); } catch { }
+        return __exception;
+    }
+
+    // What the game's check draws (fog and snow only take things away): a thing whose drawing box touches the view.
+    private static void Check(State st)
+    {
+        var real = st.real;
+        for (int i = 0; i < real.Count; i++)
+        {
+            Thing t = real[i];
+            if (st.included.Contains(t)) continue;
+            if (t is Pawn || t.def.drawOffscreen || st.view.Overlaps(t.OccupiedDrawRect()))
+            {
+                G.Trip($"{t.def.defName} at {t.Position} is on screen but wasn't in the short list ({t.GetType().Assembly.GetName().Name})");
+                st.buckets = null!; // rebuild if it is ever turned back on
+                break;
+            }
+        }
+        st.included.Clear();
+    }
+}
