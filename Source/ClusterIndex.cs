@@ -76,7 +76,11 @@ public static class ClusterIndex
         if (n != 1) Log.Warning("[BigMapPathing] Fast plant cluster lookup: the game's code looks different; left as vanilla.");
     }
 
-    private static readonly List<(int order, int sub, Thing t)> found = new();
+    // v0.59.2: no sort of the plants found (the game sorts each list itself and only takes its median); only the
+    // order in which kinds were first met is kept, from each kind's smallest radial position.
+    private static readonly Dictionary<ThingDef, int> firstSeen = new();
+    private static readonly List<KeyValuePair<int, ThingDef>> kinds = new();
+    private static readonly Dictionary<ThingDef, List<float>> pending = new();
 
     public static int Scan(float radius, WildPlantSpawner spawner, IntVec3 c)
     {
@@ -88,7 +92,7 @@ public static class ClusterIndex
         int bx0 = Math.Max(0, (c.x - r) / B), bx1 = Math.Min(idx.bw - 1, (c.x + r) / B);
         int bz0 = Math.Max(0, (c.z - r) / B), bz1 = Math.Min(idx.bh - 1, (c.z + r) / B);
         int w = 2 * R + 1;
-        found.Clear();
+        firstSeen.Clear(); pending.Clear();
         for (int bz = bz0; bz <= bz1; bz++)
             for (int bx = bx0; bx <= bx1; bx++)
             {
@@ -97,33 +101,33 @@ public static class ClusterIndex
                 for (int i = 0; i < list.Count; i++)
                 {
                     Thing t = list[i];
-                    int dx = t.Position.x - c.x, dz = t.Position.z - c.z;
+                    IntVec3 p = t.Position;
+                    int dx = p.x - c.x, dz = p.z - c.z;
                     if (dx < -R || dx > R || dz < -R || dz > R) continue;
                     int order = radialIndex[(dx + R) * w + (dz + R)];
                     if (order >= count) continue;
-                    // things in the same cell: in the cell's own list order, as the game's scan meets them
-                    int sub = 0;
-                    var cell = map.thingGrid.ThingsListAtFast(t.Position);
-                    for (int k = 0; k < cell.Count; k++) if (cell[k] == t) { sub = k; break; }
-                    found.Add((order, sub, t));
+                    ThingDef def = t.def;
+                    if (!pending.TryGetValue(def, out var l))
+                    {
+                        l = SimplePool<List<float>>.Get();
+                        pending.Add(def, l);
+                        firstSeen.Add(def, order);
+                    }
+                    else if (order < firstSeen[def]) firstSeen[def] = order;
+                    l.Add(dx * dx + dz * dz);
                 }
             }
-        found.Sort((a, b) => a.order != b.order ? a.order.CompareTo(b.order) : a.sub.CompareTo(b.sub));
+        kinds.Clear();
+        foreach (var kv in firstSeen) kinds.Add(new KeyValuePair<int, ThingDef>(kv.Value, kv.Key));
+        if (kinds.Count > 1) kinds.Sort((a, b) => a.Key.CompareTo(b.Key));
         var dict = clusters; var order2 = clustersList;
-        for (int i = 0; i < found.Count; i++)
+        foreach (var k in kinds)
         {
-            Thing t = found[i].t;
-            if (!t.Spawned || t.def.category != ThingCategory.Plant || t.def.plant == null || !t.def.plant.GrowsInClusters) continue;
-            float d = IntVec3Utility.DistanceToSquared(t.Position, c);
-            if (!dict.TryGetValue(t.def, out var l))
-            {
-                l = SimplePool<List<float>>.Get();
-                dict.Add(t.def, l);
-                order2.Add(new KeyValuePair<ThingDef, List<float>>(t.def, l));
-            }
-            l.Add(d);
+            var l = pending[k.Value];
+            dict.Add(k.Value, l);
+            order2.Add(new KeyValuePair<ThingDef, List<float>>(k.Value, l));
         }
-        found.Clear();
+        pending.Clear(); firstSeen.Clear(); kinds.Clear();
         Fast++;
         if (Verify.Sample()) Check(map, c, count);
         return 0;
@@ -207,5 +211,72 @@ public static class ClusterIndex
         }
         if (same) Verify.Ok("plant clusters");
         else Verify.Bad("plant clusters", $"at {c}: index found {got.Count}, scan found {want.Count}");
+    }
+}
+
+/// <summary>
+/// v0.59.2 lower-order plant memo (Exact tab, with the plant cluster option). For every cell where a wild plant may
+/// spawn, the game asks "enough lower-order plants nearby?" once per candidate plant (~14 times per cell, 7.2 million
+/// times for a 1000x1000 map, a region walk each). The answer depends only on the cell, the scan radius, the plant
+/// density and the candidate's wild order, and nothing changes between the questions about one cell, so answers are
+/// remembered for the current cell only.
+/// </summary>
+public static class LowerOrderMemo
+{
+    private struct Key { public IntVec3 c; public float density, radius, order; }
+    private static readonly List<(Key k, bool v)> memo = new();
+    private static IntVec3 cell = IntVec3.Invalid;
+    private static Map? map;
+    public static long Hits, Misses;
+
+    public static void Apply(Harmony h)
+    {
+        h.Patch(AccessTools.Method(typeof(WildPlantSpawner), "EnoughLowerOrderPlantsNearby"),
+            prefix: new HarmonyMethod(typeof(LowerOrderMemo), nameof(Prefix)), postfix: new HarmonyMethod(typeof(LowerOrderMemo), nameof(Postfix)));
+        h.Patch(AccessTools.Method(typeof(WildPlantSpawner), "CalculatePlantsWhichCanGrowAt"),
+            prefix: new HarmonyMethod(typeof(LowerOrderMemo), nameof(Reset)));
+    }
+
+    // a new cell question starts: forget the previous cell's answers
+    public static void Reset() { memo.Clear(); cell = IntVec3.Invalid; }
+
+    // EnoughLowerOrderPlantsNearby(IntVec3 c, float plantDensityFactor, float radiusToScan, ThingDef plant)
+    public static bool Prefix(WildPlantSpawner __instance, IntVec3 __0, float __1, float __2, ThingDef __3, ref bool __result, out bool __state, bool __runOriginal)
+    {
+        __state = false;
+        if (!__runOriginal) return false;
+        if (!BigMapPathingMod.Settings.fastPlantClusters || __3?.plant == null) return true;
+        if (__0 != cell) { memo.Clear(); cell = __0; }
+        var k = new Key { c = __0, density = __1, radius = __2, order = __3.plant.wildOrder };
+        for (int i = 0; i < memo.Count; i++)
+        {
+            var e = memo[i].k;
+            if (e.c == k.c && e.density == k.density && e.radius == k.radius && e.order == k.order)
+            {
+                Hits++;
+                __result = memo[i].v;
+                if (Verify.Sample()) { __state = true; return true; } // paranoid: let the game answer too and compare in the postfix
+                return false;
+            }
+        }
+        Misses++;
+        __state = true;
+        return true;
+    }
+
+    public static void Postfix(IntVec3 __0, float __1, float __2, ThingDef __3, bool __result, bool __state)
+    {
+        if (!__state || __3?.plant == null) return;
+        var k = new Key { c = __0, density = __1, radius = __2, order = __3.plant.wildOrder };
+        for (int i = 0; i < memo.Count; i++)
+        {
+            var e = memo[i].k;
+            if (e.c == k.c && e.density == k.density && e.radius == k.radius && e.order == k.order)
+            {
+                if (memo[i].v == __result) Verify.Ok("lower-order plants"); else Verify.Bad("lower-order plants", $"at {__0}: remembered {memo[i].v}, game says {__result}");
+                return;
+            }
+        }
+        if (memo.Count < 64) memo.Add((k, __result));
     }
 }
