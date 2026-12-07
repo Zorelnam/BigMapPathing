@@ -311,7 +311,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.79.0";
+    public const string ModVersion = "0.79.1";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -896,7 +896,7 @@ public class BigMapPathingMod : Mod
         Note(l, $"Wander jumps: {WanderJump.Jumps:N0} done, {WanderJump.Active:N0} on the way, {WanderJump.Interrupted:N0} interrupted, {WanderJump.FollowersMoved:N0} followers moved");
         Note(l, $"Wild plants: {PlantBatch.Batched:N0} batched updates, {PlantBatch.Skipped:N0} skipped");
         Note(l, $"Alert batches skipped: {UiTrims.AlertBatchesSkipped:N0}");
-        Note(l, $"Bills: storage first {BillScan.Searches:N0} ({BillScan.QuickFails:N0} not in storage, {BillScan.OutsideSearches:N0} outside searches, {BillScan.OutsideWaits:N0} waits); list search {BillScan.ListHits:N0} found, {BillScan.ListNone:N0} answered \"nothing usable\" without the game's full search ({BillScan.ListNoneChecks:N0} checked against it{(BillScan.ListNoneBroken.Length > 0 ? ", OFF: " + BillScan.ListNoneBroken : "")}); fail-fast {BillScan.MapChecks:N0} checks, {BillScan.MapQuickFails:N0} failed without a map search, self-checks {BillScan.SelfChecks:N0}{(BillScan.FailFastBroken.Length > 0 ? " (OFF this session: " + BillScan.FailFastBroken + ")" : "")}{(BillScan.StepAsideReason.Length > 0 ? " [" + BillScan.StepAsideReason + "]" : "")}; asleep now {BillWake.SleepingNow:N0}, slept {BillWake.Slept:N0}, woken by ingredients {BillWake.Woken:N0}, timed out {BillWake.TimedOut:N0}");
+        Note(l, $"Bills: storage first {BillScan.Searches:N0} ({BillScan.QuickFails:N0} not in storage, {BillScan.OutsideSearches:N0} outside searches, {BillScan.OutsideWaits:N0} waits); list search {BillScan.ListHits:N0} found, {BillScan.ListNone:N0} answered \"nothing usable\" without the game's full search ({BillScan.ListNoneChecks:N0} checked against it{(BillScan.ListNoneBroken.Length > 0 ? ", OFF: " + BillScan.ListNoneBroken : "")}); game\'s full search used: {BillScan.GamePathSummary()}; fail-fast {BillScan.MapChecks:N0} checks, {BillScan.MapQuickFails:N0} failed without a map search, self-checks {BillScan.SelfChecks:N0}{(BillScan.FailFastBroken.Length > 0 ? " (OFF this session: " + BillScan.FailFastBroken + ")" : "")}{(BillScan.StepAsideReason.Length > 0 ? " [" + BillScan.StepAsideReason + "]" : "")}; asleep now {BillWake.SleepingNow:N0}, slept {BillWake.Slept:N0}, woken by ingredients {BillWake.Woken:N0}, timed out {BillWake.TimedOut:N0}");
         Note(l, $"Work searches: {WorkSkip.Skipped:N0} work types skipped, {WorkSkip.Remembered:N0} remembered, reset by orders {WorkSkip.Clears:N0} times");
         Note(l, $"Reservations answered fast: {ReservationIndex.FastAnswers:N0}. Region moves skipped: {ColonyFast.RegionMovesSkipped:N0}. Beauty cached/computed: {ColonyFast.BeautyHits:N0}/{ColonyFast.BeautyMisses:N0}. Full storage cells skipped: {ColonyFast.StoreHits:N0}. Work candidates rejected early: {ColonyFast.WorkPrechecksRejected:N0}. Text cached/measured: {TextCache.Hits:N0}/{TextCache.Misses:N0}");
         Note(l, $"Spawned-thing removals: {FastSpawnedRemove.FastRemovals:N0} ({FastSpawnedRemove.UnorderedRemovals:N0} instant). List removals: {FastListRemove.FastHits:N0}, index rebuilds: {FastListRemove.Rebuilds:N0}");

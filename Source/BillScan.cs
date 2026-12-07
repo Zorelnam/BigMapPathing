@@ -105,11 +105,12 @@ public static class BillScan
     {
         if (!__runOriginal) return false;
         if (!bypass && S.profileWorkGivers) { slowWatch = true; usableCalls = usableYes = 0; slowStart = System.Diagnostics.Stopwatch.GetTimestamp(); }
-        if (bypass || bill == null || pawn?.Map == null || billGiver == null || FloatMenuMakerMap.makingFor == pawn) return true; // right-click menu: the game's search names what's missing
-        if (!Eligible(bill, billGiver) || bill.recipe?.ingredients == null || bill.recipe.ingredients.Count == 0) return true;
-        if (!S.billFastFail && !S.billStorageFirst && !S.billListSearch) return true;
-        if (!BigMapPathing.SelfChecks.Bills.Active) return true;
-        if (StepAside()) return true;
+        path = "game: our own check";
+        if (bypass || bill == null || pawn?.Map == null || billGiver == null || FloatMenuMakerMap.makingFor == pawn) { path = bypass ? "game: our own check" : "game: right-click menu"; return Game(); } // right-click menu: the game's search names what's missing
+        if (!Eligible(bill, billGiver) || bill.recipe?.ingredients == null || bill.recipe.ingredients.Count == 0) { path = "game: not handled (medical, pawn or autonomous bench)"; return Game(); }
+        if (!S.billFastFail && !S.billStorageFirst && !S.billListSearch) { path = "game: bill speed-ups off"; return Game(); }
+        if (!BigMapPathing.SelfChecks.Bills.Active) { path = "game: self-check turned the speed-ups off"; return Game(); }
+        if (StepAside()) { path = "game: stepping aside"; return Game(); }
         if (!ReferenceEquals(game, Current.Game)) { lastOutside.Clear(); game = Current.Game; } // bugcheck: ok R6 cleared only when a different game is loaded
         try
         {
@@ -120,6 +121,7 @@ public static class BillScan
                 // finds what this count missed, the fail-fast check turns itself off for the session.
                 if ((++selfCheck % 50 == 0 || Verify.Sample()) && CheckAgainstGame(bill, pawn, billGiver, chosen, missingIngredients)) { __result = true; return false; }
                 MapQuickFails++;
+                path = "fail-fast (not enough exists)";
                 return Fail(bill, chosen, ref __result, nothingThere: true);
             }
             if (S.billFastFail) existsYes = bill; // for the "why nothing" report below
@@ -133,13 +135,14 @@ public static class BillScan
                     bool found;
                     try { found = Search(bill, pawn, billGiver, chosen, missingIngredients); }
                     finally { restrict = false; }
-                    if (found) { __result = true; return false; }
+                    if (found) { path = "storage first: found"; __result = true; return false; }
                 }
                 else QuickFails++;
                 int now = Find.TickManager.TicksGame;
                 if (lastOutside.TryGetValue(bill, out int last) && now >= last && now - last < OutsideInterval) // bugcheck: ok R2 now >= last handled
                 {
                     OutsideWaits++;
+                    path = "storage first: waiting before the next outside search";
                     return Fail(bill, chosen, ref __result, nothingThere: false);
                 }
                 lastOutside[bill] = now;
@@ -149,16 +152,19 @@ public static class BillScan
             if (S.billListSearch)
             {
                 int r = ListSearch(bill, pawn, billGiver, chosen, missingIngredients);
-                if (r == Found) { __result = true; return false; }
-                if (r == None && NoneIsFinal(bill, pawn, billGiver, chosen, missingIngredients)) { ListNone++; return Fail(bill, chosen, ref __result, nothingThere: lastNoCandidates); }
+                if (r == Found) { path = "list search: found"; __result = true; return false; }
+                if (r == None && NoneIsFinal(bill, pawn, billGiver, chosen, missingIngredients)) { ListNone++; path = "list search: nothing usable"; return Fail(bill, chosen, ref __result, nothingThere: lastNoCandidates); }
+                path = r == None ? "game: list search 'none' being checked or not trusted" : "game: list search unavailable";
             }
-            return true; // the game's own search
+            else path = "game: list search off";
+            return Game(); // the game's own search
         }
         catch (Exception e)
         {
             restrict = false; seen.Clear(); inner.Clear();
             Log.ErrorOnce($"[BigMapPathing] Bill search speedup failed, using the game's search: {e.Message}", 77140470);
-            return true;
+            path = "game: error";
+            return Game();
         }
     }
 
@@ -167,6 +173,11 @@ public static class BillScan
     // for each kind of bill (at most once a minute): forbidden, fogged, outside the colonist's allowed area,
     // reserved, unreachable (first 25 checked), or something else (rot, ingredient rules, other mods' rules).
     private static Bill? existsYes;
+    // v0.79.1: which way each bill search went (shown in the slow-search log and counted on the Tools tab)
+    private static string path = "";
+    public static readonly Dictionary<string, long> GamePaths = new(); // bugcheck: ok R1 a handful of fixed reasons
+    private static bool Game() { GamePaths[path] = GamePaths.TryGetValue(path, out long n) ? n + 1 : 1; return true; }
+    public static string GamePathSummary() => GamePaths.Count == 0 ? "never" : string.Join(", ", GamePaths.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key.Substring(6)} {kv.Value:N0}"));
     private static readonly Dictionary<RecipeDef, float> lastWhy = new(); // bugcheck: ok R1 one entry per recipe
 
     // v0.66.1: slow searches (work giver profiler on): how long, how many things the game looked at, how far the
@@ -195,7 +206,7 @@ public static class BillScan
                 foreach (var ing in bill.recipe.ingredients)
                     foreach (ThingDef d in ing.filter.AllowedThingDefs)
                         if (bill.IsFixedOrAllowedIngredient(d)) matching += pawn.Map.listerThings.ThingsOfDef(d).Count;
-                Log.Message($"[BigMapPathing] Slow bill search: \"{bill.LabelCap}\" ({pawn.LabelShort}) took {ms:0.0} ms, {(__result ? "found ingredients" : "found nothing")}; "
+                Log.Message($"[BigMapPathing] Slow bill search: \"{bill.LabelCap}\" ({pawn.LabelShort}) took {ms:0.0} ms, {(__result ? "found ingredients" : "found nothing")} (path: {path}); "
                     + $"the game checked {usableCalls} things ({usableYes} usable) out of {matching} of the allowed kinds on the map{dist}; search radius {bill.ingredientSearchRadius:0}.");
             }
         }
