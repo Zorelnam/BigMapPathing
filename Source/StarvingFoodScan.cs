@@ -194,11 +194,13 @@ public static class StarvingFoodScan
         ref Predicate<Thing> validator, ref Thing? __result, bool __runOriginal, out long __state)
     {
         __state = 0;
-        nearChecking = false;
         if (!__runOriginal || ctx == null || !UnityData.IsInMainThread) return true;
         // v0.89.1 (review): only the food search's own whole-map list (the map's food sources), never another
         // whole-map search that some other code (e.g. another mod's hook) runs while the food search is going on.
         if (!IsFoodList(searchSet)) return true;
+        // review 2026-12-08: the nearest-first self-check state is set and cleared only by the food search's own
+        // whole-map step, so another whole-map search run inside its checks can't clear it
+        nearChecking = false; nearCheck = null;
         if (skipGlobal) { MemoSkips++; __result = null; return false; }
         __state = System.Diagnostics.Stopwatch.GetTimestamp(); basePre = Prechecked; baseRej = Rejected; baseDiet = DietRejected; baseQuick = QuickPlant;
 
@@ -329,8 +331,8 @@ public static class StarvingFoodScan
                     ShareFind(ctx, __result, Find.TickManager.TicksGame);
             }
             catch { }
+            nearChecking = false; nearCheck = null;
         }
-        nearChecking = false; nearCheck = null;
         return __exception;
     }
 

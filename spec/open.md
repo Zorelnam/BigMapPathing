@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.93.3 (2026-12-08)._
+_Last updated: v0.93.4 (2026-12-08, fifth review)._
 
 ## Results so far (2026-12-08 sessions 1-2, details in claude/freezes-2026-12-07.md and gc-and-allocations.md)
 - Storyteller deciding step cheap now (1-10 ms); no random quest happened → fast quest pick unproven in play.

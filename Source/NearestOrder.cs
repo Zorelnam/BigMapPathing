@@ -17,6 +17,7 @@ public static class NearestOrder
     [ThreadStatic] private static long[]? keys;
     [ThreadStatic] private static int[]? counts;
     [ThreadStatic] private static int[]? order;
+    [ThreadStatic] private static int[]? posBuf;
 
     /// <summary>d2[i] = squared distance of candidate i (i = list position order, ascending); returns the index of the
     /// first candidate in (distance, position) order for which pass(i) is true, or -1.</summary>
@@ -34,7 +35,8 @@ public static class NearestOrder
         var ord = order;
         if (ord == null || ord.Length < m) order = ord = new int[Math.Max(m, 1024) * 5 / 4];
         // counting sort by bucket (stable: list order kept inside each bucket)
-        var pos = (int[])c.Clone();
+        var pos = posBuf ??= new int[Buckets + 1]; // review 2026-12-08: reused instead of a 4 KB copy per search
+        Array.Copy(c, pos, Buckets + 1);
         for (int i = 0; i < m; i++) ord[pos[d2[i] / w]++] = i;
         var k = keys;
         for (int b = 0; b < Buckets; b++)
