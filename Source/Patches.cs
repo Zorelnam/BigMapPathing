@@ -301,6 +301,9 @@ public static class Patches
         long dt = Stopwatch.GetTimestamp() - __state;
         Stats.AddGather(dt);
         if (TickPhases.Collecting && dt * 1000 / Stopwatch.Frequency >= 20)
+        {
             TickPhases.NoteSlow($"path-cost upkeep: {gatherCells:N0} changed cells + {gatherRects:N0} in changed rectangles{GatherProbe.Describe(__instance)}", dt);
+            GatherProbe.LogSlowGather(__instance, dt, gatherCells, gatherRects);
+        }
     }
 }

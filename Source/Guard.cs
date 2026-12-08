@@ -25,11 +25,11 @@ public sealed class Guard
                 if (m == null) continue;
                 string t = m.DeclaringType?.FullName ?? "";
                 string asm = m.DeclaringType?.Assembly.GetName().Name ?? "";
-                if (asm == "BigMapPathing" || t.StartsWith("HarmonyLib") || t.StartsWith("System.")) continue;
+                if (asm == "BigMapPathing" || t.StartsWith("HarmonyLib") || t.StartsWith("System.") || m.Name == "Global_Finalizer") continue;
                 string n = (m.DeclaringType?.Name ?? "?") + "." + m.Name;
                 if (asm.Length > 0 && asm != "Assembly-CSharp") n += " [" + asm + "]";
                 if (names.Count == 0 || names[names.Count - 1] != n) names.Add(n);
-                if (names.Count >= 8) break;
+                if (names.Count >= 10) break;
             }
             return names.Count == 0 ? "unknown" : string.Join(" <- ", names);
         }

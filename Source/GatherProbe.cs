@@ -56,6 +56,49 @@ public static class GatherProbe
         Log.Message($"[BigMapPathing] Path-cost upkeep probe: timing {names.Length} path data sources (hitch catcher on).");
 
         LongEventHandler.ExecuteWhenFinished(LogFoodPatches);
+
+        // v0.88.2: whole-map searches slower than 50 ms log who called them (once per caller chain). The wild-animal
+        // food search spends ~185 ms in GenClosest.ClosestThing_Global, which the game's own food code never calls
+        // for wild animals, and colonists' work searches ~260 ms; the caller chain names the code responsible.
+        foreach (var m in typeof(GenClosest).GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static).Where(x => x.Name == "ClosestThing_Global" && !x.IsGenericMethodDefinition))
+        {
+            try
+            {
+                h.Patch(m, prefix: new HarmonyMethod(typeof(GatherProbe), nameof(Global_Prefix)) { priority = Priority.First },
+                    finalizer: new HarmonyMethod(typeof(GatherProbe), nameof(Global_Finalizer)) { priority = Priority.Last });
+            }
+            catch (Exception e) { Log.Warning("[BigMapPathing] Whole-map search probe: " + e.Message); }
+        }
+    }
+
+    private static readonly HashSet<string> seenChains = new();
+    private static int slowGathersLogged;
+
+    public static void Global_Prefix(out long __state) => __state = Stopwatch.GetTimestamp();
+
+    public static Exception? Global_Finalizer(System.Collections.IEnumerable searchSet, long __state, Exception? __exception)
+    {
+        long dt = Stopwatch.GetTimestamp() - __state;
+        if (dt * 1000 < 50 * Stopwatch.Frequency || !UnityData.IsInMainThread || seenChains.Count >= 30) return __exception;
+        try
+        {
+            string chain = Guard.Callers();
+            if (seenChains.Add(chain))
+            {
+                int n = searchSet is System.Collections.ICollection c ? c.Count : -1;
+                Log.Message($"[BigMapPathing] Slow whole-map search: {dt * 1000.0 / Stopwatch.Frequency:F0} ms over {(n >= 0 ? n.ToString("N0") : "?")} things, called from: {chain}");
+            }
+        }
+        catch { }
+        return __exception;
+    }
+
+    /// <summary>A slow path-cost update is also written to the log (first 20), since it may not make a hitch frame.</summary>
+    public static void LogSlowGather(PathFinderMapData data, long ticks, int cells, int rects)
+    {
+        if (!On || slowGathersLogged >= 20 || ticks * 1000 < 50 * Stopwatch.Frequency) return;
+        slowGathersLogged++;
+        Log.Message($"[BigMapPathing] Slow path-cost update: {ticks * 1000.0 / Stopwatch.Frequency:F0} ms, {cells:N0} changed cells + {rects:N0} in changed rectangles{Describe(data)}");
     }
 
     public static void Prefix(object __instance, out long __state)

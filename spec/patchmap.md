@@ -439,6 +439,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | CombatProfiler.cs:61 | `foreach (var m in ms) Profiler.AddRoot(h, s, ms.Count > 1 ? $"{label}({string.Join(",", m.GetParameters().Select(p => p.ParameterType.Name))})" : label, m)` |
 | Events.cs:30 | `h.Patch(m, postfix: new HarmonyMethod(typeof(Events), postfix))` |
 | GatherProbe.cs:44 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GatherProbe), nameof(Prefix))` |
+| GatherProbe.cs:68 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GatherProbe), nameof(Global_Prefix))` |
 | GcEvents.cs:49 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GcEvents), nameof(Collect_Prefix)))` |
 | MapGenProfiler.cs:43 | `h.Patch(m, prefix: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Prefix))` |
 | MapGenProfiler.cs:99 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |

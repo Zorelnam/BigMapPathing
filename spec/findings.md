@@ -53,6 +53,9 @@
   changes don't add changed cells (skipFullSnow skips cells that can't change; groundWeatherFactor 4 gives the same
   total snow in fewer, bigger steps, so a cell crosses the same categories or skips one). Weathering
   (jongsh.weathering, active) changes building hit points, which also adds changed cells (not measured).
+- **Profiler inner timers record only under a running root** (Profiler.Inner_Prefix: activeScope != 0). Light ticks
+  skip Pawn.Tick, so no root runs: [idea] timers are silent inside light ticks.
+- **Quest stutter 17.7 s** (2026-12-08 15:18:31) in StorytellerTick, CPU-bound; parts unknown (profiler off).
 - **Light ticks are outside Pawn.Tick's timer** (Wildlife LOD prefix skips the original; profiler roots record
   nothing for a skipped original). v0.88 times light-tick steps while the hitch catcher is on.
 - **Comfortable temperature range changes within a tick** without apparel/hediff/gene/trait/equipment/life-stage
