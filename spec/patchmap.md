@@ -143,6 +143,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `MapInterface.MapInterfaceOnGUI_AfterMainTabs` | UiProfiler (timer) |
 | `MapInterface.MapInterfaceOnGUI_BeforeMainTabs` | UiProfiler (timer) |
 | `MapInterface.MapInterfaceUpdate` | UiProfiler (timer) |
+| `MemoryUtility.ClearAllMapsAndWorld` | GameReset (postfix) |
 | `MentalStateHandler.TryStartMentalState` | HerdLod (postfix) |
 | `MouseoverReadout.MouseoverReadoutOnGUI` | UiProfiler (timer) |
 | `MutantUtility.ResurrectAsShambler` | RateLog (postfix) |
@@ -382,6 +383,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **FastListRemove**: `ListerThings.RemoveSwap`
 - **FastMembership**: `District.AddRegion`, `District.RemoveRegion`, `Room.AddDistrict`, `Room.RemoveDistrict`
 - **FrameCap**: `TickManager.TickManagerUpdate`, `UIRoot_Entry.UIRootOnGUI`
+- **GameReset**: `MemoryUtility.ClearAllMapsAndWorld`
 - **GcTuner**: `Game.FinalizeInit`
 - **GroundFast**: `GameConditionManager.DoSteadyEffects`, `SteadyEnvironmentEffects.TryDoDeteriorate`
 - **GroupBar**: `ColonistBar.CheckRecacheEntries`, `ColonistBar.ColonistBarOnGUI`, `ColonistBar.ColonistsOrCorpsesInScreenRect`, `ColonistBar.TryGetEntryAt`

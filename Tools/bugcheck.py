@@ -29,6 +29,10 @@ RULES = {
           "counter or use a local list.",
     "R7": "string.GetHashCode() on this runtime is randomized per launch: never use it for anything that must be the "
           "same next time (file names, saved keys). Use a stable hash (FNV etc.). ErrorOnce keys are fine.",
+    "R8": "Static field holding a game object (Game, Map, World, TickManager, Pawn, Thing...) or a static collection "
+          "of them, not listed in GameReset.Fields: it keeps parts of the previous game in memory after the player "
+          "loads another save. Add it to GameReset.Fields (reassignable fields are nulled, readonly collections "
+          "emptied), or mark it ok with the reason (ThreadStatic and cleared after each call, weak table...).",
 }
 
 SUPPRESS = re.compile(r"//\s*bugcheck:\s*ok\s+(R\d+)")
@@ -103,6 +107,32 @@ def check_file(path):
         # R7: string hash used for something persistent
         if ".GetHashCode()" in code and "ErrorOnce" not in code and "override" not in code and "HashCode.Combine" not in code:
             add("R7", i)
+
+    # R8: static game-object references must be forgotten when the game is left (GameReset.Fields)
+    cls = os.path.splitext(os.path.basename(path))[0]
+    gr = os.path.join(os.path.dirname(path), "GameReset.cs")
+    reset = open(gr, encoding="utf-8").read() if os.path.exists(gr) else ""
+    game_types = r"(Game|Map|World|TickManager|Pawn|Thing|Building|Plant|Region|Bill|Area|Faction|Lord|Quest)"
+    for i, line in enumerate(lines):
+        code = line.split("//")[0]
+        if "static" not in code or "const " in code or "(" in code.split("=")[0]:
+            continue
+        m = re.search(r"static\s+(?:readonly\s+)?(?:[\w.]+\.)?" + game_types + r"\??\s+(\w+)\s*[;=]", code) or \
+            re.search(r"static\s+(?:readonly\s+)?[\w.]*(?:List|HashSet|Dictionary|Queue|Stack)<[^;=]*\b" + game_types + r"\b[^;=]*>\??\s+(\w+)\s*[;=]", code)
+        if not m:
+            continue
+        names = [m.group(2)]
+        # "x = new(), y = new()" on one line
+        names += re.findall(r",\s*(\w+)\s*=\s*new", code)
+        owner = cls
+        for k in range(i, -1, -1):  # the class that declares the field (a file can hold several)
+            cm = re.match(r"^(?:public |internal |)(?:static |sealed |)*class\s+(\w+)", lines[k])  # top-level class
+            if cm:
+                owner = cm.group(1)
+                break
+        for n in names:
+            if f'(typeof({owner}), "{n}")' not in reset:
+                add("R8", i, f"static '{n}' not in GameReset.Fields")
 
     for start, sig, name, body in methods(text):
         is_prefix = name.endswith("_Prefix") or name == "Prefix"

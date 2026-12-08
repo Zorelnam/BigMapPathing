@@ -192,14 +192,16 @@ public static class WildlifeLod
     /// isn't inside Pawn.Tick's own timer (light ticks skip Pawn.Tick). Same steps, same order as LightTick.</summary>
     private static bool LightTickTimed(Pawn p, bool beat, bool moving)
     {
-        string who = p.def.defName;
+        string who = p.def.defName; // a def's name: no allocation
         var comps = p.AllComps;
         for (int i = 0; i < comps.Count; i++)
             if (beat || comps[i] is CompHasGatherableBodyResource)
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 comps[i].CompTick();
-                TickPhases.NoteSlow($"light tick: {comps[i].GetType().Name}.CompTick [{comps[i].GetType().Assembly.GetName().Name}] ({who})", System.Diagnostics.Stopwatch.GetTimestamp() - t0);
+                long dt = System.Diagnostics.Stopwatch.GetTimestamp() - t0;
+                if (TickPhases.IsSlow(dt)) // v0.89.1: the name is built only for a slow step (no garbage per light tick)
+                    TickPhases.NoteSlow($"light tick: {comps[i].GetType().Name}.CompTick [{comps[i].GetType().Assembly.GetName().Name}] ({who})", dt);
             }
         if (p.Destroyed) return false;
         long t = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -214,7 +216,7 @@ public static class WildlifeLod
     private static long Lap(long t0, string what, string who)
     {
         long now = System.Diagnostics.Stopwatch.GetTimestamp();
-        TickPhases.NoteSlow(what + " (" + who + ")", now - t0);
+        if (TickPhases.IsSlow(now - t0)) TickPhases.NoteSlow(what + " (" + who + ")", now - t0);
         return now;
     }
 

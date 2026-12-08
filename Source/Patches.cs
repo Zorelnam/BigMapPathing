@@ -52,6 +52,7 @@ public static class Patches
         Try("ConnectivitySource.UpdateIncrementally (path-cost upkeep)", () => ConnectivityFast.Apply(harmony));
         Try("Path-cost upkeep probe (hitch catcher)", () => GatherProbe.Apply(harmony));
         Try("FoodUtility.BestFoodSourceOnMap (starving animals' whole-map food search)", () => StarvingFoodScan.Apply(harmony));
+        Try("MemoryUtility.ClearAllMapsAndWorld (forget the game that was left)", () => GameReset.Apply(harmony));
 
         Try("ListerThings.RemoveSwap", () => harmony.Patch(
             AccessTools.Method(typeof(ListerThings), "RemoveSwap"),
@@ -301,6 +302,7 @@ public static class Patches
     {
         long dt = Stopwatch.GetTimestamp() - __state;
         Stats.AddGather(dt);
+        ConnectivityFast.ReportTrip();
         if (TickPhases.Collecting && dt * 1000 / Stopwatch.Frequency >= 20)
         {
             TickPhases.NoteSlow($"path-cost upkeep: {gatherCells:N0} changed cells + {gatherRects:N0} in changed rectangles{GatherProbe.Describe(__instance)}", dt);

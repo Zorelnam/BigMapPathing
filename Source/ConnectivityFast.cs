@@ -28,6 +28,7 @@ public static class ConnectivityFast
     private static BigMapPathingSettings S => BigMapPathingMod.Settings;
     public static long Updates, Cells, Skipped;
     public static bool Aside;
+    private static volatile bool mismatch; // set by a failed check (worker thread) until the main thread reports it
     public static readonly Guard Guard = MakeGuard();
 
     private static Guard MakeGuard()
@@ -62,6 +63,24 @@ public static class ConnectivityFast
         mapRef = AccessTools.FieldRefAccess<SimplePathFinderDataSource<CellConnection>, Map>("map");
         h.Patch(upd, prefix: new HarmonyMethod(typeof(ConnectivityFast), nameof(Prefix)) { priority = Priority.Last },
             postfix: new HarmonyMethod(typeof(ConnectivityFast), nameof(Postfix)));
+        // v0.89.1 (review): mods that patch later (at startup, after this constructor) are seen here
+        LongEventHandler.ExecuteWhenFinished(() =>
+        {
+            var later = Harmony.GetPatchInfo(upd)?.Owners.Where(x => !x.StartsWith("gabri.bigmappathing")).Distinct().ToList();
+            if (later != null && later.Count > 0)
+            {
+                Aside = true;
+                Log.Message("[BigMapPathing] Path-cost upkeep (connectivity) stands aside: patched by " + string.Join(", ", later));
+            }
+        });
+    }
+
+    // A failed check is found on a worker thread; it is reported (and the speed-up switched off) from the main thread.
+    private static volatile string? pendingTrip;
+    public static void ReportTrip()
+    {
+        var r = pendingTrip;
+        if (r != null) { pendingTrip = null; Guard.Trip(r); }
     }
 
     public struct CheckState { public List<(int idx, CellConnection v)>? ours; }
@@ -70,7 +89,7 @@ public static class ConnectivityFast
     public static bool Prefix(ConnectivitySource __instance, List<IntVec3> cellDeltas, ref bool __result, ref CheckState __state, bool __runOriginal)
     {
         __state = default;
-        if (!__runOriginal || !S.fastConnectivity || Aside || !Guard.Active || compute == null || dataRef == null || mapRef == null) return true;
+        if (!__runOriginal || !S.fastConnectivity || Aside || mismatch || !Guard.Active || compute == null || dataRef == null || mapRef == null) return true;
         Map map = mapRef(__instance);
         var data = dataRef(__instance);
         if (map == null || cellDeltas.Count == 0) return true;
@@ -113,6 +132,6 @@ public static class ConnectivityFast
         if (__state.ours == null || dataRef == null) return;
         var data = dataRef(__instance);
         foreach (var (idx, v) in __state.ours)
-            if (data[idx] != v) { Guard.Trip($"cell index {idx}: game {data[idx]}, ours {v}"); return; }
+            if (data[idx] != v) { mismatch = true; pendingTrip ??= $"cell index {idx}: game {data[idx]}, ours {v}"; return; }
     }
 }

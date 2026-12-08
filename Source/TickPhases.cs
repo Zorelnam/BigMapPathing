@@ -133,6 +133,9 @@ public static class TickPhases
         SlowThings.Add((what, ticks * 1000.0 / Stopwatch.Frequency));
     }
 
+    /// <summary>v0.89.1: would NoteSlow keep this? (check before building a name)</summary>
+    public static bool IsSlow(long ticks) => ticks >= slowThingTicks;
+
     /// <summary>v0.88: true while slow parts are being collected (time them only then).</summary>
     public static bool Collecting => Scope != null && BigMapPathingMod.Settings.hitchMs > 0;
 

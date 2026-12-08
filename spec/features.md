@@ -116,6 +116,8 @@ active and no conflicting mod is; "Default" below means the Auto result when the
 ## Safety and tools (Overview/Tools tabs)
 Self-checks (`selfChecks`, on), watched mode (`watchUnknownHooks`, on), paranoid mode (`verifyMode`, off),
 game-update watcher (`watchGameUpdates`, off), bug finder, profiler presets, cost per mod (slows the game while on).
+Game reset (v0.89.1, always on, no setting): right after the game's own clean-up when a game is left
+(MemoryUtility.ClearAllMapsAndWorld), our static references to the old game/maps/things are emptied (GameReset.Fields, rule R8).
 Profiler presets: Off, Quick look, Low FPS, Low TPS, New maps, Stutters, Bug hunt, Everything, plus "Ready-made
 tests" (v0.87.2): Freezes test (also sets the memory options under test), CE battle test (combat profiler alone), Stutter test (v0.87.3: hitch catcher 150 ms + map and pawn timers + slow paths 50 ms + path stats).
 Profilers (all off): stats, speed, plants, pawns (+ detail), map, stats lookups, world, things, spikes/saves,

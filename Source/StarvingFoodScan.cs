@@ -123,6 +123,9 @@ public static class StarvingFoodScan
     public static bool Global_Prefix(IEnumerable searchSet, ref Predicate<Thing> validator, ref Thing? __result, bool __runOriginal)
     {
         if (!__runOriginal || ctx == null || !UnityData.IsInMainThread) return true;
+        // v0.89.1 (review): only the food search's own whole-map list (the map's food sources), never another
+        // whole-map search that some other code (e.g. another mod's hook) runs while the food search is going on.
+        if (!IsFoodList(searchSet)) return true;
         if (skipGlobal) { MemoSkips++; __result = null; return false; }
         if (!S.fastStarvingScan || Aside || !Guard.Active || validator == null) return true;
         var orig = validator;
@@ -144,6 +147,14 @@ public static class StarvingFoodScan
             return orig(t);
         };
         return true;
+    }
+
+    private static bool IsFoodList(IEnumerable searchSet)
+    {
+        var lister = ctx?.MapHeld?.listerThings;
+        if (lister == null) return false;
+        return ReferenceEquals(searchSet, lister.ThingsMatching(ThingRequest.ForGroup(ThingRequestGroup.FoodSource)))
+            || ReferenceEquals(searchSet, lister.ThingsMatching(ThingRequest.ForGroup(ThingRequestGroup.FoodSourceNotPlantOrTree)));
     }
 
     /// <summary>True when the game's food check would certainly reject t: not edible now, for a thing type whose

@@ -1,0 +1,90 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using Verse;
+
+namespace BigMapPathing;
+
+/// <summary>
+/// v0.89.1 (fourth review): when the game is left (back to the menu, or loading another save), RimWorld empties
+/// every map and the world (MemoryUtility.ClearAllMapsAndWorld) so the old game can be freed. Several of our
+/// classes remember "the game / map / tick manager we last saw" in a static field, to notice a change, and some
+/// keep small static lists of things or regions between calls. Those references kept parts of the old game in
+/// memory (the old tick manager still lists every ticking thing) until the new game happened to use that code,
+/// which for rare paths (a deep drill, a starving animal) could be never. Right after the game's own clean-up,
+/// these fields are emptied here. Every class already treats "nothing remembered" as "new game", so behaviour is
+/// unchanged. Field names are checked at startup; a missing one is logged (a rename would otherwise go unnoticed).
+/// </summary>
+public static class GameReset
+{
+    // (class, static field): reassignable fields are set to null; readonly collections (ours) are emptied.
+    private static readonly (Type type, string field)[] Fields =
+    {
+        (typeof(BillScan), "game"), (typeof(BillScan), "inner"), (typeof(BillScan), "seen"), (typeof(BillScan), "cands"), (typeof(BillScan), "pick"),
+        (typeof(GroupBar), "loadedFor"),
+        (typeof(HerdLod), "game"), (typeof(HerdLod), "off"), (typeof(HerdLod), "lastInterval"), (typeof(HerdLod), "driveBuf"), (typeof(HerdLod), "leaderOf"),
+        (typeof(HerdLod), "herdOf"), (typeof(HerdLod), "napUntil"), (typeof(HerdLod), "napRecheck"), (typeof(HerdLod), "napBuf"), (typeof(HerdLod), "candidates"),
+        (typeof(HerdLod), "assigned"), (typeof(HerdLod), "leaderBuf"),
+        (typeof(IdeoTrims), "builtFor"),
+        (typeof(SectionSpread), "game"),
+        (typeof(PortraitThrottle), "game"), (typeof(PortraitThrottle), "last"), (typeof(PortraitThrottle), "counts"), (typeof(PortraitThrottle), "pending"), (typeof(PortraitThrottle), "buf"),
+        (typeof(ApparelFast), "pawn"), (typeof(BillPrecheck), "checkPawn"), (typeof(BillScan), "lastOutside"), (typeof(BillScan), "existsYes"),
+        (typeof(BillWake), "pending"), (typeof(BillWake), "buf"), (typeof(GroupBar), "dragPawn"), (typeof(HerdLod), "buckets"), (typeof(HerdLod), "bucketPool"),
+        (typeof(PawnPrewarm), "failed"), (typeof(WorkSkip), "searchingPawn"), (typeof(WorldPawnTrims), "mothballedAt"),
+        (typeof(WanderJump), "game"), (typeof(WanderJump), "trips"),
+        (typeof(WorkSkip), "lastGame"),
+        (typeof(AutosaveRealTime), "game"),
+        (typeof(BillWake), "game"), (typeof(BillWake), "sleeping"),
+        (typeof(WorldPawnTrims), "mothGame"),
+        (typeof(StarvingFoodScan), "memoGame"), (typeof(StarvingFoodScan), "emptyAt"), (typeof(StarvingFoodScan), "ctx"),
+        (typeof(SmallFast), "memoWorld"), (typeof(SmallFast), "comfyTm"), (typeof(SmallFast), "comfy"), (typeof(SmallFast), "tileHasRock"),
+        (typeof(TurretIdle), "tmSeen"),
+        (typeof(MapTrims), "lastTempMap"), (typeof(MapTrims), "lastTempState"),
+        (typeof(PawnPrewarm), "lastMap"),
+        (typeof(OverlayFast), "map"), (typeof(OverlayFast), "list"),
+        (typeof(PlantBfs), "nbMap"), (typeof(PlantBfs), "regs"), (typeof(PlantBfs), "index"), (typeof(PlantBfs), "mine"), (typeof(PlantBfs), "theirs"),
+        (typeof(WildlifeLod), "viewMap"), (typeof(WildlifeLod), "playerPos"),
+        (typeof(ColonyFast), "oldRegions"), (typeof(ColonyFast), "newRegions"), (typeof(ColonyFast), "checkTouch"), (typeof(ColonyFast), "checkNear"), (typeof(ColonyFast), "countedThings"),
+        (typeof(NearCellFast), "candidates"), (typeof(NearCellFast), "seen"),
+        (typeof(SlowPathLog), "requests"),
+    };
+
+    private static readonly List<FieldInfo> resolved = new();
+    public static int Resets;
+
+    public static void Apply(Harmony h)
+    {
+        var missing = new List<string>();
+        foreach (var (t, f) in Fields)
+        {
+            var fi = t.GetField(f, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            if (fi == null) missing.Add(t.Name + "." + f); else resolved.Add(fi);
+        }
+        if (missing.Count > 0) Log.Warning("[BigMapPathing] Game reset: fields not found (renamed?): " + string.Join(", ", missing));
+        h.Patch(AccessTools.Method(typeof(Verse.Profile.MemoryUtility), nameof(Verse.Profile.MemoryUtility.ClearAllMapsAndWorld)),
+            postfix: new HarmonyMethod(typeof(GameReset), nameof(Postfix)));
+    }
+
+    public static void Postfix()
+    {
+        foreach (var fi in resolved)
+        {
+            try
+            {
+                object? v = fi.GetValue(null);
+                if (v == null) continue;
+                if (fi.FieldType.IsValueType) continue;
+                // A field that can be reassigned may point at the game's own object (e.g. one of its lists): only
+                // forget it. Our own collections are readonly fields: empty those.
+                if (!fi.IsInitOnly) { fi.SetValue(null, null); continue; }
+                if (v is IList list) { if (!list.IsFixedSize) list.Clear(); }
+                else if (v is IDictionary dict) dict.Clear();
+                else if (v.GetType().GetMethod("Clear", Type.EmptyTypes) is MethodInfo clear) clear.Invoke(v, null);
+            }
+            catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Game reset: {fi.DeclaringType?.Name}.{fi.Name}: {e.Message}", 77140501); }
+        }
+        Resets++;
+    }
+}

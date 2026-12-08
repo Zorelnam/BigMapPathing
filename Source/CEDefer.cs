@@ -20,7 +20,7 @@ public static class CEDefer
 {
     private static MethodInfo? cePostfix;
     private static Action<Thing>? callCE;
-    private static readonly List<Thing> held = new();
+    private static readonly List<Thing> held = new(); // bugcheck: ok R8 only filled during map generation and handed back to CE when it ends
     private static int depth;
     private static bool flushing;
     public static long Held, Flushed;
