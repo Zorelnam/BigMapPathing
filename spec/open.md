@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.89.1 (2026-12-08)._
+_Last updated: v0.89.2 (2026-12-08)._
 
 ## Results so far (2026-12-08 sessions 1-2, details in claude/freezes-2026-12-07.md and gc-and-allocations.md)
 - Storyteller deciding step cheap now (1-10 ms); no random quest happened → fast quest pick unproven in play.
@@ -13,6 +13,13 @@ _Last updated: v0.89.1 (2026-12-08)._
 - 16 MB with gc_events (12:25-12:51): the long freeze = ONE blocking compacting gen-2 ~3-5 min after loading
   (reason: small allocations; no GC.Collect callers); the next gen-2 was background (24 ms). Saves 4.4-4.9 s each.
   Recurring 0.4-0.6 s spike in GameComponentTick (unknown component). Two "low memory (induced)" gen-1s at 11+ GB.
+
+## Results: v0.89.1 Stutter test (17:04-17:07, ~3.5 min, winter, starvingScanMemo on)
+- Superfast 302 TPS (193 at 15:12, 134 at 13:45). GC 159 ms paused in 185 s. Path-cost upkeep quiet.
+- Food search still 170-310 ms per starving animal (~22 + ~15 light-tick stalls). Exact pre-check: no visible gain.
+  Per-animal no-repeat doesn't help herds (8 caribou in 6 s). v0.89.2 logs a 2-minute summary (checked vs turned
+  down early). Proposed to the player: share an empty result across the same species on the map (trim). WAITING.
+- Traveler group 201 ms (2 pawns generated). WorldComponent_LocationGenerator 275 ms once. Moss plant tick 182 ms.
 
 ## Results: v0.88.3 Stutter test (15:36-15:43, ~7 min, snow)
 - Food search stalls = vanilla "LeaveIfStarving" subtree (forceScanWholeMap for starving wild animals), ~60 stalls

@@ -58,7 +58,8 @@ public static class StarvingFoodScan
         if (best == null || global == null) { Aside = true; return; }
         h.Patch(best, prefix: new HarmonyMethod(typeof(StarvingFoodScan), nameof(Best_Prefix)) { priority = Priority.First },
             finalizer: new HarmonyMethod(typeof(StarvingFoodScan), nameof(Best_Finalizer)) { priority = Priority.Last });
-        h.Patch(global, prefix: new HarmonyMethod(typeof(StarvingFoodScan), nameof(Global_Prefix)) { priority = Priority.Last });
+        h.Patch(global, prefix: new HarmonyMethod(typeof(StarvingFoodScan), nameof(Global_Prefix)) { priority = Priority.Last },
+            finalizer: new HarmonyMethod(typeof(StarvingFoodScan), nameof(Global_Finalizer)) { priority = Priority.First });
         LongEventHandler.ExecuteWhenFinished(() =>
         {
             // another mod changing what "edible now" means could make our early check differ from its version
@@ -120,13 +121,15 @@ public static class StarvingFoodScan
     }
 
     // Only acts inside the food search above (ctx set); every other whole-map search is untouched.
-    public static bool Global_Prefix(IEnumerable searchSet, ref Predicate<Thing> validator, ref Thing? __result, bool __runOriginal)
+    public static bool Global_Prefix(IEnumerable searchSet, ref Predicate<Thing> validator, ref Thing? __result, bool __runOriginal, out long __state)
     {
+        __state = 0;
         if (!__runOriginal || ctx == null || !UnityData.IsInMainThread) return true;
         // v0.89.1 (review): only the food search's own whole-map list (the map's food sources), never another
         // whole-map search that some other code (e.g. another mod's hook) runs while the food search is going on.
         if (!IsFoodList(searchSet)) return true;
         if (skipGlobal) { MemoSkips++; __result = null; return false; }
+        __state = System.Diagnostics.Stopwatch.GetTimestamp(); basePre = Prechecked; baseRej = Rejected;
         if (!S.fastStarvingScan || Aside || !Guard.Active || validator == null) return true;
         var orig = validator;
         if (Guard.Due())
@@ -147,6 +150,27 @@ public static class StarvingFoodScan
             return orig(t);
         };
         return true;
+    }
+
+    // v0.89.2: how much each whole-map food search costs and how much the early check turned down, written to the
+    // log every ~2 real minutes while anything happened (the 2026-12-08 run showed no clear gain: measure it).
+    private static long sumTicks, sumThings, sumCalls, sumPre, sumRej, basePre, baseRej, lastReport;
+    public static Exception? Global_Finalizer(IEnumerable searchSet, Exception? __exception, long __state)
+    {
+        if (__state != 0)
+            try { Account(System.Diagnostics.Stopwatch.GetTimestamp() - __state, searchSet is ICollection c ? c.Count : -1, Prechecked - basePre, Rejected - baseRej); } catch { }
+        return __exception;
+    }
+
+    private static void Account(long ticks, int things, long pre, long rej)
+    {
+        sumTicks += ticks; sumThings += Math.Max(0, things); sumCalls++; sumPre += pre; sumRej += rej;
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (lastReport == 0) lastReport = now;
+        if (now - lastReport < 120 * System.Diagnostics.Stopwatch.Frequency || BigMapPathingMod.Settings.hitchMs <= 0) return; // only while measuring
+        lastReport = now;
+        Log.Message($"[BigMapPathing] Starving animals' whole-map food searches (last ~2 min): {sumCalls} searches, avg {sumTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, sumCalls):F0} ms over avg {sumThings / Math.Max(1, sumCalls):N0} food sources; checked {sumPre:N0}, turned down early {sumRej:N0} ({(sumPre > 0 ? 100.0 * sumRej / sumPre : 0):F0}%); skipped by the no-repeat option so far: {MemoSkips:N0}");
+        sumTicks = sumThings = sumCalls = sumPre = sumRej = 0;
     }
 
     private static bool IsFoodList(IEnumerable searchSet)
