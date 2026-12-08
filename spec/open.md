@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.88.2 (2026-12-08)._
+_Last updated: v0.88.3 (2026-12-08)._
 
 ## Results so far (2026-12-08 sessions 1-2, details in claude/freezes-2026-12-07.md and gc-and-allocations.md)
 - Storyteller deciding step cheap now (1-10 ms); no random quest happened → fast quest pick unproven in play.
@@ -18,7 +18,7 @@ _Last updated: v0.88.2 (2026-12-08)._
 - Path-cost upkeep: no stalls; ~1.5 ms/s steady (was 135-147), bursts 55-80 ms/s in the first minutes; Superfast
   193 TPS (134 in the 13:45 run). Fix vs. less snow change not separable yet.
 - QUEST: StorytellerTick 17.7 s at 15:18:31 (CPU, 58 MB, no GC). Storyteller profiler was off → v0.88.2 adds it to
-  the Stutter test. Ask which quest arrived.
+  the Stutter test. Quest = trade request "Supplies for Carsium" (player); v0.88.3 times every quest step + world paths.
 - Food search ~185 ms in ClosestThing_Global (not vanilla for wild animals; hooks listed: VEF prefix on
   JobGiver_GetFood.TryGiveJob, goblin prefix on TryFindBestFoodSourceFor and postfix on BestFoodSourceOnMap — the
   postfix returns at once for non-tool-users). Colonist work search ~260 ms in ClosestThing_Global. Light-tick job

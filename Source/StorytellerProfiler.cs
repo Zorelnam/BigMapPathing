@@ -130,6 +130,22 @@ public static class StorytellerProfiler
                 Inner(typeof(LordMaker), nameof(LordMaker.MakeNewLord), "AI group (LordMaker.MakeNewLord)");
                 Inner(typeof(LetterStack), nameof(LetterStack.ReceiveLetter), "letter");
                 hooked.Add((AccessTools.Method(typeof(IncidentWorker), nameof(IncidentWorker.TryExecute)), "IncidentWorker.TryExecute"));
+                // v0.88.3: inside quest generation. Every quest step (QuestNode) on its own row, test runs and real runs
+                // apart, and the world pathfinding some steps use (a trade request asks for the caravan travel time).
+                // The 2026-12-08 "Supplies for ..." trade request froze the storyteller for 17.7 s.
+                int steps = 0;
+                foreach (Type qt in typeof(RimWorld.QuestGen.QuestNode).AllSubclassesNonAbstract())
+                    foreach (var (mn, tag) in new[] { ("TestRunInt", "test"), ("RunInt", "run") })
+                    {
+                        var qm = qt.GetMethod(mn, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+                        if (qm == null || qm.IsAbstract) continue;
+                        Keyed(qm, $"quest step {qt.Name} ({tag})" + (qt.Assembly == typeof(Pawn).Assembly ? "" : $" [{qt.Assembly.GetName().Name}]"));
+                        steps++;
+                    }
+                foreach (var wm in All(typeof(RimWorld.Planet.WorldPathing), "FindPath")) Keyed(wm, "world path (WorldPathing.FindPath)");
+                foreach (var wm in All(typeof(RimWorld.Planet.CaravanArrivalTimeEstimator), "EstimatedTicksToArrive")) Keyed(wm, "caravan travel time (CaravanArrivalTimeEstimator)");
+                foreach (var wm in All(typeof(RimWorld.Planet.WorldReachability), "CanReach")) Keyed(wm, "world reachability (WorldReachability.CanReach)");
+                Log.Message($"[BigMapPathing] Storyteller profiler: {steps} quest steps timed.");
                 // every other mod's hook on those, each on its own row
                 int hooks = 0;
                 foreach (var (m, what) in hooked)

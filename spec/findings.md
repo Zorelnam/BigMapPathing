@@ -55,7 +55,10 @@
   (jongsh.weathering, active) changes building hit points, which also adds changed cells (not measured).
 - **Profiler inner timers record only under a running root** (Profiler.Inner_Prefix: activeScope != 0). Light ticks
   skip Pawn.Tick, so no root runs: [idea] timers are silent inside light ticks.
-- **Quest stutter 17.7 s** (2026-12-08 15:18:31) in StorytellerTick, CPU-bound; parts unknown (profiler off).
+- **Quest stutter 17.7 s** (2026-12-08 15:18:31) in StorytellerTick, CPU-bound: a TradeRequest quest ("Supplies for
+  Carsium"). Steps: GetNearbySettlement (WorldReachability per settlement), RandomOfferDuration →
+  CaravanArrivalTimeEstimator → WorldPathing.FindPath (clears a planet-layer-sized calcGrid, A*), in test run and run;
+  GetRequestedThing; GiveRewards. Which step is slow: unmeasured (v0.88.3 times each).
 - **Light ticks are outside Pawn.Tick's timer** (Wildlife LOD prefix skips the original; profiler roots record
   nothing for a skipped original). v0.88 times light-tick steps while the hitch catcher is on.
 - **Comfortable temperature range changes within a tick** without apparel/hediff/gene/trait/equipment/life-stage
