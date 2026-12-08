@@ -61,6 +61,10 @@
   (jongsh.weathering, active) changes building hit points, which also adds changed cells (not measured).
 - **Profiler inner timers record only under a running root** (Profiler.Inner_Prefix: activeScope != 0). Light ticks
   skip Pawn.Tick, so no root runs: [idea] timers are silent inside light ticks.
+- **Starving whole-map searches mostly succeed** (v0.90.0 run): 35 searches in 2 min, avg 73 ms, 87% of food sources
+  turned down by IngestibleNow before CanReach + food check; empty results (where the no-repeat/herd-mate trims act)
+  didn't occur. One in-game hour = 2500 ticks ≈ 7 s at 344 TPS.
+- **Isekai Dungeons add-on DungeonTracker** (game component): 587 ms once (2026-12-08 17:39:52).
 - **Breaking News (vel1de.breakingnews) GameComponent_BreakingNews: 495 ms** once (15:41:25), 41-59 ms on other
   incidents: most likely the recurring unnamed 0.4-0.6 s GameComponentTick spike seen earlier.
 - **Royal ascent quest (2026-12-08):** 478-553 ms, of which 4 new pawns 334-400 ms (outfits ~100 ms).

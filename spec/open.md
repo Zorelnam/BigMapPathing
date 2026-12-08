@@ -14,6 +14,15 @@ _Last updated: v0.90.0 (2026-12-08)._
   (reason: small allocations; no GC.Collect callers); the next gen-2 was background (24 ms). Saves 4.4-4.9 s each.
   Recurring 0.4-0.6 s spike in GameComponentTick (unknown component). Two "low memory (induced)" gen-1s at 11+ GB.
 
+## Results: v0.90.0 Stutter test (17:37-17:40, ~2.6 min, winter, memo + herd-mates on)
+- Superfast 344 TPS (302 at 17:04). GC 278 ms paused in 155 s.
+- 2-minute summary: 35 starving whole-map searches, avg 73 ms over ~339k food sources; 7.2M checked, 87% turned down
+  early by the edible-now check (so it does cut the expensive checks); no-repeat skips 0, herd-mate shares 0:
+  the searches mostly FOUND food (far away), and the trims only act on empty results.
+- Animal stutters: 7 food + 3 light-tick in 2.6 min (17:04 run: 18 + 15 in 3.5 min). Not attributable to the trims
+  (they never fired); likely fewer starving animals at that moment.
+- NEW: Isekai Dungeons add-on game component DungeonTracker 587 ms (17:39:52). Save on quit 4.6 s.
+
 ## Results: v0.89.1 Stutter test (17:04-17:07, ~3.5 min, winter, starvingScanMemo on)
 - Superfast 302 TPS (193 at 15:12, 134 at 13:45). GC 159 ms paused in 185 s. Path-cost upkeep quiet.
 - Food search still 170-310 ms per starving animal (~22 + ~15 light-tick stalls). Exact pre-check: no visible gain.
