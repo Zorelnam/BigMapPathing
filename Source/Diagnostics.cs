@@ -113,6 +113,7 @@ public static class Diagnostics
     // ---------- setup ----------
     public static void Apply(Harmony h)
     {
+        GcEvents.Start(h); // v0.85: why and how long each bigger garbage collection ran (gc_events.csv)
         InitMemory();
         updaterMap = AccessTools.FieldRefAccess<RegionAndRoomUpdater, Map>("map");
         h.Patch(AccessTools.Method(typeof(RegionAndRoomUpdater), nameof(RegionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms)),
@@ -146,6 +147,7 @@ public static class Diagnostics
     // Main thread, from Stats.MaybeFlush (~every 5 s).
     public static void Flush()
     {
+        GcEvents.Flush();
         long now = Stopwatch.GetTimestamp();
         int tick = Find.TickManager?.TicksGame ?? 0;
         long alloc = AllocatedBytes();

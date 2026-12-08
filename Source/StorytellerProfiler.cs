@@ -8,6 +8,7 @@ using System.Text;
 using HarmonyLib;
 using RimWorld;
 using RimWorld.QuestGen;
+using Verse.AI.Group;
 using UnityEngine;
 using Verse;
 
@@ -91,8 +92,49 @@ public static class StorytellerProfiler
                     partNames[next.DeclaringType!] = "part " + type.Name + " [" + Owner(type) + "]";
                     Time(next, nameof(Part_Prefix), nameof(End));
                 }
+                // v0.85: what running an arriving group costs (visitors, traders, caravans took 0.4-1.4 s on 2026-12-08)
+                void Keyed(MethodBase? m, string key)
+                {
+                    if (m == null || m.IsAbstract) return;
+                    try
+                    {
+                        int id = Stubs.IdOf(m);
+                        keyById[id] = key;
+                        var (pre, fin) = Stubs.Pair(AccessTools.Method(t, nameof(Keyed_Prefix)), AccessTools.Method(t, nameof(End)), id);
+                        harmony!.Patch(m, prefix: new HarmonyMethod(pre) { priority = Priority.First }, finalizer: new HarmonyMethod(fin) { priority = Priority.Last });
+                    }
+                    catch (Exception e) { Log.Warning($"[BigMapPathing] Storyteller profiler: couldn't time {m.DeclaringType?.Name}.{m.Name}: {e.Message}"); }
+                }
+                IEnumerable<MethodBase> All(Type type, string name) => type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                    .Where(x => x.Name == name && !x.IsAbstract && !x.IsGenericMethodDefinition);
+                var hooked = new List<(MethodBase m, string what)>();
+                void Inner(Type type, string name, string key) { foreach (var m in All(type, name)) { Keyed(m, key); hooked.Add((m, type.Name + "." + name)); } }
+                Inner(typeof(PawnGroupMakerUtility), nameof(PawnGroupMakerUtility.GeneratePawns), "group of pawns made (PawnGroupMakerUtility.GeneratePawns)");
+                Keyed(AccessTools.Method(typeof(PawnGenerator), nameof(PawnGenerator.GeneratePawn), new[] { typeof(PawnGenerationRequest) }), "new pawn (PawnGenerator.GeneratePawn)");
+                hooked.Add((AccessTools.Method(typeof(PawnGenerator), nameof(PawnGenerator.GeneratePawn), new[] { typeof(PawnGenerationRequest) }), "PawnGenerator.GeneratePawn"));
+                Inner(typeof(PawnApparelGenerator), "GenerateStartingApparelFor", "new pawn: outfit");
+                Inner(typeof(PawnWeaponGenerator), "TryGenerateWeaponFor", "new pawn: weapon");
+                Inner(typeof(PawnInventoryGenerator), "GenerateInventoryFor", "new pawn: inventory");
+                Inner(typeof(ThingSetMaker), nameof(ThingSetMaker.Generate), "trade stock / items (ThingSetMaker.Generate)");
+                Inner(typeof(GenSpawn), nameof(GenSpawn.Spawn), "spawning (GenSpawn.Spawn)");
+                Inner(typeof(LordMaker), nameof(LordMaker.MakeNewLord), "AI group (LordMaker.MakeNewLord)");
+                Inner(typeof(LetterStack), nameof(LetterStack.ReceiveLetter), "letter");
+                hooked.Add((AccessTools.Method(typeof(IncidentWorker), nameof(IncidentWorker.TryExecute)), "IncidentWorker.TryExecute"));
+                // every other mod's hook on those, each on its own row
+                int hooks = 0;
+                foreach (var (m, what) in hooked)
+                {
+                    var info = m == null ? null : Harmony.GetPatchInfo(m);
+                    if (info == null) continue;
+                    foreach (var p in info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers))
+                    {
+                        if (p.owner.StartsWith("gabri.bigmappathing") || p.PatchMethod == null) continue;
+                        Keyed(p.PatchMethod, $"hook by {p.owner}: {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name} (on {what})");
+                        hooks++;
+                    }
+                }
                 tickAggs.Clear(); nesting.Clear(); inTick = 0;
-                Log.Message($"[BigMapPathing] Storyteller profiler on: {partNames.Count} storyteller parts timed; slow ticks go to storyteller.csv");
+                Log.Message($"[BigMapPathing] Storyteller profiler on: {partNames.Count} storyteller parts and {hooks} other mods' hooks on pawn generation and spawning timed; slow ticks go to storyteller.csv");
             }
             else { harmony?.UnpatchAll(Id); harmony = null; inTick = 0; WriteTotals(); }
         }
@@ -168,6 +210,14 @@ public static class StorytellerProfiler
     {
         if (!map.TryGetValue(key, out var a)) map[key] = a = new Agg();
         a.calls++; a.ticks += d; if (d > a.max) a.max = d;
+    }
+
+    private static readonly Dictionary<int, string> keyById = new(); // bugcheck: ok R1 keyed by our own Stubs method id, not a map or thing id
+    public static void Keyed_Prefix(int id, ref State __state)
+    {
+        __state = default;
+        if (inTick == 0) return;
+        if (keyById.TryGetValue(id, out var key)) Begin(ref __state, key);
     }
 
     public static void Check_Prefix(IncidentWorker __instance, ref State __state) => Begin(ref __state, "check " + (__instance.def?.defName ?? "?"));

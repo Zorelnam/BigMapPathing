@@ -430,6 +430,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | CombatProfiler.cs:53 | `void Root(string type, string method, string label)` |
 | CombatProfiler.cs:61 | `foreach (var m in ms) Profiler.AddRoot(h, s, ms.Count > 1 ? $"{label}({string.Join(",", m.GetParameters().Select(p => p.ParameterType.Name))})" : label, m)` |
 | Events.cs:30 | `h.Patch(m, postfix: new HarmonyMethod(typeof(Events), postfix))` |
+| GcEvents.cs:49 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GcEvents), nameof(Collect_Prefix)))` |
 | MapGenProfiler.cs:43 | `h.Patch(m, prefix: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Prefix))` |
 | MapGenProfiler.cs:99 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
 | MapGenProfiler.cs:146 | `h.Patch(m, prefix: new HarmonyMethod(typeof(MapGenProfiler), prefix)` |
@@ -466,7 +467,10 @@ features hook the same method (fine when intended; check the order/priority and 
 | SpikeProfiler.cs:46 | `Profiler.AddAll(h, s, 2, typeof(World), "ExposeData", " World.ExposeData")` |
 | SpikeProfiler.cs:47 | `Profiler.AddAll(h, s, 2, typeof(Map), "ExposeData", " Map.ExposeData")` |
 | StatProfiler.cs:46 | `h.Patch(m, prefix: pre, finalizer: fin)` |
-| StorytellerProfiler.cs:70 | `harmony!.Patch(m, prefix: new HarmonyMethod(t, pre)` |
+| StorytellerProfiler.cs:71 | `harmony!.Patch(m, prefix: new HarmonyMethod(t, pre)` |
+| StorytellerProfiler.cs:105 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre)` |
+| StorytellerProfiler.cs:109 | `IEnumerable<MethodBase> All(Type type, string name) => type.GetMethods(BindingFlags.Public / BindingFlags.NonPublic / BindingFlags.Static / BindingFlags.Instanc` |
+| StorytellerProfiler.cs:111 | `foreach (var m in All(type, name))` |
 | ThingProfiler.cs:86 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
 | TickPhases.cs:50 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
 | UiProfiler.cs:32 | `if (rp != null) Profiler.Add(h, s, 3, " PortraitsCache.RenderPortrait (portrait re-rendered: new, changed or flashing)", rp)` |

@@ -111,7 +111,7 @@ Self-checks (`selfChecks`, on), watched mode (`watchUnknownHooks`, on), paranoid
 game-update watcher (`watchGameUpdates`, off), bug finder, profiler presets, cost per mod (slows the game while on).
 Profilers (all off): stats, speed, plants, pawns (+ detail), map, stats lookups, world, things, spikes/saves,
 frame, interface, map generation, work givers + bills, combat (+ CE battle timers v0.84), storyteller (v0.83),
-hitch catcher (hitchMs), tick phases, events, diagnostics, rate log.
+hitch catcher (hitchMs), tick phases, events, diagnostics (+ gc_events.csv since v0.85: reason/kind/pause of every bigger GC, GC.Collect callers), rate log. The storyteller profiler times inside arrivals since v0.85 (pawn generation, spawning, other mods' hooks).
 
 ## Settings that belong to the features above (sub-options)
 - Game speed: `neverSlowDown` (never slow down for events), `steadyFpsTarget` (30/60), `smoothCamera`.

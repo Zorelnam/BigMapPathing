@@ -1,8 +1,18 @@
 # Open items (update every release)
 
-_Last updated: v0.84.1 (2026-12-08)._
+_Last updated: v0.85.0 (2026-12-08)._
 
-## Tests the player was asked to run (v0.84.0)
+## Results so far (2026-12-08 sessions 1-2, details in claude/freezes-2026-12-07.md and gc-and-allocations.md)
+- Storyteller deciding step cheap now (1-10 ms); no random quest happened → fast quest pick unproven in play.
+- Storyteller freezes 0.4-1.44 s were inside running arrivals (trader, caravan, visitors) → v0.85 times inside them.
+- 16 MB/heap: small cleanups ~15 ms, 0.48% paused; one 1.23 s full (gen 2) cleanup → v0.85 gc_events.csv says why.
+- 32 MB run was only ~65 s: inconclusive.
+
+## Tests the player was asked to run (v0.85.0)
+Same as below, with the v0.85 build: (1) a 32 MB run of ~10 min and (2) another 16 MB run of ~10 min, both with
+Diagnostics, Speed log, hitch catcher 200 ms and the Storyteller profiler on → gc_events.csv, storyteller.csv.
+
+## Earlier test plan (v0.84.0)
 Restart the game fully between sessions. Claude reads the files from the device afterwards.
 1. **Quest freezes:** Storyteller profiler on (Tools tab); play until a quest or raid arrives → storyteller.csv,
    storyteller_totals.csv. Also look at the Overview self-check lines of the v0.84 items.

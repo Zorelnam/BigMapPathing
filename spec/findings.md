@@ -20,6 +20,11 @@
 - CE turrets idle ~0.06-0.09 ms/tick (with CEPP); vanilla matching methods of Performance Optimizer ≈ 0.08 ms/tick.
 - Saves: disk 0.6 ms; Map.ExposeData ~3.2 s is the cost.
 
+## 2026-12-08 test
+- Storyteller deciding 1-10 ms; freezes 0.4/1.25/1.44 s were in running OrbitalTraderArrival, CaravanArrivalTributeCollector, VisitorGroup.
+- GC at 16 MB/heap: ~0.6 small cleanups per 5 s at ~15 ms each (0.48% paused incl. one 1.23 s full gen-2 cleanup);
+  earlier: no relaunch 15.7 per 5 s at 14 ms (4.4%); 128 MB 0.4 per 5 s at 182 ms with 1.2-6.4 s freezes (some gen0!).
+
 ## Open causes
 - **Quest/raid freezes 2.8-4.6 s (Dec 2):** inside Storyteller.StorytellerTick but outside running the incident →
   the deciding step. Suspect: natural quest chooser test-running every quest (now v0.84 fast pick) or CanFireNow
