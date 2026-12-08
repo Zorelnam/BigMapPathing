@@ -197,7 +197,7 @@ public static class GcTuner
     public const string EnvVar = "DOTNET_GCgen0size";
     // v0.83: the size is a setting (16/32/64/128 MB). It applies per GC heap: this runtime uses server GC (8 heaps on the
     // player's PC), so 128 MB meant up to ~1 GB of young objects per collection and ~1.2 s pauses (A/B/C test 2026-12-07).
-    public static readonly int[] Sizes = { 16, 32, 64, 128 };
+    public static readonly int[] Sizes = { 8, 16, 32, 64, 128 }; // v0.85.1: 8 added to test
     public static int SizeMB => Sizes.Contains(BigMapPathingMod.Settings.gcRelaunchMB) ? BigMapPathingMod.Settings.gcRelaunchMB : 128;
     public static string EnvValue => "0x" + ((long)SizeMB * 1024 * 1024).ToString("X"); // hex, as the runtime reads it
     public const string Guard = "BIGMAPPATHING_RELAUNCHED";
@@ -276,7 +276,8 @@ public static class GcTuner
         l.CheckboxLabeled($"Larger memory cleanup threshold: restart the game once at launch with it (adds ~10 s to startup)", ref s.gcRelaunch,
             "The runtime only reads this setting from the environment when the game starts, so the mod restarts RimWorld once, early in loading, with DOTNET_GCgen0size set. " +
             "Test on 2026-12-07 (128 MB): small cleanups fell from ~16 to ~0.4 per 5 s and total time paused halved, but each cleanup took ~12x longer, with ~1.2 s pauses every minute or two. " +
-            "A smaller size gives fewer but shorter pauses than without it. Steam may show the game as stopped after the restart; playing is unaffected. Takes effect next launch.");
+            "Test on 2026-12-08: 16 MB ~15 ms per small cleanup, 0.48% of the time paused; 32 MB ~48 ms (up to ~100), 0.44%; without the option ~14 ms but ~25x more often, 4.4%. Full cleanups (~1.2 s every 5-8 min) happened at 16, 32 and 128 MB alike. "
+            + "A smaller size gives more but shorter pauses. Steam may show the game as stopped after the restart; playing is unaffected. Takes effect next launch.");
         if (s.gcRelaunch)
         {
             if (l.ButtonText($"    Size: {SizeMB} MB per heap (this runtime uses {heaps} heap{(heaps == 1 ? "" : "s")}, so up to ~{SizeMB * heaps} MB between cleanups). Click to change; applies next launch."))

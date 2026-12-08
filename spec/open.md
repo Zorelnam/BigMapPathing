@@ -11,7 +11,7 @@ _Last updated: v0.85.0 (2026-12-08)._
 - Unexplained: 597 ms in GameComponentTick (some mod's game component) at 11:34:27.
 
 ## Tests the player was asked to run (v0.85.0)
-Restart so v0.85 loads, then one 16 MB run of ~10 min (long enough for a full cleanup), both with
+Restart so v0.85.1 loads, then a 16 MB run of ~10 min (long enough for a full cleanup); optionally an 8 MB run (added in v0.85.1 at the player's question: is the vanilla-like size better?), both with
 Diagnostics, Speed log, hitch catcher 200 ms and the Storyteller profiler on → gc_events.csv, storyteller.csv.
 
 ## Earlier test plan (v0.84.0)
