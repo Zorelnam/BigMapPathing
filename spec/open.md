@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.87.2 (2026-12-08)._
+_Last updated: v0.87.3 (2026-12-08)._
 
 ## Results so far (2026-12-08 sessions 1-2, details in claude/freezes-2026-12-07.md and gc-and-allocations.md)
 - Storyteller deciding step cheap now (1-10 ms); no random quest happened → fast quest pick unproven in play.
@@ -14,11 +14,29 @@ _Last updated: v0.87.2 (2026-12-08)._
   (reason: small allocations; no GC.Collect callers); the next gen-2 was background (24 ms). Saves 4.4-4.9 s each.
   Recurring 0.4-0.6 s spike in GameComponentTick (unknown component). Two "low memory (induced)" gen-1s at 11+ GB.
 
-## Tests the player was asked to run (v0.87.2: Tools tab → Ready-made tests)
+## Results: Freezes test (v0.87.2, 2026-12-08 13:13-13:26, details in claude/stutters-2026-12-08.md)
+- Cleanup after loading: one induced compacting gen-2 during loading (1.33 s, heap 7.1 GB); NO blocking gen-2 in
+  11 min of play (gen-2 at 13:26 was background, 35 ms pause); 0.11% paused; gen-1 pauses 11-72 ms. One run only.
+- GameComponentTick 0.4-0.6 s spike did not recur (only Breaking News 51 ms once).
+- Quest: one GiveQuest_Random 412 ms (quest generation 338 ms, trade stock 282 ms in 3 calls, a new pawn 138 ms);
+  "random quest pick" 39 ms (first one seen in play).
+- NEW: 32 single wild animals took 200-330 ms in their own tick (no allocation, none on Dec 7). Unknown part.
+- NEW: 13:26:07-31 MapPreTick 0.2-1.5 s every ~2 s (PathFinderTick waits for path searches, or GatherData). Player
+  quit at 13:26:44. The "no searches went through" warning at 13:26:07 was probably a false alarm (fixed in v0.87.3).
+- Comfortable temperature memo self-check failed (Kaleun -39~30 remembered vs 16~26): something changed the range
+  within a tick without the hooks it listens to. v0.87.3 logs the caller on the next failure. Default stays on
+  (the self-check turns it off per session) until the caller is known; the player may prefer it off.
+
+## Tests the player was asked to run (v0.87.3: Tools tab → Ready-made tests)
 1. "Freezes test" button (16 MB, cleanup after loading, diagnostics, storyteller, hitch catcher 200 ms); restart;
 load the save and play ~10 min → gc_events.csv (is there still a blocking gen-2 after load?) and hitches.csv
 (which component spikes). Then decide the experiment's default and the restart size default (16 MB).
 2. "CE battle test" button; restart; fight a big raid (CEPP still installed) → profile_combat.csv.
+3. (v0.87.3) "Stutter test" button; restart; load the save and play until the animal stutters / map stalls return →
+   hitches.csv names the pawn part (e.g. a job giver) and the map step; slow_paths.csv and stats.csv for paths.
+   Note: it turns off the Freezes-test profilers but leaves the memory options as they are.
+1b. Freezes test once more to confirm "no blocking gen-2 after load" (one run so far), then the player decides
+   the default of the cleanup-after-loading experiment and the restart size (16 MB).
 
 ## Older test plans (v0.85.0)
 Restart so v0.85.1 loads, then a 16 MB run of ~10 min (long enough for a full cleanup); optionally an 8 MB run (added in v0.85.1 at the player's question: is the vanilla-like size better?), both with

@@ -36,6 +36,7 @@ public static class Stats
     private static int lastGameTick = -1;
     private static bool headerWritten;
     private static bool warnedNoSearches;
+    private static int noSearchWindows;
 
     private static string? filePath;
     public static string FilePath
@@ -110,7 +111,10 @@ public static class Stats
         long mt = Interlocked.Exchange(ref mainTicks, 0);
         long gt = Interlocked.Exchange(ref gatherTicks, 0);
 
-        if (rq > 0 && s == 0 && !warnedNoSearches)
+        // v0.87.3: a request scheduled in the last tick before a flush finishes in the next window, so one quiet window
+        // with a request or two and no finished search is normal at low request rates. Warn only after 3 in a row.
+        if (rq > 0 && s == 0) noSearchWindows++; else if (s > 0) noSearchWindows = 0;
+        if (noSearchWindows >= 3 && !warnedNoSearches)
         {
             warnedNoSearches = true;
             Log.Warning("[BigMapPathing] Path requests were scheduled but no searches went through the patched PathFinderJob.Execute. The patch may not be taking effect on this build.");

@@ -11,6 +11,31 @@ namespace BigMapPathing;
 /// </summary>
 public sealed class Guard
 {
+    /// <summary>v0.87.3: who made the call that failed its check (the first callers outside this mod, Harmony and
+    /// the runtime), so a failed check names the code (often another mod) that needs the game's fresh answer.</summary>
+    internal static string Callers()
+    {
+        try
+        {
+            var frames = new System.Diagnostics.StackTrace(2, false).GetFrames();
+            var names = new List<string>();
+            foreach (var f in frames)
+            {
+                var m = f?.GetMethod();
+                if (m == null) continue;
+                string t = m.DeclaringType?.FullName ?? "";
+                string asm = m.DeclaringType?.Assembly.GetName().Name ?? "";
+                if (asm == "BigMapPathing" || t.StartsWith("HarmonyLib") || t.StartsWith("System.")) continue;
+                string n = (m.DeclaringType?.Name ?? "?") + "." + m.Name;
+                if (asm.Length > 0 && asm != "Assembly-CSharp") n += " [" + asm + "]";
+                if (names.Count == 0 || names[names.Count - 1] != n) names.Add(n);
+                if (names.Count >= 8) break;
+            }
+            return names.Count == 0 ? "unknown" : string.Join(" <- ", names);
+        }
+        catch { return "unknown"; }
+    }
+
     public readonly string Name;
     public string Tripped = "";        // set once a check failed: the speed-up stays off this session
     public long Checks;
@@ -42,7 +67,7 @@ public sealed class Guard
     {
         if (!Active) return;
         Tripped = reason;
-        Log.Warning($"[BigMapPathing] Self-check: \"{Name}\" turned itself off for this session after {Checks} checks: {reason}. The game's own code is used instead; nothing else changes.");
+        Log.Warning($"[BigMapPathing] Self-check: \"{Name}\" turned itself off for this session after {Checks} checks: {reason}. The game's own code is used instead; nothing else changes. Asked by: {Callers()}");
     }
 }
 

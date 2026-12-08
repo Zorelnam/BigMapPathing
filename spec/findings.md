@@ -30,7 +30,16 @@
 - gc_events (16 MB, 25 min): long freeze = one blocking compacting gen-2 ~3-5 min after a save loads (allocation-
   triggered, no mod calls GC.Collect); later gen-2s run in the background (~25 ms pause). Saves 4.4-4.9 s.
 
+- **Cleanup after loading (v0.86 experiment), one run 2026-12-08:** the induced compacting gen-2 ran during loading
+  (1.33 s); no blocking gen-2 in 11 min of play (one background gen-2, 35 ms pause). 0.11% paused.
+
 ## Open causes
+- **Single wild animals 200-330 ms in their own tick (new 2026-12-08, 32 events, no allocation):** part unknown;
+  v0.87.3 "Stutter test" names it. (`claude/stutters-2026-12-08.md`)
+- **MapPreTick 0.2-1.5 s every ~2 s (2026-12-08 13:26:07-31):** PathFinderTick first waits for the previous tick's
+  path searches (ForceCompleteScheduledJobs), then GatherData; which one is unknown. Stutter test names it.
+- **Comfortable temperature range changes within a tick** without apparel/hediff/gene/trait/equipment/life-stage
+  notifications (self-check 2026-12-08: -39~30 → 16~26, i.e. no clothes counted). Caller logged from v0.87.3.
 - **Quest/raid freezes 2.8-4.6 s (Dec 2):** inside Storyteller.StorytellerTick but outside running the incident →
   the deciding step. Suspect: natural quest chooser test-running every quest (now v0.84 fast pick) or CanFireNow
   checks. storyteller.csv will tell. (`claude/freezes-2026-12-07.md`)
@@ -48,6 +57,8 @@
 - In 1.7 the cull job's "draw only shadow" result is never stored (shadow-only path dead in vanilla).
 - Scribe_Values skips writing values equal to the default.
 - Waylith runtime: see environment.md "Runtime facts".
+- PathFinder.PathFinderTick: ForceCompleteScheduledJobs → FinalizeRecyclePathJobData → ComputeWorkThisTick →
+  GatherData → ScheduleGridJobs → ScheduleBatchedPathJobs; our Stats flush runs in its postfix (every 5 s real time).
 
 ## Mods and what we learned from them
 - Combat Extended (Dec 6 build) already includes CEPP's projectile collision rewrite; CE upstream is absorbing such fixes.
@@ -57,4 +68,4 @@
 Project docs index: pathfinding-findings, plant-profiling, pawn-profiling, gc-and-allocations, gc-test-2026-12-08, mapgen-2026-12-06,
 bills-2026-12-06, ui-profile-2026-12-06, findings-2026-12-07-v061-test, freezes-2026-12-07, code-review /
 final-review / second-review (2026-12-07), review-2026-12-08, other-performance-mods, rimturbo-ideas, hrwo-ideas, missilegirl-ideas,
-ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1.
+ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-08.
