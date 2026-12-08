@@ -109,6 +109,9 @@
   defs gives request HaulableEver → 30-region BFS over all haulables, then a global scan of every haulable with CanReach
   first. ThingFilter.Allows(Thing): inner-if-minified def not allowed (and !onlySpecialFilters) → false.
   Camping Tent (Aoba.Tent) ModernTent: CompRefuelable, WoodLog + Chemfuel → 9 tents caused the 2026-12-08 storm.
+- Plant.IngestibleNow (1.7 IL): base Thing.IngestibleNow (FireUtility.IsBurning, def.IsIngestible) first; tree → true;
+  else false if growth < harvestMinGrowth, growth < 0.1, LeaflessNow, or (Spawned and max(snow, sand depth) >
+  def.hideAtSnowOrSandDepth). v0.93.1 run: only ~25 food sources per starving search reach the walk check.
 ## Mods and what we learned from them
 - Combat Extended (Dec 6 build) already includes CEPP's projectile collision rewrite; CE upstream is absorbing such fixes.
 - CEPP ~35 toggles (`claude/ce-integration.md`); HRWO is 1.6-only and saves MapComponents; Missile Girl (RocketMan fork)
