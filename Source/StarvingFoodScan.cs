@@ -28,6 +28,12 @@ namespace BigMapPathing;
 ///    whole-map part for a while (default one in-game hour); its nearby search (30 regions) still runs every time.
 ///    It keeps heading for the map edge as the game intends. Not exact: food that appears meanwhile farther away is
 ///    seen later.
+/// 3. Exact (on, v0.92): the game's whole-map step checks "can I walk there" first and only then the food check,
+///    whose first conditions depend only on the kind of food: preferability within the search's range, the eater
+///    will eat that def (FoodUtility.WillEat(ThingDef), the first step of WillEat(Thing)), and it gives nutrition.
+///    Those are asked first, once per def per search, with the game's own methods; a def that fails is turned down
+///    before the walk check. Dispensers (checked as paste meals) are left to the game. Stands aside if another mod
+///    patches WillEat(Thing) (it could accept what WillEat(ThingDef) refuses). Self-check like the edible-now one.
 /// </summary>
 public static class StarvingFoodScan
 {
@@ -52,6 +58,23 @@ public static class StarvingFoodScan
 
     private static readonly Dictionary<Type, bool> plainType = new();
 
+    // v0.92: diet check first
+    public static long DietRejected;
+    public static bool DietAside;
+    public static readonly Guard DietGuard = MakeDietGuard();
+    private static Guard MakeDietGuard()
+    {
+        var g = Guard.Add("Starving animals' food search: diet check first");
+        g.StatusText = () => !S.fastStarvingDiet ? "off in settings" : DietAside ? "off: another mod patches WillEat" : !g.Active ? "turned itself off: " + g.Tripped
+            : S.selfChecks ? $"on, {g.Checks} self-checks passed" : "on (self-checks off)";
+        return g;
+    }
+    private static bool ctxVenerated;
+    private static FoodPreferability ctxMinPref, ctxMaxPref;
+    private static Pawn? dietPawn;
+    private static int dietTick = -1;
+    private static readonly Dictionary<ThingDef, bool> dietRejects = new(); // bugcheck: ok R8 defs only, emptied per search and on game change
+
     public static void Apply(Harmony h)
     {
         var best = AccessTools.Method(typeof(FoodUtility), nameof(FoodUtility.BestFoodSourceOnMap));
@@ -72,20 +95,30 @@ public static class StarvingFoodScan
                 Aside = true;
                 Log.Message("[BigMapPathing] Starving animals' food search: edible-now check stands aside (IngestibleNow patched by " + string.Join(", ", others) + ")");
             }
+            var willEat = AccessTools.Method(typeof(FoodUtility), nameof(FoodUtility.WillEat), new[] { typeof(Pawn), typeof(Thing), typeof(Pawn), typeof(bool), typeof(bool) });
+            var weOwners = willEat == null ? null : Harmony.GetPatchInfo(willEat)?.Owners.Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct().ToList();
+            if (willEat == null || weOwners?.Count > 0)
+            {
+                DietAside = true;
+                Log.Message("[BigMapPathing] Starving animals' food search: diet check stands aside (" + (willEat == null ? "WillEat not found" : "WillEat patched by " + string.Join(", ", weOwners!)) + ")");
+            }
         });
     }
 
-    public struct Ctx { public Pawn? prev; public bool prevSkip, mine, skipped; }
+    public struct Ctx { public Pawn? prev; public bool prevSkip, mine, skipped, prevVen; public FoodPreferability prevMin, prevMax; }
 
-    public static void Best_Prefix(Pawn getter, Pawn eater, bool forceScanWholeMap, out Ctx __state)
+    public static void Best_Prefix(Pawn getter, Pawn eater, bool forceScanWholeMap, FoodPreferability maxPref, FoodPreferability minPrefOverride, bool allowVenerated, out Ctx __state)
     {
-        __state = new Ctx { prev = ctx, prevSkip = skipGlobal };
+        __state = new Ctx { prev = ctx, prevSkip = skipGlobal, prevVen = ctxVenerated, prevMin = ctxMinPref, prevMax = ctxMaxPref };
         ctx = null; skipGlobal = false;
         if (!forceScanWholeMap || getter == null || getter != eater || !UnityData.IsInMainThread) return;
         try { if (getter.RaceProps.Humanlike) return; } catch { return; }
-        if (!(S.fastStarvingScan || S.starvingScanMemo || S.fastStarvingNearest)) return;
+        if (!(S.fastStarvingScan || S.starvingScanMemo || S.fastStarvingNearest || S.fastStarvingDiet)) return;
         ctx = getter; __state.mine = true;
-        if (Current.Game != memoGame) { emptyAt.Clear(); fromMate.Clear(); foundNear.Clear(); memoGame = Current.Game; } // bugcheck: ok R6 cleared only when the game changes
+        // the game's own minPref for a non-humanlike eater (BestFoodSourceOnMap): NeverForNutrition unless overridden
+        ctxVenerated = allowVenerated; ctxMaxPref = maxPref;
+        ctxMinPref = minPrefOverride == FoodPreferability.Undefined ? FoodPreferability.NeverForNutrition : minPrefOverride;
+        if (Current.Game != memoGame) { emptyAt.Clear(); fromMate.Clear(); foundNear.Clear(); dietRejects.Clear(); dietPawn = null; memoGame = Current.Game; } // bugcheck: ok R6 cleared only when the game changes
         if (S.starvingScanMemo && getter.Faction == null)
         {
             int now = Find.TickManager.TicksGame;
@@ -117,6 +150,7 @@ public static class StarvingFoodScan
         }
         catch { }
         ctx = __state.prev; skipGlobal = __state.prevSkip;
+        ctxVenerated = __state.prevVen; ctxMinPref = __state.prevMin; ctxMaxPref = __state.prevMax;
         return __exception;
     }
 
@@ -157,20 +191,25 @@ public static class StarvingFoodScan
         // whole-map search that some other code (e.g. another mod's hook) runs while the food search is going on.
         if (!IsFoodList(searchSet)) return true;
         if (skipGlobal) { MemoSkips++; __result = null; return false; }
-        __state = System.Diagnostics.Stopwatch.GetTimestamp(); basePre = Prechecked; baseRej = Rejected;
+        __state = System.Diagnostics.Stopwatch.GetTimestamp(); basePre = Prechecked; baseRej = Rejected; baseDiet = DietRejected;
 
-        // 1. exact: edible-now check before the expensive ones (v0.89)
+        // 1. exact: edible-now (v0.89) and diet (v0.92) checks before the expensive ones
         bool preSelfCheck = false;
-        if (S.fastStarvingScan && !Aside && Guard.Active && validator != null)
+        bool edible = S.fastStarvingScan && !Aside && Guard.Active;
+        bool diet = S.fastStarvingDiet && !DietAside && DietGuard.Active;
+        if ((edible || diet) && validator != null)
         {
             var orig = validator;
-            if (Guard.Due())
+            if (diet) StartDiet(ctx);
+            bool dueE = edible && Guard.Due(), dueD = diet && DietGuard.Due();
+            if (dueE || dueD)
             {
-                // self-check: the game's search runs as is; anything our early check would reject must fail the game's check
+                // self-check: the game's search runs as is; anything our early checks would reject must fail the game's check
                 validator = t =>
                 {
                     bool ok = orig(t);
-                    if (ok && Rejects(t)) Guard.Trip($"{t} passed the game's food check but isn't edible now");
+                    if (ok && edible && Rejects(t)) Guard.Trip($"{t} passed the game's food check but isn't edible now");
+                    if (ok && diet && DietRejects(t)) DietGuard.Trip($"{t} passed the game's food check but its kind of food was turned down");
                     return ok;
                 };
                 preSelfCheck = true;
@@ -179,7 +218,8 @@ public static class StarvingFoodScan
                 validator = t =>
                 {
                     Prechecked++;
-                    if (Rejects(t)) { Rejected++; return false; }
+                    if (diet && DietRejects(t)) { DietRejected++; return false; }
+                    if (edible && Rejects(t)) { Rejected++; return false; }
                     return orig(t);
                 };
         }
@@ -265,12 +305,12 @@ public static class StarvingFoodScan
 
     // v0.89.2: how much each whole-map food search costs and how much the early check turned down, written to the
     // log every ~2 real minutes while anything happened (the 2026-12-08 run showed no clear gain: measure it).
-    private static long sumTicks, sumThings, sumCalls, sumPre, sumRej, basePre, baseRej, lastReport;
+    private static long sumTicks, sumThings, sumCalls, sumPre, sumRej, sumDiet, basePre, baseRej, baseDiet, lastReport;
     public static Exception? Global_Finalizer(IEnumerable searchSet, Thing? __result, Exception? __exception, long __state)
     {
         if (__state != 0)
         {
-            try { Account(System.Diagnostics.Stopwatch.GetTimestamp() - __state, searchSet is ICollection c ? c.Count : -1, Prechecked - basePre, Rejected - baseRej); } catch { }
+            try { Account(System.Diagnostics.Stopwatch.GetTimestamp() - __state, searchSet is ICollection c ? c.Count : -1, Prechecked - basePre, Rejected - baseRej, DietRejected - baseDiet); } catch { }
             if (nearChecking && __exception == null && !ReferenceEquals(nearCheck, __result))
                 NearGuard.Trip($"game picked {__result?.ToString() ?? "nothing"}, nearest-first picked {nearCheck?.ToString() ?? "nothing"}");
             try
@@ -284,15 +324,15 @@ public static class StarvingFoodScan
         return __exception;
     }
 
-    private static void Account(long ticks, int things, long pre, long rej)
+    private static void Account(long ticks, int things, long pre, long rej, long dietRej)
     {
-        sumTicks += ticks; sumThings += Math.Max(0, things); sumCalls++; sumPre += pre; sumRej += rej;
+        sumTicks += ticks; sumThings += Math.Max(0, things); sumCalls++; sumPre += pre; sumRej += rej; sumDiet += dietRej;
         long now = System.Diagnostics.Stopwatch.GetTimestamp();
         if (lastReport == 0) lastReport = now;
         if (now - lastReport < 120 * System.Diagnostics.Stopwatch.Frequency || BigMapPathingMod.Settings.hitchMs <= 0) return; // only while measuring
         lastReport = now;
-        Log.Message($"[BigMapPathing] Starving animals' whole-map food searches (last ~2 min): {sumCalls} searches, avg {sumTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, sumCalls):F0} ms over avg {sumThings / Math.Max(1, sumCalls):N0} food sources; checked {sumPre:N0}, turned down early {sumRej:N0} ({(sumPre > 0 ? 100.0 * sumRej / sumPre : 0):F0}%); skipped by the no-repeat option so far: {MemoSkips:N0}, of them thanks to a herd-mate's search: {MateSkips:N0} (empty results shared with {SharedTo:N0} herd-mates); nearest-first searches {NearSearches:N0}; herd-mate food spots shared {FindsShared:N0}, food found near them {HintHits:N0}, not found {HintMisses:N0}");
-        sumTicks = sumThings = sumCalls = sumPre = sumRej = 0;
+        Log.Message($"[BigMapPathing] Starving animals' whole-map food searches (last ~2 min): {sumCalls} searches, avg {sumTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, sumCalls):F0} ms over avg {sumThings / Math.Max(1, sumCalls):N0} food sources; checked {sumPre:N0}, turned down by diet {sumDiet:N0} ({(sumPre > 0 ? 100.0 * sumDiet / sumPre : 0):F0}%), not edible now {sumRej:N0} ({(sumPre > 0 ? 100.0 * sumRej / sumPre : 0):F0}%), left for the walk check {sumPre - sumDiet - sumRej:N0}; skipped by the no-repeat option so far: {MemoSkips:N0}, of them thanks to a herd-mate's search: {MateSkips:N0} (empty results shared with {SharedTo:N0} herd-mates); nearest-first searches {NearSearches:N0}; herd-mate food spots shared {FindsShared:N0}, food found near them {HintHits:N0}, not found {HintMisses:N0}");
+        sumTicks = sumThings = sumCalls = sumPre = sumRej = sumDiet = 0;
     }
 
     private static bool IsFoodList(IEnumerable searchSet)
@@ -301,6 +341,34 @@ public static class StarvingFoodScan
         if (lister == null) return false;
         return ReferenceEquals(searchSet, lister.ThingsMatching(ThingRequest.ForGroup(ThingRequestGroup.FoodSource)))
             || ReferenceEquals(searchSet, lister.ThingsMatching(ThingRequest.ForGroup(ThingRequestGroup.FoodSourceNotPlantOrTree)));
+    }
+
+    private static void StartDiet(Pawn p)
+    {
+        int now = Find.TickManager.TicksGame;
+        if (p == dietPawn && now == dietTick) return; // same eater, same tick (a repeat search): same answers
+        dietRejects.Clear(); dietPawn = p; dietTick = now; // bugcheck: ok R6 per-search cache, same eater and tick reuse it
+    }
+
+    /// <summary>True when the game's food check (BestFoodSourceOnMap's foodValidator) would certainly reject t for a
+    /// reason that depends only on t.def: its preferability is outside the search's range, the eater won't eat that
+    /// def (WillEat(ThingDef), which WillEat(Thing) calls first) or it gives no nutrition. Dispensers are left to the game.</summary>
+    private static bool DietRejects(Thing t)
+    {
+        if (t is Building_NutrientPasteDispenser) return false;
+        ThingDef d = t.def;
+        if (d?.ingestible == null || dietPawn == null) return false;
+        if (!dietRejects.TryGetValue(d, out bool no))
+        {
+            try
+            {
+                int pref = (int)d.ingestible.preferability;
+                no = pref < (int)ctxMinPref || pref > (int)ctxMaxPref || !dietPawn.WillEat(d, dietPawn, true, ctxVenerated) || !d.IsNutritionGivingIngestible;
+            }
+            catch { no = false; }
+            dietRejects[d] = no;
+        }
+        return no;
     }
 
     /// <summary>True when the game's food check would certainly reject t: not edible now, for a thing type whose

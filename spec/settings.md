@@ -61,6 +61,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `starvingScanMemoTicks` | ? | ? | 2500 |    Wait after an empty search: {s.starvingScanMemoTicks} ticks ({s.starvingScanMemoTicks / | Colony / Colony work (trim: timing changes) |
 | `starvingScanShareHerd` | bool | false | false |    Share it with herd-mates | Colony / Colony work (trim: timing changes) |
 | `fastStarvingNearest` | bool | true | true | Starving wild animals' food search: nearest food first | Colony / Colony (exact) |
+| `fastStarvingDiet` | bool | true | true | Starving wild animals' food search: does this species eat it? first | Colony / Colony (exact) |
 | `starvingScanShareFind` | bool | false | false |       Also share where food was found | Colony / Colony work (trim: timing changes) |
 | `fastQuestPick` | bool | true | true | Random quests: test-run only the quest that's picked | Colony / Colony (exact) |
 | `turretIdleScan` | bool | false | false | Idle turrets search less often while all is calm | Colony / Colony work (trim: timing changes) |

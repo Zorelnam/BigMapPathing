@@ -38,7 +38,7 @@ public static class GameReset
         (typeof(AutosaveRealTime), "game"),
         (typeof(BillWake), "game"), (typeof(BillWake), "sleeping"),
         (typeof(WorldPawnTrims), "mothGame"),
-        (typeof(StarvingFoodScan), "memoGame"), (typeof(StarvingFoodScan), "emptyAt"), (typeof(StarvingFoodScan), "ctx"), (typeof(StarvingFoodScan), "fromMate"), (typeof(StarvingFoodScan), "foundNear"), (typeof(StarvingFoodScan), "nearCheck"),
+        (typeof(StarvingFoodScan), "memoGame"), (typeof(StarvingFoodScan), "emptyAt"), (typeof(StarvingFoodScan), "ctx"), (typeof(StarvingFoodScan), "dietPawn"), (typeof(StarvingFoodScan), "dietRejects"), (typeof(StarvingFoodScan), "fromMate"), (typeof(StarvingFoodScan), "foundNear"), (typeof(StarvingFoodScan), "nearCheck"),
         (typeof(HerdLod), "mateOf"), (typeof(HerdLod), "mateBuf"),
         (typeof(SmallFast), "memoWorld"), (typeof(SmallFast), "comfyTm"), (typeof(SmallFast), "comfy"), (typeof(SmallFast), "tileHasRock"),
         (typeof(TurretIdle), "tmSeen"),

@@ -22,7 +22,7 @@ public static class Presets
         s.prewarmPawnGraphics = s.skipEdgeClippers = s.skipFullSnow = s.skipOffscreenFlecks = s.guiTextCache = s.fewerFishShadows = s.fastDistricts = s.fastPlantClusters = s.fastOverlays = s.fastGroundVisits = s.fastLazyScans = s.fastSectionScan = s.fastMapDraw = s.fastThingCull = s.billPrecheck = true;
         s.speedAwareHeuristic = s.terrainAwareHeuristic = s.fastNearCellSearch = s.billFastFail = true;
         s.earlyMothball = true;
-        s.fastDeepDrill = s.fastRepairList = s.comfyTempMemo = s.fastFireStart = s.fastQuestPick = s.fastConnectivity = s.fastStarvingScan = s.fastStarvingNearest = true; // v0.84 (Compatibility-tab patches: their own Auto mode, v0.87)
+        s.fastDeepDrill = s.fastRepairList = s.comfyTempMemo = s.fastFireStart = s.fastQuestPick = s.fastConnectivity = s.fastStarvingScan = s.fastStarvingNearest = s.fastStarvingDiet = true; // v0.84 (Compatibility-tab patches: their own Auto mode, v0.87)
 
         bool bal = level >= 1, max = level >= 2;
         s.wildlifeLod = bal; s.lodInterval = 4; s.lodMoving = true; s.hostileLod = bal; s.lodDowned = bal; s.adaptiveLod = bal;

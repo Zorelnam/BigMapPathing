@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.91.1 (2026-12-08)._
+_Last updated: v0.92.0 (2026-12-08)._
 
 ## Results so far (2026-12-08 sessions 1-2, details in claude/freezes-2026-12-07.md and gc-and-allocations.md)
 - Storyteller deciding step cheap now (1-10 ms); no random quest happened → fast quest pick unproven in play.
@@ -82,12 +82,14 @@ _Last updated: v0.91.1 (2026-12-08)._
 load the save and play ~10 min → gc_events.csv (is there still a blocking gen-2 after load?) and hitches.csv
 (which component spikes). Then decide the experiment's default and the restart size default (16 MB).
 2. "CE battle test" button; restart; fight a big raid (CEPP still installed) → profile_combat.csv.
+3f. (v0.92.0) Stutter test, 5+ min: the 2-min summary splits "turned down by diet / not edible now / left for the
+   walk check" and avg ms per search (109 at v0.91.0); the diet self-check line on the Overview; plus 3e.
 3e. (v0.91.1) Stutter test again; when colonists stutter (work search), read the log line "Slow whole-map search: …
    work giver: …; list holds: …; slowest … ms on a …" → which work giver's check is slow, then read its code.
    v0.91.0 result: food searches 109 ms avg (nearest-first in 27/34, trims never fired); colonist work-search storm
    (~85 hitches, 180-490 ms, whole-map search over 11 things, region searches + CanReserve inside); 292 TPS.
    v0.91.1 run 18:09-18:10 (~1.5 min, too short): no work storm yet (it began ~2.5 min in before); 11 food-search
-   hitches of 215-395 ms; Rimefeller map component 175 ms once; 347 TPS. Idea pending the player's OK: exact
+   hitches of 215-395 ms; Rimefeller map component 175 ms once; 347 TPS. Built in v0.92.0 (player: yes): exact
    "species never eats this" check (WillEat(def), cached per def per search) before CanReach in the starving
    search; the game's GlobalValidator runs CanReach first, then the food check (WillEat is its 3rd condition).
 3d. (v0.91.0) Stutter test in winter with "Also share where food was found" ticked: 2-minute summaries
