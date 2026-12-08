@@ -25,6 +25,8 @@ public static class Hitches
     private static int version = -1;
     private static int gc0, gc1, gc2;
     private static long alloc;
+    // v0.94: compile time on the main thread in the frame (code compiled on first use; post-load stalls may be this)
+    private static long jitTicks, jitMethods;
     private static readonly ConcurrentQueue<string> lines = new();
     public static long Caught;
 
@@ -77,6 +79,7 @@ public static class Hitches
         for (int i = 0; i < slots.Length; i++) prev[i] = slots[i].Total;
         gc0 = GC.CollectionCount(0); gc1 = GC.CollectionCount(1); gc2 = GC.CollectionCount(2);
         alloc = Diagnostics.AllocatedBytes();
+        try { jitTicks = System.Runtime.JitInfo.GetCompilationTime(true).Ticks; jitMethods = System.Runtime.JitInfo.GetCompiledMethodCount(true); } catch { jitTicks = jitMethods = -1; }
         ticksInFrame = 0; maxTick = 0; simTicks = 0;
         frameStart = Stopwatch.GetTimestamp();
     }
@@ -92,6 +95,17 @@ public static class Hitches
             .Take(12)
             .Select(x => string.Format(inv, "{0}: {1}={2:F1}", slots[x.i].Owner?.Name ?? "?", slots[x.i].Name.Trim().Replace("\"", "'").Replace(";", ","), x.d * f));
         long a = Diagnostics.AllocatedBytes();
+        string jit = "";
+        try
+        {
+            if (jitTicks >= 0)
+            {
+                double jms = (System.Runtime.JitInfo.GetCompilationTime(true).Ticks - jitTicks) / 10000.0;
+                long jn = System.Runtime.JitInfo.GetCompiledMethodCount(true) - jitMethods;
+                if (jn > 0) jit = string.Format(inv, "; code compiled on first use (main thread): {0:F1} ms, {1} methods", jms, jn);
+            }
+        }
+        catch { }
         lines.Enqueue(string.Format(inv, "{0:yyyy-MM-dd HH:mm:ss.fff},{1:F1},{2},{3:F1},{4:F1},{5},{6},{7},{8:F1},{9},\"{10}\"\n",
             DateTime.Now, frameMs, ticksInFrame, simTicks * f, maxTick * f,
             GC.CollectionCount(0) - gc0, GC.CollectionCount(1) - gc1, GC.CollectionCount(2) - gc2,
@@ -99,7 +113,8 @@ public static class Hitches
             string.Join("; ", top)
                 + (TickPhases.SlowThings.Count > 0 ? "; slow single things: " + string.Join(", ", TickPhases.SlowThings
                     .GroupBy(x => x.def).OrderByDescending(g => g.Sum(x => x.ms)).Take(8)
-                    .Select(g => string.Format(inv, "{0} x{1}={2:F1}", g.Key, g.Count(), g.Sum(x => x.ms)))) : "")));
+                    .Select(g => string.Format(inv, "{0} x{1}={2:F1}", g.Key, g.Count(), g.Sum(x => x.ms)))) : "")
+                + jit));
         Caught++;
     }
 

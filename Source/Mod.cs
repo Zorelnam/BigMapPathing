@@ -98,6 +98,7 @@ public class BigMapPathingSettings : ModSettings
     public bool fastStarvingNearest = true, starvingScanShareFind = false; // v0.91
     public bool fastStarvingDiet = true; // v0.92
     public bool fastFuelSearch = true; // v0.92.1
+    public bool fastReqApparel = true, fastPawnListGen = true; // v0.94
     public bool refuelWake = false; public int refuelWakeTicks = 2500; // v0.93
     public bool turretIdleScan = false, lodPrisoners = false, ceTurretIdleBeat = false, ceAmmoProjectile = true;
     public int turretIdleTicks = 60;
@@ -229,6 +230,8 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastStarvingNearest, "fastStarvingNearest", true);
         Scribe_Values.Look(ref fastStarvingDiet, "fastStarvingDiet", true);
         Scribe_Values.Look(ref fastFuelSearch, "fastFuelSearch", true);
+        Scribe_Values.Look(ref fastReqApparel, "fastReqApparel", true);
+        Scribe_Values.Look(ref fastPawnListGen, "fastPawnListGen", true);
         Scribe_Values.Look(ref refuelWake, "refuelWake", false);
         Scribe_Values.Look(ref refuelWakeTicks, "refuelWakeTicks", 2500);
         Scribe_Values.Look(ref starvingScanShareFind, "starvingScanShareFind", false);
@@ -357,7 +360,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.93.4";
+    public const string ModVersion = "0.94.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -668,6 +671,10 @@ public class BigMapPathingMod : Mod
             "The game's whole-map search goes through the food list in no particular order and checks every food source closer than the best found so far. Here food sources are checked nearest first and the search stops at the first one that passes: the game's answer is the nearest passing one (ties to the earliest in its list), so it's the same pick, and nothing farther away is checked. Offline test: 3,000 random searches, 0 differences, about half the checks. Status: " + StarvingFoodScan.NearGuard.StatusText!() + $", {StarvingFoodScan.NearSearches:N0} searches");
         Check(l, "Refuel: check the kind of fuel first", ref s.fastFuelSearch,
             "When a colonist looks for work, every building that wants fuel looks for the nearest usable fuel. A building that takes more than one kind of fuel (wood or chemfuel, like some tents) searches everything haulable: nearby first, then every haulable thing on the map, each with a reservation or can-I-reach-it check before the fuel filter. With no usable fuel around, that happened for every such building every time a colonist looked for work (Dec 8: 9 tents, ~120 stutters of 0.16-0.5 s in 2 minutes). Now the kind of fuel is checked first; the game turns everything else down anyway and goes through the same things in the same order, so it's the same pick. Status: " + FuelSearchFast.Guard.StatusText!() + $", {FuelSearchFast.Searches:N0} searches, {FuelSearchFast.Rejected:N0} things turned down by kind");
+        Check(l, "New pawns: required clothes narrowed first", ref s.fastReqApparel,
+            "When a pawn is generated (visitors, traders, raiders, quest pawns), each item its kind must wear is picked from every apparel and material pair in the game, on every outfit attempt (Dec 8: outfits took ~200 ms per pawn in a traveler group). The first two tests of that pick depend only on the requirement and the apparel, so the list is narrowed to the pairs passing them once, in the same order; the game's pick then sees exactly the same candidates and draws the same random numbers. Same outfit. Status: " + ReqApparelFast.Guard.StatusText!() + $", {ReqApparelFast.Narrowed:N0} picks narrowed, {ReqApparelFast.Built:N0} lists built");
+        Check(l, "New pawns: all-characters list reused", ref s.fastPawnListGen,
+            "While a pawn is generated, the game rebuilds the list of every pawn (maps, world, caravans...) each time it looks at relations or names. It's now built once per generated pawn and rebuilt when a pawn joins or leaves the world or a map. Same pawns, same order. Status: " + PawnListReuse.Guard.StatusText!() + $", {PawnListReuse.Reused:N0} reused, {PawnListReuse.Builds:N0} built");
         Check(l, "Random quests: test-run only the quest that's picked", ref s.fastQuestPick,
             "To pick a random quest the game test-runs every possible quest first (each a dry run of the quest generator that can search the map), then picks one of those that could run. Now one is picked by the same weights first and only it is test-run; if it can't run, another is picked from the rest. Every quest keeps exactly the same chance, but a given save won't roll the same quest as in vanilla. Status: " + QuestPickFast.Status);
 

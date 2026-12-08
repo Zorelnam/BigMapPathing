@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.93.4 (2026-12-08, after the fifth review; release v0.93.4 prepared). Rewritten 2026-12-08: the
+_Last updated: v0.94.0 (2026-12-08; release v0.93.4 prepared, v0.94.0 deployed after it). Rewritten 2026-12-08: the
 per-run result history moved to the project docs (claude/stutters-2026-12-08.md, claude/stutters-2026-12-08-part7.md,
 claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps only what is open now._
 
@@ -16,6 +16,8 @@ claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps onl
   game's own PawnApparelGenerator. v0.93.3 times each part of it.
 
 ## Tests the player was asked to run
+0. **v0.94.0:** Stutter test with an arrival: storyteller.csv outfit rows vs 986 ms / 5 pawns; Overview lines "Required
+   clothes narrowed first" and "all-characters list reused"; hitch rows right after loading: "code compiled on first use".
 1. **Outfits (v0.93.3):** Stutter test until visitors / a trader / a raid / a quest group arrive → storyteller.csv
    "outfit: ..." rows name the slow part of PawnApparelGenerator.
 2. **Freezes test once more:** confirm "no blocking gen-2 after load" with the cleanup-after-loading experiment (one
@@ -32,9 +34,9 @@ claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps onl
 - CE stage 2: which CEPP features to rebuild (`claude/ce-integration.md`); CEPP stays until parity + battle test.
 - Quest points clamp (HRWO idea): only if storyteller data shows repeated failing test runs.
 
-- WOWGAG's Performance Patch (update 2026/12/09) ideas, `claude/wowgag-ideas-2026-12-08.md`: which to build is the
-  player's call. Strongest for our data: required-apparel pre-filter, all-characters list reuse during pawn generation
-  (arrival freezes), JIT time in the hitch log then precompile after load (post-load stalls).
+- WOWGAG's Performance Patch ideas (`claude/wowgag-ideas-2026-12-08.md`): v0.94.0 built 1 (required clothes), 2
+  (all-characters list) and the JIT time in the hitch log (player: yes). Next asked: snow (snowfall pattern, fewer
+  redraws), construction waiting on materials, small exact shortcuts — investigation in the same doc.
 
 ## Known open problems
 - Starving animals' food search: 70-80 ms per search remains (see above). Ideas not built: a per-map list of
