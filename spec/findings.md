@@ -98,6 +98,12 @@
 - PathFinder.PathFinderTick: ForceCompleteScheduledJobs → FinalizeRecyclePathJobData → ComputeWorkThisTick →
   GatherData → ScheduleGridJobs → ScheduleBatchedPathJobs; our Stats flush runs in its postfix (every 5 s real time).
 
+- GenClosest.ClosestThingReachable (1.7): first a nearby-region search (RegionwiseBFSWorker, up to the giver's
+  MaxRegionsToScanBeforeGlobalSearch) with the same check, then ClosestThing_Global with a wrapper that adds CanReach.
+  So a work giver's HasJobOnThing runs in both passes. JobGiver_Work's check captures the scanner (display class).
+- v0.91.0 run: colonist work search over an 11-thing list took 68-103 ms in the global pass alone (6-9 ms per
+  check), 180-300 ms per work search; ReservationManager.CanReserve 60-102 ms inside. Work giver not yet named.
+- A 1000x1000 save took 5.2 s (17:53:17, 875 MB allocated in that frame).
 ## Mods and what we learned from them
 - Combat Extended (Dec 6 build) already includes CEPP's projectile collision rewrite; CE upstream is absorbing such fixes.
 - CEPP ~35 toggles (`claude/ce-integration.md`); HRWO is 1.6-only and saves MapComponents; Missile Girl (RocketMan fork)

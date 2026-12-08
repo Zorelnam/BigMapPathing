@@ -74,23 +74,134 @@ public static class GatherProbe
     private static readonly HashSet<string> seenChains = new();
     private static int slowGathersLogged;
 
-    public static void Global_Prefix(out long __state) => __state = Stopwatch.GetTimestamp();
+    // v0.91.1: small whole-map searches (a work giver's list) time each check, so a slow one names the work giver,
+    // what the list holds, and the slowest single check. Nested searches (a check that searches again) save and
+    // restore these in __state, so the finalizer always puts back what was there.
+    private static Predicate<Thing>? inner; // bugcheck: ok R8 set only during a search; the finalizer restores it (null at top level)
+    private static readonly Predicate<Thing> timedValidator = TimedCheck;
+    private static ThingDef? slowDef;
+    private static long slowTicks;
+    private static int checks;
+    private const int TimeUpTo = 2000;
 
-    public static Exception? Global_Finalizer(System.Collections.IEnumerable searchSet, long __state, Exception? __exception)
+    public struct GState
     {
-        long dt = Stopwatch.GetTimestamp() - __state;
+        public long T;
+        public bool Wrapped;
+        public Predicate<Thing>? PrevInner;
+        public ThingDef? PrevSlowDef;
+        public long PrevSlowTicks;
+        public int PrevChecks;
+    }
+
+    private static bool TimedCheck(Thing t)
+    {
+        long t0 = Stopwatch.GetTimestamp();
+        var v = inner!;
+        try { return v(t); }
+        finally
+        {
+            long dt = Stopwatch.GetTimestamp() - t0;
+            checks++;
+            if (dt > slowTicks) { slowTicks = dt; slowDef = t?.def; }
+            inner = v; // a nested search restores it too; this keeps it right even if one did not
+        }
+    }
+
+    public static void Global_Prefix(System.Collections.IEnumerable searchSet, ref Predicate<Thing> validator, out GState __state)
+    {
+        __state = default;
+        if (validator != null && UnityData.IsInMainThread && searchSet is System.Collections.ICollection c && c.Count <= TimeUpTo)
+        {
+            __state.Wrapped = true;
+            __state.PrevInner = inner; __state.PrevSlowDef = slowDef; __state.PrevSlowTicks = slowTicks; __state.PrevChecks = checks;
+            inner = validator; slowDef = null; slowTicks = 0; checks = 0;
+            validator = timedValidator;
+        }
+        __state.T = Stopwatch.GetTimestamp();
+    }
+
+    public static Exception? Global_Finalizer(System.Collections.IEnumerable searchSet, GState __state, Exception? __exception)
+    {
+        long dt = Stopwatch.GetTimestamp() - __state.T;
+        Predicate<Thing>? mine = inner;
+        ThingDef? sDef = slowDef; long sTicks = slowTicks; int nChecks = checks;
+        if (__state.Wrapped)
+        {
+            inner = __state.PrevInner; slowDef = __state.PrevSlowDef; slowTicks = __state.PrevSlowTicks; checks = __state.PrevChecks;
+        }
         if (dt * 1000 < 50 * Stopwatch.Frequency || !UnityData.IsInMainThread || seenChains.Count >= 30) return __exception;
         try
         {
             string chain = Guard.Callers();
-            if (seenChains.Add(chain))
+            string giver = __state.Wrapped ? GiverOf(mine) : "";
+            if (seenChains.Add(giver + "|" + chain))
             {
                 int n = searchSet is System.Collections.ICollection c ? c.Count : -1;
-                Log.Message($"[BigMapPathing] Slow whole-map search: {dt * 1000.0 / Stopwatch.Frequency:F0} ms over {(n >= 0 ? n.ToString("N0") : "?")} things, called from: {chain}");
+                string extra = "";
+                if (__state.Wrapped)
+                {
+                    extra = $"; work giver: {(giver.Length > 0 ? giver : "(none found)")}; list holds: {Contents(searchSet)}; {nChecks} checks"
+                        + (sDef != null ? $", slowest {sTicks * 1000.0 / Stopwatch.Frequency:F1} ms on a {sDef.defName}" : "");
+                }
+                Log.Message($"[BigMapPathing] Slow whole-map search: {dt * 1000.0 / Stopwatch.Frequency:F0} ms over {(n >= 0 ? n.ToString("N0") : "?")} things{extra}, called from: {chain}");
             }
         }
         catch { }
         return __exception;
+    }
+
+    /// <summary>The work giver (or job giver) whose check this is: looked up in the check's captured variables.</summary>
+    internal static string GiverOf(Delegate? d)
+    {
+        // A work giver wins over the job giver that holds it (JobGiver_Work's check captures both).
+        var seen = new HashSet<object>();
+        bool workGiverPass = true;
+        string? Walk(object? o, int depth)
+        {
+            if (o == null || depth > 4 || !seen.Add(o)) return null;
+            if (o is WorkGiver wg) return $"{wg.GetType().Name} ({wg.def?.defName}) [{wg.GetType().Assembly.GetName().Name}]";
+            if (o is ThinkNode tn) return workGiverPass ? null : $"{tn.GetType().Name} [{tn.GetType().Assembly.GetName().Name}]";
+            if (o is Delegate del)
+            {
+                foreach (var x in del.GetInvocationList())
+                {
+                    var r = Walk(x.Target, depth + 1);
+                    if (r != null) return r;
+                    if (!workGiverPass && x.Target == null && x.Method.DeclaringType != null && depth == 0) return x.Method.DeclaringType.Name + "." + x.Method.Name;
+                }
+                return null;
+            }
+            var t = o.GetType();
+            if (t.IsPrimitive || o is string || o is Thing || o is Map || o is Def) return null;
+            foreach (var f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            {
+                if (f.FieldType.IsValueType) continue;
+                object? v; try { v = f.GetValue(o); } catch { continue; }
+                var r = Walk(v, depth + 1);
+                if (r != null) return r;
+            }
+            return null;
+        }
+        try
+        {
+            var r = Walk(d, 0);
+            if (r != null) return r;
+            seen.Clear(); workGiverPass = false;
+            return Walk(d, 0) ?? "";
+        }
+        catch { return ""; }
+    }
+
+    private static string Contents(System.Collections.IEnumerable set)
+    {
+        var count = new Dictionary<string, int>();
+        foreach (var o in set)
+        {
+            string k = (o as Thing)?.def?.defName ?? o?.GetType().Name ?? "null";
+            count.TryGetValue(k, out int v); count[k] = v + 1;
+        }
+        return string.Join(", ", count.OrderByDescending(kv => kv.Value).Take(5).Select(kv => $"{kv.Value}x {kv.Key}"));
     }
 
     /// <summary>A slow path-cost update is also written to the log (first 20), since it may not make a hitch frame.</summary>
