@@ -34,10 +34,16 @@
   (1.33 s); no blocking gen-2 in 11 min of play (one background gen-2, 35 ms pause). 0.11% paused.
 
 ## Open causes
-- **Single wild animals 200-330 ms in their own tick (new 2026-12-08, 32 events, no allocation):** part unknown;
-  v0.87.3 "Stutter test" names it. (`claude/stutters-2026-12-08.md`)
-- **MapPreTick 0.2-1.5 s every ~2 s (2026-12-08 13:26:07-31):** PathFinderTick first waits for the previous tick's
-  path searches (ForceCompleteScheduledJobs), then GatherData; which one is unknown. Stutter test names it.
+- **Wild animals' food search 150-470 ms (JobGiver_GetFood, Stutter test 2026-12-08, snow):** wild animals search at
+  most 30 regions and never fall back to the whole map (GenClosest: searchRegionsMax 30 → no global search), so the
+  cost is somewhere else inside TryFindBestFoodSourceFor; v0.88 times its parts. (`claude/stutters-2026-12-08.md`)
+- **MapPreTick stalls = PathFinderMapData.GatherData** (Stutter test 2026-12-08: 74 stalls 0.17-0.45 s, avg 135 ms
+  per real second). GatherData runs only on ticks with path requests (~2.5/s on this save), so changed cells pile up;
+  ConnectivitySource.UpdateIncrementally clears a HashSet(160000) per changed cell: .NET HashSet.Clear wipes the
+  whole bucket table, ~20 us per call (measured). Fixed v0.88 (ConnectivityFast). Other sources are linear and cheap.
+  GatherData's sources run in Parallel.ForEach (worker threads), so main-thread timers under it read ~0.
+- **Light ticks are outside Pawn.Tick's timer** (Wildlife LOD prefix skips the original; profiler roots record
+  nothing for a skipped original). v0.88 times light-tick steps while the hitch catcher is on.
 - **Comfortable temperature range changes within a tick** without apparel/hediff/gene/trait/equipment/life-stage
   notifications (self-check 2026-12-08: -39~30 → 16~26, i.e. no clothes counted). Caller logged from v0.87.3.
 - **Quest/raid freezes 2.8-4.6 s (Dec 2):** inside Storyteller.StorytellerTick but outside running the incident →
@@ -57,6 +63,8 @@
 - In 1.7 the cull job's "draw only shadow" result is never stored (shadow-only path dead in vanilla).
 - Scribe_Values skips writing values equal to the default.
 - Waylith runtime: see environment.md "Runtime facts".
+- PathFinderMapData.GatherData: 13 sources (3 costs, areas, perceptual, connectivity, water, fences, buildings,
+  factions, fog, persistent danger, darkness), Parallel.ForEach; incremental only from changed cells.
 - PathFinder.PathFinderTick: ForceCompleteScheduledJobs → FinalizeRecyclePathJobData → ComputeWorkThisTick →
   GatherData → ScheduleGridJobs → ScheduleBatchedPathJobs; our Stats flush runs in its postfix (every 5 s real time).
 

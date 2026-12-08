@@ -188,6 +188,36 @@ public static class WildlifeLod
         return null;
     }
 
+    /// <summary>v0.88: the light tick with each step timed, so the hitch log can name a slow step of an animal that
+    /// isn't inside Pawn.Tick's own timer (light ticks skip Pawn.Tick). Same steps, same order as LightTick.</summary>
+    private static bool LightTickTimed(Pawn p, bool beat, bool moving)
+    {
+        string who = p.def.defName;
+        var comps = p.AllComps;
+        for (int i = 0; i < comps.Count; i++)
+            if (beat || comps[i] is CompHasGatherableBodyResource)
+            {
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                comps[i].CompTick();
+                TickPhases.NoteSlow($"light tick: {comps[i].GetType().Name}.CompTick [{comps[i].GetType().Assembly.GetName().Name}] ({who})", System.Diagnostics.Stopwatch.GetTimestamp() - t0);
+            }
+        if (p.Destroyed) return false;
+        long t = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (beat) { p.TickRare(); t = Lap(t, "light tick: TickRare", who); }
+        if (moving) { p.pather.PatherTick(); t = Lap(t, "light tick: path follower", who); }
+        p.jobs?.JobTrackerTick(); t = Lap(t, "light tick: job tracker", who);
+        if (p.health.hediffSet.hediffs.Count != 0) { p.health.HealthTick(); t = Lap(t, "light tick: health", who); }
+        if (p.Spawned && !p.Dead) { BloodRainUtility.BloodRainTick(p); Lap(t, "light tick: blood rain", who); }
+        return true;
+    }
+
+    private static long Lap(long t0, string what, string who)
+    {
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        TickPhases.NoteSlow(what + " (" + who + ")", now - t0);
+        return now;
+    }
+
     // Harmony prefix on Pawn.Tick, runs before the profiler (priority 1000).
     public static bool Prefix(Pawn __instance, bool __runOriginal)
     {
@@ -247,14 +277,21 @@ public static class WildlifeLod
             // every tick, so those comps tick on every light tick too.
             bool beat = p.IsHashIntervalTick(250);
             var comps = p.AllComps;
-            for (int i = 0; i < comps.Count; i++)
-                if (beat || comps[i] is CompHasGatherableBodyResource) comps[i].CompTick();
-            if (p.Destroyed) return false; // a comp destroyed it (vanilla also stops there)
-            if (beat) p.TickRare();
-            if (moving) p.pather.PatherTick(); // walking stays exact: movement still advances every tick
-            p.jobs?.JobTrackerTick();
-            if (p.health.hediffSet.hediffs.Count != 0) p.health.HealthTick();
-            if (p.Spawned && !p.Dead) BloodRainUtility.BloodRainTick(p);
+            if (TickPhases.Collecting)
+            {
+                if (!LightTickTimed(p, beat, moving)) return false; // v0.88: same steps, each timed
+            }
+            else
+            {
+                for (int i = 0; i < comps.Count; i++)
+                    if (beat || comps[i] is CompHasGatherableBodyResource) comps[i].CompTick();
+                if (p.Destroyed) return false; // a comp destroyed it (vanilla also stops there)
+                if (beat) p.TickRare();
+                if (moving) p.pather.PatherTick(); // walking stays exact: movement still advances every tick
+                p.jobs?.JobTrackerTick();
+                if (p.health.hediffSet.hediffs.Count != 0) p.health.HealthTick();
+                if (p.Spawned && !p.Dead) BloodRainUtility.BloodRainTick(p);
+            }
         }
         catch (System.Exception e)
         {

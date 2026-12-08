@@ -92,6 +92,7 @@ public class BigMapPathingSettings : ModSettings
     public bool watchUnknownHooks = true; // v0.78
     // v0.84: small exact checks, quest pick, turret and prisoner trims, Combat Extended stage 1
     public bool fastDeepDrill = true, fastRepairList = true, comfyTempMemo = true, fastFireStart = true, fastQuestPick = true;
+    public bool fastConnectivity = true; // v0.88
     public bool turretIdleScan = false, lodPrisoners = false, ceTurretIdleBeat = false, ceAmmoProjectile = true;
     public int turretIdleTicks = 60;
     public bool compatDbhSewage = true; // v0.79 Compatibility: Dubs Bad Hygiene
@@ -214,6 +215,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastRepairList, "fastRepairList", true);
         Scribe_Values.Look(ref comfyTempMemo, "comfyTempMemo", true);
         Scribe_Values.Look(ref fastFireStart, "fastFireStart", true);
+        Scribe_Values.Look(ref fastConnectivity, "fastConnectivity", true);
         Scribe_Values.Look(ref fastQuestPick, "fastQuestPick", true);
         Scribe_Values.Look(ref turretIdleScan, "turretIdleScan", false);
         Scribe_Values.Look(ref turretIdleTicks, "turretIdleTicks", 60);
@@ -339,7 +341,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.87.3";
+    public const string ModVersion = "0.88.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -640,6 +642,8 @@ public class BigMapPathingMod : Mod
             "A pawn's comfortable temperature range (two full stat calculations) is asked by the heat and cold checks, safe-temperature checks and others, often several times in the same tick. It's remembered until the tick ends, and forgotten at once when anyone's clothes, equipment, health, genes or traits change. Same values. Status: " + SmallFast.ComfyGuard.StatusText!() + $", {SmallFast.ComfyHits:N0} reused, {SmallFast.ComfyMisses:N0} calculated");
         Check(l, "Fire: don't try to start a fire where one already burns", ref s.fastFireStart,
             "Spreading fires, burning things and incendiary fuel keep trying to start fires in cells that already burn; the game checks how flammable everything in the cell is before seeing the fire and giving up. A cell with a fire in it is answered \"no\" at once. Same result. Status: " + SmallFast.FireGuard.StatusText!() + $", {SmallFast.FireSkips:N0} skipped");
+        Check(l, "Path-cost upkeep: no table wipe per changed cell", ref s.fastConnectivity,
+            "Before path searches run, the game updates its path data for every cell that changed since the last update. That only happens on ticks with path requests, so on a quiet big map thousands of changed cells pile up (snow is enough). For each one the connectivity part wiped a lookup table sized for 160,000 cells (~20 us each): 0.2-0.45 s stalls every few seconds in snow (Dec 8). Now each changed cell's block is recomputed with the game's own function and a cell already done in this update is skipped. Same path data. Status: " + ConnectivityFast.Guard.StatusText!() + $", {ConnectivityFast.Updates:N0} updates, {ConnectivityFast.Cells:N0} cells, {ConnectivityFast.Skipped:N0} repeats skipped");
         Check(l, "Random quests: test-run only the quest that's picked", ref s.fastQuestPick,
             "To pick a random quest the game test-runs every possible quest first (each a dry run of the quest generator that can search the map), then picks one of those that could run. Now one is picked by the same weights first and only it is test-run; if it can't run, another is picked from the rest. Every quest keeps exactly the same chance, but a given save won't roll the same quest as in vanilla. Status: " + QuestPickFast.Status);
 

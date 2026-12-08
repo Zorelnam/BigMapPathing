@@ -9,6 +9,7 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 | Feature | Key | Type | Default | Since | Notes |
 |---|---|---|---|---|---|
 | Fast path search reset (lazy reset instead of full-map wipe) | fastReset | E | on | v0.1 | 83 → 116 TPS. FastSearch is a line-for-line copy of PathFinderJob.Execute (1.7.5021); stands aside if transpiled |
+| Path-cost upkeep: connectivity without a table wipe per changed cell | fastConnectivity | E | on | v0.88 | ConnectivitySource.UpdateIncrementally emptied a 160k set per changed cell (~20 us); offline test 0 mismatches, ~80x faster; self-checks; stands aside if patched |
 | Speed-aware path estimate | speedAwareHeuristic | T | on (in every preset) | v0.10 | slow animals crossing the map: 200+ ms → ~100x faster; paths may differ |
 | Terrain-aware estimate (snow, mud) | terrainAwareHeuristic | T | on (every preset) | v0.10+ | |
 | Faster long colonist trips | longTripColonist | T | off (Balanced+) | | paths ~2-4% longer |

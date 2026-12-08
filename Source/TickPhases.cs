@@ -126,6 +126,16 @@ public static class TickPhases
         return asm.GetName().Name ?? "?";
     }
 
+    /// <summary>v0.88: lets other code name a slow part of this frame (main thread, only while the hitch catcher is on).</summary>
+    public static void NoteSlow(string what, long ticks)
+    {
+        if (Scope == null || BigMapPathingMod.Settings.hitchMs <= 0 || ticks < slowThingTicks || SlowThings.Count >= 50 || !UnityData.IsInMainThread) return;
+        SlowThings.Add((what, ticks * 1000.0 / Stopwatch.Frequency));
+    }
+
+    /// <summary>v0.88: true while slow parts are being collected (time them only then).</summary>
+    public static bool Collecting => Scope != null && BigMapPathingMod.Settings.hitchMs > 0;
+
     public static Exception? Component_Finalizer(int id, long __state, Exception? __exception)
     {
         long dt = Stopwatch.GetTimestamp() - __state;

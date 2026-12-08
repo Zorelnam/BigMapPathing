@@ -76,6 +76,13 @@ public static class PawnProfiler
         All(1, "JobGiver_GetFood", "TryGiveJob", "[idea] JobGiver_GetFood.TryGiveJob (food search)");
         All(1, "WorkGiver_DoBill", "TryFindBestBillIngredients", "[idea] WorkGiver_DoBill.TryFindBestBillIngredients (bill ingredients)");
         All(1, "CellFinder", "TryFindRandomReachableCellNearPosition", "[idea] CellFinder.TryFindRandomReachableCellNearPosition (swarms)");
+        // v0.88: inside the wild-animal food search (150-470 ms stalls on Dec 8), named in the hitch log
+        All(2, "FoodUtility", "BestFoodSourceOnMap", "  [idea] FoodUtility.BestFoodSourceOnMap");
+        All(2, "FoodUtility", "BestPawnToHuntForPredator", "  [idea] FoodUtility.BestPawnToHuntForPredator (predator hunt pick)");
+        All(2, "JobGiver_GetFood", "TryFindFishJob", "  [idea] JobGiver_GetFood.TryFindFishJob (fishing)");
+        All(3, "GenClosest", "RegionwiseBFSWorker", "    [idea] GenClosest.RegionwiseBFSWorker (nearby regions)");
+        All(3, "GenClosest", "ClosestThing_Global", "    [idea] GenClosest.ClosestThing_Global (whole map)");
+        All(3, "GenClosest", "EarlyOutSearch", "    [idea] GenClosest.EarlyOutSearch");
 
         if (!BigMapPathingMod.Settings.profileDetail)
         {
@@ -180,8 +187,6 @@ public static class PawnProfiler
         Overrides(typeof(RimWorld.ThoughtWorker), 3, "CurrentStateInternal", "CurrentSocialStateInternal");
         All(2, "GenClosest", "ClosestThingReachable");
         All(2, "GenClosest", "ClosestThing_Global_Reachable");
-        All(2, "GenClosest", "ClosestThing_Global");
-        All(2, "GenClosest", "RegionwiseBFSWorker");
         All(2, "Reachability", "CanReach");
         All(2, "StoreUtility", "TryFindBestBetterStorageFor");
         All(2, "ForbidUtility", "IsForbidden");

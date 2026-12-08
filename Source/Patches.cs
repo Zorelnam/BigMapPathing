@@ -49,6 +49,7 @@ public static class Patches
             AccessTools.Method(typeof(PathFinderMapData), nameof(PathFinderMapData.GatherData)),
             prefix: new HarmonyMethod(typeof(Patches), nameof(Gather_Prefix)),
             postfix: new HarmonyMethod(typeof(Patches), nameof(Gather_Postfix))));
+        Try("ConnectivitySource.UpdateIncrementally (path-cost upkeep)", () => ConnectivityFast.Apply(harmony));
 
         Try("ListerThings.RemoveSwap", () => harmony.Patch(
             AccessTools.Method(typeof(ListerThings), "RemoveSwap"),
@@ -272,7 +273,32 @@ public static class Patches
 
     public static void GridJob_Prefix() => Stats.AddGridJob();
 
-    public static void Gather_Prefix(out long __state) => __state = Stopwatch.GetTimestamp();
+    // v0.88: how many changed cells each path-cost update had to process (named in the hitch log when it was slow)
+    private static AccessTools.FieldRef<PathFinderMapData, List<IntVec3>>? gatherCellsRef;
+    private static AccessTools.FieldRef<PathFinderMapData, List<CellRect>>? gatherRectsRef;
+    private static int gatherCells, gatherRects;
 
-    public static void Gather_Postfix(long __state) => Stats.AddGather(Stopwatch.GetTimestamp() - __state);
+    public static void Gather_Prefix(PathFinderMapData __instance, out long __state)
+    {
+        __state = Stopwatch.GetTimestamp();
+        if (!TickPhases.Collecting) return;
+        try
+        {
+            gatherCellsRef ??= AccessTools.FieldRefAccess<PathFinderMapData, List<IntVec3>>("cellDeltas");
+            gatherRectsRef ??= AccessTools.FieldRefAccess<PathFinderMapData, List<CellRect>>("cellRectDeltas");
+            gatherCells = gatherCellsRef(__instance).Count;
+            var rects = gatherRectsRef(__instance);
+            gatherRects = 0;
+            foreach (var r in rects) gatherRects += r.Area;
+        }
+        catch { gatherCells = gatherRects = -1; }
+    }
+
+    public static void Gather_Postfix(long __state)
+    {
+        long dt = Stopwatch.GetTimestamp() - __state;
+        Stats.AddGather(dt);
+        if (TickPhases.Collecting && dt * 1000 / Stopwatch.Frequency >= 20)
+            TickPhases.NoteSlow($"path-cost upkeep: {gatherCells:N0} changed cells + {gatherRects:N0} in areas", dt);
+    }
 }
