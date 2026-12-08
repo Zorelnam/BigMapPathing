@@ -88,7 +88,10 @@ load the save and play ~10 min → gc_events.csv (is there still a blocking gen-
    is now the scan itself (~230-300k food sources: IngestibleNow = IsBurning cell scan first, then growth / leafless /
    snow). ~20 food + ~6 light-tick food stalls. Trader caravan 964 ms (24 pawns, outfits 568 ms); Breaking News 478 ms;
    326 TPS. Built in v0.93.2 (player: go ahead): exact reorder of Plant.IngestibleNow's cheap conditions before
-   IsBurning. Next run: food summary "of them by the quick plant tests" and avg ms vs 81-102.
+   IsBurning. Result (19:09-19:19, ~10 min): 390 TPS (326); 23 hitches (42); food avg 71-82 ms (81-102), every
+   not-edible rejection came from the quick plant tests (IsBurning never needed); ~16 food / light-tick stalls of
+   150-440 ms. New lead: pawn generation outfits, TravelerGroup 1190 ms (outfit 986 ms for 5 pawns, ~200 ms each),
+   TraderCaravan 964 ms (outfit 568 ms / 24). Proposed: time inside PawnApparelGenerator (profiler only).
 3h. (v0.93.0) Tick "Refuelling waits until fuel appears" (or Balanced); Stutter test 5+ min: settings tooltip
    counters (waiting now / put to wait / skipped / woken / by the wait); colonist work-search hitches vs 3g.
 3g. (v0.92.1) Stutter test 5+ min: colonist work-search stutters gone? (v0.92.0: 119 in 2 min, refuel over 9
