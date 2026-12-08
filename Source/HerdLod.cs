@@ -74,7 +74,7 @@ public static class HerdLod
 
     public static void MapTick(Map map)
     {
-        if (!ReferenceEquals(game, Current.Game)) { leaderOf.Clear(); herdOf.Clear(); off.Clear(); lastInterval.Clear(); napUntil.Clear(); napRecheck.Clear(); game = Current.Game; }
+        if (!ReferenceEquals(game, Current.Game)) { leaderOf.Clear(); herdOf.Clear(); off.Clear(); lastInterval.Clear(); napUntil.Clear(); napRecheck.Clear(); mateOf.Clear(); game = Current.Game; }
         if (!Active || !HooksOk) { if (leaderOf.Count != 0 || off.Count != 0) ReleaseAll(); return; } // no herds without the wake-up hooks
         if (!(S.herdLod && SelfChecks.Herds.Active) && herdOf.Count != 0) { var ls = new List<Pawn>(herdOf.Keys); foreach (Pawn l in ls) ReleaseHerdOfLeader(l, count: true); }
         if (!S.lonerLod && napUntil.Count != 0) { napBuf.Clear(); napBuf.AddRange(napUntil.Keys); foreach (Pawn p in napBuf) WakeLoner(p); napBuf.Clear(); }
@@ -83,6 +83,7 @@ public static class HerdLod
         if ((Find.TickManager.TicksGame + map.uniqueID * 37) % RebuildInterval != 0) return;
         Rebuild(map);
         SyncTickList(map);
+        PruneMates(Find.TickManager.TicksGame);
     }
 
     // ---------------- tick list ----------------
@@ -348,8 +349,62 @@ public static class HerdLod
             herdOf[lead] = herd;
             foreach (Pawn f in herd) leaderOf[f] = lead;
             HerdsFormed++;
+            if (S.starvingScanMemo && S.starvingScanShareHerd) RememberMates(lead, herd, Find.TickManager.TicksGame);
         }
         NapLoners(map);
+    }
+
+    // ---------------- herd-mates (v0.90) ----------------
+    // Animals that were in the same herd stay "herd-mates" for a day after the herd breaks up (one group per species
+    // in the herd). A starving herd-mate's empty whole-map food search is shared with the others (StarvingFoodScan).
+    public sealed class MateGroup { public readonly List<Pawn> members = new(); public ThingDef? race; public int until; }
+    public const int MateMemory = 60000;
+    private static readonly Dictionary<Pawn, MateGroup> mateOf = new();
+    private static readonly List<Pawn> mateBuf = new();
+    public static int MateGroupsLive => mateOf.Count;
+
+    private static void RememberMates(Pawn lead, List<Pawn> herd, int now)
+    {
+        mateBuf.Clear();
+        mateBuf.Add(lead); mateBuf.AddRange(herd);
+        for (int i = 0; i < mateBuf.Count; i++)
+        {
+            ThingDef race = mateBuf[i].def;
+            bool firstOfRace = true;
+            for (int j = 0; j < i; j++) if (mateBuf[j].def == race) { firstOfRace = false; break; }
+            if (!firstOfRace) continue;
+            int count = 0;
+            foreach (Pawn m in mateBuf) if (m.def == race) count++;
+            if (count < 2) continue;
+            // the same animals already share a group: keep it, remember it a day longer
+            MateGroup? g = mateOf.TryGetValue(mateBuf[i], out var old) ? old : null;
+            bool same = g != null && g.race == race && g.members.Count == count;
+            if (same) foreach (Pawn m in mateBuf) if (m.def == race && (!mateOf.TryGetValue(m, out var o) || o != g)) { same = false; break; }
+            if (!same)
+            {
+                g = new MateGroup { race = race };
+                foreach (Pawn m in mateBuf) if (m.def == race) { g.members.Add(m); mateOf[m] = g; }
+            }
+            g!.until = now + MateMemory;
+        }
+        mateBuf.Clear();
+    }
+
+    /// <summary>This animal's herd-mates of its own species (itself included), if it was in a herd within the last day.</summary>
+    public static List<Pawn>? MatesOf(Pawn p, int now)
+    {
+        if (mateOf.Count == 0 || !mateOf.TryGetValue(p, out var g)) return null;
+        if (g.race != p.def || (uint)(g.until - now) > (uint)MateMemory) return null; // expired (or a save from another time)
+        return g.members;
+    }
+
+    private static void PruneMates(int now)
+    {
+        if (mateOf.Count == 0) return;
+        mateBuf.Clear();
+        foreach (var kv in mateOf) if (kv.Key.Destroyed || (uint)(kv.Value.until - now) > (uint)MateMemory) mateBuf.Add(kv.Key);
+        foreach (Pawn p in mateBuf) mateOf.Remove(p);
+        mateBuf.Clear();
     }
 
     // Candidates left alone (no herd, not leading one) that are resting take a nap.

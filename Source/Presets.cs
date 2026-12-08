@@ -45,6 +45,7 @@ public static class Presets
         s.offscreenFacing = max;                    // off-screen pawns skip turning to face
         s.turretIdleScan = s.lodPrisoners = s.ceTurretIdleBeat = bal; // v0.84 turret and prisoner trims
         s.starvingScanMemo = bal; s.starvingScanMemoTicks = 2500; // v0.89
+        s.starvingScanShareHerd = bal; // v0.90 (only does something with herds on: Maximum)
         SectionSpread.Sync();
         UiHooks.Sync();
 
@@ -69,7 +70,7 @@ public static class Presets
                 && s.deepOthers == max && s.deepColonyAnimals == max && s.aggressiveMothball == max
                 && s.workSkipKeyedTicks == (max ? 1500 : 0) && s.portraitLimit == bal && s.smoothCamera == bal && s.steadyFps == max
                 && s.sectionsPerFrame == (max ? 4 : bal ? 8 : 0) && s.offscreenFacing == max
-                && s.turretIdleScan == bal && s.lodPrisoners == bal && s.ceTurretIdleBeat == bal && s.starvingScanMemo == bal
+                && s.turretIdleScan == bal && s.lodPrisoners == bal && s.ceTurretIdleBeat == bal && s.starvingScanMemo == bal && s.starvingScanShareHerd == bal
                 && s.fastOverlays && s.fastGroundVisits && s.fastLazyScans && s.fastPlantClusters && s.fastDistricts)
                 return Names[level];
         }

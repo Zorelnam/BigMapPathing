@@ -94,6 +94,7 @@ public class BigMapPathingSettings : ModSettings
     public bool fastDeepDrill = true, fastRepairList = true, comfyTempMemo = true, fastFireStart = true, fastQuestPick = true;
     public bool fastConnectivity = true; // v0.88
     public bool fastStarvingScan = true, starvingScanMemo = false; public int starvingScanMemoTicks = 2500; // v0.89
+    public bool starvingScanShareHerd = false; // v0.90
     public bool turretIdleScan = false, lodPrisoners = false, ceTurretIdleBeat = false, ceAmmoProjectile = true;
     public int turretIdleTicks = 60;
     public bool compatDbhSewage = true; // v0.79 Compatibility: Dubs Bad Hygiene
@@ -220,6 +221,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastStarvingScan, "fastStarvingScan", true);
         Scribe_Values.Look(ref starvingScanMemo, "starvingScanMemo", false);
         Scribe_Values.Look(ref starvingScanMemoTicks, "starvingScanMemoTicks", 2500);
+        Scribe_Values.Look(ref starvingScanShareHerd, "starvingScanShareHerd", false);
         Scribe_Values.Look(ref fastQuestPick, "fastQuestPick", true);
         Scribe_Values.Look(ref turretIdleScan, "turretIdleScan", false);
         Scribe_Values.Look(ref turretIdleTicks, "turretIdleTicks", 60);
@@ -345,7 +347,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.89.2";
+    public const string ModVersion = "0.90.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -666,6 +668,9 @@ public class BigMapPathingMod : Mod
         if (s.starvingScanMemo)
             s.starvingScanMemoTicks = IntSlider(l, $"   Wait after an empty search: {s.starvingScanMemoTicks} ticks ({s.starvingScanMemoTicks / 2500f:0.##} in-game hours)", s.starvingScanMemoTicks, 250, 15000,
                 "How long a starving wild animal waits before searching the whole map for food again after finding nothing. 2500 ticks = 1 in-game hour.");
+        if (s.starvingScanMemo)
+            Check(l, "   Share it with herd-mates", ref s.starvingScanShareHerd,
+                "Herd followers copy their leader's hunger, so a herd gets hungry, breaks up and starts starving all at once, and each animal then ran its own whole-map food search within seconds (a caribou herd: 8 in 6 s, 0.2 s each). With this on, animals that were in the same herd within the last day (same species) are herd-mates: when one finds nothing on the whole map, the mates that can walk to where it searched skip their own whole-map search for the same wait. Their nearby search still runs. Needs herds on (\"Herds\" option). Skipped thanks to a herd-mate: " + StarvingFoodScan.MateSkips.ToString("N0") + $", herd-mate groups remembered: {HerdLod.MateGroupsLive:N0} animals");
         Check(l, "Idle prisoners: light updates", ref s.lodPrisoners,
             "Your prisoners that stand still off-screen, with none of your pawns within 12 cells, get the same light updates as calm wild animals (Nature tab, Wildlife LOD): their job, health, comps and walking still run every tick; the full update runs every few ticks (same interval as the wildlife option). Needs, mood and prison-break checks are never touched. A warden, visitor or the camera brings full updates back at once. Light updates so far: " + WildlifeLod.PrisonerLightTicks.ToString("N0"));
         s.workSkipTicks = IntSlider(l, s.workSkipTicks == 0 ? "Work search memory: off" : $"Work search memory: {s.workSkipTicks} ticks", s.workSkipTicks, 0, 2500,

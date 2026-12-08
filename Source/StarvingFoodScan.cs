@@ -87,10 +87,13 @@ public static class StarvingFoodScan
         if (S.starvingScanMemo && getter.Faction == null)
         {
             var game = Current.Game;
-            if (game != memoGame) { emptyAt.Clear(); memoGame = game; } // bugcheck: ok R6 cleared only when the game changes, never inside a re-entered call
+            if (game != memoGame) { emptyAt.Clear(); fromMate.Clear(); memoGame = game; } // bugcheck: ok R6 cleared only when the game changes, never inside a re-entered call
             int now = Find.TickManager.TicksGame;
             if (emptyAt.TryGetValue(getter.thingIDNumber, out int at) && (uint)(now - at) < (uint)Math.Max(1, S.starvingScanMemoTicks)) // bugcheck: ok R1 cleared on game change
+            {
                 skipGlobal = __state.skipped = true;
+                if (fromMate.Contains(getter.thingIDNumber)) MateSkips++; // bugcheck: ok R1 cleared on game change
+            }
         }
         Scans++;
     }
@@ -104,7 +107,10 @@ public static class StarvingFoodScan
                 if (__result != null) emptyAt.Remove(getter.thingIDNumber); // bugcheck: ok R1 cleared on game change
                 else if (!__state.skipped)
                 {
-                    emptyAt[getter.thingIDNumber] = Find.TickManager.TicksGame; // bugcheck: ok R1 cleared on game change
+                    int now = Find.TickManager.TicksGame;
+                    emptyAt[getter.thingIDNumber] = now; // bugcheck: ok R1 cleared on game change
+                    fromMate.Remove(getter.thingIDNumber); // bugcheck: ok R1 cleared on game change
+                    if (S.starvingScanShareHerd) ShareWithMates(getter, now);
                     if (emptyAt.Count > 4096) Prune();
                 }
             }
@@ -112,6 +118,26 @@ public static class StarvingFoodScan
         catch { }
         ctx = __state.prev; skipGlobal = __state.prevSkip;
         return __exception;
+    }
+
+    // v0.90: the empty result is shared with herd-mates of the same species that can walk to where it was found.
+    public static long SharedTo, MateSkips;
+    private static readonly HashSet<int> fromMate = new(); // bugcheck: ok R1 cleared on game change
+    private static void ShareWithMates(Pawn getter, int now)
+    {
+        var mates = HerdLod.MatesOf(getter, now);
+        if (mates == null) return;
+        Map map = getter.Map;
+        IntVec3 at = getter.Position;
+        foreach (Pawn m in mates)
+        {
+            if (m == getter || m.Destroyed || !m.Spawned || m.Dead || m.Map != map || m.Faction != null || m.def != getter.def) continue;
+            if (emptyAt.TryGetValue(m.thingIDNumber, out int had) && had == now) continue; // bugcheck: ok R1 cleared on game change
+            try { if (!map.reachability.CanReach(m.Position, at, Verse.AI.PathEndMode.OnCell, TraverseParms.For(m))) continue; } catch { continue; }
+            emptyAt[m.thingIDNumber] = now; // bugcheck: ok R1 cleared on game change
+            fromMate.Add(m.thingIDNumber);
+            SharedTo++;
+        }
     }
 
     private static void Prune()
@@ -169,7 +195,7 @@ public static class StarvingFoodScan
         if (lastReport == 0) lastReport = now;
         if (now - lastReport < 120 * System.Diagnostics.Stopwatch.Frequency || BigMapPathingMod.Settings.hitchMs <= 0) return; // only while measuring
         lastReport = now;
-        Log.Message($"[BigMapPathing] Starving animals' whole-map food searches (last ~2 min): {sumCalls} searches, avg {sumTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, sumCalls):F0} ms over avg {sumThings / Math.Max(1, sumCalls):N0} food sources; checked {sumPre:N0}, turned down early {sumRej:N0} ({(sumPre > 0 ? 100.0 * sumRej / sumPre : 0):F0}%); skipped by the no-repeat option so far: {MemoSkips:N0}");
+        Log.Message($"[BigMapPathing] Starving animals' whole-map food searches (last ~2 min): {sumCalls} searches, avg {sumTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, sumCalls):F0} ms over avg {sumThings / Math.Max(1, sumCalls):N0} food sources; checked {sumPre:N0}, turned down early {sumRej:N0} ({(sumPre > 0 ? 100.0 * sumRej / sumPre : 0):F0}%); skipped by the no-repeat option so far: {MemoSkips:N0}, of them thanks to a herd-mate's search: {MateSkips:N0} (empty results shared with {SharedTo:N0} herd-mates)");
         sumTicks = sumThings = sumCalls = sumPre = sumRej = 0;
     }
 
