@@ -200,7 +200,7 @@ public static class StarvingFoodScan
         // whole-map search that some other code (e.g. another mod's hook) runs while the food search is going on.
         if (!IsFoodList(searchSet)) return true;
         if (skipGlobal) { MemoSkips++; __result = null; return false; }
-        __state = System.Diagnostics.Stopwatch.GetTimestamp(); basePre = Prechecked; baseRej = Rejected; baseDiet = DietRejected;
+        __state = System.Diagnostics.Stopwatch.GetTimestamp(); basePre = Prechecked; baseRej = Rejected; baseDiet = DietRejected; baseQuick = QuickPlant;
 
         // 1. exact: edible-now (v0.89) and diet (v0.92) checks before the expensive ones
         bool preSelfCheck = false;
@@ -315,12 +315,12 @@ public static class StarvingFoodScan
 
     // v0.89.2: how much each whole-map food search costs and how much the early check turned down, written to the
     // log every ~2 real minutes while anything happened (the 2026-12-08 run showed no clear gain: measure it).
-    private static long sumTicks, sumThings, sumCalls, sumPre, sumRej, sumDiet, basePre, baseRej, baseDiet, lastReport;
+    private static long sumTicks, sumThings, sumCalls, sumPre, sumRej, sumDiet, sumQuick, basePre, baseRej, baseDiet, baseQuick, lastReport;
     public static Exception? Global_Finalizer(IEnumerable searchSet, Thing? __result, Exception? __exception, long __state)
     {
         if (__state != 0)
         {
-            try { Account(System.Diagnostics.Stopwatch.GetTimestamp() - __state, searchSet is ICollection c ? c.Count : -1, Prechecked - basePre, Rejected - baseRej, DietRejected - baseDiet); } catch { }
+            try { Account(System.Diagnostics.Stopwatch.GetTimestamp() - __state, searchSet is ICollection c ? c.Count : -1, Prechecked - basePre, Rejected - baseRej, DietRejected - baseDiet, QuickPlant - baseQuick); } catch { }
             if (nearChecking && __exception == null && !ReferenceEquals(nearCheck, __result))
                 NearGuard.Trip($"game picked {__result?.ToString() ?? "nothing"}, nearest-first picked {nearCheck?.ToString() ?? "nothing"}");
             try
@@ -334,15 +334,15 @@ public static class StarvingFoodScan
         return __exception;
     }
 
-    private static void Account(long ticks, int things, long pre, long rej, long dietRej)
+    private static void Account(long ticks, int things, long pre, long rej, long dietRej, long quick)
     {
-        sumTicks += ticks; sumThings += Math.Max(0, things); sumCalls++; sumPre += pre; sumRej += rej; sumDiet += dietRej;
+        sumTicks += ticks; sumThings += Math.Max(0, things); sumCalls++; sumPre += pre; sumRej += rej; sumDiet += dietRej; sumQuick += quick;
         long now = System.Diagnostics.Stopwatch.GetTimestamp();
         if (lastReport == 0) lastReport = now;
         if (now - lastReport < 120 * System.Diagnostics.Stopwatch.Frequency || BigMapPathingMod.Settings.hitchMs <= 0) return; // only while measuring
         lastReport = now;
-        Log.Message($"[BigMapPathing] Starving animals' whole-map food searches (last ~2 min): {sumCalls} searches, avg {sumTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, sumCalls):F0} ms over avg {sumThings / Math.Max(1, sumCalls):N0} food sources; checked {sumPre:N0}, turned down by diet {sumDiet:N0} ({(sumPre > 0 ? 100.0 * sumDiet / sumPre : 0):F0}%), not edible now {sumRej:N0} ({(sumPre > 0 ? 100.0 * sumRej / sumPre : 0):F0}%), left for the walk check {sumPre - sumDiet - sumRej:N0}; skipped by the no-repeat option so far: {MemoSkips:N0}, of them thanks to a herd-mate's search: {MateSkips:N0} (empty results shared with {SharedTo:N0} herd-mates); nearest-first searches {NearSearches:N0}; herd-mate food spots shared {FindsShared:N0}, food found near them {HintHits:N0}, not found {HintMisses:N0}");
-        sumTicks = sumThings = sumCalls = sumPre = sumRej = sumDiet = 0;
+        Log.Message($"[BigMapPathing] Starving animals' whole-map food searches (last ~2 min): {sumCalls} searches, avg {sumTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, sumCalls):F0} ms over avg {sumThings / Math.Max(1, sumCalls):N0} food sources; checked {sumPre:N0}, turned down by diet {sumDiet:N0} ({(sumPre > 0 ? 100.0 * sumDiet / sumPre : 0):F0}%), not edible now {sumRej:N0} ({(sumPre > 0 ? 100.0 * sumRej / sumPre : 0):F0}%; of them by the quick plant tests {sumQuick:N0}), left for the walk check {sumPre - sumDiet - sumRej:N0}; skipped by the no-repeat option so far: {MemoSkips:N0}, of them thanks to a herd-mate's search: {MateSkips:N0} (empty results shared with {SharedTo:N0} herd-mates); nearest-first searches {NearSearches:N0}; herd-mate food spots shared {FindsShared:N0}, food found near them {HintHits:N0}, not found {HintMisses:N0}");
+        sumTicks = sumThings = sumCalls = sumPre = sumRej = sumDiet = sumQuick = 0;
     }
 
     private static bool IsFoodList(IEnumerable searchSet)
@@ -406,6 +406,34 @@ public static class StarvingFoodScan
             plain = decl == typeof(Thing) || decl == typeof(Plant);
             plainType[ty] = plain;
         }
-        return plain && !t.IngestibleNow;
+        if (!plain) return false;
+        // v0.93.2: Plant.IngestibleNow first runs Thing.IngestibleNow (FireUtility.IsBurning: a look through the cell's
+        // things) and only then its cheap tests. A non-tree plant failing a cheap test is never edible now, burning or
+        // not, so those are asked first, with the game's own values and comparisons (1.7 IL, NaN behaves the same).
+        if (t is Plant p && growthOf != null)
+        {
+            try
+            {
+                var pp = p.def.plant;
+                if (pp != null && !pp.IsTree)
+                {
+                    float g = growthOf(p);
+                    if (g < pp.harvestMinGrowth || g < 0.1f || p.LeaflessNow) { QuickPlant++; return true; }
+                    if (p.Spawned)
+                    {
+                        Map m = p.Map; IntVec3 c = p.Position;
+                        if (Math.Max(c.GetSnowDepth(m), c.GetSandDepth(m)) > p.def.hideAtSnowOrSandDepth) { QuickPlant++; return true; }
+                    }
+                }
+            }
+            catch { }
+        }
+        return !t.IngestibleNow;
+    }
+    public static long QuickPlant;
+    private static readonly AccessTools.FieldRef<Plant, float>? growthOf = MakeGrowth();
+    private static AccessTools.FieldRef<Plant, float>? MakeGrowth()
+    {
+        try { return AccessTools.FieldRefAccess<Plant, float>("growthInt"); } catch { return null; }
     }
 }

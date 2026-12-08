@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.93.1 (2026-12-08)._
+_Last updated: v0.93.2 (2026-12-08)._
 
 ## Results so far (2026-12-08 sessions 1-2, details in claude/freezes-2026-12-07.md and gc-and-allocations.md)
 - Storyteller deciding step cheap now (1-10 ms); no random quest happened → fast quest pick unproven in play.
@@ -87,7 +87,8 @@ load the save and play ~10 min → gc_events.csv (is there still a blocking gen-
    ms avg; diet check turns down 14-15%, edible-now 85-86%, only ~25 per search left for the walk check, so the cost
    is now the scan itself (~230-300k food sources: IngestibleNow = IsBurning cell scan first, then growth / leafless /
    snow). ~20 food + ~6 light-tick food stalls. Trader caravan 964 ms (24 pawns, outfits 568 ms); Breaking News 478 ms;
-   326 TPS. Next idea (not built): exact reorder of Plant.IngestibleNow's cheap conditions before IsBurning.
+   326 TPS. Built in v0.93.2 (player: go ahead): exact reorder of Plant.IngestibleNow's cheap conditions before
+   IsBurning. Next run: food summary "of them by the quick plant tests" and avg ms vs 81-102.
 3h. (v0.93.0) Tick "Refuelling waits until fuel appears" (or Balanced); Stutter test 5+ min: settings tooltip
    counters (waiting now / put to wait / skipped / woken / by the wait); colonist work-search hitches vs 3g.
 3g. (v0.92.1) Stutter test 5+ min: colonist work-search stutters gone? (v0.92.0: 119 in 2 min, refuel over 9
