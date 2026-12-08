@@ -88,6 +88,10 @@ public class BigMapPathingSettings : ModSettings
     public bool selfChecks = true; // v0.71
     public bool fastThingCull = true, billPrecheck = true; // v0.72
     public bool watchUnknownHooks = true; // v0.78
+    // v0.84: small exact checks, quest pick, turret and prisoner trims, Combat Extended stage 1
+    public bool fastDeepDrill = true, fastRepairList = true, comfyTempMemo = true, fastFireStart = true, fastQuestPick = true;
+    public bool turretIdleScan = false, lodPrisoners = false, ceTurretIdleBeat = false, ceAmmoProjectile = true;
+    public int turretIdleTicks = 60;
     public bool compatDbhSewage = true; // v0.79 Compatibility: Dubs Bad Hygiene
     public bool profileWorkGivers = false; // v0.61
     public bool modCost = false; // v0.61
@@ -201,6 +205,16 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastOverlays, "fastOverlays", true);
         Scribe_Values.Look(ref fastGroundVisits, "fastGroundVisits", true);
         Scribe_Values.Look(ref fastLazyScans, "fastLazyScans", true);
+        Scribe_Values.Look(ref fastDeepDrill, "fastDeepDrill", true);
+        Scribe_Values.Look(ref fastRepairList, "fastRepairList", true);
+        Scribe_Values.Look(ref comfyTempMemo, "comfyTempMemo", true);
+        Scribe_Values.Look(ref fastFireStart, "fastFireStart", true);
+        Scribe_Values.Look(ref fastQuestPick, "fastQuestPick", true);
+        Scribe_Values.Look(ref turretIdleScan, "turretIdleScan", false);
+        Scribe_Values.Look(ref turretIdleTicks, "turretIdleTicks", 60);
+        Scribe_Values.Look(ref lodPrisoners, "lodPrisoners", false);
+        Scribe_Values.Look(ref ceTurretIdleBeat, "ceTurretIdleBeat", false);
+        Scribe_Values.Look(ref ceAmmoProjectile, "ceAmmoProjectile", true);
         Scribe_Values.Look(ref zoomOutMax, "zoomOutMax", 80);
         Scribe_Values.Look(ref zoomInMin, "zoomInMin", 3);
         Scribe_Values.Look(ref pawnMarkers, "pawnMarkers", false);
@@ -320,7 +334,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.83.0";
+    public const string ModVersion = "0.84.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -604,11 +618,27 @@ public class BigMapPathingMod : Mod
             "Cells that can't take any item at all (full stacks at max items, or blocked) are remembered until something in them changes or 250 ticks pass, so hauling searches don't re-check them one by one.");
         Check(l, "Faster outfits for new pawns", ref s.fastApparelPicks,
             "New pawns (raids, visitors, traders) get their clothes one item at a time from every apparel x material combination. Vanilla re-checks every combination and rolls a random number for each one on every pick (~15 ms per pawn with big apparel mod lists). With this on, the checks are done once per outfit and each pick is a single roll. Every item keeps exactly the same chance.");
+        Check(l, "Deep drills: no random rock roll to see if a drill can work", ref s.fastDeepDrill,
+            "\"Can this deep drill work now?\" is asked every tick while a colonist drills and in work searches. On soil the game answered part of it by rolling a random rock type of the world tile, just to see whether there is one. Whether there is one never changes for a tile, so it's remembered. Same answer. Status: " + SmallFast.DrillGuard.StatusText!() + $", {SmallFast.DrillShort:N0} checks");
+        Check(l, "Repair list: skip undamaged buildings that aren't listed", ref s.fastRepairList,
+            "Whenever a building's hit points change or it is built, the game updates the list of damaged buildings; for an undamaged one that meant searching the list to remove it, even when it wasn't there. Skipped when it isn't listed. Same list. Status: " + SmallFast.RepairGuard.StatusText!() + $", {SmallFast.RepairSkips:N0} skipped");
+        Check(l, "Comfortable temperature: remembered within a tick", ref s.comfyTempMemo,
+            "A pawn's comfortable temperature range (two full stat calculations) is asked by the heat and cold checks, safe-temperature checks and others, often several times in the same tick. It's remembered until the tick ends, and forgotten at once when anyone's clothes, equipment, health, genes or traits change. Same values. Status: " + SmallFast.ComfyGuard.StatusText!() + $", {SmallFast.ComfyHits:N0} reused, {SmallFast.ComfyMisses:N0} calculated");
+        Check(l, "Fire: don't try to start a fire where one already burns", ref s.fastFireStart,
+            "Spreading fires, burning things and incendiary fuel keep trying to start fires in cells that already burn; the game checks how flammable everything in the cell is before seeing the fire and giving up. A cell with a fire in it is answered \"no\" at once. Same result. Status: " + SmallFast.FireGuard.StatusText!() + $", {SmallFast.FireSkips:N0} skipped");
+        Check(l, "Random quests: test-run only the quest that's picked", ref s.fastQuestPick,
+            "To pick a random quest the game test-runs every possible quest first (each a dry run of the quest generator that can search the map), then picks one of those that could run. Now one is picked by the same weights first and only it is test-run; if it can't run, another is picked from the rest. Every quest keeps exactly the same chance, but a given save won't roll the same quest as in vanilla. Status: " + QuestPickFast.Status);
 
 
         Section(l, "Colony work (trim: timing changes)");
         Check(l, "Idle ideologies tick rarely", ref s.idleIdeoSkip,
             "Every ideology ticks all its roles and rituals every tick, including the dozens that belong only to faraway factions. Ideologies held by your faction or by anyone on a map, in a caravan or travelling keep ticking every tick; the rest tick once every 2000 ticks. Skipped so far: " + IdeoTrims.Skipped.ToString("N0"));
+        Check(l, "Idle turrets search less often while all is calm", ref s.turretIdleScan,
+            "Your turrets look for a target every few ticks even when no enemy is anywhere (any turret, vanilla or Combat Extended). While the game's danger rating says there are no active enemies on the map, a turret whose last search found nothing waits before searching again. Raids raise the danger rating, forced targets and found targets end the wait at once. Skipped searches: " + TurretIdle.IdleSkips.ToString("N0"));
+        if (s.turretIdleScan)
+            s.turretIdleTicks = IntSlider(l, $"    Wait between searches: {s.turretIdleTicks} ticks", s.turretIdleTicks, 15, 250, "Default 60 (1 second).");
+        Check(l, "Idle prisoners: light updates", ref s.lodPrisoners,
+            "Your prisoners that stand still off-screen, with none of your pawns within 12 cells, get the same light updates as calm wild animals (Nature tab, Wildlife LOD): their job, health, comps and walking still run every tick; the full update runs every few ticks (same interval as the wildlife option). Needs, mood and prison-break checks are never touched. A warden, visitor or the camera brings full updates back at once. Light updates so far: " + WildlifeLod.PrisonerLightTicks.ToString("N0"));
         s.workSkipTicks = IntSlider(l, s.workSkipTicks == 0 ? "Work search memory: off" : $"Work search memory: {s.workSkipTicks} ticks", s.workSkipTicks, 0, 2500,
             "One colonist work search costs ~4 ms on a 1000x1000 map: about 50 kinds of work each search the map, and most find nothing. Kinds that just found nothing are skipped in that colonist's next searches for this long. Firefighting, doctoring and patient care are never skipped, and placing designations, blueprints or bills resets the memory so new orders are picked up at once. 0 = off.");
         if (s.workSkipTicks > 0)
@@ -893,6 +923,10 @@ public class BigMapPathingMod : Mod
 
         Check(l, "Faster saves: skip empty grids (exact on load)", ref s.skipEmptySaveGrids,
             "Combat Extended keeps two map grids (muzzle-flash light and danger) that write one value per map cell (1,000,000 here) on every save, about 1 s together. When a grid holds nothing (no flash in the last 500 ticks, no danger left), it isn't written; Combat Extended rebuilds the same empty grid when loading. This is the one option that changes what goes into a save file (only by leaving out empty data). Skipped so far: " + SaveTrims.Skipped + " grids (~" + (SaveTrims.SkippedMsEstimate / 1000.0).ToString("F1") + " s, both mods)");
+        Check(l, "Ammo to projectile without garbage (exact)", ref s.ceAmmoProjectile,
+            "Only with Combat Extended. \"Which projectile does the loaded ammo fire?\" is asked for every shot, aim check and tooltip; CE answers with a search that makes a small throwaway object each time. The same search is done with a plain loop. Same answer. Stands aside while another mod (e.g. the CE Performance Patch) patches it. Status: " + (CeCompat.Loaded ? CeCompat.AmmoStatus() : "Combat Extended not loaded"));
+        Check(l, "Idle CE turrets search on a 15-tick beat (trim)", ref s.ceTurretIdleBeat,
+            "Only with Combat Extended. CE turrets with no target search for one every tick (vanilla turrets: every 15 ticks). With this on, a CE turret without a target or forced target searches every 15 ticks. Turrets with a target still decide every tick, so their rate of fire is unchanged; an idle CE turret may react up to 15 ticks (0.25 s) later. Skipped: " + TurretIdle.CeBeatSkips.ToString("N0"));
 
         Section(l, "Dubs Bad Hygiene" + (Loaded("dubwise.dubsbadhygiene") ? "  (loaded)" : "  (not loaded)"));
         Check(l, "Sewage: no throwaway objects for empty cells (exact)", ref s.compatDbhSewage,

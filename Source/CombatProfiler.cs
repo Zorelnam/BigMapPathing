@@ -49,6 +49,44 @@ public static class CombatProfiler
         All("GenSight", "LineOfSightToThing");
         All("VerbTracker", "VerbsTick");
         All("TurretTop", "TurretTopTick");
+        // v0.84: Combat Extended battle timers (roots of their own, so they're measured wherever they run, as long as
+        // no other profiler's root is running around them: for a battle test, use this profiler alone).
+        void Root(string type, string method, string label)
+        {
+            Type? t = AccessTools.TypeByName(type);
+            if (t == null) { return; }
+            var ms = t.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly)
+                .Where(x => x.Name == method && !x.IsAbstract && !x.IsGenericMethodDefinition).ToList();
+            foreach (var m in ms)
+                Profiler.AddRoot(h, s, ms.Count > 1 ? $"{label}({string.Join(",", m.GetParameters().Select(p => p.ParameterType.Name))})" : label, m);
+        }
+        if (ce != null)
+        {
+            Root("CombatExtended.ProjectileCE", "Tick", "CE projectiles: ProjectileCE.Tick (flight, collision)");
+            Root("CombatExtended.ProjectileCE", "Impact", "CE projectiles: Impact");
+            Root("CombatExtended.Verb_LaunchProjectileCE", "TryCastShot", "CE shooting: Verb_LaunchProjectileCE.TryCastShot");
+            Root("CombatExtended.Verb_LaunchProjectileCE", "TryStartCastOn", "CE shooting: TryStartCastOn");
+            Root("CombatExtended.CompInventory", "UpdateInventory", "CE inventory: CompInventory.UpdateInventory (weight/bulk recount)");
+            Root("CombatExtended.CompAmmoUser", "get_CurAmmoProjectile", "CE ammo: CurAmmoProjectile");
+            Root("CombatExtended.CompSuppressable", "AddSuppression", "CE suppression: AddSuppression");
+            Root("CombatExtended.CompSuppressable", "CompTickInterval", "CE suppression: CompSuppressable.CompTickInterval");
+            Root("CombatExtended.CompTacticalManager", "TryStartCastChecks", "CE AI: CompTacticalManager.TryStartCastChecks");
+            Root("CombatExtended.SuppressionUtility", "TryRequestHelp", "CE AI: SuppressionUtility.TryRequestHelp");
+            Root("CombatExtended.SuppressionUtility", "GetRunForCoverJob", "CE AI: SuppressionUtility.GetRunForCoverJob (cover search)");
+            Root("CombatExtended.IncendiaryFuel", "TickInterval", "CE fire: IncendiaryFuel.TickInterval");
+            Root("CombatExtended.CompFragments", "Throw", "CE explosions: CompFragments.Throw");
+            Root("CombatExtended.ExplosionCE", "Tick", "CE explosions: ExplosionCE.Tick");
+        }
+        Root("RimWorld.JobGiver_AIFightEnemy", "TryGiveJob", "AI: JobGiver_AIFightEnemy.TryGiveJob (raiders pick targets)");
+        Root("Verse.Verb_LaunchProjectile", "TryCastShot", "Vanilla shooting: Verb_LaunchProjectile.TryCastShot");
+        Root("RimWorld.Fire", "TrySpread", "Fire: Fire.TrySpread");
+        Root("RimWorld.FireUtility", "TryStartFireIn", "Fire: FireUtility.TryStartFireIn");
+        // inside those: line of sight and cover
+        All("CombatExtended.Verb_LaunchProjectileCE", "CanHitFromCellIgnoringRange", "Verb_LaunchProjectileCE.CanHitFromCellIgnoringRange");
+        All("CombatExtended.ProjectileCE", "CheckForCollisionBetween", "ProjectileCE.CheckForCollisionBetween");
+        All("CombatExtended.ProjectileCE", "RayCastSuppression", "ProjectileCE.RayCastSuppression");
+        All("CombatExtended.ProjectileCE", "TryCollideWith", "ProjectileCE.TryCollideWith");
+        All("CombatExtended.SuppressionUtility", "GetCoverPositionFrom", "SuppressionUtility.GetCoverPositionFrom");
         Profiler.Finish(s);
     }
 }

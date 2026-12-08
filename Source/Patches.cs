@@ -120,6 +120,10 @@ public static class Patches
         Try("Check only things near the view", () => NearThings.Apply(harmony));
         Try("Workbench pre-check", () => BillPrecheck.Apply(harmony));
         Try("Dubs Bad Hygiene: sewage cells", () => DbhCompat.Apply(harmony));
+        Try("Small exact checks (drill, repair list, temperature, fire start)", () => SmallFast.Apply(harmony));
+        Try("Faster random quest pick", () => QuestPickFast.Apply(harmony));
+        Try("Turret search trims", () => TurretIdle.Apply(harmony));
+        Try("Combat Extended stage 1", () => CeCompat.Apply(harmony));
         System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(SelfChecks).TypeHandle);
         Rewrites.CheckWhenLoaded(); // after every mod has patched: replaced methods that another mod rewrites are left to the game
         Try("Fast plant cluster lookup", () => ClusterIndex.Apply(harmony));

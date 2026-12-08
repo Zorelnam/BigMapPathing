@@ -22,6 +22,7 @@ public static class Presets
         s.prewarmPawnGraphics = s.skipEdgeClippers = s.skipFullSnow = s.skipOffscreenFlecks = s.guiTextCache = s.fewerFishShadows = s.fastDistricts = s.fastPlantClusters = s.ceDeferMapGen = s.fastOverlays = s.fastGroundVisits = s.fastLazyScans = s.fastSectionScan = s.fastMapDraw = s.fastThingCull = s.billPrecheck = true;
         s.speedAwareHeuristic = s.terrainAwareHeuristic = s.fastNearCellSearch = s.billFastFail = true;
         s.earlyMothball = true;
+        s.fastDeepDrill = s.fastRepairList = s.comfyTempMemo = s.fastFireStart = s.fastQuestPick = s.ceAmmoProjectile = true; // v0.84
 
         bool bal = level >= 1, max = level >= 2;
         s.wildlifeLod = bal; s.lodInterval = 4; s.lodMoving = true; s.hostileLod = bal; s.lodDowned = bal; s.adaptiveLod = bal;
@@ -42,6 +43,7 @@ public static class Presets
         s.steadyFps = max; s.steadyFpsTarget = 30;   // hold 30 FPS, the rest of each frame goes to TPS
         s.sectionsPerFrame = max ? 4 : bal ? 8 : 0; // spread map redraws over frames
         s.offscreenFacing = max;                    // off-screen pawns skip turning to face
+        s.turretIdleScan = s.lodPrisoners = s.ceTurretIdleBeat = bal; // v0.84 turret and prisoner trims
         SectionSpread.Sync();
         UiHooks.Sync();
 
@@ -66,6 +68,7 @@ public static class Presets
                 && s.deepOthers == max && s.deepColonyAnimals == max && s.aggressiveMothball == max
                 && s.workSkipKeyedTicks == (max ? 1500 : 0) && s.portraitLimit == bal && s.smoothCamera == bal && s.steadyFps == max
                 && s.sectionsPerFrame == (max ? 4 : bal ? 8 : 0) && s.offscreenFacing == max
+                && s.turretIdleScan == bal && s.lodPrisoners == bal && s.ceTurretIdleBeat == bal
                 && s.fastOverlays && s.fastGroundVisits && s.fastLazyScans && s.fastPlantClusters && s.fastDistricts && s.ceDeferMapGen)
                 return Names[level];
         }

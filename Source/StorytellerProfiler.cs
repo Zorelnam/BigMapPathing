@@ -178,7 +178,7 @@ public static class StorytellerProfiler
         Begin(ref __state, "run " + name);
     }
     public static void QuestTest_Prefix(QuestScriptDef __instance, ref State __state) => Begin(ref __state, "quest test run " + __instance.defName);
-    public static void QuestPick_Prefix(ref State __state) => Begin(ref __state, "random quest pick (test-runs every random quest)");
+    public static void QuestPick_Prefix(ref State __state) => Begin(ref __state, "random quest pick");
     public static void QuestGen_Prefix(ref State __state) => Begin(ref __state, "quest generation");
     public static void Points_Prefix(ref State __state) => Begin(ref __state, "threat points");
     public static void Parms_Prefix(ref State __state) => Begin(ref __state, "default incident parms");

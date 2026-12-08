@@ -28,14 +28,17 @@ namespace BigMapPathing;
 /// </summary>
 public static class WildlifeLod
 {
-    public static long LightTicks, LightTicksMoving, FullTicks, HostileLightTicks, DownedLightTicks;
+    public static long LightTicks, LightTicksMoving, FullTicks, HostileLightTicks, DownedLightTicks, PrisonerLightTicks;
+    public const int PrisonerQuietCells = 12;
     public const int HostileFarCells = 50;
 
     // Positions of spawned player-faction pawns on each map, refreshed once per tick (hostile LOD).
     private static int playerPosTick = -1;
     private static readonly System.Collections.Generic.Dictionary<Map, System.Collections.Generic.List<IntVec3>> playerPos = new();
 
-    private static bool NearPlayer(Pawn p)
+    private static bool NearPlayer(Pawn p) => NearPlayer(p, HostileFarCells);
+
+    private static bool NearPlayer(Pawn p, int cells)
     {
         int now = Find.TickManager.TicksGame;
         if (now != playerPosTick)
@@ -52,7 +55,7 @@ public static class WildlifeLod
             playerPos[map] = list;
         }
         IntVec3 c = p.Position;
-        const int r2 = HostileFarCells * HostileFarCells;
+        int r2 = cells * cells;
         for (int i = 0; i < list.Count; i++)
         {
             int dx = list[i].x - c.x, dz = list[i].z - c.z;
@@ -84,6 +87,28 @@ public static class WildlifeLod
         if (Find.Selector.IsSelected(p) || OnScreen(p)) return false;
         return !NearPlayer(p);
     }
+    /// <summary>
+    /// v0.84 idle prisoners (idea from Hard RimWorld Optimization, our own code): your prisoners that are off-screen,
+    /// not selected, standing still (or walking, with "walking animals" on), in a plain mobile stance, not bleeding,
+    /// not downed, not in a mental state or prison break, not burning, and with none of your pawns within 12 cells
+    /// (so a warden's visit, recruiting or feeding brings full updates) get the same light ticks as dormant wildlife.
+    /// Needs, mood, guest/prison-break checks and the rest of TickInterval are never touched.
+    /// </summary>
+    private static bool PrisonerDormant(Pawn p, out bool moving)
+    {
+        moving = false;
+        if (!p.Spawned || p.Dead || p.Downed || !p.IsPrisonerOfColony) return false;
+        if (p.pather == null || p.mindState == null || p.jobs == null) return false;
+        if (p.pather.Moving) { if (!BigMapPathingMod.Settings.lodMoving) return false; moving = true; }
+        var stances = p.stances;
+        if (stances == null || stances.curStance == null || stances.curStance.GetType() != typeof(Stance_Mobile)
+            || stances.stunner.Stunned || stances.stagger.Staggered) return false;
+        if (p.health.hediffSet.hediffs.Count != 0 && p.health.hediffSet.BleedRateTotal > 0f) return false;
+        if (p.InMentalState || p.Flying || p.IsBurning() || PrisonBreakUtility.IsPrisonBreaking(p)) return false;
+        if (Find.Selector.IsSelected(p) || OnScreen(p)) return false;
+        return !NearPlayer(p, PrisonerQuietCells);
+    }
+
     public static Profiler.Slot? SlotLight, SlotLightMoving, SlotHostile;
 
     // Why animals were not dormant (diagnostics, counted only for wild animals).
@@ -169,19 +194,30 @@ public static class WildlifeLod
         if (!__runOriginal) return false; // another mod already replaced this call
         Pawn p = __instance;
         if (HerdLod.Any && HerdLod.IsFollower(p) && HerdLod.FollowerTick(p)) return false; // v0.38 herd follower
-        if (!BigMapPathingMod.Settings.wildlifeLod) return true;
+        var set = BigMapPathingMod.Settings;
+        if (!set.wildlifeLod && !set.lodPrisoners) return true;
 
         Reject? reject;
-        bool wild, moving;
-        try { reject = Check(p, out wild, out moving); }
-        catch { return true; }
+        bool wild = false, moving = false;
+        if (set.wildlifeLod)
+        {
+            try { reject = Check(p, out wild, out moving); }
+            catch { return true; }
+        }
+        else reject = Reject.NotSpawnedOrDowned;
 
-        bool hostile = false;
-        if (reject == Reject.NotSpawnedOrDowned && !wild && BigMapPathingMod.Settings.hostileLod)
+        bool hostile = false, prisoner = false;
+        if (reject == Reject.NotSpawnedOrDowned && !wild && set.wildlifeLod && set.hostileLod)
         {
             try { hostile = HostileDormant(p); }
             catch { hostile = false; }
             if (hostile) { reject = null; moving = p.pather.Moving; }
+        }
+        if (reject == Reject.NotSpawnedOrDowned && !wild && !hostile && set.lodPrisoners && p.guest != null)
+        {
+            try { prisoner = PrisonerDormant(p, out moving); }
+            catch { prisoner = false; }
+            if (prisoner) reject = null;
         }
 
         if (reject != null)
@@ -224,7 +260,8 @@ public static class WildlifeLod
         {
             Log.ErrorOnce($"[BigMapPathing] Wildlife LOD light tick failed for {p}: {e}", p.thingIDNumber ^ 0x51D);
         }
-        if (hostile)
+        if (prisoner) PrisonerLightTicks++;
+        else if (hostile)
         {
             HostileLightTicks++;
             if (SlotHostile != null) Profiler.Record(SlotHostile, 0);

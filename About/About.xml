@@ -3,7 +3,7 @@
   <name>Big Map Pathing</name>
   <author>gabri, Claude</author>
   <packageId>gabri.bigmappathing</packageId>
-  <modVersion>0.83.0</modVersion>
+  <modVersion>0.84.0</modVersion>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
@@ -25,10 +25,12 @@ Exact speed-ups (same results as the game, only faster; on by default):
 - Map drawing: only the map near the view is walked, only things near the view are checked for drawing, unchanged map parts are skipped, map labels only look near the view.
 - New maps: plant spawning checks, district bookkeeping and (with Combat Extended) CE's thing tracking are much faster.
 - Colony: bill ingredient searches fail at once when nothing usable exists and search from a list; a workbench pre-check skips bench searches that can't give a job; map-wide work scans check the job before the path.
+- Small checks: deep drills, the repair list, comfortable temperature and fire starts on burning cells skip repeated work; random quests test-run only the picked quest (same odds for every quest).
+- Combat Extended: ammo-to-projectile lookups without garbage.
 
 Self-checks (on by default): speed-ups that skip work compare themselves with the game's own code now and then; on the first difference only that speed-up turns itself off, with the reason on the Overview tab and in the log. Speed-ups that replace a game method stand aside when another mod rewrites it.
 
-Trims (labelled in the settings, presets: Vanilla-safe / Balanced / Maximum speed): lighter updates for off-screen calm wildlife and far hostiles, wind and ground weather in coarser steps, work search memory, path estimates that account for speed and terrain, optional herds, plant batching and more.
+Trims (labelled in the settings, presets: Vanilla-safe / Balanced / Maximum speed): lighter updates for off-screen calm wildlife, far hostiles and idle prisoners, calmer turret searches while no enemy is around, wind and ground weather in coarser steps, work search memory, path estimates that account for speed and terrain, optional herds, plant batching and more.
 
 Also: higher game speed caps, steady frame rate, autosave by real time, camera zoom range and pawn markers, colonist bar groups, tidy screen, and profilers (all off) that write CSV files for finding what is slow.
 
