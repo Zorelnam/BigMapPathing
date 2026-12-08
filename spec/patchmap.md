@@ -88,9 +88,9 @@ features hook the same method (fine when intended; check the order/priority and 
 | `GasGrid.SetDirect (int-index overloads)` | FastGas (postfix) |
 | `GasGrid.Tick` | FastGas (prefix) |
 | `GasUtility.DoSteadyEffects` | MapProfiler (timer), MapTrims (prefix) |
-| `GenClosest.ClosestThing_Global` | PawnProfiler (timer), StarvingFoodScan (prefix) |
+| ⚠ `GenClosest.ClosestThing_Global` | FuelSearchFast (prefix), PawnProfiler (timer), StarvingFoodScan (prefix) |
 | `GenClosest.ClosestThing_Global_Reachable` | PawnProfiler (timer) |
-| `GenClosest.ClosestThingReachable` | PawnProfiler (timer) |
+| `GenClosest.ClosestThingReachable` | FuelSearchFast (prefix), PawnProfiler (timer) |
 | `GenClosest.EarlyOutSearch` | PawnProfiler (timer) |
 | `GenClosest.RegionwiseBFSWorker` | PawnProfiler (timer) |
 | `GenMapUI.DrawPawnLabel` | UiProfiler (timer) |
@@ -383,6 +383,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **FastListRemove**: `ListerThings.RemoveSwap`
 - **FastMembership**: `District.AddRegion`, `District.RemoveRegion`, `Room.AddDistrict`, `Room.RemoveDistrict`
 - **FrameCap**: `TickManager.TickManagerUpdate`, `UIRoot_Entry.UIRootOnGUI`
+- **FuelSearchFast**: `GenClosest.ClosestThing_Global`, `GenClosest.ClosestThingReachable`
 - **GameReset**: `MemoryUtility.ClearAllMapsAndWorld`
 - **GcTuner**: `Game.FinalizeInit`
 - **GroundFast**: `GameConditionManager.DoSteadyEffects`, `SteadyEnvironmentEffects.TryDoDeteriorate`

@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.92.0 (2026-12-08)._
+_Last updated: v0.92.1 (2026-12-08)._
 
 ## Results so far (2026-12-08 sessions 1-2, details in claude/freezes-2026-12-07.md and gc-and-allocations.md)
 - Storyteller deciding step cheap now (1-10 ms); no random quest happened → fast quest pick unproven in play.
@@ -82,6 +82,9 @@ _Last updated: v0.92.0 (2026-12-08)._
 load the save and play ~10 min → gc_events.csv (is there still a blocking gen-2 after load?) and hitches.csv
 (which component spikes). Then decide the experiment's default and the restart size default (16 MB).
 2. "CE battle test" button; restart; fight a big raid (CEPP still installed) → profile_combat.csv.
+3g. (v0.92.1) Stutter test 5+ min: colonist work-search stutters gone? (v0.92.0: 119 in 2 min, refuel over 9
+   ModernTent wood/chemfuel tents); Overview "Refuel: fuel kind checked first" self-checks; food summary "turned
+   down by diet" now non-zero (diet check asks the patched WillEat per thing).
 3f. (v0.92.0) Stutter test, 5+ min: the 2-min summary splits "turned down by diet / not edible now / left for the
    walk check" and avg ms per search (109 at v0.91.0); the diet self-check line on the Overview; plus 3e.
 3e. (v0.91.1) Stutter test again; when colonists stutter (work search), read the log line "Slow whole-map search: …

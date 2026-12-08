@@ -104,6 +104,11 @@
 - v0.91.0 run: colonist work search over an 11-thing list took 68-103 ms in the global pass alone (6-9 ms per
   check), 180-300 ms per work search; ReservationManager.CanReserve 60-102 ms inside. Work giver not yet named.
 - A 1000x1000 save took 5.2 s (17:53:17, 875 MB allocated in that frame).
+- RefuelWorkGiverUtility.FindBestFuel (1.7 IL): ClosestThingReachable(filter.BestThingRequest, ClosestTouch,
+  Deadly, searchRegionsMax -1) with validator !IsForbidden && CanReserve && filter.Allows. A filter with 2+ haulable
+  defs gives request HaulableEver → 30-region BFS over all haulables, then a global scan of every haulable with CanReach
+  first. ThingFilter.Allows(Thing): inner-if-minified def not allowed (and !onlySpecialFilters) → false.
+  Camping Tent (Aoba.Tent) ModernTent: CompRefuelable, WoodLog + Chemfuel → 9 tents caused the 2026-12-08 storm.
 ## Mods and what we learned from them
 - Combat Extended (Dec 6 build) already includes CEPP's projectile collision rewrite; CE upstream is absorbing such fixes.
 - CEPP ~35 toggles (`claude/ce-integration.md`); HRWO is 1.6-only and saves MapComponents; Missile Girl (RocketMan fork)

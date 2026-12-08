@@ -32,8 +32,9 @@ namespace BigMapPathing;
 ///    whose first conditions depend only on the kind of food: preferability within the search's range, the eater
 ///    will eat that def (FoodUtility.WillEat(ThingDef), the first step of WillEat(Thing)), and it gives nutrition.
 ///    Those are asked first, once per def per search, with the game's own methods; a def that fails is turned down
-///    before the walk check. Dispensers (checked as paste meals) are left to the game. Stands aside if another mod
-///    patches WillEat(Thing) (it could accept what WillEat(ThingDef) refuses). Self-check like the edible-now one.
+///    before the walk check. Dispensers (checked as paste meals) are left to the game. When another mod patches
+///    WillEat(Thing) (it could accept what WillEat(ThingDef) refuses), WillEat(Thing) itself is called per food source
+///    instead (v0.92.1; v0.92.0 stood aside: VRE Androids and a goblin mod patch it). Self-check like the edible-now one.
 /// </summary>
 public static class StarvingFoodScan
 {
@@ -65,12 +66,13 @@ public static class StarvingFoodScan
     private static Guard MakeDietGuard()
     {
         var g = Guard.Add("Starving animals' food search: diet check first");
-        g.StatusText = () => !S.fastStarvingDiet ? "off in settings" : DietAside ? "off: another mod patches WillEat" : !g.Active ? "turned itself off: " + g.Tripped
-            : S.selfChecks ? $"on, {g.Checks} self-checks passed" : "on (self-checks off)";
+        g.StatusText = () => !S.fastStarvingDiet ? "off in settings" : DietAside ? "off: the game's WillEat wasn't found" : !g.Active ? "turned itself off: " + g.Tripped
+            : (willEatPatched ? "on (per food source: other mods patch WillEat)" : "on") + (S.selfChecks ? $", {g.Checks} self-checks passed" : " (self-checks off)");
         return g;
     }
     private static bool ctxVenerated;
     private static FoodPreferability ctxMinPref, ctxMaxPref;
+    private static bool willEatPatched;
     private static Pawn? dietPawn;
     private static int dietTick = -1;
     private static readonly Dictionary<ThingDef, bool> dietRejects = new(); // bugcheck: ok R8 defs only, emptied per search and on game change
@@ -97,10 +99,15 @@ public static class StarvingFoodScan
             }
             var willEat = AccessTools.Method(typeof(FoodUtility), nameof(FoodUtility.WillEat), new[] { typeof(Pawn), typeof(Thing), typeof(Pawn), typeof(bool), typeof(bool) });
             var weOwners = willEat == null ? null : Harmony.GetPatchInfo(willEat)?.Owners.Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct().ToList();
-            if (willEat == null || weOwners?.Count > 0)
+            if (willEat == null)
             {
                 DietAside = true;
-                Log.Message("[BigMapPathing] Starving animals' food search: diet check stands aside (" + (willEat == null ? "WillEat not found" : "WillEat patched by " + string.Join(", ", weOwners!)) + ")");
+                Log.Message("[BigMapPathing] Starving animals' food search: diet check off (the game's WillEat(Pawn, Thing, ...) not found)");
+            }
+            else if (weOwners?.Count > 0)
+            {
+                willEatPatched = true;
+                Log.Message("[BigMapPathing] Starving animals' food search: diet check asks WillEat per food source (patched by " + string.Join(", ", weOwners!) + ")");
             }
         });
     }
@@ -363,12 +370,15 @@ public static class StarvingFoodScan
             try
             {
                 int pref = (int)d.ingestible.preferability;
-                no = pref < (int)ctxMinPref || pref > (int)ctxMaxPref || !dietPawn.WillEat(d, dietPawn, true, ctxVenerated) || !d.IsNutritionGivingIngestible;
+                no = pref < (int)ctxMinPref || pref > (int)ctxMaxPref || !d.IsNutritionGivingIngestible
+                    || (!willEatPatched && !dietPawn.WillEat(d, dietPawn, true, ctxVenerated));
             }
             catch { no = false; }
             dietRejects[d] = no;
         }
-        return no;
+        if (no || !willEatPatched) return no;
+        // other mods patch WillEat(Thing): ask exactly what the game will ask (same pawn, getter and flags)
+        try { return !dietPawn.WillEat(t, dietPawn, true, ctxVenerated); } catch { return false; }
     }
 
     /// <summary>True when the game's food check would certainly reject t: not edible now, for a thing type whose

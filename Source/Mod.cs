@@ -97,6 +97,7 @@ public class BigMapPathingSettings : ModSettings
     public bool starvingScanShareHerd = false; // v0.90
     public bool fastStarvingNearest = true, starvingScanShareFind = false; // v0.91
     public bool fastStarvingDiet = true; // v0.92
+    public bool fastFuelSearch = true; // v0.92.1
     public bool turretIdleScan = false, lodPrisoners = false, ceTurretIdleBeat = false, ceAmmoProjectile = true;
     public int turretIdleTicks = 60;
     public bool compatDbhSewage = true; // v0.79 Compatibility: Dubs Bad Hygiene
@@ -226,6 +227,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref starvingScanShareHerd, "starvingScanShareHerd", false);
         Scribe_Values.Look(ref fastStarvingNearest, "fastStarvingNearest", true);
         Scribe_Values.Look(ref fastStarvingDiet, "fastStarvingDiet", true);
+        Scribe_Values.Look(ref fastFuelSearch, "fastFuelSearch", true);
         Scribe_Values.Look(ref starvingScanShareFind, "starvingScanShareFind", false);
         Scribe_Values.Look(ref fastQuestPick, "fastQuestPick", true);
         Scribe_Values.Look(ref turretIdleScan, "turretIdleScan", false);
@@ -352,7 +354,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.92.0";
+    public const string ModVersion = "0.92.1";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -661,6 +663,8 @@ public class BigMapPathingMod : Mod
             "In the same whole-map search the game first checks whether the animal can walk to each food source (the expensive part) and only then whether its species eats that kind of food at all (a hare never eats trees). Here the species' diet is asked first, once per kind of food per search, using the game's own diet check; food it would never eat is turned down before the walk check. The game turns it down anyway, so it's the same choice. Status: " + StarvingFoodScan.DietGuard.StatusText!() + $", {StarvingFoodScan.DietRejected:N0} food sources turned down by diet");
         Check(l, "Starving wild animals' food search: nearest food first", ref s.fastStarvingNearest,
             "The game's whole-map search goes through the food list in no particular order and checks every food source closer than the best found so far. Here food sources are checked nearest first and the search stops at the first one that passes: the game's answer is the nearest passing one (ties to the earliest in its list), so it's the same pick, and nothing farther away is checked. Offline test: 3,000 random searches, 0 differences, about half the checks. Status: " + StarvingFoodScan.NearGuard.StatusText!() + $", {StarvingFoodScan.NearSearches:N0} searches");
+        Check(l, "Refuel: check the kind of fuel first", ref s.fastFuelSearch,
+            "When a colonist looks for work, every building that wants fuel looks for the nearest usable fuel. A building that takes more than one kind of fuel (wood or chemfuel, like some tents) searches everything haulable: nearby first, then every haulable thing on the map, each with a reservation or can-I-reach-it check before the fuel filter. With no usable fuel around, that happened for every such building every time a colonist looked for work (Dec 8: 9 tents, ~120 stutters of 0.16-0.5 s in 2 minutes). Now the kind of fuel is checked first; the game turns everything else down anyway and goes through the same things in the same order, so it's the same pick. Status: " + FuelSearchFast.Guard.StatusText!() + $", {FuelSearchFast.Searches:N0} searches, {FuelSearchFast.Rejected:N0} things turned down by kind");
         Check(l, "Random quests: test-run only the quest that's picked", ref s.fastQuestPick,
             "To pick a random quest the game test-runs every possible quest first (each a dry run of the quest generator that can search the map), then picks one of those that could run. Now one is picked by the same weights first and only it is test-run; if it can't run, another is picked from the rest. Every quest keeps exactly the same chance, but a given save won't roll the same quest as in vanilla. Status: " + QuestPickFast.Status);
 
