@@ -86,6 +86,10 @@ load the save and play ~10 min → gc_events.csv (is there still a blocking gen-
    work giver: …; list holds: …; slowest … ms on a …" → which work giver's check is slow, then read its code.
    v0.91.0 result: food searches 109 ms avg (nearest-first in 27/34, trims never fired); colonist work-search storm
    (~85 hitches, 180-490 ms, whole-map search over 11 things, region searches + CanReserve inside); 292 TPS.
+   v0.91.1 run 18:09-18:10 (~1.5 min, too short): no work storm yet (it began ~2.5 min in before); 11 food-search
+   hitches of 215-395 ms; Rimefeller map component 175 ms once; 347 TPS. Idea pending the player's OK: exact
+   "species never eats this" check (WillEat(def), cached per def per search) before CanReach in the starving
+   search; the game's GlobalValidator runs CanReach first, then the food check (WillEat is its 3rd condition).
 3d. (v0.91.0) Stutter test in winter with "Also share where food was found" ticked: 2-minute summaries
    (avg ms per search vs 73 ms; nearest-first searches; found near a mate's spot) and animal hitches.
 3c. (v0.90.0) Stutter test in winter with "Share it with herd-mates" ticked (herds on): count the 2-minute log
