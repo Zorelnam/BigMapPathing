@@ -35,8 +35,10 @@ claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps onl
 - Quest points clamp (HRWO idea): only if storyteller data shows repeated failing test runs.
 
 - WOWGAG's Performance Patch ideas (`claude/wowgag-ideas-2026-12-08.md`): v0.94.0 built 1 (required clothes), 2
-  (all-characters list) and the JIT time in the hitch log (player: yes). Next asked: snow (snowfall pattern, fewer
-  redraws), construction waiting on materials, small exact shortcuts — investigation in the same doc.
+  (all-characters list) and the JIT time in the hitch log (player: yes). Investigated (same doc): snowfall
+  pattern cache = exact, ~0.1-0.25 ms/tick while snowing (estimate) → proposed; snow-triggered Things-layer redraws →
+  measure first; construction → vanilla already caches missing materials, no data → not built; empty comp ticks →
+  measure first; the rest tiny.
 
 ## Known open problems
 - Starving animals' food search: 70-80 ms per search remains (see above). Ideas not built: a per-map list of
