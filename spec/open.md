@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.88.0 (2026-12-08)._
+_Last updated: v0.88.1 (2026-12-08)._
 
 ## Results so far (2026-12-08 sessions 1-2, details in claude/freezes-2026-12-07.md and gc-and-allocations.md)
 - Storyteller deciding step cheap now (1-10 ms); no random quest happened → fast quest pick unproven in play.
@@ -13,6 +13,13 @@ _Last updated: v0.88.0 (2026-12-08)._
 - 16 MB with gc_events (12:25-12:51): the long freeze = ONE blocking compacting gen-2 ~3-5 min after loading
   (reason: small allocations; no GC.Collect callers); the next gen-2 was background (24 ms). Saves 4.4-4.9 s each.
   Recurring 0.4-0.6 s spike in GameComponentTick (unknown component). Two "low memory (induced)" gen-1s at 11+ GB.
+
+## Results: v0.88.0 Stutter test (14:54-14:55, ~1 min, snow; Weathering removed by the player)
+- Path-cost upkeep still slow: 14,954 changed cells 157 ms; 15,138 cells 465 ms → connectivity wipe not the (only)
+  cost. v0.88.1 times each path data source + area-change backlog (vanilla never empties AreaSource.areaToDeltas).
+- Food search: GenClosest.ClosestThing_Global 150-250 ms inside BestFoodSourceOnMap for wild squirrel/hare/raccoon;
+  vanilla never searches globally for wild animals (30 regions) → another mod's hook suspected; v0.88.1 logs hooks.
+- Light tick: one Hare job tracker 197 ms (not the food search).
 
 ## Results: Stutter test (v0.87.3, 2026-12-08 13:44-13:49, snow; details in claude/stutters-2026-12-08.md)
 - 173 hitches ≥150 ms: 74 path-cost upkeep (GatherData 0.17-0.45 s; avg 135 ms per real second!), 50 wild-animal
@@ -38,7 +45,8 @@ _Last updated: v0.88.0 (2026-12-08)._
 load the save and play ~10 min → gc_events.csv (is there still a blocking gen-2 after load?) and hitches.csv
 (which component spikes). Then decide the experiment's default and the restart size default (16 MB).
 2. "CE battle test" button; restart; fight a big raid (CEPP still installed) → profile_combat.csv.
-3a. (v0.88.0) "Stutter test" again in snow → is GatherData gone from hitches.csv (and gatherMsPerSec in stats.csv
+3a. (v0.88.1) "Stutter test" again in snow, 10+ min (the area backlog may grow with play time); read the
+   startup log line "Food search / path upkeep, other mods' hooks". Was: (v0.88.0) "Stutter test" again in snow → is GatherData gone from hitches.csv (and gatherMsPerSec in stats.csv
    down from ~135)? Which part of the food search is slow? What is slow in light ticks?
 3. (v0.87.3) "Stutter test" button; restart; load the save and play until the animal stutters / map stalls return →
    hitches.csv names the pawn part (e.g. a job giver) and the map step; slow_paths.csv and stats.csv for paths.

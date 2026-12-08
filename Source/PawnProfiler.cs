@@ -83,6 +83,11 @@ public static class PawnProfiler
         All(3, "GenClosest", "RegionwiseBFSWorker", "    [idea] GenClosest.RegionwiseBFSWorker (nearby regions)");
         All(3, "GenClosest", "ClosestThing_Global", "    [idea] GenClosest.ClosestThing_Global (whole map)");
         All(3, "GenClosest", "EarlyOutSearch", "    [idea] GenClosest.EarlyOutSearch");
+        // v0.88.1: other mods' hooks on the food search (the whole-map search inside it isn't vanilla for wild animals)
+        Profiler.AddPatchesOf(h, s, 2, AccessTools.Method(typeof(RimWorld.JobGiver_GetFood), "TryGiveJob"), "JobGiver_GetFood.TryGiveJob");
+        Profiler.AddPatchesOf(h, s, 2, AccessTools.Method(typeof(RimWorld.FoodUtility), nameof(RimWorld.FoodUtility.BestFoodSourceOnMap)), "FoodUtility.BestFoodSourceOnMap");
+        Profiler.AddPatchesOf(h, s, 2, AccessTools.Method(typeof(RimWorld.FoodUtility), nameof(RimWorld.FoodUtility.TryFindBestFoodSourceFor)), "FoodUtility.TryFindBestFoodSourceFor");
+        Profiler.AddPatchesOf(h, s, 3, AccessTools.Method(typeof(GenClosest), nameof(GenClosest.ClosestThingReachable)), "GenClosest.ClosestThingReachable");
 
         if (!BigMapPathingMod.Settings.profileDetail)
         {

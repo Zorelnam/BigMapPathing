@@ -50,6 +50,7 @@ public static class Patches
             prefix: new HarmonyMethod(typeof(Patches), nameof(Gather_Prefix)),
             postfix: new HarmonyMethod(typeof(Patches), nameof(Gather_Postfix))));
         Try("ConnectivitySource.UpdateIncrementally (path-cost upkeep)", () => ConnectivityFast.Apply(harmony));
+        Try("Path-cost upkeep probe (hitch catcher)", () => GatherProbe.Apply(harmony));
 
         Try("ListerThings.RemoveSwap", () => harmony.Patch(
             AccessTools.Method(typeof(ListerThings), "RemoveSwap"),
@@ -282,6 +283,7 @@ public static class Patches
     {
         __state = Stopwatch.GetTimestamp();
         if (!TickPhases.Collecting) return;
+        GatherProbe.Reset();
         try
         {
             gatherCellsRef ??= AccessTools.FieldRefAccess<PathFinderMapData, List<IntVec3>>("cellDeltas");
@@ -294,11 +296,11 @@ public static class Patches
         catch { gatherCells = gatherRects = -1; }
     }
 
-    public static void Gather_Postfix(long __state)
+    public static void Gather_Postfix(PathFinderMapData __instance, long __state)
     {
         long dt = Stopwatch.GetTimestamp() - __state;
         Stats.AddGather(dt);
         if (TickPhases.Collecting && dt * 1000 / Stopwatch.Frequency >= 20)
-            TickPhases.NoteSlow($"path-cost upkeep: {gatherCells:N0} changed cells + {gatherRects:N0} in areas", dt);
+            TickPhases.NoteSlow($"path-cost upkeep: {gatherCells:N0} changed cells + {gatherRects:N0} in changed rectangles{GatherProbe.Describe(__instance)}", dt);
     }
 }

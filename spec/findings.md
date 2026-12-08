@@ -37,11 +37,16 @@
 - **Wild animals' food search 150-470 ms (JobGiver_GetFood, Stutter test 2026-12-08, snow):** wild animals search at
   most 30 regions and never fall back to the whole map (GenClosest: searchRegionsMax 30 → no global search), so the
   cost is somewhere else inside TryFindBestFoodSourceFor; v0.88 times its parts. (`claude/stutters-2026-12-08.md`)
+  v0.88.0 test: the time is in GenClosest.ClosestThing_Global (whole map) under BestFoodSourceOnMap — not reachable
+  from vanilla code for wild animals (IL checked: GetMaxRegionsToScan 30, no global fallback) → a mod hook.
 - **MapPreTick stalls = PathFinderMapData.GatherData** (Stutter test 2026-12-08: 74 stalls 0.17-0.45 s, avg 135 ms
   per real second). GatherData runs only on ticks with path requests (~2.5/s on this save), so changed cells pile up;
   ConnectivitySource.UpdateIncrementally clears a HashSet(160000) per changed cell: .NET HashSet.Clear wipes the
   whole bucket table, ~20 us per call (measured). Fixed v0.88 (ConnectivityFast). Other sources are linear and cheap.
   GatherData's sources run in Parallel.ForEach (worker threads), so main-thread timers under it read ~0.
+  **Correction (v0.88.0 test):** with that fixed, 15k changed cells still took 157-465 ms → another cost too.
+  Suspect: AreaSource.areaToDeltas lists are never emptied in 1.7 (IL checked: only Prune removes them), so every
+  update replays every area change since loading. v0.88.1 measures per source.
 - **Why snow makes path-cost updates big:** SnowGrid.CheckVisualOrPathCostChange → (snow category changed) →
   Pathing.RecalculatePerceivedPathCostAt → MapEvents.Notify_PathCostRecalculated → one changed cell. Every outdoor
   cell crosses each snow category once while snow builds (and again while it melts). Vanilla behaviour; our snow
