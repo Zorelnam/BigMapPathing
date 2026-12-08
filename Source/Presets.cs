@@ -84,7 +84,7 @@ public static class Presets
 /// </summary>
 public static class ProfilerPresets
 {
-    public static readonly string[] Names = { "Off", "Quick look", "Low FPS", "Low TPS", "New maps", "Stutters", "Bug hunt", "Everything" };
+    public static readonly string[] Names = { "Off", "Quick look", "Low FPS", "Low TPS", "New maps", "Stutters", "Bug hunt", "Everything", "Freezes test", "CE battle test" };
     public static readonly string[] Tips =
     {
         "Everything off, including the speed readout and cost per mod: for clean speed and memory numbers.",
@@ -95,6 +95,8 @@ public static class ProfilerPresets
         "Hitches: hitch catcher (30 ms), rare spikes and saves, work givers, slow path searches (20 ms) and the event timeline.",
         "Correctness: paranoid mode (every speed-up checks itself against the game), diagnostics and the event timeline.",
         "Every profiler and log except cost per mod, detailed pawn timers and path heat maps (slow; for one-off deep dives).",
+        "v0.87.2: the freeze test in one click. Diagnostics (with gc_events.csv), speed log, hitch catcher at 200 ms and the storyteller profiler. Also sets the memory options being tested: restart option ON at 16 MB per heap, and the \"full memory cleanup at the end of loading\" experiment ON. Restart, load the save, play ~10 minutes.",
+        "v0.87.2: the Combat Extended battle test in one click. Only the turrets-and-combat profiler (with the CE battle timers); everything else off, speed readout off, so nothing else blocks its timers. Restart, fight a big raid.",
     };
 
     public static void AllOff(BigMapPathingSettings s)
@@ -111,12 +113,14 @@ public static class ProfilerPresets
         AllOff(s);
         if (which == 0) { s.speedReadout = false; s.modCost = false; ModCost.Sync(); } // "Off" means really off: the readout times every tick
         Fill(s, which);
-        if (which != 0 && which != 4 && which != 6) s.speedReadout = true;
+        if (which != 0 && which != 4 && which != 6 && which != 9) s.speedReadout = true;
+        if (which == 9) s.speedReadout = false; // the combat profiler's timers must be the only roots running
+        if (which == 8) { s.gcRelaunch = true; s.gcRelaunchMB = 16; s.gcCleanAfterLoad = true; } // the memory options under test
         Verify.Configure(s.verifyMode, s.verifyRate);
         WorkGiverProfiler.Sync(); BillProfiler.Sync(); StorytellerProfiler.Sync();
         SpeedReadout.Sync();
         s.Write();
-        Messages.Message($"Big Map Pathing: profiler preset \"{Names[which]}\" set. Restart the game so the profilers are installed (or removed); the work giver profiler and the speed readout already work.", MessageTypeDefOf.NeutralEvent, false);
+        Messages.Message($"Big Map Pathing: profiler preset \"{Names[which]}\" set{(which == 8 ? " (also: memory restart option on at 16 MB, cleanup after loading on)" : "")}. Restart the game so the profilers are installed (or removed); the work giver profiler and the speed readout already work.", MessageTypeDefOf.NeutralEvent, false);
     }
 
     private static bool Same(BigMapPathingSettings a, BigMapPathingSettings b) =>
@@ -159,6 +163,8 @@ public static class ProfilerPresets
                 s.profileWorkGivers = s.profileFrame = s.profileUi = s.profileMapGen = s.profileCombat = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = s.profileStoryteller = true;
                 s.hitchMs = 30; s.slowPathMs = 20;
                 break;
+            case 8: s.profileDiag = s.writeSpeed = s.profileStoryteller = true; s.hitchMs = 200; break;
+            case 9: s.profileCombat = true; break;
         }
     }
 }

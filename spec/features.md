@@ -113,6 +113,8 @@ active and no conflicting mod is; "Default" below means the Auto result when the
 ## Safety and tools (Overview/Tools tabs)
 Self-checks (`selfChecks`, on), watched mode (`watchUnknownHooks`, on), paranoid mode (`verifyMode`, off),
 game-update watcher (`watchGameUpdates`, off), bug finder, profiler presets, cost per mod (slows the game while on).
+Profiler presets: Off, Quick look, Low FPS, Low TPS, New maps, Stutters, Bug hunt, Everything, plus "Ready-made
+tests" (v0.87.2): Freezes test (also sets the memory options under test), CE battle test (combat profiler alone).
 Profilers (all off): stats, speed, plants, pawns (+ detail), map, stats lookups, world, things, spikes/saves,
 frame, interface, map generation, work givers + bills, combat (+ CE battle timers v0.84), storyteller (v0.83),
 hitch catcher (hitchMs), tick phases, events, diagnostics (hitch catcher names slow game/map/world components since v0.86; + gc_events.csv since v0.85: reason/kind/pause of every bigger GC, GC.Collect callers), rate log. The storyteller profiler times inside arrivals since v0.85 (pawn generation, spawning, other mods' hooks).

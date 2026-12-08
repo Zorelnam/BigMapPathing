@@ -339,7 +339,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.87.1";
+    public const string ModVersion = "0.87.2";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -978,13 +978,24 @@ public class BigMapPathingMod : Mod
         Note(l, "Profiler presets (separate from the speed presets): Current: " + ProfilerPresets.Current(s));
         {
             Rect row = l.GetRect(28f);
-            int n = ProfilerPresets.Names.Length;
-            float w = row.width / n;
-            for (int i = 0; i < n; i++)
+            const int general = 8; // v0.87.2: the rest are ready-made tests, on their own row
+            float w = row.width / general;
+            for (int i = 0; i < general; i++)
             {
                 Rect b = new Rect(row.x + i * w, row.y, w - 4f, row.height);
                 if (Widgets.ButtonText(b, ProfilerPresets.Names[i])) ProfilerPresets.Apply(s, i);
                 TooltipHandler.TipRegion(b, ProfilerPresets.Tips[i]);
+            }
+            l.Gap(4f);
+            Rect row2 = l.GetRect(28f);
+            Widgets.Label(row2.LeftPart(0.2f), "Ready-made tests:");
+            int tests = ProfilerPresets.Names.Length - general;
+            float w2 = row2.width * 0.8f / System.Math.Max(1, tests);
+            for (int i = 0; i < tests; i++)
+            {
+                Rect b = new Rect(row2.x + row2.width * 0.2f + i * w2, row2.y, w2 - 4f, row2.height);
+                if (Widgets.ButtonText(b, ProfilerPresets.Names[general + i])) ProfilerPresets.Apply(s, general + i);
+                TooltipHandler.TipRegion(b, ProfilerPresets.Tips[general + i]);
             }
             l.Gap(4f);
         }
