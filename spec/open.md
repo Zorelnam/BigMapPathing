@@ -14,6 +14,16 @@ _Last updated: v0.88.3 (2026-12-08)._
   (reason: small allocations; no GC.Collect callers); the next gen-2 was background (24 ms). Saves 4.4-4.9 s each.
   Recurring 0.4-0.6 s spike in GameComponentTick (unknown component). Two "low memory (induced)" gen-1s at 11+ GB.
 
+## Results: v0.88.3 Stutter test (15:36-15:43, ~7 min, snow)
+- Food search stalls = vanilla "LeaveIfStarving" subtree (forceScanWholeMap for starving wild animals), ~60 stalls
+  of 160-470 ms + ~20 light-tick job-tracker stalls of the same size. Options for the player: exact pre-check vs
+  a trim (don't repeat the whole-map scan for an animal that just found nothing). WAITING FOR THE PLAYER.
+- Breaking News game component 495 ms once (likely the old unnamed GameComponentTick spike).
+- PathFinderTick 186-216 ms x4 at 15:37:00-01 (16 s after load) with no slow search (slow_paths empty at 50 ms)
+  and no slow path-cost update: waiting on jobs; unexplained, early-session only.
+- CE bullet ticks ~190 ms x3 (Bullet_303British_FMJ). Royal ascent quest 478-553 ms (pawn generation).
+- No trade request this run → its 17.7 s still unmeasured. Path-cost upkeep fine (area backlog 0).
+
 ## Results: v0.88.1 Stutter test (15:12-15:18, ~6 min, snow)
 - Path-cost upkeep: no stalls; ~1.5 ms/s steady (was 135-147), bursts 55-80 ms/s in the first minutes; Superfast
   193 TPS (134 in the 13:45 run). Fix vs. less snow change not separable yet.

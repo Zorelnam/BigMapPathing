@@ -37,8 +37,14 @@
 - **Wild animals' food search 150-470 ms (JobGiver_GetFood, Stutter test 2026-12-08, snow):** wild animals search at
   most 30 regions and never fall back to the whole map (GenClosest: searchRegionsMax 30 → no global search), so the
   cost is somewhere else inside TryFindBestFoodSourceFor; v0.88 times its parts. (`claude/stutters-2026-12-08.md`)
-  v0.88.0 test: the time is in GenClosest.ClosestThing_Global (whole map) under BestFoodSourceOnMap — not reachable
-  from vanilla code for wild animals (IL checked: GetMaxRegionsToScan 30, no global fallback) → a mod hook.
+  v0.88.0 test: the time is in GenClosest.ClosestThing_Global (whole map) under BestFoodSourceOnMap.
+  **Cause found (v0.88.3 caller chains, 2026-12-08 15:37-15:43): vanilla.** Core ThinkTree "LeaveIfStarving" (wild
+  animals, SubTrees_Misc.xml): ThinkNode_ConditionalStarving → CanReachMapEdge → JobGiver_GetFood with
+  forceScanWholeMap=true ("one last chance to find some food") → GetMaxRegionsToScan -1 → global search over the
+  FoodSource group (~390,000 things, mostly plants) with CanReach + food validator per thing: 160-470 ms each. If
+  nothing, JobGiver_ExitMapRandom: the animal walks to the edge and re-thinks on the way, repeating the scan.
+  Winter + 1000x1000 map = many starving animals and long walks. (My earlier "a mod hook" guess was wrong: I had
+  missed this subtree.)
 - **MapPreTick stalls = PathFinderMapData.GatherData** (Stutter test 2026-12-08: 74 stalls 0.17-0.45 s, avg 135 ms
   per real second). GatherData runs only on ticks with path requests (~2.5/s on this save), so changed cells pile up;
   ConnectivitySource.UpdateIncrementally clears a HashSet(160000) per changed cell: .NET HashSet.Clear wipes the
@@ -55,6 +61,9 @@
   (jongsh.weathering, active) changes building hit points, which also adds changed cells (not measured).
 - **Profiler inner timers record only under a running root** (Profiler.Inner_Prefix: activeScope != 0). Light ticks
   skip Pawn.Tick, so no root runs: [idea] timers are silent inside light ticks.
+- **Breaking News (vel1de.breakingnews) GameComponent_BreakingNews: 495 ms** once (15:41:25), 41-59 ms on other
+  incidents: most likely the recurring unnamed 0.4-0.6 s GameComponentTick spike seen earlier.
+- **Royal ascent quest (2026-12-08):** 478-553 ms, of which 4 new pawns 334-400 ms (outfits ~100 ms).
 - **Quest stutter 17.7 s** (2026-12-08 15:18:31) in StorytellerTick, CPU-bound: a TradeRequest quest ("Supplies for
   Carsium"). Steps: GetNearbySettlement (WorldReachability per settlement), RandomOfferDuration →
   CaravanArrivalTimeEstimator → WorldPathing.FindPath (clears a planet-layer-sized calcGrid, A*), in test run and run;
