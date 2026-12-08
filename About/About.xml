@@ -24,13 +24,15 @@ Exact speed-ups (same results as the game, only faster; on by default):
 - Path searches reset only the cells they touch; thing lists, spawned-thing removal, district and room bookkeeping, reservations, gas, ice, mood and region moves use indexes instead of scanning everything.
 - Map drawing: only the map near the view is walked, only things near the view are checked for drawing, unchanged map parts are skipped, map labels only look near the view.
 - New maps: plant spawning checks, district bookkeeping and (with Combat Extended) CE's thing tracking are much faster.
-- Colony: bill ingredient searches fail at once when nothing usable exists and search from a list; a workbench pre-check skips bench searches that can't give a job; map-wide work scans check the job before the path.
+- Path-cost upkeep: changed cells are recomputed without wiping a 160,000-cell table each time (snow no longer stalls path searches).
+- Colony: bill ingredient searches fail at once when nothing usable exists and search from a list; a workbench pre-check skips bench searches that can't give a job; map-wide work scans check the job before the path. Refuelling looks only at the right kind of fuel before the reservation and reach checks.
+- Starving wild animals' last whole-map food search: food the species never eats and plants that can't be eaten now (under snow, leafless, too young) are turned down before the walk check, and food is checked nearest first.
 - Small checks: deep drills, the repair list, comfortable temperature and fire starts on burning cells skip repeated work; random quests test-run only the picked quest (same odds for every quest).
 - Combat Extended: ammo-to-projectile lookups without garbage.
 
 Self-checks (on by default): speed-ups that skip work compare themselves with the game's own code now and then; on the first difference only that speed-up turns itself off, with the reason on the Overview tab and in the log. Speed-ups that replace a game method stand aside when another mod rewrites it.
 
-Trims (labelled in the settings, presets: Vanilla-safe / Balanced / Maximum speed): lighter updates for off-screen calm wildlife, far hostiles and idle prisoners, calmer turret searches while no enemy is around, wind and ground weather in coarser steps, work search memory, path estimates that account for speed and terrain, optional herds, plant batching and more.
+Trims (labelled in the settings, presets: Vanilla-safe / Balanced / Maximum speed): lighter updates for off-screen calm wildlife, far hostiles and idle prisoners, calmer turret searches while no enemy is around, buildings wait for fuel to appear before colonists search for it again, starving animals don't repeat an empty whole-map food search (and herd-mates share it), wind and ground weather in coarser steps, work search memory, path estimates that account for speed and terrain, optional herds, plant batching and more.
 
 Also: higher game speed caps, steady frame rate, autosave by real time, camera zoom range and pawn markers, colonist bar groups, tidy screen, and profilers (all off) that write CSV files for finding what is slow.
 
