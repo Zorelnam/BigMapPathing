@@ -75,6 +75,8 @@ public static class StarvingFoodScan
     private static bool willEatPatched;
     private static Pawn? dietPawn;
     private static int dietTick = -1;
+    private static FoodPreferability dietMin, dietMax;
+    private static bool dietVen;
     private static readonly Dictionary<ThingDef, bool> dietRejects = new(); // bugcheck: ok R8 defs only, emptied per search and on game change
 
     public static void Apply(Harmony h)
@@ -216,7 +218,7 @@ public static class StarvingFoodScan
                 {
                     bool ok = orig(t);
                     if (ok && edible && Rejects(t)) Guard.Trip($"{t} passed the game's food check but isn't edible now");
-                    if (ok && diet && DietRejects(t)) DietGuard.Trip($"{t} passed the game's food check but its kind of food was turned down");
+                    if (ok && diet && (DietRejects(t) || ThingDietRejects(t))) DietGuard.Trip($"{t} passed the game's food check but its kind of food was turned down");
                     return ok;
                 };
                 preSelfCheck = true;
@@ -227,6 +229,7 @@ public static class StarvingFoodScan
                     Prechecked++;
                     if (diet && DietRejects(t)) { DietRejected++; return false; }
                     if (edible && Rejects(t)) { Rejected++; return false; }
+                    if (diet && ThingDietRejects(t)) { DietRejected++; return false; }
                     return orig(t);
                 };
         }
@@ -353,8 +356,10 @@ public static class StarvingFoodScan
     private static void StartDiet(Pawn p)
     {
         int now = Find.TickManager.TicksGame;
-        if (p == dietPawn && now == dietTick) return; // same eater, same tick (a repeat search): same answers
-        dietRejects.Clear(); dietPawn = p; dietTick = now; // bugcheck: ok R6 per-search cache, same eater and tick reuse it
+        // same eater, tick and search settings (a repeat search): same answers (bugcheck 2026-12-08: the settings were
+        // not part of the key, so a second search with another preference range could reuse wrong answers)
+        if (p == dietPawn && now == dietTick && dietMin == ctxMinPref && dietMax == ctxMaxPref && dietVen == ctxVenerated) return;
+        dietRejects.Clear(); dietPawn = p; dietTick = now; dietMin = ctxMinPref; dietMax = ctxMaxPref; dietVen = ctxVenerated; // bugcheck: ok R6 per-search cache, same key reuses it
     }
 
     /// <summary>True when the game's food check (BestFoodSourceOnMap's foodValidator) would certainly reject t for a
@@ -376,8 +381,15 @@ public static class StarvingFoodScan
             catch { no = false; }
             dietRejects[d] = no;
         }
-        if (no || !willEatPatched) return no;
-        // other mods patch WillEat(Thing): ask exactly what the game will ask (same pawn, getter and flags)
+        return no;
+    }
+
+    /// <summary>Only when other mods patch WillEat(Thing): asks exactly what the game will ask later (same pawn,
+    /// getter and flags), per food source. Called after the cheap checks (bugcheck 2026-12-08: before the edible-now
+    /// check it ran on ~300,000 food sources per search).</summary>
+    private static bool ThingDietRejects(Thing t)
+    {
+        if (!willEatPatched || dietPawn == null || t is Building_NutrientPasteDispenser || t.def?.ingestible == null) return false;
         try { return !dietPawn.WillEat(t, dietPawn, true, ctxVenerated); } catch { return false; }
     }
 

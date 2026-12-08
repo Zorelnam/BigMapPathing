@@ -13,7 +13,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `AlertsReadout.AlertsReadoutOnGUI` | UiProfiler (timer) |
 | `AlertsReadout.AlertsReadoutUpdate` | UiProfiler (timer), UiTrims (prefix) |
 | `AlertsReadout.CheckAddOrRemoveAlert` | AlertToggle (prefix) |
-| `Area.set_Item` | WorkSkip (patch) |
+| ⚠ `Area.set_Item` | RefuelWake (patch), WorkSkip (patch) |
 | `AttackTargetFinder.BestAttackTarget` | CombatProfiler (timer) |
 | `AttackTargetFinder.BestShootTargetFromCurrentPosition` | CombatProfiler (timer) |
 | `AttackTargetsCache.GetPotentialTargetsFor` | CombatProfiler (timer) |
@@ -413,7 +413,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **PortraitThrottle**: `PortraitsCache.PortraitsCacheUpdate`, `PortraitsCache.SetDirty`
 - **QuestPickFast**: `NaturalRandomQuestChooser.ChooseNaturalRandomQuest`
 - **RateLog**: `CompEggLayer.ProduceEgg`, `Filth.ThinFilth`, `FireUtility.TryStartFireIn`, `GameConditionManager.DoSteadyEffects`, `MutantUtility.ResurrectAsShambler`, `SnowGrid.AddDepth`, `SteadyEnvironmentEffects.DoCellSteadyEffects`, `SteadyEnvironmentEffects.SteadyEnvironmentEffectsTick`, `WildPlantSpawner.CheckSpawnWildPlantAt`
-- **RefuelWake**: `ForbidUtility.SetForbidden`, `ListerThings.Add`, `Pawn_PlayerSettings.set_AreaRestrictionInPawnCurrentMap`, `RefuelWorkGiverUtility.CanRefuel`, `RefuelWorkGiverUtility.FindAllFuel`, `RefuelWorkGiverUtility.FindBestFuel`, `Selector.Select`, `Thing.TryAbsorbStack`, `Zone.AddCell`, `Zone.RemoveCell`
+- **RefuelWake**: `Area.set_Item`, `ForbidUtility.SetForbidden`, `ListerThings.Add`, `Pawn_PlayerSettings.set_AreaRestrictionInPawnCurrentMap`, `RefuelWorkGiverUtility.CanRefuel`, `RefuelWorkGiverUtility.FindAllFuel`, `RefuelWorkGiverUtility.FindBestFuel`, `Selector.Select`, `Thing.TryAbsorbStack`, `Zone.AddCell`, `Zone.RemoveCell`
 - **ReservationIndex**: `ReservationManager.?`
 - **SaveProfiler**: `Map.ExposeComponents`, `Map.ExposeData`
 - **SaveTrims**: `DangerTracker.ExposeData`

@@ -18,7 +18,7 @@ namespace BigMapPathing;
 /// (RefuelWorkGiverUtility.CanRefuel answers "no" at once) until
 ///  - fuel it accepts appears on its map (spawned, dropped, hauled, unloaded, or a stack of it grows),
 ///  - fuel it accepts is unforbidden,
-///  - a zone or allowed area changes (who can reach what may have changed),
+///  - a zone changes, an allowed area is painted or a colonist's allowed area changes (who can reach what may have changed),
 ///  - the building is selected, or someone is ordered to refuel it (an ordered job is never skipped),
 ///  - or the wait (default 2500 ticks) is up.
 /// Not exact: fuel that becomes usable in other ways (a reservation ends, a door opens, a wall is mined) is noticed
@@ -55,6 +55,7 @@ public static class RefuelWake
         try { h.Patch(AccessTools.Method(typeof(Zone), nameof(Zone.AddCell)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(WakeAll_Postfix))); } catch (Exception e) { Missing("zone changes", e); }
         try { h.Patch(AccessTools.Method(typeof(Zone), nameof(Zone.RemoveCell)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(WakeAll_Postfix))); } catch (Exception e) { Missing("zone changes", e); }
         try { h.Patch(AccessTools.PropertySetter(typeof(Pawn_PlayerSettings), nameof(Pawn_PlayerSettings.AreaRestrictionInPawnCurrentMap)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(WakeAll_Postfix))); } catch (Exception e) { Missing("allowed-area changes", e); }
+        try { h.Patch(AccessTools.Method(typeof(Area), "set_Item", new[] { typeof(IntVec3), typeof(bool) }), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(AreaSet_Postfix))); } catch (Exception e) { Missing("allowed-area painting", e); }
         try { h.Patch(AccessTools.Method(typeof(Selector), nameof(Selector.Select)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(Select_Postfix))); } catch (Exception e) { Missing("selecting a building", e); }
     }
 
@@ -64,13 +65,13 @@ public static class RefuelWake
     {
         __state = new St { prevSearching = searching, prevNone = foundNone };
         Thing t = __1; bool forced = __2;
-        if (!__runOriginal || t == null) return true;
+        if (!__runOriginal || t == null || !UnityData.IsInMainThread) return true; // the sleep list is main-thread only
         if (sleeping.Count != 0 && sleeping.TryGetValue(t, out var sl))
         {
             if (!S.refuelWake || forced || t.Destroyed || !t.Spawned || t.Map != sl.map || !Asleep(sl)) Wake(t, timedOut: S.refuelWake && !forced && !Asleep(sl));
             else { Skipped++; __result = false; return false; }
         }
-        if (!S.refuelWake || forced || !UnityData.IsInMainThread) return true;
+        if (!S.refuelWake || forced) return true;
         searching = t; foundNone = false; __state.mine = true;
         return true;
     }
@@ -162,6 +163,9 @@ public static class RefuelWake
     }
 
     public static void WakeAll_Postfix() { if (sleeping.Count != 0) WakeAll(); }
+
+    // an allowed area was painted (who can reach what may have changed); the home area and others don't matter
+    public static void AreaSet_Postfix(Area __instance) { if (sleeping.Count != 0 && __instance is Area_Allowed) WakeAll(); }
 
     // the player looks at the building (to check or toggle refuelling): it's awake again
     public static void Select_Postfix(object __0) { if (sleeping.Count != 0 && __0 is Thing t) Wake(t); }
