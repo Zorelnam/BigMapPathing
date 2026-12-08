@@ -11,8 +11,10 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 | Fast path search reset (lazy reset instead of full-map wipe) | fastReset | E | on | v0.1 | 83 → 116 TPS. FastSearch is a line-for-line copy of PathFinderJob.Execute (1.7.5021); stands aside if transpiled |
 | Path-cost upkeep: connectivity without a table wipe per changed cell | fastConnectivity | E | on | v0.88 | ConnectivitySource.UpdateIncrementally emptied a 160k set per changed cell (~20 us); offline test 0 mismatches, ~80x faster; self-checks; stands aside if patched |
 | Starving wild animals: edible-now check first in their whole-map food search | fastStarvingScan | E | on | v0.89 | vanilla LeaveIfStarving forceScanWholeMap; offline test 0 differences; self-checks; aside if IngestibleNow patched |
+| Starving wild animals: nearest food first in their whole-map food search | fastStarvingNearest | E | on | v0.91 | NearestOrder.First (bucketed counting sort + per-bucket sort by (d2, list index)); offline test 0 differences; self-checks |
 | Starving wild animals: no repeat of an empty whole-map food search | starvingScanMemo, starvingScanMemoTicks | T | off (Balanced/Max on, 2500) | v0.89 | nearby 30-region search still runs |
 | Starving wild animals: herd-mates share an empty whole-map food search | starvingScanShareHerd | T | off (Balanced/Max on) | v0.90 | needs herdLod; mates = same species in the same herd within 1 day, reachability-checked; HerdLod.MatesOf |
+| Starving wild animals: herd-mates look near a mate's food find first | starvingScanShareFind | T | off (Balanced/Max on) | v0.91 | 30-cell radius around the found food; full search if nothing there |
 | Speed-aware path estimate | speedAwareHeuristic | T | on (in every preset) | v0.10 | slow animals crossing the map: 200+ ms → ~100x faster; paths may differ |
 | Terrain-aware estimate (snow, mud) | terrainAwareHeuristic | T | on (every preset) | v0.10+ | |
 | Faster long colonist trips | longTripColonist | T | off (Balanced+) | | paths ~2-4% longer |

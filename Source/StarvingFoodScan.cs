@@ -5,6 +5,7 @@ using System.Linq;
 using HarmonyLib;
 using RimWorld;
 using Verse;
+using Verse.AI;
 
 namespace BigMapPathing;
 
@@ -82,12 +83,11 @@ public static class StarvingFoodScan
         ctx = null; skipGlobal = false;
         if (!forceScanWholeMap || getter == null || getter != eater || !UnityData.IsInMainThread) return;
         try { if (getter.RaceProps.Humanlike) return; } catch { return; }
-        if (!(S.fastStarvingScan || S.starvingScanMemo)) return;
+        if (!(S.fastStarvingScan || S.starvingScanMemo || S.fastStarvingNearest)) return;
         ctx = getter; __state.mine = true;
+        if (Current.Game != memoGame) { emptyAt.Clear(); fromMate.Clear(); foundNear.Clear(); memoGame = Current.Game; } // bugcheck: ok R6 cleared only when the game changes
         if (S.starvingScanMemo && getter.Faction == null)
         {
-            var game = Current.Game;
-            if (game != memoGame) { emptyAt.Clear(); fromMate.Clear(); memoGame = game; } // bugcheck: ok R6 cleared only when the game changes, never inside a re-entered call
             int now = Find.TickManager.TicksGame;
             if (emptyAt.TryGetValue(getter.thingIDNumber, out int at) && (uint)(now - at) < (uint)Math.Max(1, S.starvingScanMemoTicks)) // bugcheck: ok R1 cleared on game change
             {
@@ -147,44 +147,140 @@ public static class StarvingFoodScan
     }
 
     // Only acts inside the food search above (ctx set); every other whole-map search is untouched.
-    public static bool Global_Prefix(IEnumerable searchSet, ref Predicate<Thing> validator, ref Thing? __result, bool __runOriginal, out long __state)
+    public static bool Global_Prefix(IntVec3 center, IEnumerable searchSet, float maxDistance, Func<Thing, float> priorityGetter, bool lookInHaulSources,
+        ref Predicate<Thing> validator, ref Thing? __result, bool __runOriginal, out long __state)
     {
         __state = 0;
+        nearChecking = false;
         if (!__runOriginal || ctx == null || !UnityData.IsInMainThread) return true;
         // v0.89.1 (review): only the food search's own whole-map list (the map's food sources), never another
         // whole-map search that some other code (e.g. another mod's hook) runs while the food search is going on.
         if (!IsFoodList(searchSet)) return true;
         if (skipGlobal) { MemoSkips++; __result = null; return false; }
         __state = System.Diagnostics.Stopwatch.GetTimestamp(); basePre = Prechecked; baseRej = Rejected;
-        if (!S.fastStarvingScan || Aside || !Guard.Active || validator == null) return true;
-        var orig = validator;
-        if (Guard.Due())
+
+        // 1. exact: edible-now check before the expensive ones (v0.89)
+        bool preSelfCheck = false;
+        if (S.fastStarvingScan && !Aside && Guard.Active && validator != null)
         {
-            // self-check: the game's search runs as is; anything our early check would reject must fail the game's check
-            validator = t =>
+            var orig = validator;
+            if (Guard.Due())
             {
-                bool ok = orig(t);
-                if (ok && Rejects(t)) Guard.Trip($"{t} passed the game's food check but isn't edible now");
-                return ok;
-            };
-            return true;
+                // self-check: the game's search runs as is; anything our early check would reject must fail the game's check
+                validator = t =>
+                {
+                    bool ok = orig(t);
+                    if (ok && Rejects(t)) Guard.Trip($"{t} passed the game's food check but isn't edible now");
+                    return ok;
+                };
+                preSelfCheck = true;
+            }
+            else
+                validator = t =>
+                {
+                    Prechecked++;
+                    if (Rejects(t)) { Rejected++; return false; }
+                    return orig(t);
+                };
         }
-        validator = t =>
+        if (priorityGetter != null || lookInHaulSources || validator == null || !(searchSet is IList<Thing> list)) return true;
+        var v = validator;
+
+        // 2. trim: a herd-mate found food a moment ago: look near that spot first (v0.91)
+        (IntVec3 cell, int tick) hint = default;
+        bool haveHint = S.starvingScanShareFind && !preSelfCheck && foundNear.TryGetValue(ctx.thingIDNumber, out hint); // bugcheck: ok R1 cleared on game change
+        if (haveHint && (uint)(Find.TickManager.TicksGame - hint.tick) < (uint)Math.Max(1, S.starvingScanMemoTicks))
         {
-            Prechecked++;
-            if (Rejects(t)) { Rejected++; return false; }
-            return orig(t);
-        };
-        return true;
+            var near = NearestFirst(center, list, maxDistance, v, hint.cell, HintRadius * HintRadius);
+            if (near != null) { HintHits++; __result = near; return false; }
+            HintMisses++;
+        }
+
+        // 3. exact: nearest first, stop at the first food that passes (v0.91)
+        if (!S.fastStarvingNearest || !NearGuard.Active || preSelfCheck) return true;
+        if (NearGuard.Due()) { nearCheck = NearestFirst(center, list, maxDistance, v, null, 0); nearChecking = true; return true; }
+        __result = NearestFirst(center, list, maxDistance, v, null, 0);
+        NearSearches++;
+        return false;
+    }
+
+    // ---------------- nearest first (v0.91) ----------------
+    public static long NearSearches, HintHits, HintMisses, FindsShared;
+    public const int HintRadius = 30;
+    public static readonly Guard NearGuard = MakeNearGuard();
+    private static Guard MakeNearGuard()
+    {
+        var g = Guard.Add("Starving animals' food search: nearest first");
+        g.StatusText = () => !S.fastStarvingNearest ? "off in settings" : !g.Active ? "turned itself off: " + g.Tripped
+            : S.selfChecks ? $"on, {g.Checks} self-checks passed" : "on (self-checks off)";
+        return g;
+    }
+    private static Thing? nearCheck;
+    private static bool nearChecking;
+    private static Thing[] cand = Array.Empty<Thing>(); // bugcheck: ok R8 emptied after every search
+    private static int[] candD2 = Array.Empty<int>();
+
+    /// <summary>The same pick as GenClosest.ClosestThing_Global (no priority, no haul sources): the nearest thing
+    /// that passes, ties to the earliest in the list; checked nearest first. With a hint, only things within the
+    /// radius of the hint cell are candidates (the herd-mate trim).</summary>
+    private static Thing? NearestFirst(IntVec3 center, IList<Thing> list, float maxDistance, Predicate<Thing> v, IntVec3? hint, int hintR2)
+    {
+        int n = list.Count;
+        if (cand.Length < n) { cand = new Thing[n * 5 / 4 + 16]; candD2 = new int[cand.Length]; }
+        float maxSq = maxDistance * maxDistance;
+        int m = 0;
+        try
+        {
+            for (int i = 0; i < n; i++)
+            {
+                Thing t = list[i];
+                if (!(t.Spawned || HaulAIUtility.IsInHaulableInventory(t))) continue;
+                IntVec3 p = t.PositionHeld;
+                float num = (center - p).LengthHorizontalSquared;
+                if (num > maxSq || !(num < 2.1474836E+09f)) continue; // same tests as the game's search
+                if (hint.HasValue && (p - hint.Value).LengthHorizontalSquared > hintR2) continue;
+                cand[m] = t; candD2[m] = (int)num; m++;
+            }
+            var arr = cand;
+            int idx = NearestOrder.First(candD2, m, i => v(arr[i]));
+            return idx < 0 ? null : cand[idx];
+        }
+        finally { Array.Clear(cand, 0, m); }
+    }
+
+    // herd-mates: where food was found (cell, tick), by animal
+    private static readonly Dictionary<int, (IntVec3 cell, int tick)> foundNear = new(); // bugcheck: ok R1 cleared on game change
+    private static void ShareFind(Pawn getter, Thing food, int now)
+    {
+        var mates = HerdLod.MatesOf(getter, now);
+        if (mates == null) return;
+        IntVec3 at = food.PositionHeld;
+        foreach (Pawn m in mates)
+        {
+            if (m == getter || m.Destroyed || !m.Spawned || m.Map != getter.Map || m.Faction != null || m.def != getter.def) continue;
+            foundNear[m.thingIDNumber] = (at, now); // bugcheck: ok R1 cleared on game change
+            FindsShared++;
+        }
     }
 
     // v0.89.2: how much each whole-map food search costs and how much the early check turned down, written to the
     // log every ~2 real minutes while anything happened (the 2026-12-08 run showed no clear gain: measure it).
     private static long sumTicks, sumThings, sumCalls, sumPre, sumRej, basePre, baseRej, lastReport;
-    public static Exception? Global_Finalizer(IEnumerable searchSet, Exception? __exception, long __state)
+    public static Exception? Global_Finalizer(IEnumerable searchSet, Thing? __result, Exception? __exception, long __state)
     {
         if (__state != 0)
+        {
             try { Account(System.Diagnostics.Stopwatch.GetTimestamp() - __state, searchSet is ICollection c ? c.Count : -1, Prechecked - basePre, Rejected - baseRej); } catch { }
+            if (nearChecking && __exception == null && !ReferenceEquals(nearCheck, __result))
+                NearGuard.Trip($"game picked {__result?.ToString() ?? "nothing"}, nearest-first picked {nearCheck?.ToString() ?? "nothing"}");
+            try
+            {
+                if (__result != null && ctx != null && S.starvingScanShareFind && S.starvingScanShareHerd && ctx.Faction == null)
+                    ShareFind(ctx, __result, Find.TickManager.TicksGame);
+            }
+            catch { }
+        }
+        nearChecking = false; nearCheck = null;
         return __exception;
     }
 
@@ -195,7 +291,7 @@ public static class StarvingFoodScan
         if (lastReport == 0) lastReport = now;
         if (now - lastReport < 120 * System.Diagnostics.Stopwatch.Frequency || BigMapPathingMod.Settings.hitchMs <= 0) return; // only while measuring
         lastReport = now;
-        Log.Message($"[BigMapPathing] Starving animals' whole-map food searches (last ~2 min): {sumCalls} searches, avg {sumTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, sumCalls):F0} ms over avg {sumThings / Math.Max(1, sumCalls):N0} food sources; checked {sumPre:N0}, turned down early {sumRej:N0} ({(sumPre > 0 ? 100.0 * sumRej / sumPre : 0):F0}%); skipped by the no-repeat option so far: {MemoSkips:N0}, of them thanks to a herd-mate's search: {MateSkips:N0} (empty results shared with {SharedTo:N0} herd-mates)");
+        Log.Message($"[BigMapPathing] Starving animals' whole-map food searches (last ~2 min): {sumCalls} searches, avg {sumTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, sumCalls):F0} ms over avg {sumThings / Math.Max(1, sumCalls):N0} food sources; checked {sumPre:N0}, turned down early {sumRej:N0} ({(sumPre > 0 ? 100.0 * sumRej / sumPre : 0):F0}%); skipped by the no-repeat option so far: {MemoSkips:N0}, of them thanks to a herd-mate's search: {MateSkips:N0} (empty results shared with {SharedTo:N0} herd-mates); nearest-first searches {NearSearches:N0}; herd-mate food spots shared {FindsShared:N0}, food found near them {HintHits:N0}, not found {HintMisses:N0}");
         sumTicks = sumThings = sumCalls = sumPre = sumRej = 0;
     }
 

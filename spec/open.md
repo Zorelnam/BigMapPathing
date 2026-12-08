@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.90.0 (2026-12-08)._
+_Last updated: v0.91.0 (2026-12-08)._
 
 ## Results so far (2026-12-08 sessions 1-2, details in claude/freezes-2026-12-07.md and gc-and-allocations.md)
 - Storyteller deciding step cheap now (1-10 ms); no random quest happened → fast quest pick unproven in play.
@@ -21,7 +21,7 @@ _Last updated: v0.90.0 (2026-12-08)._
   the searches mostly FOUND food (far away), and the trims only act on empty results.
 - Animal stutters: 7 food + 3 light-tick in 2.6 min (17:04 run: 18 + 15 in 3.5 min). Not attributable to the trims
   (they never fired); likely fewer starving animals at that moment.
-- NEW: Isekai Dungeons add-on game component DungeonTracker 587 ms (17:39:52). Save on quit 4.6 s.
+- NEW: Isekai Dungeons add-on game component DungeonTracker 587 ms (17:39:52); the player removed the mod. Save on quit 4.6 s.
 
 ## Results: v0.89.1 Stutter test (17:04-17:07, ~3.5 min, winter, starvingScanMemo on)
 - Superfast 302 TPS (193 at 15:12, 134 at 13:45). GC 159 ms paused in 185 s. Path-cost upkeep quiet.
@@ -82,6 +82,8 @@ _Last updated: v0.90.0 (2026-12-08)._
 load the save and play ~10 min → gc_events.csv (is there still a blocking gen-2 after load?) and hitches.csv
 (which component spikes). Then decide the experiment's default and the restart size default (16 MB).
 2. "CE battle test" button; restart; fight a big raid (CEPP still installed) → profile_combat.csv.
+3d. (v0.91.0) Stutter test in winter with "Also share where food was found" ticked: 2-minute summaries
+   (avg ms per search vs 73 ms; nearest-first searches; found near a mate's spot) and animal hitches.
 3c. (v0.90.0) Stutter test in winter with "Share it with herd-mates" ticked (herds on): count the 2-minute log
    summaries (searches, skipped thanks to a herd-mate) and the food-search hitches vs the 17:04 run.
 3b. (v0.89.0) Stutter test in winter: the food-search stalls should shrink (exact) or mostly vanish (trim, if

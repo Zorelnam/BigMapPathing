@@ -95,6 +95,7 @@ public class BigMapPathingSettings : ModSettings
     public bool fastConnectivity = true; // v0.88
     public bool fastStarvingScan = true, starvingScanMemo = false; public int starvingScanMemoTicks = 2500; // v0.89
     public bool starvingScanShareHerd = false; // v0.90
+    public bool fastStarvingNearest = true, starvingScanShareFind = false; // v0.91
     public bool turretIdleScan = false, lodPrisoners = false, ceTurretIdleBeat = false, ceAmmoProjectile = true;
     public int turretIdleTicks = 60;
     public bool compatDbhSewage = true; // v0.79 Compatibility: Dubs Bad Hygiene
@@ -222,6 +223,8 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref starvingScanMemo, "starvingScanMemo", false);
         Scribe_Values.Look(ref starvingScanMemoTicks, "starvingScanMemoTicks", 2500);
         Scribe_Values.Look(ref starvingScanShareHerd, "starvingScanShareHerd", false);
+        Scribe_Values.Look(ref fastStarvingNearest, "fastStarvingNearest", true);
+        Scribe_Values.Look(ref starvingScanShareFind, "starvingScanShareFind", false);
         Scribe_Values.Look(ref fastQuestPick, "fastQuestPick", true);
         Scribe_Values.Look(ref turretIdleScan, "turretIdleScan", false);
         Scribe_Values.Look(ref turretIdleTicks, "turretIdleTicks", 60);
@@ -347,7 +350,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.90.0";
+    public const string ModVersion = "0.91.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -652,6 +655,8 @@ public class BigMapPathingMod : Mod
             "Before path searches run, the game updates its path data for every cell that changed since the last update. That only happens on ticks with path requests, so on a quiet big map thousands of changed cells pile up (snow is enough). For each one the connectivity part wiped a lookup table sized for 160,000 cells (~20 us each): 0.2-0.45 s stalls every few seconds in snow (Dec 8). Now each changed cell's block is recomputed with the game's own function and a cell already done in this update is skipped. Same path data. Status: " + ConnectivityFast.Guard.StatusText!() + $", {ConnectivityFast.Updates:N0} updates, {ConnectivityFast.Cells:N0} cells, {ConnectivityFast.Skipped:N0} repeats skipped");
         Check(l, "Starving wild animals' food search: edible-now check first", ref s.fastStarvingScan,
             "A starving wild animal gets one last whole-map food search before it leaves the map (the game's \"leave if starving\" behaviour). On a 1000x1000 map that checks ~390,000 food sources, mostly plants, each with a can-I-walk-there check: 0.16-0.47 s per animal in winter (Dec 8). In that search only, food that can't be eaten right now (under snow, leafless, too young) is turned down before the walk check; the game's own check turns it down anyway. Same choice. Status: " + StarvingFoodScan.Guard.StatusText!() + $", {StarvingFoodScan.Scans:N0} searches, {StarvingFoodScan.Rejected:N0} of {StarvingFoodScan.Prechecked:N0} food sources turned down early");
+        Check(l, "Starving wild animals' food search: nearest food first", ref s.fastStarvingNearest,
+            "The game's whole-map search goes through the food list in no particular order and checks every food source closer than the best found so far. Here food sources are checked nearest first and the search stops at the first one that passes: the game's answer is the nearest passing one (ties to the earliest in its list), so it's the same pick, and nothing farther away is checked. Offline test: 3,000 random searches, 0 differences, about half the checks. Status: " + StarvingFoodScan.NearGuard.StatusText!() + $", {StarvingFoodScan.NearSearches:N0} searches");
         Check(l, "Random quests: test-run only the quest that's picked", ref s.fastQuestPick,
             "To pick a random quest the game test-runs every possible quest first (each a dry run of the quest generator that can search the map), then picks one of those that could run. Now one is picked by the same weights first and only it is test-run; if it can't run, another is picked from the rest. Every quest keeps exactly the same chance, but a given save won't roll the same quest as in vanilla. Status: " + QuestPickFast.Status);
 
@@ -671,6 +676,9 @@ public class BigMapPathingMod : Mod
         if (s.starvingScanMemo)
             Check(l, "   Share it with herd-mates", ref s.starvingScanShareHerd,
                 "Herd followers copy their leader's hunger, so a herd gets hungry, breaks up and starts starving all at once, and each animal then ran its own whole-map food search within seconds (a caribou herd: 8 in 6 s, 0.2 s each). With this on, animals that were in the same herd within the last day (same species) are herd-mates: when one finds nothing on the whole map, the mates that can walk to where it searched skip their own whole-map search for the same wait. Their nearby search still runs. Needs herds on (\"Herds\" option). Skipped thanks to a herd-mate: " + StarvingFoodScan.MateSkips.ToString("N0") + $", herd-mate groups remembered: {HerdLod.MateGroupsLive:N0} animals");
+        if (s.starvingScanMemo && s.starvingScanShareHerd)
+            Check(l, "      Also share where food was found", ref s.starvingScanShareFind,
+                "When a starving herd-mate's whole-map search finds food (often far away in winter), the other mates first look for food within 30 cells of that spot, for the same wait; if nothing there passes, they do the full search. Not exact: a closer food source elsewhere can be missed. Found near a mate's spot: " + StarvingFoodScan.HintHits.ToString("N0") + $", not found there: {StarvingFoodScan.HintMisses:N0}");
         Check(l, "Idle prisoners: light updates", ref s.lodPrisoners,
             "Your prisoners that stand still off-screen, with none of your pawns within 12 cells, get the same light updates as calm wild animals (Nature tab, Wildlife LOD): their job, health, comps and walking still run every tick; the full update runs every few ticks (same interval as the wildlife option). Needs, mood and prison-break checks are never touched. A warden, visitor or the camera brings full updates back at once. Light updates so far: " + WildlifeLod.PrisonerLightTicks.ToString("N0"));
         s.workSkipTicks = IntSlider(l, s.workSkipTicks == 0 ? "Work search memory: off" : $"Work search memory: {s.workSkipTicks} ticks", s.workSkipTicks, 0, 2500,
