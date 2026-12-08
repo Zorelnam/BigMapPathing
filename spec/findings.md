@@ -120,4 +120,4 @@
 Project docs index: pathfinding-findings, plant-profiling, pawn-profiling, gc-and-allocations, gc-test-2026-12-08, mapgen-2026-12-06,
 bills-2026-12-06, ui-profile-2026-12-06, findings-2026-12-07-v061-test, freezes-2026-12-07, code-review /
 final-review / second-review (2026-12-07), review-2026-12-08, other-performance-mods, rimturbo-ideas, hrwo-ideas, missilegirl-ideas,
-ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-08 (+ part7), review-2026-12-08-fourth, review-2026-12-08-fifth, wowgag-ideas-2026-12-08, fasterraidloading-ideas-2026-12-08.
+ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-08 (+ part7), review-2026-12-08-fourth, review-2026-12-08-fifth, wowgag-ideas-2026-12-08, fasterraidloading-ideas-2026-12-08, experiment-plan-2026-12-08.

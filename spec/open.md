@@ -16,15 +16,13 @@ claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps onl
   game's own PawnApparelGenerator. v0.93.3 times each part of it.
 
 ## Tests the player was asked to run
-0. **v0.94.0:** Stutter test with an arrival: storyteller.csv outfit rows vs 986 ms / 5 pawns; Overview lines "Required
-   clothes narrowed first" and "all-characters list reused"; hitch rows right after loading: "code compiled on first use".
-1. **Outfits (v0.93.3):** Stutter test until visitors / a trader / a raid / a quest group arrive → storyteller.csv
-   "outfit: ..." rows name the slow part of PawnApparelGenerator.
-2. **Freezes test once more:** confirm "no blocking gen-2 after load" with the cleanup-after-loading experiment (one
-   run so far, 13:13-13:26), then the player decides that experiment's default and the restart option size.
-3. **CE battle test:** fight a big raid (CEPP still installed) → profile_combat.csv, to decide CE stage 2.
-4. **Trade request quest freeze (17.7 s, 15:18):** not measured yet; the storyteller profiler (in the Stutter test)
-   times every quest step and world path when one arrives again.
+**All pending tests are combined in one plan: project doc `claude/experiment-plan-2026-12-08.md`** (4 sessions:
+Freezes test; Stutter test with dev-triggered traveler group / trader caravan / raid / TradeRequest quest; CE battle
+with CEPP; the same battle without CEPP). Before the test day: build v0.94.1 "timers A" (spawn died-thought cleanup,
+game-over check, names, relations, generation attempts; arrivals outside the storyteller get a row) — planned, not
+written yet (2026-12-08: the player asked for planning only).
+Covers: v0.94.0 (outfits, all-characters list, JIT rows), the Freezes test second run, the CE battle test (stage 2),
+the trade-request quest freeze, food search / refuel monitoring.
 
 ## Decisions waiting on data or on the player
 - Cleanup after loading (experiment, off) and the GC restart option size (default 128 MB; 16 MB measured best:
@@ -34,13 +32,13 @@ claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps onl
 - CE stage 2: which CEPP features to rebuild (`claude/ce-integration.md`); CEPP stays until parity + battle test.
 - Quest points clamp (HRWO idea): only if storyteller data shows repeated failing test runs.
 
-- WOWGAG's Performance Patch ideas (`claude/wowgag-ideas-2026-12-08, fasterraidloading-ideas-2026-12-08.md`): v0.94.0 built 1 (required clothes), 2
+- WOWGAG's Performance Patch ideas (`claude/wowgag-ideas-2026-12-08, fasterraidloading-ideas-2026-12-08, experiment-plan-2026-12-08.md`): v0.94.0 built 1 (required clothes), 2
   (all-characters list) and the JIT time in the hitch log (player: yes). Investigated (same doc): snowfall
   pattern cache = exact, ~0.1-0.25 ms/tick while snowing (estimate) → proposed; snow-triggered Things-layer redraws →
   measure first; construction → vanilla already caches missing materials, no data → not built; empty comp ticks →
   measure first; the rest tiny.
 
-- Faster raid loading (yqy.FastRaidLoading, source shipped, no license → ideas only), `claude/fasterraidloading-ideas-2026-12-08.md`:
+- Faster raid loading (yqy.FastRaidLoading, source shipped, no license → ideas only), `claude/fasterraidloading-ideas-2026-12-08, experiment-plan-2026-12-08.md`:
   proposed A (profiler rows for spawn/name/relation parts of pawn generation), then B (died-thought removal only for
   pawns that are referenced, exact by index) depending on data. The player's call.
 
