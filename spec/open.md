@@ -32,6 +32,10 @@ claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps onl
 - CE stage 2: which CEPP features to rebuild (`claude/ce-integration.md`); CEPP stays until parity + battle test.
 - Quest points clamp (HRWO idea): only if storyteller data shows repeated failing test runs.
 
+- WOWGAG's Performance Patch (update 2026/12/09) ideas, `claude/wowgag-ideas-2026-12-08.md`: which to build is the
+  player's call. Strongest for our data: required-apparel pre-filter, all-characters list reuse during pawn generation
+  (arrival freezes), JIT time in the hitch log then precompile after load (post-load stalls).
+
 ## Known open problems
 - Starving animals' food search: 70-80 ms per search remains (see above). Ideas not built: a per-map list of
   edible-now plants kept up to date (not exact without many hooks); trims already exist (no-repeat, herd-mates).
