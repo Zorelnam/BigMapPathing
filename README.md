@@ -10,7 +10,7 @@ Exact optimizations (same results as vanilla) are on by default; options that tr
 | `About/`, `LoadFolders.xml`, `1.7/Assemblies/BigMapPathing.dll` | The mod itself (this folder is the installed mod) |
 | `Source/` | C# source |
 | `build.sh` | Build script (Roslyn `csc` against the game's .NET 10 assemblies + Harmony); see below |
-| `Tests/` | Offline equivalence tests (pathfinding, list removal, gas grid, spawned removal) |
+| `Tests/` | Offline equivalence tests (pathfinding, list removal, gas grid, spawned removal, connectivity, starving food search, nearest-first order) |
 | `Tools/` | Python IL inspection tools (dnfile/dncil) used to read the game DLLs |
 | `spec/` | **Project memory: rules, decisions (ADRs), features, open items, settings. Start here.** |
 | `Docs/` | Older findings and profiling history |
