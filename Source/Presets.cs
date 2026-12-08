@@ -98,6 +98,7 @@ public static class ProfilerPresets
     {
         s.writeStats = s.writeSpeed = s.profilePlants = s.profilePawns = s.profileMap = s.profileStats = s.profileWorld = false;
         s.profileWorkGivers = s.profileFrame = s.profileUi = s.profileMapGen = s.profileCombat = s.pathHeatmaps = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = s.profileDetail = false;
+        s.profileStoryteller = false;
         s.slowPathMs = 0; s.hitchMs = 0;
         s.verifyMode = false; s.rateLog = false;
     }
@@ -109,7 +110,7 @@ public static class ProfilerPresets
         Fill(s, which);
         if (which != 0 && which != 4 && which != 6) s.speedReadout = true;
         Verify.Configure(s.verifyMode, s.verifyRate);
-        WorkGiverProfiler.Sync(); BillProfiler.Sync();
+        WorkGiverProfiler.Sync(); BillProfiler.Sync(); StorytellerProfiler.Sync();
         SpeedReadout.Sync();
         s.Write();
         Messages.Message($"Big Map Pathing: profiler preset \"{Names[which]}\" set. Restart the game so the profilers are installed (or removed); the work giver profiler and the speed readout already work.", MessageTypeDefOf.NeutralEvent, false);
@@ -121,7 +122,7 @@ public static class ProfilerPresets
         && a.profileFrame == b.profileFrame && a.profileUi == b.profileUi && a.profileMapGen == b.profileMapGen && a.profileCombat == b.profileCombat
         && a.pathHeatmaps == b.pathHeatmaps && a.profileSpikes == b.profileSpikes && a.profileThings == b.profileThings && a.profileEvents == b.profileEvents
         && a.profileDiag == b.profileDiag && a.profileDetail == b.profileDetail && a.slowPathMs == b.slowPathMs && a.hitchMs == b.hitchMs
-        && a.verifyMode == b.verifyMode;
+        && a.verifyMode == b.verifyMode && a.profileStoryteller == b.profileStoryteller;
 
     /// <summary>Which profiler preset the settings match (ignoring the speed readout), or "custom".</summary>
     public static string Current(BigMapPathingSettings s)
@@ -148,11 +149,11 @@ public static class ProfilerPresets
             case 2: s.profileFrame = true; s.profileUi = true; s.hitchMs = 50; break;
             case 3: s.writeSpeed = true; s.profileMap = s.profilePawns = s.profileThings = s.profileWorld = s.profilePlants = s.profileWorkGivers = s.profileCombat = true; break;
             case 4: s.profileMapGen = true; break;
-            case 5: s.hitchMs = 30; s.profileSpikes = s.profileWorkGivers = s.profileEvents = true; s.slowPathMs = 20; break;
+            case 5: s.hitchMs = 30; s.profileSpikes = s.profileWorkGivers = s.profileEvents = s.profileStoryteller = true; s.slowPathMs = 20; break;
             case 6: s.verifyMode = true; s.profileDiag = s.profileEvents = true; break;
             case 7:
                 s.writeStats = s.writeSpeed = s.profilePlants = s.profilePawns = s.profileMap = s.profileStats = s.profileWorld = true;
-                s.profileWorkGivers = s.profileFrame = s.profileUi = s.profileMapGen = s.profileCombat = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = true;
+                s.profileWorkGivers = s.profileFrame = s.profileUi = s.profileMapGen = s.profileCombat = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = s.profileStoryteller = true;
                 s.hitchMs = 30; s.slowPathMs = 20;
                 break;
         }

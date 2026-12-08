@@ -120,7 +120,8 @@ public static class GcTuner
                 Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
                     "This adds one line to RimWorld.runtimeconfig.json in your game folder (a backup is kept next to it):\n\n" +
                     $"  \"{Key}\": {Gen0Bytes}\n  \"{Key2}\": {Gen0Bytes}\n\n" +
-                    "The game then cleans up memory after every 128 MB of new objects instead of every ~8 MB: roughly 15x fewer pauses, about 100-150 MB more memory in use. " +
+                    "This asks the runtime for larger memory cleanup steps. On the Waylith runtime it only partly works: in a test on 2026-12-07 it cut the small cleanups by about a third (about 16 to 10 per 5 seconds), without making any cleanup longer. " +
+                    "The restart option below goes much further but makes each cleanup longer. " +
                     "Takes effect the next time you start the game. You can undo it here at any time. A game update or Steam 'verify files' puts the original file back.",
                     Apply));
         }
@@ -194,7 +195,11 @@ public static class GcTuner
     // The gen0 minimum budget (GCgen0size) is read only from the environment when the runtime starts, so the mod
     // restarts the game once, early in loading, with DOTNET_GCgen0size set. A guard variable stops loops.
     public const string EnvVar = "DOTNET_GCgen0size";
-    public const string EnvValue = "0x8000000"; // 128 MB (hex, as the runtime reads it)
+    // v0.83: the size is a setting (16/32/64/128 MB). It applies per GC heap: this runtime uses server GC (8 heaps on the
+    // player's PC), so 128 MB meant up to ~1 GB of young objects per collection and ~1.2 s pauses (A/B/C test 2026-12-07).
+    public static readonly int[] Sizes = { 16, 32, 64, 128 };
+    public static int SizeMB => Sizes.Contains(BigMapPathingMod.Settings.gcRelaunchMB) ? BigMapPathingMod.Settings.gcRelaunchMB : 128;
+    public static string EnvValue => "0x" + ((long)SizeMB * 1024 * 1024).ToString("X"); // hex, as the runtime reads it
     public const string Guard = "BIGMAPPATHING_RELAUNCHED";
     public static string RelaunchStatus = "off";
 
@@ -205,7 +210,7 @@ public static class GcTuner
     {
         try
         {
-            if (EnvActive) { RelaunchStatus = $"active ({EnvVar}={Environment.GetEnvironmentVariable(EnvVar)}" + (Environment.GetEnvironmentVariable(Guard) == "1" ? ", relaunched by this mod)" : ", set outside the game)"); return; }
+            if (EnvActive) { RelaunchStatus = $"active ({EnvVar}={Environment.GetEnvironmentVariable(EnvVar)} = {ActiveSizeText()}" + (Environment.GetEnvironmentVariable(Guard) == "1" ? ", relaunched by this mod)" : ", set outside the game)"); return; }
             if (!BigMapPathingMod.Settings.gcRelaunch) { RelaunchStatus = "off"; return; }
             if (Environment.GetEnvironmentVariable(Guard) == "1") { RelaunchStatus = "relaunched, but the variable didn't arrive; not trying again"; return; }
             string? exe = Environment.ProcessPath;
@@ -239,13 +244,48 @@ public static class GcTuner
         }
     }
 
+    private static string ActiveSizeText()
+    {
+        try
+        {
+            string v = Environment.GetEnvironmentVariable(EnvVar) ?? "";
+            long b = Convert.ToInt64(v.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? v.Substring(2) : v, 16);
+            return (b / (1024 * 1024)) + " MB per heap";
+        }
+        catch { return "unreadable"; }
+    }
+
+    /// <summary>How many heaps the garbage collector uses this session (server GC has one per core group).</summary>
+    public static int HeapCount()
+    {
+        try
+        {
+            foreach (var kv in GC.GetConfigurationVariables())
+                if (kv.Key.Equals("HeapCount", StringComparison.OrdinalIgnoreCase)) return Convert.ToInt32(kv.Value);
+        }
+        catch { }
+        return 1;
+    }
+
     public static void DrawRelaunch(Listing_Standard l)
     {
-        bool before = BigMapPathingMod.Settings.gcRelaunch;
-        l.CheckboxLabeled("Larger memory cleanup threshold: restart the game once at launch with it (adds ~10 s to startup)", ref BigMapPathingMod.Settings.gcRelaunch,
-            "The runtime only reads this setting from the environment when the game starts, so the mod restarts RimWorld once, early in loading, with DOTNET_GCgen0size=128 MB. " +
-            "Measured before: ~14 small memory cleanups per second (~6% of the time paused). Steam may show the game as stopped after the restart; playing is unaffected. Takes effect next launch.");
-        if (before != BigMapPathingMod.Settings.gcRelaunch) BigMapPathingMod.Settings.Write();
+        var s = BigMapPathingMod.Settings;
+        bool before = s.gcRelaunch;
+        int beforeMB = s.gcRelaunchMB;
+        int heaps = HeapCount();
+        l.CheckboxLabeled($"Larger memory cleanup threshold: restart the game once at launch with it (adds ~10 s to startup)", ref s.gcRelaunch,
+            "The runtime only reads this setting from the environment when the game starts, so the mod restarts RimWorld once, early in loading, with DOTNET_GCgen0size set. " +
+            "Test on 2026-12-07 (128 MB): small cleanups fell from ~16 to ~0.4 per 5 s and total time paused halved, but each cleanup took ~12x longer, with ~1.2 s pauses every minute or two. " +
+            "A smaller size gives fewer but shorter pauses than without it. Steam may show the game as stopped after the restart; playing is unaffected. Takes effect next launch.");
+        if (s.gcRelaunch)
+        {
+            if (l.ButtonText($"    Size: {SizeMB} MB per heap (this runtime uses {heaps} heap{(heaps == 1 ? "" : "s")}, so up to ~{SizeMB * heaps} MB between cleanups). Click to change; applies next launch."))
+            {
+                int i = Array.IndexOf(Sizes, SizeMB);
+                s.gcRelaunchMB = Sizes[(i + 1) % Sizes.Length];
+            }
+        }
+        if (before != s.gcRelaunch || beforeMB != s.gcRelaunchMB) s.Write();
         l.Label("  Status this session: " + RelaunchStatus);
     }
 }

@@ -64,6 +64,7 @@ public class BigMapPathingSettings : ModSettings
     public bool skipEmptySaveGridsVge = true; // v0.81: Vanilla Gravship Expanded grid, split from the above
     public bool gcTuneApplied = false; // v0.30: remembers that the GC tuning button was used
     public bool gcRelaunch = false; // v0.33: restart once at launch with DOTNET_GCgen0size
+    public int gcRelaunchMB = 128; // v0.83: its size per heap (16/32/64/128)
     public bool profileThings = false;
     public bool profileSpikes = false;
     public bool fastBeauty = true;
@@ -103,6 +104,8 @@ public class BigMapPathingSettings : ModSettings
     public bool profilePlants = false;
     public bool profilePawns = false;
     public bool profileUi = false;
+    public bool profileStoryteller = false; // v0.83: storyteller.csv
+    public int storytellerSpikeMs = 200;
     public bool profileMap = false;
     public bool profileStats = false;
     public bool profileDetail = false;
@@ -183,6 +186,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref skipEmptySaveGridsVge, "skipEmptySaveGridsVge", true);
         Scribe_Values.Look(ref gcTuneApplied, "gcTuneApplied", false);
         Scribe_Values.Look(ref gcRelaunch, "gcRelaunch", false);
+        Scribe_Values.Look(ref gcRelaunchMB, "gcRelaunchMB", 128);
         Scribe_Values.Look(ref profileThings, "profileThings", false);
         Scribe_Values.Look(ref profileSpikes, "profileSpikes", false);
         Scribe_Values.Look(ref fastBeauty, "fastBeauty", true);
@@ -250,6 +254,8 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref profilePlants, "profilePlants", false);
         Scribe_Values.Look(ref profilePawns, "profilePawns", false);
         Scribe_Values.Look(ref profileUi, "profileUi", false);
+        Scribe_Values.Look(ref profileStoryteller, "profileStoryteller", false);
+        Scribe_Values.Look(ref storytellerSpikeMs, "storytellerSpikeMs", 200);
         Scribe_Values.Look(ref profileMap, "profileMap", false);
         Scribe_Values.Look(ref profileStats, "profileStats", false);
         Scribe_Values.Look(ref profileDetail, "profileDetail", false);
@@ -314,7 +320,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.82.0";
+    public const string ModVersion = "0.83.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -395,7 +401,7 @@ public class BigMapPathingMod : Mod
         catch (System.Exception e) { Log.Warning($"[BigMapPathing] {e.Message}"); }
     }
 
-    public static void GameReady_Postfix() { ModCost.Sync(); WorkGiverProfiler.Sync(); BillProfiler.Sync(); }
+    public static void GameReady_Postfix() { ModCost.Sync(); WorkGiverProfiler.Sync(); BillProfiler.Sync(); StorytellerProfiler.Sync(); }
 
     public override string SettingsCategory() => "Big Map Pathing";
 
@@ -941,6 +947,7 @@ public class BigMapPathingMod : Mod
         {
             s.writeStats = s.writeSpeed = s.profilePlants = s.profilePawns = s.profileMap = s.profileStats = s.profileWorld = false;
             s.profileWorkGivers = s.modCost = s.profileFrame = s.profileUi = s.profileMapGen = s.profileCombat = s.pathHeatmaps = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = s.profileDetail = false;
+            s.profileStoryteller = false; StorytellerProfiler.Sync();
             s.slowPathMs = 0; s.hitchMs = 0;
             s.verifyMode = false; s.rateLog = false; s.watchGameUpdates = false;
             Verify.Configure(false, s.verifyRate);
@@ -977,6 +984,13 @@ public class BigMapPathingMod : Mod
         Check(l, "    Work givers: each kind of work's search cost (work_givers.csv, bills.csv)", ref s.profileWorkGivers,
             "For every colonist work search: how long each kind of work took to check and scan, how often it found a job and the slowest single scan. Works without a restart. Searches timed: " + WorkGiverProfiler.Searches.ToString("N0"));
         WorkGiverProfiler.Sync(); BillProfiler.Sync();
+        Check(l, "    Storyteller: what slows down the arrival of quests and raids (storyteller.csv, storyteller_totals.csv)", ref s.profileStoryteller,
+            "Times the storyteller's deciding step: each storyteller part, each incident's 'can it happen now' check, each quest test run, the random quest pick, threat points and the incident itself. "
+            + "Every storyteller update slower than the limit below writes one row with its biggest parts; storyteller_totals.csv sums the whole session. Works without a restart. "
+            + $"Slow updates caught: {StorytellerProfiler.SlowTicks:N0} of {StorytellerProfiler.StorytellerTicks:N0}, slowest {StorytellerProfiler.SlowestMs:F0} ms");
+        if (s.profileStoryteller)
+            s.storytellerSpikeMs = IntSlider(l, $"        Log storyteller updates slower than {s.storytellerSpikeMs} ms", s.storytellerSpikeMs, 10, 1000, "Default 200 ms.");
+        StorytellerProfiler.Sync();
         Check(l, "    Map generation, each step (mapgen.csv)", ref s.profileMapGen,
             "Times every step of creating a new map (terrain, rocks, rivers, plants, animals, ruins, mod steps...) plus building map components and the final setup, and writes one block per new map to mapgen.csv. Costs nothing during normal play. Needs a restart.");
         Check(l, "    Rare spikes and saves (profile_spikes.csv, saves.csv)", ref s.profileSpikes,
