@@ -49,7 +49,7 @@
 - CEPP ~35 toggles (`claude/ce-integration.md`); HRWO is 1.6-only and saves MapComponents; Missile Girl (RocketMan fork)
   ships game DLL copies and loads every DLL in its plugin folder; not active.
 
-Project docs index: pathfinding-findings, plant-profiling, pawn-profiling, gc-and-allocations, mapgen-2026-12-06,
+Project docs index: pathfinding-findings, plant-profiling, pawn-profiling, gc-and-allocations, gc-test-2026-12-08, mapgen-2026-12-06,
 bills-2026-12-06, ui-profile-2026-12-06, findings-2026-12-07-v061-test, freezes-2026-12-07, code-review /
 final-review / second-review (2026-12-07), other-performance-mods, rimturbo-ideas, hrwo-ideas, missilegirl-ideas,
 ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1.
