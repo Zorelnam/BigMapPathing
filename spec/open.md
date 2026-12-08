@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.94.0 (2026-12-08; release v0.93.4 prepared, v0.94.0 deployed after it). Rewritten 2026-12-08: the
+_Last updated: v0.94.1 (2026-12-08; release v0.93.4 prepared, v0.94.0 deployed after it). Rewritten 2026-12-08: the
 per-run result history moved to the project docs (claude/stutters-2026-12-08.md, claude/stutters-2026-12-08-part7.md,
 claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps only what is open now._
 
@@ -18,9 +18,8 @@ claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps onl
 ## Tests the player was asked to run
 **All pending tests are combined in one plan: project doc `claude/experiment-plan-2026-12-08.md`** (4 sessions:
 Freezes test; Stutter test with dev-triggered traveler group / trader caravan / raid / TradeRequest quest; CE battle
-with CEPP; the same battle without CEPP). Before the test day: build v0.94.1 "timers A" (spawn died-thought cleanup,
-game-over check, names, relations, generation attempts; arrivals outside the storyteller get a row) — planned, not
-written yet (2026-12-08: the player asked for planning only).
+with CEPP; the same battle without CEPP). v0.94.1 "timers A" built (spawn died-thought cleanup, game-over check,
+names, relations, generation attempts; arrivals outside the storyteller get a row; Stutter test rows from 50 ms).
 Covers: v0.94.0 (outfits, all-characters list, JIT rows), the Freezes test second run, the CE battle test (stage 2),
 the trade-request quest freeze, food search / refuel monitoring.
 

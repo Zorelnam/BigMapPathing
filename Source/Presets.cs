@@ -101,7 +101,7 @@ public static class ProfilerPresets
         "Every profiler and log except cost per mod, detailed pawn timers and path heat maps (slow; for one-off deep dives).",
         "v0.87.2: the freeze test in one click. Diagnostics (with gc_events.csv), speed log, hitch catcher at 200 ms and the storyteller profiler. Also sets the memory options being tested: restart option ON at 16 MB per heap, and the \"full memory cleanup at the end of loading\" experiment ON. Restart, load the save, play ~10 minutes.",
         "v0.87.2: the Combat Extended battle test in one click. Only the turrets-and-combat profiler (with the CE battle timers); everything else off, speed readout off, so nothing else blocks its timers. Restart, fight a big raid.",
-        "v0.87.3: names what is inside a stutter. Hitch catcher at 150 ms with the map and pawn timers (so a slow animal or a slow map step shows which part was slow), slow path searches (50 ms, with who asked), path stats, the storyteller profiler (v0.88.2), diagnostics and the speed log. Memory options are left as they are. Restart, load the save, play until the stutters come back.",
+        "v0.87.3: names what is inside a stutter. Hitch catcher at 150 ms with the map and pawn timers (so a slow animal or a slow map step shows which part was slow), slow path searches (50 ms, with who asked), path stats, the storyteller profiler (v0.88.2; storyteller and arrival rows from 50 ms since v0.94.1), diagnostics and the speed log. Memory options are left as they are. Restart, load the save, play until the stutters come back.",
     };
 
     public static void AllOff(BigMapPathingSettings s)
@@ -110,6 +110,7 @@ public static class ProfilerPresets
         s.profileWorkGivers = s.profileFrame = s.profileUi = s.profileMapGen = s.profileCombat = s.pathHeatmaps = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = s.profileDetail = false;
         s.profileStoryteller = false;
         s.slowPathMs = 0; s.hitchMs = 0;
+        s.storytellerSpikeMs = 200; // v0.94.1: the default; the Stutter test lowers it
         s.verifyMode = false; s.rateLog = false;
     }
 
@@ -170,7 +171,7 @@ public static class ProfilerPresets
                 break;
             case 8: s.profileDiag = s.writeSpeed = s.profileStoryteller = true; s.hitchMs = 200; break;
             case 9: s.profileCombat = true; break;
-            case 10: s.profileDiag = s.writeSpeed = s.writeStats = s.profileMap = s.profilePawns = s.profileStoryteller = true; s.hitchMs = 150; s.slowPathMs = 50; break;
+            case 10: s.profileDiag = s.writeSpeed = s.writeStats = s.profileMap = s.profilePawns = s.profileStoryteller = true; s.hitchMs = 150; s.slowPathMs = 50; s.storytellerSpikeMs = 50; break;
         }
     }
 }

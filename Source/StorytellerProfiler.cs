@@ -82,6 +82,7 @@ public static class StorytellerProfiler
                 Time(AccessTools.Method(typeof(StorytellerUtility), nameof(StorytellerUtility.DefaultParmsNow)), nameof(Parms_Prefix), nameof(End));
                 Time(AccessTools.Method(typeof(WealthWatcher), nameof(WealthWatcher.ForceRecount)), nameof(Wealth_Prefix), nameof(End));
                 Time(AccessTools.Method(typeof(IncidentQueue), nameof(IncidentQueue.IncidentQueueTick)), nameof(Queue_Prefix), nameof(End));
+                Time(AccessTools.Method(typeof(QuestManager), nameof(QuestManager.QuestManagerTick)), nameof(QuestManager_Prefix), nameof(End));
                 // each storyteller part's incident making is a lazy list: the work happens in its MoveNext
                 foreach (var type in GenTypes.AllSubclassesNonAbstract(typeof(StorytellerComp)).Concat(new[] { typeof(StorytellerComp) }).Distinct())
                 {
@@ -141,6 +142,17 @@ public static class StorytellerProfiler
                 }
                 Log.Message($"[BigMapPathing] Storyteller profiler: {outfitParts} parts of the outfit generator timed.");
                 Inner(typeof(PawnWeaponGenerator), "TryGenerateWeaponFor", "new pawn: weapon");
+                // v0.94.1: spawning, names, relations and retries (ideas from Faster raid loading: per spawned pawn the
+                // game removes "died" memories about it from every living pawn and checks for game over)
+                Inner(typeof(Pawn), nameof(Pawn.SpawnSetup), "spawn: Pawn.SpawnSetup");
+                Inner(typeof(PawnDiedOrDownedThoughtsUtility), "RemoveDiedThoughts", "spawn: died-thought cleanup");
+                Inner(typeof(GameEnder), "CheckOrUpdateGameOver", "spawn: game-over check");
+                Inner(typeof(NameUseChecker), "NameWordIsUsed", "names: word used?");
+                Inner(typeof(NameUseChecker), "NameSingleIsUsed", "names: single name used?");
+                Inner(typeof(NameUseChecker), "XenotypeNameIsUsed", "names: xenotype name used?");
+                Inner(typeof(PawnBioAndNameGenerator), "GeneratePawnName", "names: pawn name");
+                Inner(typeof(PawnGenerator), "GeneratePawnRelations", "relations: GeneratePawnRelations");
+                Inner(typeof(PawnGenerator), "TryGenerateNewPawnInternal", "generation attempts (TryGenerateNewPawnInternal)");
                 Inner(typeof(PawnInventoryGenerator), "GenerateInventoryFor", "new pawn: inventory");
                 Inner(typeof(ThingSetMaker), nameof(ThingSetMaker.Generate), "trade stock / items (ThingSetMaker.Generate)");
                 Inner(typeof(GenSpawn), nameof(GenSpawn.Spawn), "spawning (GenSpawn.Spawn)");
@@ -217,7 +229,33 @@ public static class StorytellerProfiler
     }
 
     // ---- timed calls: the prefix picks the key, End records it ----
-    public struct State { public long t; public string? key; }
+    public struct State { public long t; public string? key; public bool opened; }
+    public static long OutsideWindows;
+
+    // v0.94.1: an incident run, a quest generated or the quest manager's tick outside a storyteller update (dev mode,
+    // quest parts firing, quests made by hand) opens its own measured window, written to storyteller.csv like a slow
+    // storyteller update and labelled "outside the storyteller: ...".
+    private static void OpenOutside(ref State st, string label)
+    {
+        st.opened = false;
+        if (inTick != 0 || !UnityData.IsInMainThread) return;
+        inTick = 1; tickStart = Stopwatch.GetTimestamp(); tickAggs.Clear(); nesting.Clear(); firedThisTick.Clear(); // bugcheck: ok R6 only when no window is open
+        firedThisTick.Add("outside the storyteller: " + label);
+        st.opened = true;
+    }
+
+    private static void CloseOutside()
+    {
+        if (inTick != 1 || !UnityData.IsInMainThread) { inTick = 0; return; }
+        inTick = 0;
+        try
+        {
+            float ms = (float)((Stopwatch.GetTimestamp() - tickStart) * 1000.0 / Stopwatch.Frequency);
+            if (ms >= Math.Max(10, S.storytellerSpikeMs)) { OutsideWindows++; SlowTicks++; WriteSlow(ms); }
+        }
+        catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Storyteller profiler: {e.Message}", 0x57A121); }
+    }
+    public static void QuestManager_Prefix(ref State __state) { OpenOutside(ref __state, "quest manager"); Begin(ref __state, "quest manager tick"); }
 
     private static void Begin(ref State st, string key)
     {
@@ -232,21 +270,27 @@ public static class StorytellerProfiler
 
     public static Exception? End(Exception? __exception, State __state)
     {
+        try { EndKey(__state); } catch { }
+        if (__state.opened) CloseOutside();
+        return __exception;
+    }
+
+    private static void EndKey(State __state)
+    {
         var key = __state.key;
-        if (key == null) return __exception;
+        if (key == null) return;
         try
         {
             bool nested = key[0] == '\u0001';
             if (nested) key = key.Substring(1);
             if (nesting.TryGetValue(key, out int n)) { if (n <= 1) nesting.Remove(key); else nesting[key] = n - 1; }
-            if (nested) return __exception;
+            if (nested) return;
             long d = Stopwatch.GetTimestamp() - __state.t;
             Add(tickAggs, key, d);
             Add(totals, key, d);
             totalsDirty = true;
         }
         catch { }
-        return __exception;
     }
 
     private static void Add(Dictionary<string, Agg> map, string key, long d)
@@ -267,12 +311,13 @@ public static class StorytellerProfiler
     public static void Run_Prefix(IncidentWorker __instance, ref State __state)
     {
         string name = __instance.def?.defName ?? "?";
-        if (inTick > 0 && UnityData.IsInMainThread && firedThisTick.Count < 20) firedThisTick.Add(name);
+        OpenOutside(ref __state, "run " + name);
+        if (!__state.opened && inTick > 0 && UnityData.IsInMainThread && firedThisTick.Count < 20) firedThisTick.Add(name);
         Begin(ref __state, "run " + name);
     }
     public static void QuestTest_Prefix(QuestScriptDef __instance, ref State __state) => Begin(ref __state, "quest test run " + __instance.defName);
     public static void QuestPick_Prefix(ref State __state) => Begin(ref __state, "random quest pick");
-    public static void QuestGen_Prefix(ref State __state) => Begin(ref __state, "quest generation");
+    public static void QuestGen_Prefix(ref State __state) { OpenOutside(ref __state, "quest generation"); Begin(ref __state, "quest generation"); }
     public static void Points_Prefix(ref State __state) => Begin(ref __state, "threat points");
     public static void Parms_Prefix(ref State __state) => Begin(ref __state, "default incident parms");
     public static void Wealth_Prefix(ref State __state) => Begin(ref __state, "colony wealth recount");
