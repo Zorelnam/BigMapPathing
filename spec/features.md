@@ -113,6 +113,29 @@ Profilers (all off): stats, speed, plants, pawns (+ detail), map, stats lookups,
 frame, interface, map generation, work givers + bills, combat (+ CE battle timers v0.84), storyteller (v0.83),
 hitch catcher (hitchMs), tick phases, events, diagnostics, rate log.
 
+## Settings that belong to the features above (sub-options)
+- Game speed: `neverSlowDown` (never slow down for events), `steadyFpsTarget` (30/60), `smoothCamera`.
+- Memory: `gcTuneApplied` (config button state).
+- World size: `thinExistingPlants`, `plantEdgeFirst`, `thinPerTick`, `corpseCleanupDays`.
+- Herds: `herdMaxSize`, `herdWakeRange` (and `herdRadius`, `herdMixedSpecies`).
+- Camera: `markersReplacePawns`, `markerZoom`, `markerSize`, `labelHideZoom`.
+- Portraits: `portraitLimitSeconds`.
+- Colonist bar groups: `colonyRowCollapsed`, `barMiniPct`, `barMiniRows`, `barMiniWeaponPct`, `barIconWeaponPct`,
+  `barBoxSpacing`, `barBoxPad`, `barMiniGap`, `barShowWeapons`, `barMoodColors`, `barGroupOutline`.
+- Tidy screen: `tidyOn`, `tidyRevealKey`, `tidyRevealZoomedIn`, `tidyHideColonists`, `tidyHideColonyAnimals`,
+  `tidyHidePrisoners`, `tidyHideHostiles`, `tidyHideVisitors`, `tidyHideItemLabels`, `tidyHideBedLabels`,
+  `tidyHidePowerIcons`, `tidyHideFuelIcons`, `tidyHideForbiddenIcons`.
+- Speed readout: `speedReadout`, `speedReadoutCorner`, `speedReadoutX`, `speedReadoutY`.
+- Profilers and logs (all off): `writeStats`, `writeSpeed`, `profilePlants`, `profilePawns` (+ `profileDetail`,
+  `detailTarget`), `profileMap`, `profileStats`, `profileWorld`, `profileThings`, `profileSpikes`, `profileFrame`,
+  `profileUi`, `profileMapGen`, `profileWorkGivers` (also bills.csv), `profileCombat`, `profileEvents`, `profileDiag`,
+  `profileStoryteller` + `storytellerSpikeMs`, `modCost`, `rateLog`, `verifyRate` (paranoid mode sample rate).
+- Internal: `settingsVersion` (migrations, ADR-0010).
+
+## What each feature hooks
+Generated: `spec/patchmap.md` (by method and by feature). Our own features that share a method or data, and why
+that's fine: `spec/overlaps.md`.
+
 ## Removed
 | What | When | Why |
 |---|---|---|

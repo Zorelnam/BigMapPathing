@@ -8,6 +8,8 @@ Read in this order at the start of every session (CLAUDE.md says the same):
 | [adr/](adr/README.md) | Decisions with their reasons, one file each | any decision, reversal or "no" |
 | [open.md](open.md) | Pending tests, decisions waiting on data, suggested removals, known problems | every release |
 | [features.md](features.md) | Every feature: type, setting, default, version; removed and rejected ideas | a feature is added, removed or rejected |
+| [patchmap.md](patchmap.md) | Every hooked method and which feature hooks it (generated: `python3 Tools/gen_patchmap.py`) | any patch changes |
+| [overlaps.md](overlaps.md) | Where our own features share a method or data, and why it's safe | a new ⚠ or shared data |
 | [settings.md](settings.md) | Every saved setting (generated: `python3 Tools/gen_settings.py`) | settings change |
 | [architecture.md](architecture.md) | How the code is organised and the safety frameworks | structure changes |
 | [environment.md](environment.md) | Paths, tools, build and release procedure, runtime facts | paths or procedure change |
