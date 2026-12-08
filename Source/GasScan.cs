@@ -22,6 +22,14 @@ public sealed class GasScan
         for (int r = 0; r < area; r++) Rank[cellIndexAtRank(r)] = r;
     }
 
+    /// <summary>v0.82: with a rank table that is already built (shared between the gas grid and the ice tracker).</summary>
+    public GasScan(int[] rank)
+    {
+        Area = rank.Length;
+        Rank = rank;
+        Bits = new ulong[(Area + 63) >> 6];
+    }
+
     public void Mark(int cellIndex) { int r = Rank[cellIndex]; Bits[r >> 6] |= 1UL << (r & 63); }
     public void ClearRank(int r) { Bits[r >> 6] &= ~(1UL << (r & 63)); }
 

@@ -146,6 +146,9 @@ public static class BillPrecheck
         if (FloatMenuMakerMap.makingFor != null || pawn == null || pawn.Map == null) return;
         if (!GameSearch(__instance.GetType())) return; // a mod's own kind of bench search may find jobs differently
         if (!Safe()) return;
+        // v0.82: running alongside an unrecognised hook is only allowed while it is watched; if self-checks or watching
+        // are switched off later in the session, the game's own search runs again
+        if (watched.Count > 0 && !(BigMapPathingMod.Settings.selfChecks && BigMapPathingMod.Settings.watchUnknownHooks)) return;
         try { if (AnyForPawn(__instance, pawn)) return; }
         catch (Exception e) { G.Trip($"error while checking {__instance.def.defName} for {pawn.LabelShort}: {e.Message}"); return; }
         if (G.Due())

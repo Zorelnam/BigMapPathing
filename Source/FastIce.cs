@@ -98,21 +98,23 @@ public static class FastIce
         var tm = __instance;
         Map map = mapRef(tm);
         if (map == null) return true;
-        List<IntVec3> list = map.cellsInRandomOrder.GetAll();
         int area = map.Area;
-        if (list.Count != area) return true;
-        var st = Ensure(tm, map, list);
-        Ticks++;
-
         int num = Mathf.CeilToInt(area * 0.0006f);
         int cycle = cycleRef(tm);
         FreezeManager? fm = ModsConfig.OdysseyActive ? freezeRef(tm) : null;
         if (fm == null)
         {
-            // Vanilla's per-cell step does nothing without Odyssey; just advance the cycle like it does.
-            st.scan.Sweep(ref cycle, num, _ => { });
+            // Vanilla's per-cell step does nothing without Odyssey: advance the cycle like it does. v0.82: and don't build
+            // or keep a candidate set that nothing uses (it cost two full-map passes per map and 1024 cells every tick).
+            for (int i = 0; i < num; i++) { if (cycle >= area) cycle = 0; cycle++; }
+            cycleRef(tm) = cycle;
+            drain!(tm, map.terrainGrid, Find.TickManager.TicksGame);
+            return false;
         }
-        else
+        List<IntVec3> list = map.cellsInRandomOrder.GetAll();
+        if (list.Count != area) return true;
+        var st = Ensure(tm, map, list);
+        Ticks++;
         {
             // Water only freezes at -7 C or colder. When it's clearly warmer outdoors, water cells with no ice
             // near them that are warm themselves can't change, so they're skipped (cells with or near ice still
@@ -171,7 +173,7 @@ public static class FastIce
         s = new State
         {
             list = list,
-            scan = new GasScan(list.Count, r => CellIndicesUtility.CellToIndex(list[r], w)),
+            scan = new GasScan(CellRanks.For(list, w)),
             bw = (map.Size.x + Block - 1) / Block,
             bh = (map.Size.z + Block - 1) / Block,
         };

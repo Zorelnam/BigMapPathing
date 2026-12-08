@@ -170,7 +170,7 @@ public static class MapProfiler
                 if (info == null) continue;
                 foreach (var p in info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers))
                 {
-                    if (p.owner == "gabri.bigmappathing") continue;
+                    if (p.owner.StartsWith("gabri.bigmappathing")) continue;
                     Profiler.Add(h, s, 4, $"      [patch by {p.owner}] {t}.{m}: {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name}", p.PatchMethod);
                 }
             }
@@ -199,7 +199,7 @@ public static class MapProfiler
             if (info != null)
                 foreach (var p in info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers))
                 {
-                    if (p.owner == "gabri.bigmappathing") continue;
+                    if (p.owner.StartsWith("gabri.bigmappathing")) continue;
                     Profiler.Add(h, s, 1, $"[patch by {p.owner}] {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name}", p.PatchMethod);
                 }
         }

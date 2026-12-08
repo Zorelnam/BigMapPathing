@@ -60,7 +60,8 @@ public static class SelfChecks
     public static readonly Guard NearCell = Std("Fast nearby-cell search", () => NearCellFast.Enabled, () => Rewrites.NearCell);
     public static readonly Guard Text = Std("Interface text size cache", () => S.guiTextCache);
     public static readonly Guard RegionMoves = Std("Skip unchanged region moves", () => S.fastRegionMoves, () => Rewrites.Position);
-    public static readonly Guard Bills = Std("Bill ingredient search speed-ups", () => S.billFastFail || S.billStorageFirst || S.billListSearch);
+    // v0.82: the bill speed-ups check themselves (each one turns only itself off), so their line reports those checks
+    public static readonly Guard Bills = BillsGuard();
     public static readonly Guard Herds = Std("Herds", () => S.herdLod);
     public static readonly Guard Wander = Std("Wander jumps", () => S.wanderJump);
 
@@ -75,6 +76,20 @@ public static class SelfChecks
         ["herd release"] = Herds,
         ["wander jump"] = Wander,
     };
+
+    private static Guard BillsGuard()
+    {
+        var g = Guard.Add("Bill ingredient search speed-ups");
+        g.StatusText = () =>
+        {
+            if (!(S.billFastFail || S.billStorageFirst || S.billListSearch)) return "off in settings";
+            if (!S.selfChecks) return "on (self-checks off)";
+            string ff = !S.billFastFail ? "fail-fast off" : BillScan.FailFastBroken.Length > 0 ? "fail-fast turned itself off: " + BillScan.FailFastBroken : $"fail-fast {BillScan.SelfChecks} self-checks passed";
+            string ls = !S.billListSearch ? "list search off" : BillScan.ListNoneBroken.Length > 0 ? "list search \"nothing usable\" turned itself off: " + BillScan.ListNoneBroken : $"list search \"nothing usable\" {BillScan.ListNoneChecks} self-checks passed";
+            return "on: " + ff + "; " + ls;
+        };
+        return g;
+    }
 
     private static Guard Std(string name, System.Func<bool> setting, System.Func<bool>? standsAside = null)
     {

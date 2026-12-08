@@ -183,7 +183,7 @@ public static class Profiler
                 if (info == null) return;
                 foreach (var p in info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers))
                 {
-                    if (p.owner == "gabri.bigmappathing" || p.PatchMethod.DeclaringType?.Assembly == typeof(Profiler).Assembly) continue;
+                    if (p.owner.StartsWith("gabri.bigmappathing") || p.PatchMethod.DeclaringType?.Assembly == typeof(Profiler).Assembly) continue;
                     if (innerPatched.Contains(p.PatchMethod)) continue;
                     Add(h, scope, depth, $"[patch on {what} by {p.owner}] {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name}", p.PatchMethod);
                 }

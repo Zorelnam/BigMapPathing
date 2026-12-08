@@ -314,7 +314,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.81.0";
+    public const string ModVersion = "0.82.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -761,8 +761,9 @@ public class BigMapPathingMod : Mod
         Check(l, "Colonist bar groups", ref s.groupedBar,
             "Put colonists in named groups beside the game's own colonist bar. Right-click a portrait to move it (or all selected colonists) to a group or a new one; click a group's name to select the group; right-click the name to rename, recolor, collapse, add selected or disband. Drag portraits to reorder or move them. Groups are kept in the mod's own folder per world, not in your save. Turn off other mods that replace the colonist bar.");
         bool col = s.colonyRowCollapsed;
-        Check(l, "Whole colonist bar: hide everyone except the first colonist", ref s.colonyRowCollapsed, "Hides the entire bar, all groups included, behind the first colonist with a +N badge (click the badge to show everyone again). Not the same as shrinking a single group to its icon, which is in each group's right-click menu.");
-        Check(l, "Colored outline around each group", ref s.barGroupOutline);
+        if (s.groupedBar) // v0.82: works through the groups' hooks, so it is only offered with them
+            Check(l, "    Whole colonist bar: hide everyone except the first colonist", ref s.colonyRowCollapsed, "Hides the entire bar, all groups included, behind the first colonist with a +N badge (click the badge to show everyone again). Not the same as shrinking a single group to its icon, which is in each group's right-click menu.");
+        if (s.groupedBar) Check(l, "    Colored outline around each group", ref s.barGroupOutline);
         if (gb != s.groupedBar || col != s.colonyRowCollapsed) GroupBar.MarkDirty();
 
         Section(l, "Sizes");

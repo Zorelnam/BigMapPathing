@@ -80,7 +80,7 @@ public static class FastGas
         var s = Get(g);
         if (s != null && ReferenceEquals(s.list, list) && s.scan.Area == list.Count) return s;
         int w = map.Size.x;
-        var scan = new GasScan(list.Count, r => CellIndicesUtility.CellToIndex(list[r], w));
+        var scan = new GasScan(CellRanks.For(list, w));
         scan.Rebuild(densityRef(g));
         s = new State { scan = scan, list = list };
         states.AddOrUpdate(g, s);
@@ -157,5 +157,25 @@ public static class FastGas
             scan.Rebuild(density); // self-heal in case anything wrote gas without SetDirect
         }
         return false;
+    }
+}
+
+/// <summary>
+/// v0.82: the gas grid and the ice tracker both visit the map's cells in the game's fixed random order and need, for
+/// each cell, its position in that order (4 MB on a 1000x1000 map). Built once per order and shared, keyed by the
+/// game's list (a new list means a new map or a new order).
+/// </summary>
+public static class CellRanks
+{
+    private static readonly ConditionalWeakTable<List<IntVec3>, int[]> ranks = new();
+
+    public static int[] For(List<IntVec3> cellsInRandomOrder, int mapWidth)
+    {
+        var list = cellsInRandomOrder;
+        if (ranks.TryGetValue(list, out var rank) && rank.Length == list.Count) return rank;
+        rank = new int[list.Count];
+        for (int r = 0; r < rank.Length; r++) rank[CellIndicesUtility.CellToIndex(list[r], mapWidth)] = r;
+        ranks.AddOrUpdate(list, rank);
+        return rank;
     }
 }

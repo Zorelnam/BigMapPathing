@@ -110,7 +110,7 @@ public static class UiProfiler
             if (info == null) return;
             foreach (var p in info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers))
             {
-                if (p.owner == "gabri.bigmappathing") continue;
+                if (p.owner.StartsWith("gabri.bigmappathing")) continue;
                 Profiler.Add(h, s, depth, new string(' ', 2 * (depth - 1)) + $"[patch by {p.owner}] {type.Name}.{method}: {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name}", p.PatchMethod);
             }
         }

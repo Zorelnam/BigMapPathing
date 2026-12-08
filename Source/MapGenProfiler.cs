@@ -205,7 +205,7 @@ public static class MapGenProfiler
                 // v0.59.4: time every other mod's hook on these spawning methods individually
                 foreach (var list in new[] { info.Prefixes, info.Postfixes, info.Finalizers })
                     foreach (var p in list)
-                        if (p.owner != "gabri.bigmappathing") TimeMethod(p.PatchMethod, $"[{p.owner}] hook on {m.DeclaringType!.Name}.{m.Name}: ");
+                        if (!p.owner.StartsWith("gabri.bigmappathing")) TimeMethod(p.PatchMethod, $"[{p.owner}] hook on {m.DeclaringType!.Name}.{m.Name}: ");
             }
         }
         catch (Exception e) { Log.Warning($"[BigMapPathing] Map generation timer: {e.Message}"); }
