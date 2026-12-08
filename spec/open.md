@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.93.2 (2026-12-08)._
+_Last updated: v0.93.3 (2026-12-08)._
 
 ## Results so far (2026-12-08 sessions 1-2, details in claude/freezes-2026-12-07.md and gc-and-allocations.md)
 - Storyteller deciding step cheap now (1-10 ms); no random quest happened → fast quest pick unproven in play.
@@ -91,7 +91,8 @@ load the save and play ~10 min → gc_events.csv (is there still a blocking gen-
    IsBurning. Result (19:09-19:19, ~10 min): 390 TPS (326); 23 hitches (42); food avg 71-82 ms (81-102), every
    not-edible rejection came from the quick plant tests (IsBurning never needed); ~16 food / light-tick stalls of
    150-440 ms. New lead: pawn generation outfits, TravelerGroup 1190 ms (outfit 986 ms for 5 pawns, ~200 ms each),
-   TraderCaravan 964 ms (outfit 568 ms / 24). Proposed: time inside PawnApparelGenerator (profiler only).
+   TraderCaravan 964 ms (outfit 568 ms / 24). Built v0.93.3 (player: yes): every PawnApparelGenerator part timed
+   in the storyteller profiler. Next run: an arrival (visitors / trader / raid) → storyteller.csv "outfit: ..." rows.
 3h. (v0.93.0) Tick "Refuelling waits until fuel appears" (or Balanced); Stutter test 5+ min: settings tooltip
    counters (waiting now / put to wait / skipped / woken / by the wait); colonist work-search hitches vs 3g.
 3g. (v0.92.1) Stutter test 5+ min: colonist work-search stutters gone? (v0.92.0: 119 in 2 min, refuel over 9

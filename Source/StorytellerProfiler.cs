@@ -123,6 +123,23 @@ public static class StorytellerProfiler
                 Keyed(AccessTools.Method(typeof(PawnGenerator), nameof(PawnGenerator.GeneratePawn), new[] { typeof(PawnGenerationRequest) }), "new pawn (PawnGenerator.GeneratePawn)");
                 hooked.Add((AccessTools.Method(typeof(PawnGenerator), nameof(PawnGenerator.GeneratePawn), new[] { typeof(PawnGenerationRequest) }), "PawnGenerator.GeneratePawn"));
                 Inner(typeof(PawnApparelGenerator), "GenerateStartingApparelFor", "new pawn: outfit");
+                // v0.93.3: inside the outfit (2026-12-08: 986 ms for 5 travelers, 568 ms for 24 caravan pawns; the game's own
+                // code, not a mod's hook). Every method of the apparel generator and its nested types (the possible-set
+                // class, lambdas) on its own row; inclusive times, so nested rows overlap.
+                int outfitParts = 0;
+                foreach (Type ot in new[] { typeof(PawnApparelGenerator) }.Concat(typeof(PawnApparelGenerator).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)))
+                {
+                    if (ot.ContainsGenericParameters) continue;
+                    foreach (string mn in ot.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                        .Where(x => !x.IsAbstract && !x.IsGenericMethodDefinition && x.Name != "GenerateStartingApparelFor" && !x.Name.StartsWith("<>"))
+                        .Select(x => x.Name).Distinct().ToList())
+                    {
+                        string tn = ot == typeof(PawnApparelGenerator) ? "" : (ot.Name.StartsWith("<") ? "(inner)." : ot.Name + ".");
+                        Inner(ot, mn, "outfit: " + tn + mn);
+                        outfitParts++;
+                    }
+                }
+                Log.Message($"[BigMapPathing] Storyteller profiler: {outfitParts} parts of the outfit generator timed.");
                 Inner(typeof(PawnWeaponGenerator), "TryGenerateWeaponFor", "new pawn: weapon");
                 Inner(typeof(PawnInventoryGenerator), "GenerateInventoryFor", "new pawn: inventory");
                 Inner(typeof(ThingSetMaker), nameof(ThingSetMaker.Generate), "trade stock / items (ThingSetMaker.Generate)");
@@ -278,7 +295,7 @@ public static class StorytellerProfiler
             var sb = new StringBuilder();
             if (!headerDone) { headerDone = true; if (!File.Exists(p)) sb.Append("time,gameTick,storytellerTickMs,explainedByPartsMs,incidentsRun,biggest (key=ms xcalls; parts contain checks, checks can contain quest test runs)\n"); }
             double parts = tickAggs.Where(kv => kv.Key.StartsWith("part ") || kv.Key == "queued incidents").Sum(kv => Ms(kv.Value.ticks));
-            var top = tickAggs.OrderByDescending(kv => kv.Value.ticks).Take(25)
+            var top = tickAggs.OrderByDescending(kv => kv.Value.ticks).Take(40)
                 .Select(kv => $"{kv.Key}={Ms(kv.Value.ticks):F1} x{kv.Value.calls}");
             sb.Append($"{DateTime.Now:yyyy-MM-dd HH:mm:ss},{Find.TickManager?.TicksGame ?? 0},{ms:F1},{parts:F1},\"{string.Join(" ", firedThisTick)}\",\"{string.Join("; ", top).Replace("\"", "'")}\"\n");
             File.AppendAllText(p, sb.ToString());
