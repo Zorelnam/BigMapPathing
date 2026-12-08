@@ -42,6 +42,12 @@
   ConnectivitySource.UpdateIncrementally clears a HashSet(160000) per changed cell: .NET HashSet.Clear wipes the
   whole bucket table, ~20 us per call (measured). Fixed v0.88 (ConnectivityFast). Other sources are linear and cheap.
   GatherData's sources run in Parallel.ForEach (worker threads), so main-thread timers under it read ~0.
+- **Why snow makes path-cost updates big:** SnowGrid.CheckVisualOrPathCostChange → (snow category changed) →
+  Pathing.RecalculatePerceivedPathCostAt → MapEvents.Notify_PathCostRecalculated → one changed cell. Every outdoor
+  cell crosses each snow category once while snow builds (and again while it melts). Vanilla behaviour; our snow
+  changes don't add changed cells (skipFullSnow skips cells that can't change; groundWeatherFactor 4 gives the same
+  total snow in fewer, bigger steps, so a cell crosses the same categories or skips one). Weathering
+  (jongsh.weathering, active) changes building hit points, which also adds changed cells (not measured).
 - **Light ticks are outside Pawn.Tick's timer** (Wildlife LOD prefix skips the original; profiler roots record
   nothing for a skipped original). v0.88 times light-tick steps while the hitch catcher is on.
 - **Comfortable temperature range changes within a tick** without apparel/hediff/gene/trait/equipment/life-stage
