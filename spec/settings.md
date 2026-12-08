@@ -56,6 +56,9 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `comfyTempMemo` | bool | true | true | Comfortable temperature: remembered within a tick | Colony / Colony (exact) |
 | `fastFireStart` | bool | true | true | Fire: don't try to start a fire where one already burns | Colony / Colony (exact) |
 | `fastConnectivity` | bool | true | true | Path-cost upkeep: no table wipe per changed cell | Colony / Colony (exact) |
+| `fastStarvingScan` | bool | true | true | Starving wild animals' food search: edible-now check first | Colony / Colony (exact) |
+| `starvingScanMemo` | bool | false | false | Starving wild animals: don't repeat an empty whole-map food search | Colony / Colony work (trim: timing changes) |
+| `starvingScanMemoTicks` | ? | ? | 2500 |    Wait after an empty search: {s.starvingScanMemoTicks} ticks ({s.starvingScanMemoTicks / | Colony / Colony work (trim: timing changes) |
 | `fastQuestPick` | bool | true | true | Random quests: test-run only the quest that's picked | Colony / Colony (exact) |
 | `turretIdleScan` | bool | false | false | Idle turrets search less often while all is calm | Colony / Colony work (trim: timing changes) |
 | `turretIdleTicks` | int | 60 | 60 |     Wait between searches: {s.turretIdleTicks} ticks | Colony / Colony work (trim: timing changes) |

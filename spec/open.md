@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.88.3 (2026-12-08)._
+_Last updated: v0.89.0 (2026-12-08)._
 
 ## Results so far (2026-12-08 sessions 1-2, details in claude/freezes-2026-12-07.md and gc-and-allocations.md)
 - Storyteller deciding step cheap now (1-10 ms); no random quest happened → fast quest pick unproven in play.
@@ -17,7 +17,7 @@ _Last updated: v0.88.3 (2026-12-08)._
 ## Results: v0.88.3 Stutter test (15:36-15:43, ~7 min, snow)
 - Food search stalls = vanilla "LeaveIfStarving" subtree (forceScanWholeMap for starving wild animals), ~60 stalls
   of 160-470 ms + ~20 light-tick job-tracker stalls of the same size. Options for the player: exact pre-check vs
-  a trim (don't repeat the whole-map scan for an animal that just found nothing). WAITING FOR THE PLAYER.
+  a trim (don't repeat the whole-map scan for an animal that just found nothing). Player: build both → v0.89.0.
 - Breaking News game component 495 ms once (likely the old unnamed GameComponentTick spike).
 - PathFinderTick 186-216 ms x4 at 15:37:00-01 (16 s after load) with no slow search (slow_paths empty at 50 ms)
   and no slow path-cost update: waiting on jobs; unexplained, early-session only.
@@ -66,6 +66,8 @@ _Last updated: v0.88.3 (2026-12-08)._
 load the save and play ~10 min → gc_events.csv (is there still a blocking gen-2 after load?) and hitches.csv
 (which component spikes). Then decide the experiment's default and the restart size default (16 MB).
 2. "CE battle test" button; restart; fight a big raid (CEPP still installed) → profile_combat.csv.
+3b. (v0.89.0) Stutter test in winter: the food-search stalls should shrink (exact) or mostly vanish (trim, if
+   Balanced is applied or the option ticked); log "Slow whole-map search" lines and the Speed-tab counters.
 3a. (v0.88.2) "Stutter test" (now with the storyteller profiler) again in snow, 10+ min (the area backlog may grow with play time); read the
    startup log line "Food search / path upkeep, other mods' hooks". Was: (v0.88.0) "Stutter test" again in snow → is GatherData gone from hitches.csv (and gatherMsPerSec in stats.csv
    down from ~135)? Which part of the food search is slow? What is slow in light ticks?

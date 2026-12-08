@@ -77,7 +77,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `FishShadowComponent.MapComponentTick` | MapTrims (prefix) |
 | `FleckManager.CreateFleck` | WinterTrims (prefix) |
 | `FleckManager.FleckManagerOnGUI` | UiProfiler (timer) |
-| `FoodUtility.BestFoodSourceOnMap` | PawnProfiler (timer) |
+| `FoodUtility.BestFoodSourceOnMap` | PawnProfiler (timer), StarvingFoodScan (prefix) |
 | `FoodUtility.BestPawnToHuntForPredator` | PawnProfiler (timer) |
 | `FoodUtility.TryFindBestFoodSourceFor` | PawnProfiler (timer) |
 | `ForbidUtility.IsForbidden` | PawnProfiler (timer) |
@@ -88,7 +88,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `GasGrid.SetDirect (int-index overloads)` | FastGas (postfix) |
 | `GasGrid.Tick` | FastGas (prefix) |
 | `GasUtility.DoSteadyEffects` | MapProfiler (timer), MapTrims (prefix) |
-| `GenClosest.ClosestThing_Global` | PawnProfiler (timer) |
+| `GenClosest.ClosestThing_Global` | PawnProfiler (timer), StarvingFoodScan (prefix) |
 | `GenClosest.ClosestThing_Global_Reachable` | PawnProfiler (timer) |
 | `GenClosest.ClosestThingReachable` | PawnProfiler (timer) |
 | `GenClosest.EarlyOutSearch` | PawnProfiler (timer) |
@@ -414,6 +414,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **SmallFast**: `CompDeepDrill.CanDrillNow`, `FireUtility.TryStartFireIn`, `GenTemperature.ComfortableTemperatureRange`, `HediffSet.DirtyCache`, `ListerBuildingsRepairable.UpdateBuilding`, `Pawn_AgeTracker.RecalculateLifeStageIndex`, `Pawn_ApparelTracker.Notify_ApparelChanged`, `Pawn_EquipmentTracker.Notify_EquipmentAdded`, `Pawn_EquipmentTracker.Notify_EquipmentRemoved`, `Pawn_GeneTracker.Notify_GenesChanged`, `TraitSet.GainTrait`, `TraitSet.RemoveTrait`
 - **SpeedTrims**: `TickManager.DoSingleTick`, `TickManager.get_TickRateMultiplier`, `TickManager.TickManagerUpdate`, `TimeSlower.get_ForcedNormalSpeed`
 - **SpikeProfiler**: `IncidentWorker.TryExecute`, `MapFileCompressor.BuildCompressedString`, `MapFileCompressor.ExposeData`, `PawnGenerator.GeneratePawn`, `ScribeSaver.FinalizeSaving`
+- **StarvingFoodScan**: `FoodUtility.BestFoodSourceOnMap`, `GenClosest.ClosestThing_Global`
 - **StorytellerProfiler**: `Storyteller.StorytellerTick`
 - **TextCache**: `Text.CalcHeight`, `Text.CalcSize`
 - **ThingProfiler**: `CalibThing.RunThing`, `Thing.DoTick`

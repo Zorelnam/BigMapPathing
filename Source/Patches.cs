@@ -51,6 +51,7 @@ public static class Patches
             postfix: new HarmonyMethod(typeof(Patches), nameof(Gather_Postfix))));
         Try("ConnectivitySource.UpdateIncrementally (path-cost upkeep)", () => ConnectivityFast.Apply(harmony));
         Try("Path-cost upkeep probe (hitch catcher)", () => GatherProbe.Apply(harmony));
+        Try("FoodUtility.BestFoodSourceOnMap (starving animals' whole-map food search)", () => StarvingFoodScan.Apply(harmony));
 
         Try("ListerThings.RemoveSwap", () => harmony.Patch(
             AccessTools.Method(typeof(ListerThings), "RemoveSwap"),
