@@ -63,6 +63,8 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `fastStarvingNearest` | bool | true | true | Starving wild animals' food search: nearest food first | Colony / Colony (exact) |
 | `fastStarvingDiet` | bool | true | true | Starving wild animals' food search: does this species eat it? first | Colony / Colony (exact) |
 | `fastFuelSearch` | bool | true | true | Refuel: check the kind of fuel first | Colony / Colony (exact) |
+| `refuelWake` | bool | false | false | Refuelling waits until fuel appears | Colony / Colony work (trim: timing changes) |
+| `refuelWakeTicks` | ? | ? | 2500 |     Longest wait: {s.refuelWakeTicks} ticks | Colony / Colony work (trim: timing changes) |
 | `starvingScanShareFind` | bool | false | false |       Also share where food was found | Colony / Colony work (trim: timing changes) |
 | `fastQuestPick` | bool | true | true | Random quests: test-run only the quest that's picked | Colony / Colony (exact) |
 | `turretIdleScan` | bool | false | false | Idle turrets search less often while all is calm | Colony / Colony work (trim: timing changes) |

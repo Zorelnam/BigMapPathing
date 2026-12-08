@@ -56,6 +56,7 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 | Work search memory | workSkipTicks, workSkipKeyedTicks | T | off (Balanced 600; Max +1500 keyed) | v0.14 | firefighting, doctoring, patient care never skipped |
 | Better-storage re-check interval | haulRecheckInterval | T | 1 = vanilla (Balanced 4) | v0.15 | |
 | Bills wake up when ingredients appear | billWake | T | off (Max) | v0.55 | |
+| Refuelling waits until fuel appears | refuelWake, refuelWakeTicks | T | off (Balanced/Max on, 2500) | v0.93 | per building after an empty fuel search; wakes on fuel spawn/absorb/unforbid, zones, allowed areas, selecting it, ordered refuel; ADR-0027 |
 | Bills look in storage first | billStorageFirst | T | off (Max) | v0.56 | |
 | Bills search from a list | billListSearch | T | off (Max) | v0.56 | "none" is final since v0.76 |
 | Idle turrets search less often while calm | turretIdleScan, turretIdleTicks | T | off (Balanced+) | v0.84 | any turret; danger rating None |

@@ -98,6 +98,7 @@ public class BigMapPathingSettings : ModSettings
     public bool fastStarvingNearest = true, starvingScanShareFind = false; // v0.91
     public bool fastStarvingDiet = true; // v0.92
     public bool fastFuelSearch = true; // v0.92.1
+    public bool refuelWake = false; public int refuelWakeTicks = 2500; // v0.93
     public bool turretIdleScan = false, lodPrisoners = false, ceTurretIdleBeat = false, ceAmmoProjectile = true;
     public int turretIdleTicks = 60;
     public bool compatDbhSewage = true; // v0.79 Compatibility: Dubs Bad Hygiene
@@ -228,6 +229,8 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastStarvingNearest, "fastStarvingNearest", true);
         Scribe_Values.Look(ref fastStarvingDiet, "fastStarvingDiet", true);
         Scribe_Values.Look(ref fastFuelSearch, "fastFuelSearch", true);
+        Scribe_Values.Look(ref refuelWake, "refuelWake", false);
+        Scribe_Values.Look(ref refuelWakeTicks, "refuelWakeTicks", 2500);
         Scribe_Values.Look(ref starvingScanShareFind, "starvingScanShareFind", false);
         Scribe_Values.Look(ref fastQuestPick, "fastQuestPick", true);
         Scribe_Values.Look(ref turretIdleScan, "turretIdleScan", false);
@@ -354,7 +357,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.92.1";
+    public const string ModVersion = "0.93.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -698,6 +701,11 @@ public class BigMapPathingMod : Mod
             "Every tick the game re-checks 4 stockpile cells and 4 storage buildings: for each item there, it searches all your storage for a better place (~0.11 ms per tick measured). This only matters when a better spot opens up for an item that's already stored; new, dropped, unforbidden or haul-designated items are still noticed immediately. 1 = vanilla.");
         Check(l, "Bills wake up when ingredients appear", ref s.billWake,
             "A bill that failed because its ingredients don't exist would retry every ~10 seconds (500-600 ticks). With this on it sleeps instead and wakes the moment something it could use appears on its map (spawned, dropped, hauled, or a usable stack grows), while you have its bill window open, or after 2500 ticks at the latest. Bills that failed because ingredients were forbidden, reserved or unreachable keep the normal retry. Nothing is saved.");
+        Check(l, "Refuelling waits until fuel appears", ref s.refuelWake,
+            "Every time a colonist looks for work, every building that wants fuel searches for usable fuel, and with none around it searches again on the next work search of every colonist (Dec 8: 9 tents taking wood or chemfuel, ~120 stutters of 0.16-0.5 s in 2 minutes). With this on, a building whose fuel search found nothing is skipped by colonists' automatic work searches until fuel it takes appears on its map (spawned, dropped, hauled, or a stack of it grows), fuel it takes is unforbidden, a zone or allowed area changes, you select the building, or the wait below is up. Ordering a colonist to refuel it always works. Fuel that becomes usable in other ways (a reservation ends, a door opens) is noticed when the wait is up. Nothing is saved. Status: " + $"{RefuelWake.SleepingNow:N0} buildings waiting now, {RefuelWake.Slept:N0} times put to wait, {RefuelWake.Skipped:N0} checks skipped, {RefuelWake.Woken:N0} woken by fuel or changes, {RefuelWake.TimedOut:N0} by the wait");
+        if (s.refuelWake)
+            s.refuelWakeTicks = IntSlider(l, $"    Longest wait: {s.refuelWakeTicks} ticks", s.refuelWakeTicks, 250, 10000,
+                "How long a building that found no fuel waits at most before colonists look again, if nothing woke it sooner. 2500 ticks = 1 in-game hour (about 40 s at normal speed).");
         Check(l, "Bills look in storage first", ref s.billStorageFirst,
             "A bill first looks for ingredients only in storage (stockpiles, shelves and other storage). Only if storage can't cover it does it look at the rest of the map (chunks, corpses, items lying around), and that outside search runs at most once every 2000 ticks per bill. Replaces the old \"storage only\" option: loose items are still used, just not searched for constantly. Surgery is not affected.");
         Check(l, "Bills search from a list instead of walking the map", ref s.billListSearch,

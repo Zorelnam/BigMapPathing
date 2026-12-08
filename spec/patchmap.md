@@ -81,7 +81,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `FoodUtility.BestPawnToHuntForPredator` | PawnProfiler (timer) |
 | `FoodUtility.TryFindBestFoodSourceFor` | PawnProfiler (timer) |
 | `ForbidUtility.IsForbidden` | PawnProfiler (timer) |
-| `ForbidUtility.SetForbidden` | WorkSkip (patch) |
+| ⚠ `ForbidUtility.SetForbidden` | RefuelWake (patch), WorkSkip (patch) |
 | `FreezeManager.DoCellSteadyEffects` | MapTrims (prefix) |
 | ⚠ `Game.FinalizeInit` | BigMapPathingMod (postfix), GcTuner (postfix) |
 | ⚠ `GameConditionManager.DoSteadyEffects` | GroundFast (prefix), MapProfiler (timer), MapTrims (prefix), RateLog (postfix) |
@@ -117,7 +117,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `LetterStack.LettersOnGUI` | UiProfiler (timer) |
 | `ListerBuildingsRepairable.UpdateBuilding` | SmallFast (prefix) |
 | `ListerHaulables.ListerHaulablesTick` | MapTrims (prefix) |
-| `ListerThings.Add` | BillWake (postfix) |
+| ⚠ `ListerThings.Add` | BillWake (postfix), RefuelWake (postfix) |
 | `ListerThings.RemoveSwap` | FastListRemove (prefix) |
 | `Listing_ResourceReadout.DoCategory` | ScreenTidy (prefix) |
 | `Listing_ResourceReadout.DoThingDef` | ScreenTidy (prefix) |
@@ -212,6 +212,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `Pawn_PathFollower.StartPath` | WanderJump (prefix) |
 | `Pawn_PathFollower.TryEnterNextPathCell` | PawnProfiler (timer) |
 | `Pawn_PathFollower.TrySetNewPath` | PawnProfiler (timer) |
+| `Pawn_PlayerSettings.set_AreaRestrictionInPawnCurrentMap` | RefuelWake (postfix) |
 | `Pawn_PsychicEntropyTracker.PsychicEntropyTrackerTickInterval` | PawnProfiler (timer) |
 | `Pawn_RecordsTracker.RecordsTickInterval` | PawnProfiler (timer) |
 | `Pawn_RelationsTracker.RelationsTrackerTickInterval` | PawnProfiler (timer) |
@@ -250,6 +251,9 @@ features hook the same method (fine when intended; check the order/priority and 
 | `ProjectileCE.TryCollideWith` | CombatProfiler (timer) |
 | `RCellFinder.TryFindBestExitSpot` | PawnProfiler (timer) |
 | `Reachability.CanReach` | PawnProfiler (timer) |
+| `RefuelWorkGiverUtility.CanRefuel` | RefuelWake (prefix) |
+| `RefuelWorkGiverUtility.FindAllFuel` | RefuelWake (postfix) |
+| `RefuelWorkGiverUtility.FindBestFuel` | RefuelWake (postfix) |
 | `RegionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms` | ColonyFast (prefix), Diagnostics (finalizer), Diagnostics (prefix) |
 | `RegionListersUpdater.DeregisterInRegions` | PawnProfiler (timer) |
 | `RegionListersUpdater.RegisterInRegions` | PawnProfiler (timer) |
@@ -271,7 +275,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `Section.RegenerateDirtyLayers` | MapProfiler (timer) |
 | `Section.TryUpdate` | SectionSpread (prefix) |
 | `SelectionDrawer.DrawSelectionOverlays` | UiProfiler (timer) |
-| `Selector.Select` | HerdLod (postfix) |
+| ⚠ `Selector.Select` | HerdLod (postfix), RefuelWake (postfix) |
 | `Selector.SelectorOnGUI_BeforeMainTabs` | UiProfiler (timer) |
 | `SituationalThoughtHandler.UpdateAllMoodThoughts` | ColonyFast (prefix), PawnProfiler (timer) |
 | `SnowGrid.AddDepth` | MapTrims (prefix), RateLog (prefix) |
@@ -298,7 +302,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | ⚠ `Thing.set_Position` | ColonyFast (prefix), NearThings (postfix) |
 | `Thing.SplitOff` | ColonyFast (postfix) |
 | `Thing.TakeDamage` | HerdLod (postfix) |
-| ⚠ `Thing.TryAbsorbStack` | BillWake (postfix), ColonyFast (postfix) |
+| ⚠ `Thing.TryAbsorbStack` | BillWake (postfix), ColonyFast (postfix), RefuelWake (postfix) |
 | `ThingGrid.Deregister` | ClusterIndex (postfix) |
 | `ThingGrid.DeregisterInCell` | ColonyFast (postfix) |
 | `ThingGrid.Register` | ClusterIndex (postfix) |
@@ -354,8 +358,8 @@ features hook the same method (fine when intended; check the order/priority and 
 | `WorldTrims.CorpseTick` | MapProfiler (timer) |
 | `WorldTrims.MapPostTick_Postfix` | MapProfiler (timer) |
 | `WorldTrims.ThinTick` | MapProfiler (timer) |
-| `Zone.AddCell` | WorkSkip (postfix) |
-| `Zone.RemoveCell` | WorkSkip (postfix) |
+| ⚠ `Zone.AddCell` | RefuelWake (postfix), WorkSkip (postfix) |
+| ⚠ `Zone.RemoveCell` | RefuelWake (postfix), WorkSkip (postfix) |
 
 ## By feature (class)
 
@@ -409,6 +413,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **PortraitThrottle**: `PortraitsCache.PortraitsCacheUpdate`, `PortraitsCache.SetDirty`
 - **QuestPickFast**: `NaturalRandomQuestChooser.ChooseNaturalRandomQuest`
 - **RateLog**: `CompEggLayer.ProduceEgg`, `Filth.ThinFilth`, `FireUtility.TryStartFireIn`, `GameConditionManager.DoSteadyEffects`, `MutantUtility.ResurrectAsShambler`, `SnowGrid.AddDepth`, `SteadyEnvironmentEffects.DoCellSteadyEffects`, `SteadyEnvironmentEffects.SteadyEnvironmentEffectsTick`, `WildPlantSpawner.CheckSpawnWildPlantAt`
+- **RefuelWake**: `ForbidUtility.SetForbidden`, `ListerThings.Add`, `Pawn_PlayerSettings.set_AreaRestrictionInPawnCurrentMap`, `RefuelWorkGiverUtility.CanRefuel`, `RefuelWorkGiverUtility.FindAllFuel`, `RefuelWorkGiverUtility.FindBestFuel`, `Selector.Select`, `Thing.TryAbsorbStack`, `Zone.AddCell`, `Zone.RemoveCell`
 - **ReservationIndex**: `ReservationManager.?`
 - **SaveProfiler**: `Map.ExposeComponents`, `Map.ExposeData`
 - **SaveTrims**: `DangerTracker.ExposeData`

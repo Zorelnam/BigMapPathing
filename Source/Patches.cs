@@ -53,6 +53,7 @@ public static class Patches
         Try("Path-cost upkeep probe (hitch catcher)", () => GatherProbe.Apply(harmony));
         Try("FoodUtility.BestFoodSourceOnMap (starving animals' whole-map food search)", () => StarvingFoodScan.Apply(harmony));
         Try("RefuelWorkGiverUtility.FindBestFuel (refuel: fuel kind first)", () => FuelSearchFast.Apply(harmony));
+        Try("RefuelWorkGiverUtility.CanRefuel (refuelling waits until fuel appears)", () => RefuelWake.Apply(harmony));
         Try("MemoryUtility.ClearAllMapsAndWorld (forget the game that was left)", () => GameReset.Apply(harmony));
 
         Try("ListerThings.RemoveSwap", () => harmony.Patch(
