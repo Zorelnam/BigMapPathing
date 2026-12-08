@@ -184,7 +184,7 @@ public static class Diagnostics
                 }
                 else if (fa == null && p.RaceProps.Animal) { wildAnimals++; if (p.Downed) wildDowned++; }
                 else if (p.HostileTo(Faction.OfPlayer)) { hostiles++; if (p.Downed) hostileDowned++; }
-                else if (p.IsPrisonerOfColony || p.guest != null && p.guest.GuestStatus != null) guests++;
+                else if (p.IsPrisonerOfColony || p.guest != null && p.guest.HostFaction == Faction.OfPlayer) guests++; // v0.87.1: was always true (GuestStatus is an enum)
                 else others++;
             }
         }

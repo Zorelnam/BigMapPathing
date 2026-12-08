@@ -25,7 +25,7 @@ public sealed class GcEvents : EventListener
     private static GcEvents? instance;
     private static readonly object gate = new();
     private static readonly List<string> pending = new();
-    private static readonly Dictionary<long, (int depth, int reason, int type, long ts)> starts = new(); // bugcheck: ok R1 keyed by the runtime GC index, not a map or thing id
+    private static readonly Dictionary<long, (int depth, int reason, int type, DateTime ts)> starts = new(); // bugcheck: ok R1 keyed by the runtime GC index, not a map or thing id
     private static readonly HashSet<string> callersSeen = new();
     private static bool header, collectHooked;
     public static long Induced, FullBlocking, Recorded;
@@ -66,23 +66,23 @@ public sealed class GcEvents : EventListener
             {
                 long count = Convert.ToInt64(e.Payload![0]);
                 int depth = Convert.ToInt32(e.Payload[1]), reason = Convert.ToInt32(e.Payload[2]), type = Convert.ToInt32(e.Payload[3]);
-                lock (gate) starts[count] = (depth, reason, type, Stopwatch.GetTimestamp());
+                lock (gate) starts[count] = (depth, reason, type, e.TimeStamp); // v0.87.1: the event's own time (events arrive late, in batches)
                 if (reason == 1 || reason == 7 || reason == 10) Induced++;
             }
             else if (e.EventName != null && e.EventName.StartsWith("GCEnd"))
             {
                 long count = Convert.ToInt64(e.Payload![0]);
-                (int depth, int reason, int type, long ts) st;
+                (int depth, int reason, int type, DateTime ts) st;
                 lock (gate) { if (!starts.TryGetValue(count, out st)) return; starts.Remove(count); }
                 var info = GC.GetGCMemoryInfo(GCKind.Any);
                 double pause = info.PauseDurations.Length > 0 ? info.PauseDurations.ToArray().Sum(p => p.TotalMilliseconds) : -1;
                 if (info.Index != count) pause = -1; // a newer cleanup already finished: pause unknown
                 if (st.depth < 1 && pause < 50) return;
                 if (st.depth == 2 && st.type == 0) FullBlocking++;
-                double wall = (Stopwatch.GetTimestamp() - st.ts) * 1000.0 / Stopwatch.Frequency;
+                double wall = (e.TimeStamp - st.ts).TotalMilliseconds;
                 var inv = CultureInfo.InvariantCulture;
                 string line = string.Format(inv, "{0},{1},{2},{3},{4},{5:F1},{6:F1},{7},{8},{9:F0},{10:F0},{11:F0},{12}\n",
-                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff", inv), count, st.depth,
+                    st.ts.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss.fff", inv), count, st.depth,
                     st.reason >= 0 && st.reason < Reasons.Length ? Reasons[st.reason] : st.reason.ToString(inv),
                     st.type >= 0 && st.type < Types.Length ? Types[st.type] : st.type.ToString(inv),
                     pause, wall, info.Compacted ? 1 : 0, info.Concurrent ? 1 : 0,

@@ -108,7 +108,17 @@ public static class StorytellerProfiler
                 IEnumerable<MethodBase> All(Type type, string name) => type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly)
                     .Where(x => x.Name == name && !x.IsAbstract && !x.IsGenericMethodDefinition);
                 var hooked = new List<(MethodBase m, string what)>();
-                void Inner(Type type, string name, string key) { foreach (var m in All(type, name)) { Keyed(m, key); hooked.Add((m, type.Name + "." + name)); } }
+                void Inner(Type type, string name, string key)
+                {
+                    foreach (var m in All(type, name))
+                    {
+                        // v0.87.1: a lazy list (iterator) does its work in MoveNext, not when it's called
+                        var work = m.GetCustomAttributes(typeof(System.Runtime.CompilerServices.IteratorStateMachineAttribute), false).Length > 0 && m is MethodInfo mi
+                            ? AccessTools.EnumeratorMoveNext(mi) ?? m : m;
+                        Keyed(work, key);
+                        hooked.Add((m, type.Name + "." + name));
+                    }
+                }
                 Inner(typeof(PawnGroupMakerUtility), nameof(PawnGroupMakerUtility.GeneratePawns), "group of pawns made (PawnGroupMakerUtility.GeneratePawns)");
                 Keyed(AccessTools.Method(typeof(PawnGenerator), nameof(PawnGenerator.GeneratePawn), new[] { typeof(PawnGenerationRequest) }), "new pawn (PawnGenerator.GeneratePawn)");
                 hooked.Add((AccessTools.Method(typeof(PawnGenerator), nameof(PawnGenerator.GeneratePawn), new[] { typeof(PawnGenerationRequest) }), "PawnGenerator.GeneratePawn"));

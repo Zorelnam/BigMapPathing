@@ -471,7 +471,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | StorytellerProfiler.cs:71 | `harmony!.Patch(m, prefix: new HarmonyMethod(t, pre)` |
 | StorytellerProfiler.cs:105 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre)` |
 | StorytellerProfiler.cs:109 | `IEnumerable<MethodBase> All(Type type, string name) => type.GetMethods(BindingFlags.Public / BindingFlags.NonPublic / BindingFlags.Static / BindingFlags.Instanc` |
-| StorytellerProfiler.cs:111 | `foreach (var m in All(type, name))` |
+| StorytellerProfiler.cs:114 | `foreach (var m in All(type, name))` |
 | ThingProfiler.cs:86 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
 | TickPhases.cs:50 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
 | TickPhases.cs:78 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |

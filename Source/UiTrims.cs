@@ -167,10 +167,21 @@ public static class PortraitThrottle
             postfix: new HarmonyMethod(typeof(PortraitThrottle), nameof(Update_Postfix)));
     }
 
+    private static Game? game;
+
+    /// <summary>v0.87.1: pawns of a game that was left keep that whole game in memory; forget them.</summary>
+    private static void ForgetOldGame()
+    {
+        if (ReferenceEquals(game, Current.Game)) return;
+        game = Current.Game;
+        last.Clear(); counts.Clear(); pending.Clear(); // bugcheck: ok R6 only when a different game is loaded
+    }
+
     public static bool SetDirty_Prefix(Pawn __0, bool __runOriginal)
     {
         if (!__runOriginal) return false;
         if (__0 == null) return true;
+        ForgetOldGame();
         if (BigMapPathingMod.Settings.profileUi) { counts.TryGetValue(__0, out int c); counts[__0] = c + 1; }
         if (!BigMapPathingMod.Settings.portraitLimit || releasing) { Passed++; return true; }
         float now = Time.realtimeSinceStartup;
@@ -183,6 +194,7 @@ public static class PortraitThrottle
     // Once a frame: requests held for a second or more go through (newest look shown).
     public static void Update_Postfix()
     {
+        ForgetOldGame();
         if (pending.Count == 0) { if (last.Count > 512) last.Clear(); return; }
         float now = Time.realtimeSinceStartup;
         buf.Clear();
