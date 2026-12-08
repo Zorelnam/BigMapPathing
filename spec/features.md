@@ -46,7 +46,7 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 | Faster all-things work scans | fastLazyScans | E | on | v0.63 | modded firefighting 23 → 0.006 ms |
 | Faster outfits for new pawns | fastApparelPicks | E~ | on | v0.26 | same chances |
 | New pawns: required clothes narrowed first | fastReqApparel | E | on | v0.94 | WOWGAG idea; per-requirement pair list (TagsMatch+HandlesThing) in allApparelPairs order, rebuilt on list change; same Where output, same RNG; self-check; aside if patched |
-| New pawns: all-characters list reused during generation | fastPawnListGen | E | on | v0.94 | WOWGAG idea; PawnsFinder.AllMapsWorldAndTemporary_AliveOrDead cached inside GeneratePawn, dropped on world/map pawn add/remove; self-check vs a fresh list |
+| New pawns: all-characters list reused during generation | fastPawnListGen | E | on | v0.94 | WOWGAG idea; PawnsFinder.AllMapsWorldAndTemporary_AliveOrDead cached inside GeneratePawn, dropped on world/map pawn add/remove and Pawn.Kill; self-check vs a fresh list |
 | Bills: fail at once when ingredients don't exist | billFastFail | E | on | v0.55 | self-check every 50th |
 | Workbench pre-check | billPrecheck | E | on | v0.72 | watched mode alongside Fortified, Mend, Goblins |
 | Deep drill base-resource memo | fastDeepDrill | E | on | v0.84 | per world tile |

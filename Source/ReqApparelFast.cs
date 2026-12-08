@@ -103,8 +103,9 @@ public static class ReqApparelFast
 
     public static List<ThingStuffPair> Narrow(object state)
     {
-        var full = (List<ThingStuffPair>)pairsField!.GetValue(null);
-        if (!S.fastReqApparel || Aside || !Guard.Active || state == null || full == null || !UnityData.IsInMainThread) return full!;
+        var full = pairsField!.GetValue(null) as List<ThingStuffPair>;
+        if (full == null) return null!; // the game's own null (it would fail the same way)
+        if (!S.fastReqApparel || Aside || !Guard.Active || state == null || !UnityData.IsInMainThread) return full;
         try
         {
             var att = attOf!(state);

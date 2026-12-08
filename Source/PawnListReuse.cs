@@ -17,7 +17,7 @@ namespace BigMapPathing;
 /// caravans, transporters, temporary holders, the gravship) each time it's read, and pawn generation reads it
 /// repeatedly (relations, names). While a pawn is being generated the list is now built once and handed out again,
 /// until a pawn is added to or removed from the world or a map (WorldPawns.AddPawn/RemovePawn,
-/// MapPawns.RegisterPawn/DeRegisterPawn), which drops it. Same pawns, same order. Main thread only; checks itself
+/// MapPawns.RegisterPawn/DeRegisterPawn) or a pawn dies (Pawn.Kill), which drops it. Same pawns, same order. Main thread only; checks itself
 /// against a fresh list now and then; stands aside if another mod patches the getter.
 /// </summary>
 public static class PawnListReuse
@@ -54,12 +54,14 @@ public static class PawnListReuse
         h.Patch(getter, prefix: new HarmonyMethod(typeof(PawnListReuse), nameof(Get_Prefix)) { priority = Priority.First },
             postfix: new HarmonyMethod(typeof(PawnListReuse), nameof(Get_Postfix)) { priority = Priority.Last });
         var drop = new HarmonyMethod(typeof(PawnListReuse), nameof(Drop_Postfix));
-        foreach (var (ty, mn) in new[] { (typeof(WorldPawns), "AddPawn"), (typeof(WorldPawns), "RemovePawn"), (typeof(MapPawns), "RegisterPawn"), (typeof(MapPawns), "DeRegisterPawn") })
+        foreach (var (ty, mn) in new[] { (typeof(WorldPawns), "AddPawn"), (typeof(WorldPawns), "RemovePawn"), (typeof(MapPawns), "RegisterPawn"), (typeof(MapPawns), "DeRegisterPawn"), (typeof(Pawn), "Kill") })
             if (AccessTools.Method(ty, mn) == null) { Aside = true; AsideWhy = $"{ty.Name}.{mn} not found"; return; }
         h.Patch(AccessTools.Method(typeof(WorldPawns), "AddPawn"), postfix: drop);
         h.Patch(AccessTools.Method(typeof(WorldPawns), "RemovePawn"), postfix: drop);
         h.Patch(AccessTools.Method(typeof(MapPawns), "RegisterPawn"), postfix: drop);
         h.Patch(AccessTools.Method(typeof(MapPawns), "DeRegisterPawn"), postfix: drop);
+        // review 2026-12-08: a pawn dying moves from the alive part of the list to the dead part (order changes)
+        h.Patch(AccessTools.Method(typeof(Pawn), nameof(Pawn.Kill)), postfix: drop);
         LongEventHandler.ExecuteWhenFinished(() =>
         {
             var info = Harmony.GetPatchInfo(getter);
