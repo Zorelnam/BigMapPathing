@@ -34,11 +34,15 @@ claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps onl
 - CE stage 2: which CEPP features to rebuild (`claude/ce-integration.md`); CEPP stays until parity + battle test.
 - Quest points clamp (HRWO idea): only if storyteller data shows repeated failing test runs.
 
-- WOWGAG's Performance Patch ideas (`claude/wowgag-ideas-2026-12-08.md`): v0.94.0 built 1 (required clothes), 2
+- WOWGAG's Performance Patch ideas (`claude/wowgag-ideas-2026-12-08, fasterraidloading-ideas-2026-12-08.md`): v0.94.0 built 1 (required clothes), 2
   (all-characters list) and the JIT time in the hitch log (player: yes). Investigated (same doc): snowfall
   pattern cache = exact, ~0.1-0.25 ms/tick while snowing (estimate) → proposed; snow-triggered Things-layer redraws →
   measure first; construction → vanilla already caches missing materials, no data → not built; empty comp ticks →
   measure first; the rest tiny.
+
+- Faster raid loading (yqy.FastRaidLoading, source shipped, no license → ideas only), `claude/fasterraidloading-ideas-2026-12-08.md`:
+  proposed A (profiler rows for spawn/name/relation parts of pawn generation), then B (died-thought removal only for
+  pawns that are referenced, exact by index) depending on data. The player's call.
 
 ## Known open problems
 - Starving animals' food search: 70-80 ms per search remains (see above). Ideas not built: a per-map list of
