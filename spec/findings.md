@@ -23,6 +23,8 @@
 ## 2026-12-08 test
 - Storyteller deciding 1-10 ms; freezes 0.4/1.25/1.44 s were in running OrbitalTraderArrival, CaravanArrivalTributeCollector, VisitorGroup.
 - GC at 16 MB/heap: ~0.6 small cleanups per 5 s at ~15 ms each (0.48% paused incl. one 1.23 s full gen-2 cleanup);
+  32 MB: 0.24 per 5 s at 48 ms avg (max 97), 0.44% paused, gen-2 1.25 s too → 16 MB gives the shortest pauses.
+  Heap climbs ~7.8 → 10-11 GB over 5-8 min, then a blocking-looking 1.25 s full cleanup.
   earlier: no relaunch 15.7 per 5 s at 14 ms (4.4%); 128 MB 0.4 per 5 s at 182 ms with 1.2-6.4 s freezes (some gen0!).
 
 ## Open causes

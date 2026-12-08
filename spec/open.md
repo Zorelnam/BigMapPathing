@@ -6,10 +6,12 @@ _Last updated: v0.85.0 (2026-12-08)._
 - Storyteller deciding step cheap now (1-10 ms); no random quest happened → fast quest pick unproven in play.
 - Storyteller freezes 0.4-1.44 s were inside running arrivals (trader, caravan, visitors) → v0.85 times inside them.
 - 16 MB/heap: small cleanups ~15 ms, 0.48% paused; one 1.23 s full (gen 2) cleanup → v0.85 gc_events.csv says why.
-- 32 MB run was only ~65 s: inconclusive.
+- 32 MB/heap (~9 min, v0.84.1): same total pause (0.44%) but small cleanups 48 ms avg, up to ~100 ms (16 MB: 15 ms) →
+  16 MB recommended; default change is the player's call. Full gen-2 cleanups ~1.25 s every 5-8 min at both sizes.
+- Unexplained: 597 ms in GameComponentTick (some mod's game component) at 11:34:27.
 
 ## Tests the player was asked to run (v0.85.0)
-Same as below, with the v0.85 build: (1) a 32 MB run of ~10 min and (2) another 16 MB run of ~10 min, both with
+Restart so v0.85 loads, then one 16 MB run of ~10 min (long enough for a full cleanup), both with
 Diagnostics, Speed log, hitch catcher 200 ms and the Storyteller profiler on → gc_events.csv, storyteller.csv.
 
 ## Earlier test plan (v0.84.0)
