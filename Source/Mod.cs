@@ -334,7 +334,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.84.0";
+    public const string ModVersion = "0.84.1";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 

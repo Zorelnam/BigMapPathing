@@ -1,0 +1,31 @@
+# Architecture Decision Records
+
+One file per decision. Status values: Accepted, Superseded by NNNN, Rejected. New decisions take the next number.
+Format: Context (why it came up), Decision, Consequences, References.
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-exact-speed-ups-versus-trims-labelled-and.md) | Exact speed-ups versus trims, labelled and defaulted differently | Accepted (v0.1-v0.61, restated v0.81) |
+| [0002](0002-nothing-changes-save-files-except-skipping-empty.md) | Nothing changes save files, except skipping empty mod grids | Accepted (player rule; exception v0.67.1) |
+| [0003](0003-ideas-from-other-mods-never-their-code.md) | Ideas from other mods, never their code | Accepted (player rule) |
+| [0004](0004-mod-specific-patches-only-on-the-compatibility.md) | Mod-specific patches only on the Compatibility tab; generic code recognises patterns | Accepted (v0.68, v0.77) |
+| [0005](0005-profilers-and-logs-off-by-default-and.md) | Profilers and logs off by default and not installed while off | Accepted (v0.14.1-v0.14.2, v0.67) |
+| [0006](0006-self-checks-each-speed-up-verifies-itself.md) | Self-checks: each speed-up verifies itself and only it turns off | Accepted (v0.71, v0.73) |
+| [0007](0007-stand-aside-when-another-mod-rewrites-or.md) | Stand aside when another mod rewrites or patches the replaced code | Accepted (v0.74; per-feature checks v0.62+) |
+| [0008](0008-watched-mode-for-hooks-we-can-t.md) | Watched mode for hooks we can't read | Accepted (v0.78) |
+| [0009](0009-garbage-collector-the-restart-option-stays-the.md) | Garbage collector: the restart option stays; the config button stays with honest text | Accepted (v0.33; correction 2026-12-07; size choice v0.83) |
+| [0010](0010-fresh-install-vanilla-safe-scribe-defaults-stay.md) | Fresh install = Vanilla-safe; Scribe defaults stay the old defaults | Accepted (v0.81) |
+| [0011](0011-interface-options-hook-into-the-game-only.md) | Interface options hook into the game only while switched on | Accepted (v0.67 spread redraws, v0.81 all interface options) |
+| [0012](0012-releases-backups-and-where-the-code-lives.md) | Releases, backups and where the code lives | Accepted |
+| [0013](0013-same-odds-different-draw-counts-as-exact.md) | 'Same odds, different draw' counts as exact-tier | Accepted (v0.9, v0.26, v0.84) |
+| [0014](0014-replace-the-ce-performance-patch-in-stages.md) | Replace the CE Performance Patch in stages, exact first | Accepted (2026-12-08, player's choice) |
+| [0015](0015-ce-code-compiled-against-combatextended-dll-behind.md) | CE code compiled against CombatExtended.dll behind a gate; no hooks on inlinable getters | Accepted (v0.84) |
+| [0016](0016-cached-on-off-decisions-are-re-evaluated.md) | Cached on/off decisions are re-evaluated, never latched by accident | Accepted (lesson of v0.79.3) |
+| [0017](0017-bloat-control-removals-are-the-player-s.md) | Bloat control: removals are the player's call; consolidate before adding | Accepted (2026-12-07, v0.79.4 pause; resumed later) |
+| [0018](0018-pathfinding-a-copy-of-the-game-s.md) | Pathfinding: a copy of the game's path search with a lazy reset; speed-aware estimate | Accepted (v0.1, v0.10) |
+| [0019](0019-light-ticks-the-job-always-runs-tickinterval.md) | Light ticks: the job always runs, TickInterval is never touched | Accepted (v0.6, extended v0.19/0.22/0.84) |
+| [0020](0020-error-discipline-and-bug-rules.md) | Error discipline and bug rules | Accepted (v0.36 bug finder onward) |
+| [0021](0021-measurement-discipline-and-honest-claims.md) | Measurement discipline and honest claims | Accepted |
+| [0022](0022-spec-and-adrs-are-the-project-s.md) | spec/ and ADRs are the project's memory | Accepted (2026-12-08, player's request) |
+| [0023](0023-combat-profiler-kept-and-extended-for-ce.md) | Combat profiler kept and extended for CE battles | Accepted (v0.84) |
+| [0024](0024-camera-zoom-defaults-3-80.md) | Camera zoom defaults 3 / 80 | Accepted (v0.77.1) |

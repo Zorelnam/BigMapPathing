@@ -1,3 +1,5 @@
+> **Stale.** The live plan is spec/open.md and spec/adr/ (since 2026-12-08). Kept for history.
+
 # BigMapPathing roadmap (updated 2026-12-01)
 
 Goal: maximum TPS on huge maps. Simulation detail may be trimmed where it doesn't matter for gameplay (the player's explicit call).

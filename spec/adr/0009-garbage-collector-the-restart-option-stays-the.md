@@ -1,0 +1,15 @@
+# ADR-0009: Garbage collector: the restart option stays; the config button stays with honest text
+
+- **Status:** Accepted (v0.33; correction 2026-12-07; size choice v0.83)
+
+## Context
+Frequent gen0/gen1 collections cost ~6% of time. On Waylith/.NET 10, System.GC.Gen0Size in runtimeconfig is ignored and Gen0MaxBudget is accepted but changes little; only the DOTNET_GCgen0size environment variable at process start works, and no mod code runs early enough to set it.
+
+## Decision
+Keep the restart option: the mod restarts the game once at launch with DOTNET_GCgen0size (guard variable BIGMAPPATHING_RELAUNCHED), off by default. It is NOT redundant with the config button (Claude wrongly suggested that once; the player corrected it). The config button stays too: a test showed ~1/3 fewer small cleanups, so its text says that instead of '15x fewer'. Since v0.83 the restart size is selectable (16/32/64/128 MB per heap) because with 8 server-GC heaps 128 MB gives rare but 1.2-6.4 s cleanups.
+
+## Consequences
+Don't call a feature useless without a test. Pending: the 16/32 MB test decides the recommended size.
+
+## References
+Source/GcTuner.cs; claude/gc-and-allocations.md; claude/second-review-2026-12-07.md

@@ -53,8 +53,6 @@ public static class QuestPickFast
     public static string Status => !S.fastQuestPick ? "off in settings" : Aside ? "off: another mod patches the quest chooser (" + AsideBy + ")"
         : $"on: {Picks:N0} picks, {TestRuns:N0} test runs, {TestRunsSaved:N0} test runs saved";
 
-    private static readonly List<QuestScriptDef> cand = new();
-    private static readonly List<float> weights = new();
 
     public static bool Prefix(float points, IIncidentTarget target, ref QuestScriptDef? __result, bool __runOriginal)
     {
@@ -78,7 +76,9 @@ public static class QuestPickFast
     private static bool TryGet(bool incPop, float points, IIncidentTarget target, out QuestScriptDef? result)
     {
         result = null;
-        cand.Clear(); weights.Clear();
+        // local lists: a quest's test run could, in principle, pick a random quest itself (re-entry)
+        var cand = new List<QuestScriptDef>();
+        var weights = new List<float>();
         var story = target.StoryState;
         float total = 0f;
         foreach (var def in DefDatabase<QuestScriptDef>.AllDefs)

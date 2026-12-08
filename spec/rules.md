@@ -1,0 +1,42 @@
+# The player's standing rules
+
+These come from the player (Gabriel) over many sessions. They override any default habit. Newest wording wins; each
+rule names where it came from. If a rule seems to conflict with a request, ask.
+
+## Scope and code
+1. **Goal:** maximum TPS (and FPS) on a 1000×1000 map with ~100 mods, RimWorld 1.7 on Waylith / .NET 10. Simulation
+   detail may be trimmed where it doesn't matter for gameplay, but trims are labelled and off by default (ADR-0001).
+2. **Ideas from other mods, never their code.** Reading another mod's DLL/source to learn the idea is fine; copying
+   code is not (ADR-0003). Reading the *target* mod's code (e.g. Combat Extended's source) to patch it is fine.
+3. **Mod-specific patches are allowed, but their settings live only on the Compatibility tab, under that mod's
+   name.** Everything else must recognise patterns in code, never mod names in the logic (ADR-0004).
+4. **Nothing may touch saves** (what is written or read). Only exception, the player's call: "skip empty mod grids"
+   for Combat Extended and Vanilla Gravship Expanded, on by default (ADR-0002).
+5. **Profilers and logs are off by default** and not installed while off (ADR-0005).
+
+## Defaults (ADR-0001, ADR-0010)
+- **On:** exact speed-ups, drawing speed-ups, self-checks, watched mode, Compatibility-tab patches (their exact ones).
+- **Off:** trims and experiments, interface options, steady frame rate, smooth camera, the speed readout, profilers.
+- A fresh install starts exactly as the **Vanilla-safe** preset (v0.81). Existing installs keep their settings.
+- Camera zoom defaults: in to 3, out to 80 (v0.77.1).
+
+## Working with the player
+- **Ask the player to close the game** if the DLL is locked when deploying.
+- **Don't route around blocked hosts** (e.g. nuget was blocked: accepted; use our own IL tools instead).
+- **Releases and tag pushes are blocked from sessions:** prepare the zip and release notes; the player publishes.
+- **Tell the player when a fresh decompile is needed** after a game update (the game-update watcher helps).
+- **Backups:** git bundle only to `D:\Rimworld Mod claude project Decompiled files 1.7\BigMapPathing-backup\`, never in
+  the mod folder.
+- **Quota is not a concern** (2026-12-07; replaces the older "quota is tight" note in the roadmap).
+- **Be honest about results:** don't claim something does nothing without a test (the GC config button lesson,
+  ADR-0009); say when something is unmeasured.
+- The player wants **plain explanations**; profiler outputs are read by Claude from the device.
+- **Expensive or ambiguous work: ask first** (e.g. the CE patch replacement scope, ADR-0014).
+
+## Commit
+- Push with `git push https://github.com/Zorelnam/BigMapPathing.git HEAD` (the repo moved).
+- Commit messages end with:
+  ```
+  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+  Claude-Session: <the session URL given in the session>
+  ```

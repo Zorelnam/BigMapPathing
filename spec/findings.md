@@ -1,0 +1,50 @@
+# Key findings (short; long versions in the claude.ai project docs)
+
+## The test setup
+- 1000×1000 maps (glacier, rainforest), ~96-100 mods incl. Combat Extended (+ the CE Performance Patch), Dubs Bad
+  Hygiene, Rimefeller, Vanilla Expanded, Odyssey. ~1000 wild animals, ~310k plants, ~1.4 M listed things.
+- Profilers cost ~40% speed: judge gains with them off or with light presets ("Everything" inflates drawing).
+- No-profiler baseline (glacier, superfast): ~700-830 TPS; allocations ~45-50 MB/s.
+
+## Measured wins (before → after)
+- Path search reset: 83 → 116 TPS (v0.1). Slow-animal searches 200+ ms → ~2 ms (speed-aware estimate).
+- Plant deaths: 19 ms → 0.25 ms each (list removal + spawned search), die-off 4.6 → 0.75 ms/tick.
+- Map generation 1000×1000: 110.7 s → ~89 s → ~97 s varies by map; district rebuild 35 s → 1.7 s; CE rock-chunk step 10 → 2 s.
+- Map drawing 1.67 → ~0.4 ms per frame (near-view drawing); map labels 0.35 → 0.04 ms; pawn markers 0.002 ms vs Camera+ 1.1 ms.
+- Bills: butchering 9-17 ms → 0.29 ms, cooking ~17 → 0.04-0.2 ms; modded firefighting scan 23 → 0.006 ms.
+- Game conditions per cell 0.22 → 0.01 ms/tick; DBH map tick 0.07-0.15 → 0.019 ms.
+- GC restart option (profilers on): gen0 65-80 → 0-1 per 5 s, pauses ~300 → ~5 ms per 5 s, 370 → 423 TPS.
+
+## Costs that are small (don't optimise without new data)
+- All stat lookups 0.16 ms/tick top-level; comfy temperature 0.028; colonist ticks ~16-18 µs each whatever the job.
+- CE turrets idle ~0.06-0.09 ms/tick (with CEPP); vanilla matching methods of Performance Optimizer ≈ 0.08 ms/tick.
+- Saves: disk 0.6 ms; Map.ExposeData ~3.2 s is the cost.
+
+## Open causes
+- **Quest/raid freezes 2.8-4.6 s (Dec 2):** inside Storyteller.StorytellerTick but outside running the incident →
+  the deciding step. Suspect: natural quest chooser test-running every quest (now v0.84 fast pick) or CanFireNow
+  checks. storyteller.csv will tell. (`claude/freezes-2026-12-07.md`)
+- **GC freezes:** with the restart option at 128 MB × 8 heaps, cleanups are rare but 1.2-6.4 s. Smaller sizes pending
+  test. (`claude/gc-and-allocations.md`)
+- Unexplained ~0.9 ms/tick of non-pawn ticking things (Dec 2 glacier), RockChunks GenSpawn.Spawn 365 µs × 27k at map gen.
+
+## Game-code facts we rely on (RimWorld 1.7)
+- Pawn.Tick runs every tick for every pawn; needs, mind state, guest/prison-break checks are in TickInterval.
+- ChanceToStartFireIn returns 0 as soon as the cell holds a Fire (CE only changes the pawn category test).
+- DeepDrillUtility.GetBaseResource: null without bedrock; rock terrain → its resource; else a seeded random rock of the tile.
+- NaturalRandomQuestChooser: filter all root random quests by CanRun, then weighted pick; CanRun keeps a per-def last-tick cache.
+- DangerWatcher.DangerRating recalculates at most every 101 ticks.
+- Building_TurretGun.TryFindNewTarget always draws Rand.Value (mortar building pick).
+- In 1.7 the cull job's "draw only shadow" result is never stored (shadow-only path dead in vanilla).
+- Scribe_Values skips writing values equal to the default.
+- Waylith runtime: see environment.md "Runtime facts".
+
+## Mods and what we learned from them
+- Combat Extended (Dec 6 build) already includes CEPP's projectile collision rewrite; CE upstream is absorbing such fixes.
+- CEPP ~35 toggles (`claude/ce-integration.md`); HRWO is 1.6-only and saves MapComponents; Missile Girl (RocketMan fork)
+  ships game DLL copies and loads every DLL in its plugin folder; not active.
+
+Project docs index: pathfinding-findings, plant-profiling, pawn-profiling, gc-and-allocations, mapgen-2026-12-06,
+bills-2026-12-06, ui-profile-2026-12-06, findings-2026-12-07-v061-test, freezes-2026-12-07, code-review /
+final-review / second-review (2026-12-07), other-performance-mods, rimturbo-ideas, hrwo-ideas, missilegirl-ideas,
+ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1.

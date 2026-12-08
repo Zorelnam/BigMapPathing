@@ -1,0 +1,20 @@
+# spec/: the project's memory
+
+Read in this order at the start of every session (CLAUDE.md says the same):
+
+| File | What it holds | Update when |
+|---|---|---|
+| [rules.md](rules.md) | The player's standing rules (override defaults) | the player states or changes a rule |
+| [adr/](adr/README.md) | Decisions with their reasons, one file each | any decision, reversal or "no" |
+| [open.md](open.md) | Pending tests, decisions waiting on data, suggested removals, known problems | every release |
+| [features.md](features.md) | Every feature: type, setting, default, version; removed and rejected ideas | a feature is added, removed or rejected |
+| [settings.md](settings.md) | Every saved setting (generated: `python3 Tools/gen_settings.py`) | settings change |
+| [architecture.md](architecture.md) | How the code is organised and the safety frameworks | structure changes |
+| [environment.md](environment.md) | Paths, tools, build and release procedure, runtime facts | paths or procedure change |
+| [findings.md](findings.md) | Short list of measurements and game-code facts; index of the long project docs | new measurements |
+
+Long write-ups (profiling sessions, reviews, other mods' ideas) live in the claude.ai project "Rimworld modding
+project" as `claude/*.md`; findings.md lists them. CHANGELOG.md has every version's details.
+
+Built 2026-12-08 at v0.84 from the changelog, the project docs, the code and the session history. Anything marked
+"unmeasured" or "pending" is exactly that.

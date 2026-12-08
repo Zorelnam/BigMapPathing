@@ -1,0 +1,142 @@
+# Feature catalogue
+
+Every speed-up, trim and tool, by area. **Type:** E = exact (same results), E~ = exact odds / equally valid choice
+made differently, T = trim (timing or detail changes), X = experimental, U = interface option, P = profiler/log.
+**Default** = fresh install (Vanilla-safe). Setting keys: `spec/settings.md`. History: CHANGELOG.md. Measurements:
+`spec/findings.md` and the project docs.
+
+## Pathfinding (Speed tab)
+| Feature | Key | Type | Default | Since | Notes |
+|---|---|---|---|---|---|
+| Fast path search reset (lazy reset instead of full-map wipe) | fastReset | E | on | v0.1 | 83 → 116 TPS. FastSearch is a line-for-line copy of PathFinderJob.Execute (1.7.5021); stands aside if transpiled |
+| Speed-aware path estimate | speedAwareHeuristic | T | on (in every preset) | v0.10 | slow animals crossing the map: 200+ ms → ~100x faster; paths may differ |
+| Terrain-aware estimate (snow, mud) | terrainAwareHeuristic | T | on (every preset) | v0.10+ | |
+| Faster long colonist trips | longTripColonist | T | off (Balanced+) | | paths ~2-4% longer |
+| Fast nearby-cell search | fastNearCellSearch | E | on | v0.18 | Rand state pushed/popped in its self-check (v0.80) |
+| Slow path log / heat maps | slowPathMs, pathHeatmaps | P | off | v0.9, v0.23 | heat maps suggested for removal (second review) |
+
+## Map and world bookkeeping (Speed tab, exact)
+| Feature | Key | Type | Default | Since | Notes |
+|---|---|---|---|---|---|
+| Fast thing-list removal (position index) | fastListRemove | E | on | v0.3 | |
+| Fast spawned-things search | fastSpawnedSearch / fastSpawnedRemove | E | on | v0.4 | plant death 19 ms → 0.25 ms |
+| Instant spawned-things removal (swap, unordered) | spawnedUnordered | E~ | on | v0.9 | internal list order differs → ties may pick another thing |
+| Fast gas grid | fastGas | E | on | v0.10 | ~1 ms/tick saved whenever gas exists; offline test 0 mismatches |
+| Freezing: only water and cells near ice | freezeWaterOnly | E | on | v0.11 | without Odyssey: just advances the cycle (v0.82) |
+| Fast district and room bookkeeping | fastDistricts | E | on | v0.59 | one rebuild 35 s → 1.7 s at map generation |
+| Faster ground weather visits | fastGroundVisits | E | on | v0.62 | game conditions 0.22 → 0.01 ms/tick |
+| Fast reservation checks | fastReservations | E | on | v0.12 | index updated incrementally (v0.75) |
+| Fast region moves | fastRegionMoves | E | on | v0.12 | stands aside: CE rewrites the Position setter |
+
+## Colony (exact) and colony work (trims)
+| Feature | Key | Type | Default | Since | Notes |
+|---|---|---|---|---|---|
+| Fast mood thought update | fastMood | E | on | v0.12 | |
+| Beauty cell cache (≤500 ticks old) | fastBeauty | E~ (lags) | on | v0.12 | lags on purpose; self-check only reports |
+| Full storage cells skipped (≤250 ticks) | fastStorageCells | E~ (lags) | on | v0.12 | |
+| Map-wide work search: job check before path check | fastWorkScans | E | on | v0.12/v0.37 | restart needed |
+| Faster all-things work scans | fastLazyScans | E | on | v0.63 | modded firefighting 23 → 0.006 ms |
+| Faster outfits for new pawns | fastApparelPicks | E~ | on | v0.26 | same chances |
+| Bills: fail at once when ingredients don't exist | billFastFail | E | on | v0.55 | self-check every 50th |
+| Workbench pre-check | billPrecheck | E | on | v0.72 | watched mode alongside Fortified, Mend, Goblins |
+| Deep drill base-resource memo | fastDeepDrill | E | on | v0.84 | per world tile |
+| Repair list skip | fastRepairList | E | on | v0.84 | |
+| Comfortable temperature memo within a tick | comfyTempMemo | E | on | v0.84 | forgotten on apparel/equipment/hediff/gene/trait/life-stage change |
+| No fire start where a fire burns | fastFireStart | E | on | v0.84 | generic; covers CE incendiary fuel |
+| Random quests: test-run only the picked quest | fastQuestPick | E~ | on | v0.84 | same odds, different draw (ADR-0013) |
+| Idle ideologies tick rarely | idleIdeoSkip | T | on (every preset) | v0.27 | |
+| Work search memory | workSkipTicks, workSkipKeyedTicks | T | off (Balanced 600; Max +1500 keyed) | v0.14 | firefighting, doctoring, patient care never skipped |
+| Better-storage re-check interval | haulRecheckInterval | T | 1 = vanilla (Balanced 4) | v0.15 | |
+| Bills wake up when ingredients appear | billWake | T | off (Max) | v0.55 | |
+| Bills look in storage first | billStorageFirst | T | off (Max) | v0.56 | |
+| Bills search from a list | billListSearch | T | off (Max) | v0.56 | "none" is final since v0.76 |
+| Idle turrets search less often while calm | turretIdleScan, turretIdleTicks | T | off (Balanced+) | v0.84 | any turret; danger rating None |
+| Idle prisoners: light updates | lodPrisoners | T | off (Balanced+) | v0.84 | uses the Wildlife LOD light tick |
+
+## Nature (trims unless noted)
+| Feature | Key | Default | Since | Notes |
+|---|---|---|---|---|
+| Wildlife LOD (light ticks for off-screen calm wild animals) | wildlifeLod, lodInterval, lodMoving | off (Balanced+) | v0.6 | job tracker always ticks; TickInterval never touched |
+| + far hostiles / downed animals / adaptive stretch | hostileLod, lodDowned, adaptiveLod | off (Balanced+) | v0.19/v0.22/v0.24 | |
+| Deep wildlife (slow updates off-screen) | deepWildInterval, deepOthers, deepColonyAnimals | 15 (Balanced 60) | v0.8/v0.11 | |
+| Herds (followers off the tick list) | herdLod, herdMixedSpecies, herdRadius... | off (Max) | v0.38-v0.47 | riskiest code; removal candidate if Max unused |
+| Resting loners | lonerLod | off (Max) | | |
+| Wander jumps (X) | wanderJump | off (Max) | v0.41 | |
+| Plant batching | plantBatch | 1 = off (Balanced 4, Max 8) | v0.38 | |
+| Wind / ground weather in coarser steps | windInterval, groundWeatherFactor | 1 (Balanced 10 / 4) | v0.8 | |
+| Winter: skip full snow, off-screen flecks, fish shadows | skipFullSnow, skipOffscreenFlecks, fewerFishShadows | on | v0.8/v0.16/v0.21 | |
+| World size: wildlife %, plants %, thinning, edge-first, corpse cleanup | wildlifePct, plantPct, ... | 100% / off | v0.8 | changes the world, not the save format |
+| World pawns: early mothball (on), aggressive mothball | earlyMothball, aggressiveMothball | on / off (Max) | v0.10 | |
+| Fast wild plant spawning checks (map generation) | fastPlantClusters | E, on | v0.58-v0.64 | ClusterIndex + PlantBfs |
+
+## Drawing and interface
+| Feature | Key | Type | Default | Since |
+|---|---|---|---|---|
+| Draw only the map near the view | fastMapDraw | E | on | v0.70 |
+| Faster changed-map (section) check | fastSectionScan | E | on | v0.69 |
+| Check only things near the view | fastThingCull | E | on | v0.72 |
+| Faster map labels | fastOverlays | E | on | v0.61 |
+| Pawn graphics warm-up | prewarmPawnGraphics | E | on | v0.40 |
+| Map edge shading skipped while no edge on screen | skipEdgeClippers | E | on | v0.16 |
+| Interface text size cache | guiTextCache | E | on | v0.12 |
+| Spread map redraws over frames | sectionsPerFrame | T | 0 (Balanced 8, Max 4) | v0.65 |
+| Off-screen pawns don't turn to face | offscreenFacing | T | off (Max) | v0.69 |
+| Alert check limit, switched-off alerts | alertCheckMs | U/T | 0 (Balanced 250) | v0.45/v0.52 |
+| Portrait redraw limit | portraitLimit | U/T | off (Balanced 1 s, Max 2 s) | v0.53 |
+| Camera: zoom range, zoom to mouse, pawn markers, hide labels when zoomed out | zoomInMin, zoomOutMax, pawnMarkers, zoomHideLabels | U | 3/80, rest off | v0.64 |
+| Tidy screen, resource list hiding | tidy* | U | off | v0.48 |
+| Colonist bar groups (+ sizes, collapse, outline) | groupedBar, bar* | U | off | v0.46 |
+
+## Game speed and frame rate (Speed tab)
+Adjustable top speeds (`superfastMultiplier` 6, `ultrafastMultiplier` 15 = vanilla), never slow down for events,
+steady frame rate (`steadyFps`, 30/60, off; Max on at 30), smooth camera (off; Balanced+), autosave by real time
+(`autosaveRealMinutes`), speed readout (off).
+
+## Memory
+- GC config button (GcTuner, writes runtimeconfig; ~1/3 fewer small cleanups measured) and the **GC restart option**
+  (`gcRelaunch`, `gcRelaunchMB` 16/32/64/128 per heap since v0.83, off). See ADR-0009.
+
+## Compatibility tab (specific mods)
+| Mod | Feature | Key | Type | Default | Since |
+|---|---|---|---|---|---|
+| Combat Extended | Faster new maps (deferred sorted-list inserts) | ceDeferMapGen | E | on | v0.60 |
+| Combat Extended | Skip empty muzzle-flash and danger grids in saves | skipEmptySaveGrids | save exception | on | v0.28 |
+| Combat Extended | Ammo to projectile without garbage | ceAmmoProjectile | E | on | v0.84 |
+| Combat Extended | Idle CE turrets on a 15-tick beat | ceTurretIdleBeat | T | off (Balanced+) | v0.84 |
+| Dubs Bad Hygiene | Sewage: no throwaway objects for empty cells | compatDbhSewage | E | on | v0.79 |
+| Vanilla Gravship Expanded | Skip default vacuum-barrier roof grid in saves | skipEmptySaveGridsVge | save exception | on | v0.81 |
+
+## Safety and tools (Overview/Tools tabs)
+Self-checks (`selfChecks`, on), watched mode (`watchUnknownHooks`, on), paranoid mode (`verifyMode`, off),
+game-update watcher (`watchGameUpdates`, off), bug finder, profiler presets, cost per mod (slows the game while on).
+Profilers (all off): stats, speed, plants, pawns (+ detail), map, stats lookups, world, things, spikes/saves,
+frame, interface, map generation, work givers + bills, combat (+ CE battle timers v0.84), storyteller (v0.83),
+hitch catcher (hitchMs), tick phases, events, diagnostics, rate log.
+
+## Removed
+| What | When | Why |
+|---|---|---|
+| "Faster what's on screen check" (on-screen record reuse) | v0.81 | did nothing while "check only things near the view" runs, still cost a call per thing |
+| Self-test button | v0.81 | self-checks and paranoid mode cover it |
+| "Bills take ingredients from storage only" | v0.56 | replaced by "look in storage first" |
+| "Fast plant cluster lookup" (separate) | v0.59.2 | merged into "fast wild plant spawning checks" |
+
+## Rejected or deferred ideas (don't rebuild without a new reason)
+| Idea | Source | Decision | Why |
+|---|---|---|---|
+| Exact skip for fully grown plants | HRWO | rejected (v0.84) | the checks are most of a grown plant's update; the timing version (plant batching) exists |
+| Quest points clamp when ≤ 0 | HRWO | deferred | changes quests; only if storyteller.csv shows test runs failing repeatedly |
+| Dev cleanup tools | HRWO | rejected | touch saves |
+| Adaptive stat cache, beauty sample shrink | Missile Girl | rejected | not exact; all stats only 0.16 ms/tick |
+| Lord damage-signal skip | Missile Girl | rejected | changes raid AI |
+| Corpse remover | Missile Girl | rejected | deletes things, saves a MapComponent |
+| XML load cache | Missile Girl | rejected | load time, not TPS; RimWorld Loading Optimizer is active |
+| CE lazy inventory | CEPP | rejected for now (ADR-0015) | getters inlinable; incremental sums not bit-identical |
+| CEPP clear stuck projectiles, skip miss log | CEPP | rejected | change save / combat log content |
+| YaOpt-style bed/idle colonist throttles | YaOpt | rejected | per-pawn tick ~16-18 µs whatever the job |
+| Ideo tick optimisation | other mod | done our way (idleIdeoSkip) | |
+| Save compression mods | other mods | not needed | disk isn't the cost; serialization is |
+| Coventech power-armor work givers (10-17 ms per scan) | finding | open | never find a job; mod-specific |
+
+See also `claude/other-performance-mods.md`, `claude/hrwo-ideas.md`, `claude/missilegirl-ideas.md`,
+`claude/rimturbo-ideas.md`, `claude/ce-integration.md`.
