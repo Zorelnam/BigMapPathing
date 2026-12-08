@@ -31,8 +31,8 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `autosaveRealMinutes` | int | 10 | 10 |  | (not in window / computed) |
 | `fastApparelPicks` | bool | true | true | Faster outfits for new pawns | Colony / Colony (exact) |
 | `idleIdeoSkip` | bool | true | true | Idle ideologies tick rarely | Colony / Colony work (trim: timing changes) |
-| `skipEmptySaveGrids` | bool | true | true | Faster saves: skip empty grids (exact on load) | Compatibility / Combat Extended |
-| `skipEmptySaveGridsVge` | bool | true | true | Faster saves: skip the empty vacuum-barrier roof grid (exact on load) | Compatibility / Vanilla Gravship Expanded |
+| `skipEmptySaveGrids` | bool | true | true |  | (not in window / computed) |
+| `skipEmptySaveGridsVge` | bool | true | true |  | (not in window / computed) |
 | `gcTuneApplied` | bool | false | false |  | (not in window / computed) |
 | `gcRelaunch` | bool | false | false |  | (not in window / computed) |
 | `gcRelaunchMB` | int | 128 | 128 |  | (not in window / computed) |
@@ -47,7 +47,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `skipEdgeClippers` | bool | true | true | Skip map-edge shading when no edge is on screen | Drawing / Drawing (exact) |
 | `fastPlantClusters` | bool | true | true | Fast wild plant spawning checks | Speed / Map and world bookkeeping (exact) |
 | `fastDistricts` | bool | true | true | Fast district and room bookkeeping | Speed / Map and world bookkeeping (exact) |
-| `ceDeferMapGen` | bool | true | true | Faster new maps | Compatibility / Combat Extended |
+| `ceDeferMapGen` | bool | true | true |  | (not in window / computed) |
 | `fastOverlays` | bool | true | true | Faster map labels | Drawing / Drawing (exact) |
 | `fastGroundVisits` | bool | true | true | Faster ground weather visits | Speed / Map and world bookkeeping (exact) |
 | `fastLazyScans` | bool | true | true | Faster work scans that check every thing on the map | Colony / Colony (exact) |
@@ -60,7 +60,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `turretIdleTicks` | int | 60 | 60 |     Wait between searches: {s.turretIdleTicks} ticks | Colony / Colony work (trim: timing changes) |
 | `lodPrisoners` | bool | false | false | Idle prisoners: light updates | Colony / Colony work (trim: timing changes) |
 | `ceTurretIdleBeat` | bool | false | false | Idle CE turrets search on a 15-tick beat (trim) | Compatibility / Combat Extended |
-| `ceAmmoProjectile` | bool | true | true | Ammo to projectile without garbage (exact) | Compatibility / Combat Extended |
+| `ceAmmoProjectile` | bool | true | true |  | (not in window / computed) |
 | `zoomOutMax` | int | 80 | 80 |  | (not in window / computed) |
 | `zoomInMin` | int | 3 | 3 |  | (not in window / computed) |
 | `pawnMarkers` | bool | false | false | Pawn markers when zoomed out | Camera / Camera |
@@ -76,7 +76,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `fastThingCull` | bool | true | true | Check only things near the view | Drawing / Drawing (exact) |
 | `billPrecheck` | bool | true | true | Workbench pre-check | Colony / Colony (exact) |
 | `watchUnknownHooks` | bool | true | true |     Try speed-ups alongside other mods' unrecognised hooks (watched) | Overview / Status and self-checks |
-| `compatDbhSewage` | bool | true | true | Sewage: no throwaway objects for empty cells (exact) | Compatibility / Dubs Bad Hygiene |
+| `compatDbhSewage` | bool | true | true |  | (not in window / computed) |
 | `offscreenFacing` | bool | false | false | Off-screen pawns don't turn to face where they're going | Drawing / Off-screen pawns (trim) |
 | `profileWorkGivers` | bool | false | false |     Work givers: each kind of work's search cost (work_givers.csv, bills.csv) | Tools / Profiling and logs |
 | `modCost` | bool | false | false | Cost per mod (top 3 in the readout, all in mod_cost.csv) | Overview / Speed readout |

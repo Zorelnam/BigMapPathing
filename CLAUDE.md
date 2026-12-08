@@ -15,6 +15,8 @@ This repo is the memory of the project. Conversations get summarised and details
 ## While working
 - A new decision, a reversal, or a "no" from the player → a new ADR (`spec/adr/NNNN-title.md`, next number), and a
   line in `spec/adr/README.md`. Superseded ADRs keep their file; mark them "Superseded by NNNN".
+- A new Compatibility-tab patch → add it to `CompatAuto.Entries` (packageId it needs, mods that already do the same
+  job) so it switches itself on/off (ADR-0026).
 - A new or removed feature → `spec/features.md`. Settings changed → `python3 Tools/gen_settings.py`.
 - A measurement or a fact about the game's code → `spec/findings.md` (short) and the long version in the claude.ai
   project docs (`claude/*.md`).

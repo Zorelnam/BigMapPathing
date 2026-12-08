@@ -30,3 +30,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0023](0023-combat-profiler-kept-and-extended-for-ce.md) | Combat profiler kept and extended for CE battles | Accepted (v0.84) |
 | [0024](0024-camera-zoom-defaults-3-80.md) | Camera zoom defaults 3 / 80 | Accepted (v0.77.1) |
 | [0025](0025-patch-map-and-overlap-review-before-new-features.md) | Patch map and overlap review before new features | Accepted (2026-12-08, player's request) |
+| [0026](0026-compatibility-patches-switch-themselves-from-the-mod-list.md) | Compatibility patches switch themselves on/off from the active mod list | Accepted (v0.87, 2026-12-08, player's request) |

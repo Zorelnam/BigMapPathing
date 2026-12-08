@@ -65,7 +65,8 @@ public class BigMapPathingSettings : ModSettings
     public bool gcTuneApplied = false; // v0.30: remembers that the GC tuning button was used
     public bool gcRelaunch = false; // v0.33: restart once at launch with DOTNET_GCgen0size
     public int gcRelaunchMB = 128;
-    public bool gcCleanAfterLoad = false; // v0.86 experiment // v0.83: its size per heap (16/32/64/128)
+    public bool gcCleanAfterLoad = false; // v0.86 experiment
+    public Dictionary<string, int>? compatModes = new(); // v0.87: Compatibility-tab patch modes (missing = Auto) // v0.83: its size per heap (16/32/64/128)
     public bool profileThings = false;
     public bool profileSpikes = false;
     public bool fastBeauty = true;
@@ -193,6 +194,8 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref gcRelaunch, "gcRelaunch", false);
         Scribe_Values.Look(ref gcRelaunchMB, "gcRelaunchMB", 128);
         Scribe_Values.Look(ref gcCleanAfterLoad, "gcCleanAfterLoad", false);
+        Scribe_Collections.Look(ref compatModes, "compatModes", LookMode.Value, LookMode.Value);
+        if (Scribe.mode == LoadSaveMode.PostLoadInit) compatModes ??= new Dictionary<string, int>();
         Scribe_Values.Look(ref profileThings, "profileThings", false);
         Scribe_Values.Look(ref profileSpikes, "profileSpikes", false);
         Scribe_Values.Look(ref fastBeauty, "fastBeauty", true);
@@ -336,7 +339,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.86.0";
+    public const string ModVersion = "0.87.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -360,6 +363,15 @@ public class BigMapPathingMod : Mod
             Settings.settingsVersion = 3;
             WriteSettings();
         }
+        if (Settings.settingsVersion < 4)
+        {
+            // v0.87: Compatibility-tab patches became Auto/On/Off; one the player had switched off stays off
+            CompatAuto.Migrate(Settings);
+            Settings.settingsVersion = 4;
+            WriteSettings();
+        }
+        CompatAuto.Resolve(Settings); // v0.87: on/off from the active mod list, before anything is patched
+        try { Log.Message("[BigMapPathing] Compatibility patches: " + CompatAuto.Summary()); } catch { }
         var harmony = new Harmony("gabri.bigmappathing");
         try { Patches.Apply(harmony); }
         catch (System.Exception e) { Log.Error($"[BigMapPathing] Patches failed: {e}"); }
@@ -917,27 +929,24 @@ public class BigMapPathingMod : Mod
 
     private static void DrawCompatibility(Listing_Standard l, BigMapPathingSettings s)
     {
-        Note(l, "Speed-ups made for specific other mods. Each one only does anything while that mod is loaded, and steps aside if that mod's code doesn't look the way it was checked against. Everything else in Big Map Pathing works with any mods.");
+        Note(l, "Speed-ups made for specific other mods. Since v0.87 each one is on Auto: it switches itself on when the mod it's made for is active (and no other mod already does the same job) and off when it isn't. You can force any of them On or Off with its button. Each also steps aside if that mod's code doesn't look the way it was checked against. Everything else in Big Map Pathing works with any mods.");
+        Note(l, "Detected now: " + string.Join(", ", new[] { ("ceteam.combatextended", "Combat Extended"), ("wowgag.ceperformancepatch", "CE Performance Patch"), ("dubwise.dubsbadhygiene", "Dubs Bad Hygiene"), ("vanillaexpanded.gravship", "Vanilla Gravship Expanded") }
+            .Select(m => m.Item2 + (CompatAuto.Active(m.Item1) ? " (active)" : " (not active)"))));
 
         Section(l, "Combat Extended" + (Loaded("CETeam.CombatExtended") ? "  (loaded)" : "  (not loaded)"));
-        Check(l, "Faster new maps", ref s.ceDeferMapGen,
-            "Only with Combat Extended. CE keeps lists of tracked things sorted by position and adds each new thing by swapping it back one place at a time: ~10 s for the ~135,000 rocks and chunks of a new 1000x1000 map. While a map is being made, CE gets the things all at once at the end, in the order that gives exactly the same lists." + (CEDefer.Active ? "" : " (Combat Extended not loaded.)"));
+        CompatAuto.Row(l, s, "ceDeferMapGen", "Only with Combat Extended. CE keeps lists of tracked things sorted by position and adds each new thing by swapping it back one place at a time: ~10 s for the ~135,000 rocks and chunks of a new 1000x1000 map. While a map is being made, CE gets the things all at once at the end, in the order that gives exactly the same lists." + (CEDefer.Active ? "" : " (Combat Extended not loaded.)"));
 
-        Check(l, "Faster saves: skip empty grids (exact on load)", ref s.skipEmptySaveGrids,
-            "Combat Extended keeps two map grids (muzzle-flash light and danger) that write one value per map cell (1,000,000 here) on every save, about 1 s together. When a grid holds nothing (no flash in the last 500 ticks, no danger left), it isn't written; Combat Extended rebuilds the same empty grid when loading. This is the one option that changes what goes into a save file (only by leaving out empty data). Skipped so far: " + SaveTrims.Skipped + " grids (~" + (SaveTrims.SkippedMsEstimate / 1000.0).ToString("F1") + " s, both mods)");
-        Check(l, "Ammo to projectile without garbage (exact)", ref s.ceAmmoProjectile,
-            "Only with Combat Extended. \"Which projectile does the loaded ammo fire?\" is asked for every shot, aim check and tooltip; CE answers with a search that makes a small throwaway object each time. The same search is done with a plain loop. Same answer. Stands aside while another mod (e.g. the CE Performance Patch) patches it. Status: " + (CeCompat.Loaded ? CeCompat.AmmoStatus() : "Combat Extended not loaded"));
+        CompatAuto.Row(l, s, "skipEmptySaveGrids", "Combat Extended keeps two map grids (muzzle-flash light and danger) that write one value per map cell (1,000,000 here) on every save, about 1 s together. When a grid holds nothing (no flash in the last 500 ticks, no danger left), it isn't written; Combat Extended rebuilds the same empty grid when loading. This is the one option that changes what goes into a save file (only by leaving out empty data). Skipped so far: " + SaveTrims.Skipped + " grids (~" + (SaveTrims.SkippedMsEstimate / 1000.0).ToString("F1") + " s, both mods)");
+        CompatAuto.Row(l, s, "ceAmmoProjectile", "Only with Combat Extended. \"Which projectile does the loaded ammo fire?\" is asked for every shot, aim check and tooltip; CE answers with a search that makes a small throwaway object each time. The same search is done with a plain loop. Same answer. Stands aside while another mod (e.g. the CE Performance Patch) patches it. Status: " + (CeCompat.Loaded ? CeCompat.AmmoStatus() : "Combat Extended not loaded"));
         Check(l, "Idle CE turrets search on a 15-tick beat (trim)", ref s.ceTurretIdleBeat,
-            "Only with Combat Extended. CE turrets with no target search for one every tick (vanilla turrets: every 15 ticks). With this on, a CE turret without a target or forced target searches every 15 ticks. Turrets with a target still decide every tick, so their rate of fire is unchanged; an idle CE turret may react up to 15 ticks (0.25 s) later. Skipped: " + TurretIdle.CeBeatSkips.ToString("N0"));
+            (CeCompat.Loaded ? "" : "(Combat Extended isn't loaded, so this does nothing.) ") + "Only with Combat Extended; a trim, so it's never switched on automatically. CE turrets with no target search for one every tick (vanilla turrets: every 15 ticks). With this on, a CE turret without a target or forced target searches every 15 ticks. Turrets with a target still decide every tick, so their rate of fire is unchanged; an idle CE turret may react up to 15 ticks (0.25 s) later. Skipped: " + TurretIdle.CeBeatSkips.ToString("N0"));
 
         Section(l, "Dubs Bad Hygiene" + (Loaded("dubwise.dubsbadhygiene") ? "  (loaded)" : "  (not loaded)"));
-        Check(l, "Sewage: no throwaway objects for empty cells (exact)", ref s.compatDbhSewage,
-            "Dubs Bad Hygiene visits ~600 map cells per tick (on 1000x1000) and, for each, makes a small helper object before checking whether the cell has any sewage; with none, it just sets the cell to 0. That's several MB of garbage per second at high speed, which makes the game's memory cleanups (the long freezes) come sooner. The same check now runs first without the object. Same result. Status: " + DbhCompat.Status + $", {DbhCompat.Skipped:N0} empty cells handled");
+        CompatAuto.Row(l, s, "compatDbhSewage", "Dubs Bad Hygiene visits ~600 map cells per tick (on 1000x1000) and, for each, makes a small helper object before checking whether the cell has any sewage; with none, it just sets the cell to 0. That's several MB of garbage per second at high speed, which makes the game's memory cleanups (the long freezes) come sooner. The same check now runs first without the object. Same result. Status: " + DbhCompat.Status + $", {DbhCompat.Skipped:N0} empty cells handled");
 
 
         Section(l, "Vanilla Gravship Expanded" + (Loaded("vanillaexpanded.gravship") ? "  (loaded)" : "  (not loaded)"));
-        Check(l, "Faster saves: skip the empty vacuum-barrier roof grid (exact on load)", ref s.skipEmptySaveGridsVge,
-            "Vanilla Gravship Expanded keeps a vacuum-barrier roof color for every map cell (1,000,000 here) and writes all of them on every save, about 0.8 s. While every cell still has the default color, the grid isn't written; the mod rebuilds the same default grid when loading. This changes what goes into a save file (only by leaving out default data).");
+        CompatAuto.Row(l, s, "skipEmptySaveGridsVge", "Vanilla Gravship Expanded keeps a vacuum-barrier roof color for every map cell (1,000,000 here) and writes all of them on every save, about 0.8 s. While every cell still has the default color, the grid isn't written; the mod rebuilds the same default grid when loading. This changes what goes into a save file (only by leaving out default data).");
     }
 
     // ---------------- tools (status, memory, profiling, bug finder) ----------------
