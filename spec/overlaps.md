@@ -18,6 +18,7 @@ different method. Reviewed 2026-12-08 (v0.84.1).
 | `DesignationManager.AddDesignation` | WorkSkip (postfix, clear work-search memory), HerdLod (postfix, wake herd followers) | Independent postfixes. |
 | `Map.MapUpdate` | MapTrims (postfix, plant sway once per frame), PawnPrewarm (postfix, graphics warm-up) | Independent. |
 | `TickManager.TickManagerUpdate` | FrameCap (transpiler + postfix, steady frame rate), SpeedTrims (postfix, top speeds), Hitches (prefix, profiler) | Designed together (v0.11 top speeds, v0.23 hitch catcher, v0.50 steady frame rate, v0.51 smooth camera). FrameCap's transpiler replaces the 45 ms frame limit and warns if it finds it 0 or 2+ times. |
+| `Game.FinalizeInit` | BigMapPathingMod.GameReady_Postfix (installs on-demand profilers: cost per mod, work givers, bills, storyteller), GcTuner.FinalizeInit_Postfix (v0.86 experiment: full cleanup after loading) | Independent postfixes. The cleanup is queued with ExecuteWhenFinished, so it runs after both, at the end of loading. |
 | `Pawn.Tick` | WildlifeLod prefix only, which also serves HerdLod followers and (v0.84) idle prisoners | One prefix, one decision per pawn: herd follower first, then wild animal, far hostile, idle prisoner. Profiler roots on Pawn.Tick run after it (priority 1000). |
 
 ## Linked code through different methods

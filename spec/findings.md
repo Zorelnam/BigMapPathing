@@ -27,6 +27,9 @@
   Heap climbs ~7.8 → 10-11 GB over 5-8 min, then a blocking-looking 1.25 s full cleanup.
   earlier: no relaunch 15.7 per 5 s at 14 ms (4.4%); 128 MB 0.4 per 5 s at 182 ms with 1.2-6.4 s freezes (some gen0!).
 
+- gc_events (16 MB, 25 min): long freeze = one blocking compacting gen-2 ~3-5 min after a save loads (allocation-
+  triggered, no mod calls GC.Collect); later gen-2s run in the background (~25 ms pause). Saves 4.4-4.9 s.
+
 ## Open causes
 - **Quest/raid freezes 2.8-4.6 s (Dec 2):** inside Storyteller.StorytellerTick but outside running the incident →
   the deciding step. Suspect: natural quest chooser test-running every quest (now v0.84 fast pick) or CanFireNow

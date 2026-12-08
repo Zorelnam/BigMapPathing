@@ -124,6 +124,7 @@ public static class Patches
         Try("Faster random quest pick", () => QuestPickFast.Apply(harmony));
         Try("Turret search trims", () => TurretIdle.Apply(harmony));
         Try("Combat Extended stage 1", () => CeCompat.Apply(harmony));
+        Try("Memory cleanup after loading (experiment)", () => harmony.Patch(AccessTools.Method(typeof(Game), nameof(Game.FinalizeInit)), postfix: new HarmonyMethod(typeof(GcTuner), nameof(GcTuner.FinalizeInit_Postfix))));
         System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(SelfChecks).TypeHandle);
         Rewrites.CheckWhenLoaded(); // after every mod has patched: replaced methods that another mod rewrites are left to the game
         Try("Fast plant cluster lookup", () => ClusterIndex.Apply(harmony));

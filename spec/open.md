@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.85.0 (2026-12-08)._
+_Last updated: v0.86.0 (2026-12-08)._
 
 ## Results so far (2026-12-08 sessions 1-2, details in claude/freezes-2026-12-07.md and gc-and-allocations.md)
 - Storyteller deciding step cheap now (1-10 ms); no random quest happened → fast quest pick unproven in play.
@@ -10,7 +10,16 @@ _Last updated: v0.85.0 (2026-12-08)._
   16 MB recommended; default change is the player's call. Full gen-2 cleanups ~1.25 s every 5-8 min at both sizes.
 - Unexplained: 597 ms in GameComponentTick (some mod's game component) at 11:34:27.
 
-## Tests the player was asked to run (v0.85.0)
+- 16 MB with gc_events (12:25-12:51): the long freeze = ONE blocking compacting gen-2 ~3-5 min after loading
+  (reason: small allocations; no GC.Collect callers); the next gen-2 was background (24 ms). Saves 4.4-4.9 s each.
+  Recurring 0.4-0.6 s spike in GameComponentTick (unknown component). Two "low memory (induced)" gen-1s at 11+ GB.
+
+## Tests the player was asked to run (v0.86.0)
+Restart; 16 MB; Diagnostics + hitch catcher 200 ms; turn on "one full memory cleanup at the end of loading";
+load the save and play ~10 min → gc_events.csv (is there still a blocking gen-2 after load?) and hitches.csv
+(which component spikes). Then decide the experiment's default and the restart size default (16 MB).
+
+## Older test plans (v0.85.0)
 Restart so v0.85.1 loads, then a 16 MB run of ~10 min (long enough for a full cleanup); optionally an 8 MB run (added in v0.85.1 at the player's question: is the vanilla-like size better?), both with
 Diagnostics, Speed log, hitch catcher 200 ms and the Storyteller profiler on → gc_events.csv, storyteller.csv.
 

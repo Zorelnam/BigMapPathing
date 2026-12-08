@@ -64,6 +64,21 @@ public static class TickPhases
         P(AccessTools.Method(typeof(Map), nameof(Map.MapPreTick)), "Map.MapPreTick");
         P(AccessTools.Method(typeof(Map), nameof(Map.MapPostTick)), "Map.MapPostTick");
 
+        // v0.86: name slow game/map/world components (a ~0.4-0.6 s spike in GameComponentTick recurs every few minutes)
+        foreach (var (baseType, method) in new[] { (typeof(GameComponent), nameof(GameComponent.GameComponentTick)), (typeof(MapComponent), nameof(MapComponent.MapComponentTick)), (typeof(RimWorld.Planet.WorldComponent), nameof(RimWorld.Planet.WorldComponent.WorldComponentTick)) })
+        {
+            foreach (var t in GenTypes.AllSubclassesNonAbstract(baseType))
+            {
+                var m = AccessTools.DeclaredMethod(t, method);
+                if (m == null || m.IsAbstract || !compNames.TryAdd(Stubs.IdOf(m), t.Name + " [" + OwnerOf(t) + "]")) continue;
+                try
+                {
+                    var (pre, fin) = Stubs.Pair(AccessTools.Method(typeof(TickPhases), nameof(Start)), AccessTools.Method(typeof(TickPhases), nameof(Component_Finalizer)), Stubs.IdOf(m));
+                    h.Patch(m, prefix: new HarmonyMethod(pre) { priority = Priority.First }, finalizer: new HarmonyMethod(fin) { priority = Priority.Last });
+                }
+                catch { }
+            }
+        }
         h.Patch(AccessTools.Method(typeof(Thing), nameof(Thing.DoTick)),
             prefix: new HarmonyMethod(typeof(TickPhases), nameof(Start)) { priority = Priority.First },
             finalizer: new HarmonyMethod(typeof(TickPhases), nameof(Thing_Finalizer)) { priority = Priority.Last });
@@ -97,6 +112,25 @@ public static class TickPhases
             Profiler.RecordAlloc(slot, GC.GetAllocatedBytesForCurrentThread() - __state.A);
             Profiler.RecordNest(slot, __state);
         }
+        return __exception;
+    }
+
+    private static readonly Dictionary<int, string> compNames = new(); // bugcheck: ok R1 keyed by our Stubs method id
+
+    private static string OwnerOf(Type t)
+    {
+        var asm = t.Assembly;
+        if (asm == typeof(Pawn).Assembly) return "RimWorld";
+        foreach (var mod in LoadedModManager.RunningModsListForReading)
+            if (mod.assemblies.loadedAssemblies.Contains(asm)) return mod.Name;
+        return asm.GetName().Name ?? "?";
+    }
+
+    public static Exception? Component_Finalizer(int id, long __state, Exception? __exception)
+    {
+        long dt = Stopwatch.GetTimestamp() - __state;
+        if (dt >= slowThingTicks && SlowThings.Count < 50 && compNames.TryGetValue(id, out var name))
+            SlowThings.Add(("component " + name, dt * 1000.0 / Stopwatch.Frequency));
         return __exception;
     }
 

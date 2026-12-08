@@ -94,7 +94,9 @@ steady frame rate (`steadyFps`, 30/60, off; Max on at 30), smooth camera (off; B
 
 ## Memory
 - GC config button (GcTuner, writes runtimeconfig; ~1/3 fewer small cleanups measured) and the **GC restart option**
-  (`gcRelaunch`, `gcRelaunchMB` 16/32/64/128 per heap since v0.83, off). See ADR-0009.
+  (`gcRelaunch`, `gcRelaunchMB` 8/16/32/64/128 per heap, off; 16 MB measured best). See ADR-0009.
+- Experiment (v0.86, off): `gcCleanAfterLoad`, one full compacting cleanup when a save finishes loading, to move the
+  post-load blocking full cleanup (~1.3 s) into the loading screen. Unproven.
 
 ## Compatibility tab (specific mods)
 | Mod | Feature | Key | Type | Default | Since |
@@ -111,7 +113,7 @@ Self-checks (`selfChecks`, on), watched mode (`watchUnknownHooks`, on), paranoid
 game-update watcher (`watchGameUpdates`, off), bug finder, profiler presets, cost per mod (slows the game while on).
 Profilers (all off): stats, speed, plants, pawns (+ detail), map, stats lookups, world, things, spikes/saves,
 frame, interface, map generation, work givers + bills, combat (+ CE battle timers v0.84), storyteller (v0.83),
-hitch catcher (hitchMs), tick phases, events, diagnostics (+ gc_events.csv since v0.85: reason/kind/pause of every bigger GC, GC.Collect callers), rate log. The storyteller profiler times inside arrivals since v0.85 (pawn generation, spawning, other mods' hooks).
+hitch catcher (hitchMs), tick phases, events, diagnostics (hitch catcher names slow game/map/world components since v0.86; + gc_events.csv since v0.85: reason/kind/pause of every bigger GC, GC.Collect callers), rate log. The storyteller profiler times inside arrivals since v0.85 (pawn generation, spawning, other mods' hooks).
 
 ## Settings that belong to the features above (sub-options)
 - Game speed: `neverSlowDown` (never slow down for events), `steadyFpsTarget` (30/60), `smoothCamera`.

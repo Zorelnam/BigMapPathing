@@ -79,7 +79,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `ForbidUtility.IsForbidden` | PawnProfiler (timer) |
 | `ForbidUtility.SetForbidden` | WorkSkip (patch) |
 | `FreezeManager.DoCellSteadyEffects` | MapTrims (prefix) |
-| `Game.FinalizeInit` | BigMapPathingMod (postfix) |
+| ⚠ `Game.FinalizeInit` | BigMapPathingMod (postfix), GcTuner (postfix) |
 | ⚠ `GameConditionManager.DoSteadyEffects` | GroundFast (prefix), MapProfiler (timer), MapTrims (prefix), RateLog (postfix) |
 | `GasGrid.SetDirect (int-index overloads)` | FastGas (postfix) |
 | `GasGrid.Tick` | FastGas (prefix) |
@@ -375,6 +375,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **FastListRemove**: `ListerThings.RemoveSwap`
 - **FastMembership**: `District.AddRegion`, `District.RemoveRegion`, `Room.AddDistrict`, `Room.RemoveDistrict`
 - **FrameCap**: `TickManager.TickManagerUpdate`, `UIRoot_Entry.UIRootOnGUI`
+- **GcTuner**: `Game.FinalizeInit`
 - **GroundFast**: `GameConditionManager.DoSteadyEffects`, `SteadyEnvironmentEffects.TryDoDeteriorate`
 - **GroupBar**: `ColonistBar.CheckRecacheEntries`, `ColonistBar.ColonistBarOnGUI`, `ColonistBar.ColonistsOrCorpsesInScreenRect`, `ColonistBar.TryGetEntryAt`
 - **HerdLod**: `DesignationManager.AddDesignation`, `MentalStateHandler.TryStartMentalState`, `Pawn.DeSpawn`, `Pawn_JobTracker.JobTrackerTickInterval`, `Pawn_JobTracker.StartJob`, `Selector.Select`, `Thing.TakeDamage`
@@ -473,6 +474,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | StorytellerProfiler.cs:111 | `foreach (var m in All(type, name))` |
 | ThingProfiler.cs:86 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
 | TickPhases.cs:50 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
+| TickPhases.cs:78 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
 | UiProfiler.cs:32 | `if (rp != null) Profiler.Add(h, s, 3, " PortraitsCache.RenderPortrait (portrait re-rendered: new, changed or flashing)", rp)` |
 | UiProfiler.cs:43 | `if (dm != null && !dm.IsAbstract) Profiler.Add(h, s, 3, $" {t.Name}.DrawGUIOverlay [{t.Assembly.GetName().Name}]", dm)` |
 | UiProfiler.cs:53 | `if (m != null && !m.IsAbstract) Profiler.Add(h, s, 3, $" map component: {t.Name}.MapComponentOnGUI [{t.Assembly.GetName().Name}]", m)` |

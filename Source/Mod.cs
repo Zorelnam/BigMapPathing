@@ -64,7 +64,8 @@ public class BigMapPathingSettings : ModSettings
     public bool skipEmptySaveGridsVge = true; // v0.81: Vanilla Gravship Expanded grid, split from the above
     public bool gcTuneApplied = false; // v0.30: remembers that the GC tuning button was used
     public bool gcRelaunch = false; // v0.33: restart once at launch with DOTNET_GCgen0size
-    public int gcRelaunchMB = 128; // v0.83: its size per heap (16/32/64/128)
+    public int gcRelaunchMB = 128;
+    public bool gcCleanAfterLoad = false; // v0.86 experiment // v0.83: its size per heap (16/32/64/128)
     public bool profileThings = false;
     public bool profileSpikes = false;
     public bool fastBeauty = true;
@@ -191,6 +192,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref gcTuneApplied, "gcTuneApplied", false);
         Scribe_Values.Look(ref gcRelaunch, "gcRelaunch", false);
         Scribe_Values.Look(ref gcRelaunchMB, "gcRelaunchMB", 128);
+        Scribe_Values.Look(ref gcCleanAfterLoad, "gcCleanAfterLoad", false);
         Scribe_Values.Look(ref profileThings, "profileThings", false);
         Scribe_Values.Look(ref profileSpikes, "profileSpikes", false);
         Scribe_Values.Look(ref fastBeauty, "fastBeauty", true);
@@ -334,7 +336,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.85.1";
+    public const string ModVersion = "0.86.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
