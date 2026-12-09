@@ -13,3 +13,9 @@ Don't call a feature useless without a test. Pending: the 16/32 MB test decides 
 
 ## References
 Source/GcTuner.cs; claude/gc-and-allocations.md; claude/second-review-2026-12-07.md
+
+## Amendment v0.96.3 (2026-12-09, player)
+Sizes limited to 8 and 16 MB per heap (default 16; stored larger sizes become 16): 32, 64 and 128 MB gave longer
+pauses for the same total time paused. The "without the option" baseline (4.4 % paused) was a single 75 s sample on
+another day, so the test day now runs the Freezes test twice on the same colony, with and without the option.
+The runtimeconfig button (Gen0Size/Gen0MaxBudget 128 MB) is unchanged and not in use on the player's PC.

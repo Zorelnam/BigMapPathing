@@ -64,7 +64,7 @@ public class BigMapPathingSettings : ModSettings
     public bool skipEmptySaveGridsVge = true; // v0.81: Vanilla Gravship Expanded grid, split from the above
     public bool gcTuneApplied = false; // v0.30: remembers that the GC tuning button was used
     public bool gcRelaunch = false; // v0.33: restart once at launch with DOTNET_GCgen0size
-    public int gcRelaunchMB = 128;
+    public int gcRelaunchMB = 16; // v0.96.3: 8 or 16 only
     public Dictionary<string, int>? compatModes = new(); // v0.87: Compatibility-tab patch modes (missing = Auto) // v0.83: its size per heap (16/32/64/128)
     public bool profileThings = false;
     public bool profileSpikes = false;
@@ -203,7 +203,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref skipEmptySaveGridsVge, "skipEmptySaveGridsVge", true);
         Scribe_Values.Look(ref gcTuneApplied, "gcTuneApplied", false);
         Scribe_Values.Look(ref gcRelaunch, "gcRelaunch", false);
-        Scribe_Values.Look(ref gcRelaunchMB, "gcRelaunchMB", 128);
+        Scribe_Values.Look(ref gcRelaunchMB, "gcRelaunchMB", 16);
         Scribe_Collections.Look(ref compatModes, "compatModes", LookMode.Value, LookMode.Value);
         if (Scribe.mode == LoadSaveMode.PostLoadInit) compatModes ??= new Dictionary<string, int>();
         Scribe_Values.Look(ref profileThings, "profileThings", false);
@@ -368,7 +368,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.96.2";
+    public const string ModVersion = "0.96.3";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -397,6 +397,13 @@ public class BigMapPathingMod : Mod
             // v0.87: Compatibility-tab patches became Auto/On/Off; one the player had switched off stays off
             CompatAuto.Migrate(Settings);
             Settings.settingsVersion = 4;
+            WriteSettings();
+        }
+        if (Settings.settingsVersion < 5)
+        {
+            // v0.96.3: the memory restart size is 8 or 16 MB now; a larger stored size becomes 16
+            if (Settings.gcRelaunchMB > 16) Settings.gcRelaunchMB = 16;
+            Settings.settingsVersion = 5;
             WriteSettings();
         }
         CompatAuto.Resolve(Settings); // v0.87: on/off from the active mod list, before anything is patched

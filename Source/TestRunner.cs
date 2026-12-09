@@ -344,6 +344,7 @@ public static class TestRunner
             var sb = new StringBuilder();
             sb.AppendLine($"Big Map Pathing v{BigMapPathingMod.ModVersion}: {Title(k)}, ended {DateTime.Now:yyyy-MM-dd HH:mm:ss} ({why})");
             sb.AppendLine($"Profiler preset: {ProfilerPresets.Current(S)}");
+            sb.AppendLine($"Memory restart option: {(S.gcRelaunch ? $"on, {GcTuner.SizeMB} MB per heap" : "off")}; this session: {GcTuner.RelaunchStatus}");
             if (notes.Length > 0) sb.AppendLine().Append(notes);
             if (map != null && !map.Disposed)
             {

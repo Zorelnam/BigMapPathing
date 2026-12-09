@@ -106,7 +106,7 @@ steady frame rate (`steadyFps`, 30/60, off; Max on at 30), smooth camera (off; B
 
 ## Memory
 - GC config button (GcTuner, writes runtimeconfig; ~1/3 fewer small cleanups measured) and the **GC restart option**
-  (`gcRelaunch`, `gcRelaunchMB` 8/16/32/64/128 per heap, off; 16 MB measured best). See ADR-0009.
+  (`gcRelaunch`, `gcRelaunchMB` 8/16 per heap since v0.96.3 (player: larger sizes measured worse), off; 16 MB measured best). See ADR-0009.
 
 ## Compatibility tab (specific mods)
 Since v0.87 the exact patches here are **Auto / On / Off** (`compatModes`, ADR-0026): Auto = on when the mod is
@@ -130,7 +130,7 @@ Game reset (v0.89.1, always on, no setting): right after the game's own clean-up
 Profiler presets: Off, Quick look, Low FPS, Low TPS, New maps, Stutters, Bug hunt, Everything, plus "Ready-made
 tests" (v0.87.2): Freezes test (also sets the memory options under test), CE battle test (combat profiler alone), Stutter test (v0.87.3: hitch catcher 150 ms + map and pawn timers + slow paths 50 ms + path stats).
 Automated tests (v0.95, Tools tab, TestRunner; nothing hooked until one starts): after the ready-made profiler preset +
-Test day (v0.96, main menu "Big Map Pathing: run all tests", TestDay, ADR-0031): unattended chain with restarts: builds "BMP-test-colony" (fixed world seed, plain temperate-forest tile, 1000×1000, 15 colonists), then the Freezes, Arrivals, Battle and Battle-without-CEPP tests; restores settings and ModsConfig.xml at the end; 10 s countdown with Cancel on every launch; results in testday_results.txt.
+Test day (v0.96, v0.96.3 adds a Freezes session with the memory restart option off; main menu "Big Map Pathing: run all tests", TestDay, ADR-0031): unattended chain with restarts: builds "BMP-test-colony" (fixed world seed, plain temperate-forest tile, 1000×1000, 15 colonists), then the Freezes, Arrivals, Battle and Battle-without-CEPP tests; restores settings and ModsConfig.xml at the end; 10 s countdown with Cancel on every launch; results in testday_results.txt.
 restart, one "Run" button plays the test on real time: Arrivals (10 min Superfast: traveler group 2:00, trader caravan
 3:30, raid 5:00, trade request quest 6:30), Battle first run (saves "BMP-battle", spawns testDefenders armed drafted
 colonists + a testRaidPoints raid 35-50 cells away, fixed seed, testBattleSeconds at Normal, autosaves held), Battle

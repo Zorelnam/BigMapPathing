@@ -17,9 +17,10 @@ namespace BigMapPathing;
 /// sessions because the profilers are installed at launch:
 ///   0 build: a fixed test colony (fixed world seed, the first flat temperate-forest tile with no river, road, coast
 ///     or tile features, 1000×1000, Crashlanded + 12 colonists + food), saved as "BMP-test-colony";
-///   1 Freezes test, 2 Arrivals test, 3 Battle test (first run, saves "BMP-battle"), each from BMP-test-colony;
-///   4 Battle test (repeat) from BMP-battle with the CE Performance Patch switched off for that one session;
-///   5 done: the settings file and ModsConfig.xml are put back from the copies taken at the start.
+///   1 Freezes test, 2 Freezes test without the memory restart option (v0.96.3), 3 Arrivals test, 4 Battle test
+///   (first run, saves "BMP-battle"), each from BMP-test-colony;
+///   5 Battle test (repeat) from BMP-battle with the CE Performance Patch switched off for that one session;
+///   6 done: the settings file and ModsConfig.xml are put back from the copies taken at the start.
 /// A small state file (BigMapPathing/testday.txt) says which step is next; every launch shows a 10 s countdown with a
 /// Cancel button first. A step that fails twice is skipped. Nothing is hooked unless the state file exists, except the
 /// main-menu entry (a prefix on the menu's option list, main menu only).
@@ -29,11 +30,14 @@ public static class TestDay
     public const string ColonySave = "BMP-test-colony", BattleSave = "BMP-battle", CeppId = "wowgag.ceperformancepatch";
     private const string WorldSeed = "bmp-test-day";
     private const int ColonySeed = 20261210, ExtraColonists = 12, Meals = 150;
-    private static readonly string[] StepNames = { "build the test colony", "Freezes test", "Arrivals test", "Battle test (first run)", "Battle test (repeat, without the CE Performance Patch)", "done" };
-    private static readonly int[] StepPreset = { 4, 8, 10, 9, 9 }; // ProfilerPresets.Names: New maps, Freezes test, Stutter test, CE battle test x2
+    // v0.96.3: a second Freezes session with the memory restart option off (the game's own memory settings), to compare
+    private const int Build = 0, Freezes = 1, FreezesVanilla = 2, Arrivals = 3, BattleFirst = 4, BattleRepeat = 5, Done = 6, Steps = 6;
+    private static readonly string[] StepNames = { "build the test colony", "Freezes test", "Freezes test without the memory restart option", "Arrivals test", "Battle test (first run)", "Battle test (repeat, without the CE Performance Patch)", "done" };
+    private static readonly int[] StepPreset = { 4, 8, 8, 10, 9, 9 }; // ProfilerPresets.Names: New maps, Freezes test x2, Stutter test, CE battle test x2
     private const float CountdownSeconds = 10f, StartDelaySeconds = 8f;
 
     private static int step = -1, attempt;
+    private static bool origRelaunch = true;
     private static bool ceppOff, done, actedThisLaunch, buildDone, testStarted, restartPending;
     private static float firstMenuFrame = -1f, readyAt = -1f, nextWindowSweep;
     private static string lastNote = "";
@@ -55,7 +59,7 @@ public static class TestDay
             if (!ReadState()) return;
             h.Patch(AccessTools.Method(typeof(UIRoot_Entry), nameof(UIRoot_Entry.UIRootOnGUI)), postfix: new HarmonyMethod(typeof(TestDay), nameof(EntryOnGUI_Postfix)));
             h.Patch(AccessTools.Method(typeof(UIRoot_Play), nameof(UIRoot_Play.UIRootOnGUI)), postfix: new HarmonyMethod(typeof(TestDay), nameof(PlayOnGUI_Postfix)));
-            Log.Message($"[BigMapPathing] Test day: next step {step + 1} of 5 ({StepNames[Math.Min(step, 5)]}), try {attempt + 1}.");
+            Log.Message($"[BigMapPathing] Test day: next step {step + 1} of {Steps} ({StepNames[Math.Min(step, Done)]}), try {attempt + 1}.");
         }
         catch (Exception e) { Log.Warning($"[BigMapPathing] Test day: {e.Message}"); }
     }
@@ -77,11 +81,12 @@ public static class TestDay
     private static void Confirm()
     {
         Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
-            "Big Map Pathing test day (about 50 minutes, unattended).\n\n" +
+            "Big Map Pathing test day (about an hour, unattended).\n\n" +
             "The game will restart itself between the steps:\n" +
             "1. build a fixed test colony (new world, 1000×1000 map, 15 colonists) and save it as \"BMP-test-colony\";\n" +
-            "2. Freezes test (10 min); 3. Arrivals test (10 min); 4. CE battle (5 min, saves \"BMP-battle\");\n" +
-            "5. the same battle with the CE Performance Patch switched off (it is switched back on at the end).\n\n" +
+            "2. Freezes test (10 min); 3. the same without the memory restart option (10 min);\n" +
+            "4. Arrivals test (10 min); 5. CE battle (5 min, saves \"BMP-battle\");\n" +
+            "6. the same battle with the CE Performance Patch switched off (it is switched back on at the end).\n\n" +
             "At the end your Big Map Pathing settings and your mod list are put back exactly as they are now.\n" +
             "Every start shows a 10 second countdown with a Cancel button.\n\nStart now?",
             Begin, destructive: false, title: "Run all tests"));
@@ -96,7 +101,8 @@ public static class TestDay
             if (File.Exists(GenFilePaths.ModsConfigFilePath)) File.Copy(GenFilePaths.ModsConfigFilePath, ModsBackup, true);
             File.AppendAllText(ResultsPath, $"\n=== Test day started {DateTime.Now:yyyy-MM-dd HH:mm:ss}, Big Map Pathing v{BigMapPathingMod.ModVersion} ===\n");
             ceppOff = false; done = false;
-            Prepare(0);
+            origRelaunch = S.gcRelaunch;
+            Prepare(Build);
             Restart("starting the test day");
         }
         catch (Exception e)
@@ -116,14 +122,15 @@ public static class TestDay
             step = int.Parse(kv["step"]);
             attempt = kv.TryGetValue("attempt", out var a) ? int.Parse(a) : 0;
             ceppOff = kv.TryGetValue("ceppOff", out var c) && c == "1";
-            done = step >= 5;
+            origRelaunch = !kv.TryGetValue("origRelaunch", out var o) || o == "1";
+            done = step >= Done;
             return true;
         }
         catch (Exception e) { Log.Warning($"[BigMapPathing] Test day state unreadable, ignored: {e.Message}"); step = -1; return false; }
     }
 
     private static void WriteState() =>
-        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
+        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\norigRelaunch={(origRelaunch ? 1 : 0)}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
 
     private static void Result(string line)
     {
@@ -135,10 +142,15 @@ public static class TestDay
     private static void Prepare(int next)
     {
         step = next; attempt = 0;
-        if (next < 5)
+        if (next < Done)
         {
             ProfilerPresets.Apply(S, StepPreset[next]);
-            if (next == 4 && ModsConfig.IsActive(CeppId))
+            // the memory restart option: off for the comparison session, as the player had it everywhere else
+            // (the Freezes preset turns it on at 16 MB)
+            if (next == FreezesVanilla) S.gcRelaunch = false;
+            else if (next != Freezes) S.gcRelaunch = origRelaunch;
+            S.Write();
+            if (next == BattleRepeat && ModsConfig.IsActive(CeppId))
             {
                 ModsConfig.SetActive(CeppId, false);
                 ModsConfig.Save();
@@ -202,6 +214,8 @@ public static class TestDay
                 psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Environment.CurrentDirectory };
                 foreach (var a in args) psi.ArgumentList.Add(a);
             }
+            // the memory restart option's variables are inherited by the new process; without them when it is off
+            if (!S.gcRelaunch) { psi.Environment.Remove(GcTuner.EnvVar); psi.Environment.Remove(GcTuner.Guard); }
             Log.Message($"[BigMapPathing] Test day: restarting the game ({why}).");
             Process.Start(psi);
             Environment.Exit(0);
@@ -232,7 +246,7 @@ public static class TestDay
             var r = new Rect(UI.screenWidth / 2f - 330f, 8f, 660f, 34f);
             Widgets.DrawBoxSolid(r, new Color(0f, 0f, 0f, 0.75f));
             var old = Text.Anchor; Text.Anchor = TextAnchor.MiddleLeft; Text.Font = GameFont.Small;
-            Widgets.Label(new Rect(r.x + 10f, r.y, r.width - 150f, r.height), $"Big Map Pathing test day: step {step + 1} of 5, {StepNames[step]}{(attempt > 0 ? $" (try {attempt + 1})" : "")}: starts in {Mathf.Max(0f, left):F0} s");
+            Widgets.Label(new Rect(r.x + 10f, r.y, r.width - 150f, r.height), $"Big Map Pathing test day: step {step + 1} of {Steps}, {StepNames[step]}{(attempt > 0 ? $" (try {attempt + 1})" : "")}: starts in {Mathf.Max(0f, left):F0} s");
             Text.Anchor = old;
             if (Widgets.ButtonText(new Rect(r.xMax - 135f, r.y + 3f, 130f, 28f), "Cancel test day")) { Cancel(); return; }
             if (left > 0f || actedThisLaunch) return;
@@ -253,14 +267,14 @@ public static class TestDay
             Restart("skipping a step that failed twice");
             return;
         }
-        if (step == 0)
+        if (step == Build)
         {
             int size = attempt == 1 ? 1000 : 750; // a second try (e.g. after running out of memory) uses a smaller map
             Result($"step 1: building the test colony ({size}×{size}, world seed \"{WorldSeed}\")");
             LongEventHandler.QueueLongEvent(() => { SetupTestGame(size); PageUtility.InitGameStart(); }, "GeneratingMap", true, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
             return;
         }
-        string save = step == 4 ? BattleSave : ColonySave;
+        string save = step == BattleRepeat ? BattleSave : ColonySave;
         if (!File.Exists(GenFilePaths.FilePathForSavedGame(save)))
         {
             Result($"step {step + 1} ({StepNames[step]}): save \"{save}\" is missing; skipped");
@@ -324,7 +338,7 @@ public static class TestDay
                 readyAt = now;
                 // v0.96.1: nothing runs between loading and the test's start (the repeat battle must start from the
                 // saved tick); the test sets its own speed
-                if (step >= 1) Find.TickManager.CurTimeSpeed = TimeSpeed.Paused;
+                if (step >= Freezes) Find.TickManager.CurTimeSpeed = TimeSpeed.Paused;
             }
             if (now >= nextWindowSweep)
             {
@@ -334,17 +348,17 @@ public static class TestDay
                     if (w.forcePause) Find.WindowStack.TryRemove(w, false);
             }
             if (now - readyAt < StartDelaySeconds) return; // bugcheck: ok R2 real-time seconds (float), not game ticks
-            if (step == 0 && !buildDone) { buildDone = true; Build(); return; }
-            if (step >= 1 && step <= 4 && !testStarted && !TestRunner.Running)
+            if (step == Build && !buildDone) { buildDone = true; BuildColony(); return; }
+            if (step >= Freezes && step < Done && !testStarted && !TestRunner.Running)
             {
                 testStarted = true;
-                TestRunner.Start(step switch { 1 => TestRunner.Kind.Freezes, 2 => TestRunner.Kind.Arrivals, 3 => TestRunner.Kind.BattleFirst, _ => TestRunner.Kind.BattleRepeat });
+                TestRunner.Start(step switch { Freezes or FreezesVanilla => TestRunner.Kind.Freezes, Arrivals => TestRunner.Kind.Arrivals, BattleFirst => TestRunner.Kind.BattleFirst, _ => TestRunner.Kind.BattleRepeat });
             }
         }
         catch (Exception e) { Log.Error($"[BigMapPathing] Test day (in game): {e}"); }
     }
 
-    private static void Build()
+    private static void BuildColony()
     {
         var m = Find.CurrentMap;
         int made = 0;
@@ -374,7 +388,7 @@ public static class TestDay
         {
             GameDataSaveLoader.SaveGame(ColonySave);
             Result($"step 1: saved as \"{ColonySave}\"");
-            Prepare(1);
+            Prepare(Freezes);
             restartPending = true;
         }, "Saving", false, null);
     }

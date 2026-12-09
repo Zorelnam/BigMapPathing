@@ -197,8 +197,9 @@ public static class GcTuner
     public const string EnvVar = "DOTNET_GCgen0size";
     // v0.83: the size is a setting (16/32/64/128 MB). It applies per GC heap: this runtime uses server GC (8 heaps on the
     // player's PC), so 128 MB meant up to ~1 GB of young objects per collection and ~1.2 s pauses (A/B/C test 2026-12-07).
-    public static readonly int[] Sizes = { 8, 16, 32, 64, 128 }; // v0.85.1: 8 added to test
-    public static int SizeMB => Sizes.Contains(BigMapPathingMod.Settings.gcRelaunchMB) ? BigMapPathingMod.Settings.gcRelaunchMB : 128;
+    // v0.96.3 (player): 16 MB at most; 32, 64 and 128 MB gave longer pauses for the same total (tests 2026-12-07/08)
+    public static readonly int[] Sizes = { 8, 16 };
+    public static int SizeMB => Sizes.Contains(BigMapPathingMod.Settings.gcRelaunchMB) ? BigMapPathingMod.Settings.gcRelaunchMB : 16;
     public static string EnvValue => "0x" + ((long)SizeMB * 1024 * 1024).ToString("X"); // hex, as the runtime reads it
     public const string Guard = "BIGMAPPATHING_RELAUNCHED";
     public static string RelaunchStatus = "off";

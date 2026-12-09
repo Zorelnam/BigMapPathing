@@ -33,3 +33,8 @@ change for each of four sessions, on a save the player had to keep.
 The first run's repeat battle wasn't the same fight (23 vs 29 raiders): ~500 ticks ran between loading and the battle.
 Now the game is paused from the first frame after loading until the test starts, battles stay paused until the battle
 has spawned, and the first battle writes its anchor and raid cells to battle_setup.txt for the repeat to reuse.
+
+## Amendment v0.96.3
+A second Freezes session with the memory restart option off (its variables removed from the restarted process), right
+after the first, so the restart option is compared with the game's own memory settings on the same colony. The
+other sessions use the option as the player had it. Six steps, about an hour.
