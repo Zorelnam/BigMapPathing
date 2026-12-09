@@ -21,7 +21,7 @@ then silence for 8.5 min until closed; a 250×250 map 6 min earlier generated in
 out: no 1000×1000 map generated since v0.94). Asked: turn on the map generation timer (restart), retry the same
 world/tile, wait up to 15 min, send Player.log + mapgen_progress.txt (+ mapgen.csv if it finishes), and the biome.
 Retry 14:15 (v0.95.1, timer on): NOT reproduced: 1000×1000 generated in 100.0 s (Dec 7: 97-150 s; Plants 62.7 s),
-then the game was closed normally ("Log closed", no crash report) 4 s later during Game.FinalizeInit, ~1:45 after
+then the player closed the game (confirmed: thought it was stuck) 4 s later during Game.FinalizeInit, ~1:45 after
 pressing start. Still open: the 13:50 run's 8.5 min of silence after RocksFromGrid. Asked to retry and wait ≥ 5 min.
 **v0.95.0: the sessions are automated** (Tools tab → Run a test now; ADR-0030). Test day 2026-12-09: session 1 (Freezes) run
 by hand before the runner existed; sessions 2-4 with the Run buttons (see the experiment plan doc).
