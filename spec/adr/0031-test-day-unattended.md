@@ -49,3 +49,9 @@ it runs BattleFirst (from BMP-test-colony, built first if missing) and BattleRep
 ## Amendment v0.97.2 (2026-12-09, after CEPP's removal, "whats next?")
 Third entry, "where the time goes": state flag tpsOnly; the Freezes step runs with profiler preset 3 (Low TPS) and
 every later step maps to Done. One 10-min session to break the tick down with the new 164-mod list.
+
+## Amendment v0.98.0 (2026-12-09, player: "why don't you try building them a little base and giving them jobs too?")
+The colony step also builds a small base with pending work (TestBase: rooms, beds, stove, butcher table, research bench,
+stockpile, floor and hall blueprints, growing zones, tree cutting, mining, hunting, bills, research), inside the same
+fixed Rand state. New save name BMP-test-base (the idle BMP-test-colony stays on disk but is no longer used), so
+measurements from v0.98.0 on are not comparable with earlier test-day numbers.

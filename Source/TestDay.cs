@@ -16,8 +16,8 @@ namespace BigMapPathing;
 /// buttons"; ADR-0031). One main-menu entry runs the whole experiment unattended, restarting the game between
 /// sessions because the profilers are installed at launch:
 ///   0 build: a fixed test colony (fixed world seed, the first flat temperate-forest tile with no river, road, coast
-///     or tile features, 1000×1000, Crashlanded + 12 colonists + food), saved as "BMP-test-colony";
-///   1 Freezes test, 2 Arrivals test, 3 Battle test (first run, saves "BMP-battle"), each from BMP-test-colony;
+///     or tile features, 1000×1000, Crashlanded + 12 colonists + food), saved as "BMP-test-base" (v0.98: with a small working base, TestBase);
+///   1 Freezes test, 2 Arrivals test, 3 Battle test (first run, saves "BMP-battle"), each from BMP-test-base;
 ///   4 Battle test (repeat) from BMP-battle with the CE Performance Patch switched off for that one session;
 ///   5 done: the settings file and ModsConfig.xml are put back from the copies taken at the start.
 /// A small state file (BigMapPathing/testday.txt) says which step is next; every launch shows a 10 s countdown with a
@@ -26,7 +26,7 @@ namespace BigMapPathing;
 /// </summary>
 public static class TestDay
 {
-    public const string ColonySave = "BMP-test-colony", BattleSave = "BMP-battle", CeppId = "wowgag.ceperformancepatch";
+    public const string ColonySave = "BMP-test-base", BattleSave = "BMP-battle", CeppId = "wowgag.ceperformancepatch";
     private const string WorldSeed = "bmp-test-day";
     private const int ColonySeed = 20261210, ExtraColonists = 12, Meals = 150;
     // v0.96.4: the memory restart option is gone, and with it the second Freezes session that compared it (v0.96.3)
@@ -86,7 +86,7 @@ public static class TestDay
         Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
             "Big Map Pathing test day (about 50 minutes, unattended).\n\n" +
             "The game will restart itself between the steps:\n" +
-            "1. build a fixed test colony (new world, 1000×1000 map, 15 colonists) and save it as \"BMP-test-colony\";\n" +
+            "1. build a fixed test colony (new world, 1000×1000 map, 15 colonists, a small base with work to do) and save it as \"BMP-test-base\";\n" +
             "2. Freezes test (10 min); 3. Arrivals test (10 min); 4. CE battle (5 min, saves \"BMP-battle\");\n" +
             "5. the same battle with the CE Performance Patch switched off and Big Map Pathing's own CE speed-ups on instead (it is switched back on at the end).\n\n" +
             "At the end your Big Map Pathing settings and your mod list are put back exactly as they are now.\n" +
@@ -390,6 +390,7 @@ public static class TestDay
     {
         var m = Find.CurrentMap;
         int made = 0;
+        string baseNote = "";
         Rand.PushState(ColonySeed);
         try
         {
@@ -402,6 +403,8 @@ public static class TestDay
                 GenSpawn.Spawn(p, CellFinder.RandomClosewalkCellNear(at, m, 6), m);
                 made++;
             }
+            try { baseNote = TestBase.Build(m, at); } // v0.98.0: a small working base with pending jobs
+            catch (Exception e) { baseNote = "failed part-way: " + e.Message; Log.Warning("[BigMapPathing] Test base: " + e); }
             for (int left = Meals; left > 0;)
             {
                 Thing meal = ThingMaker.MakeThing(ThingDefOf.MealSurvivalPack);
@@ -411,6 +414,7 @@ public static class TestDay
             }
         }
         finally { Rand.PopState(); }
+        Result($"step 1: base: {baseNote}");
         Result($"step 1: colony built on {lastNote}; map {m.Size.x}×{m.Size.z}; {m.mapPawns.FreeColonistsSpawnedCount} colonists ({made} added), {Meals} survival meals");
         LongEventHandler.QueueLongEvent(() =>
         {

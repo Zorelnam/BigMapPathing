@@ -1,0 +1,203 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RimWorld;
+using Verse;
+
+namespace BigMapPathing;
+
+/// <summary>
+/// v0.98.0 a small working base for the test colony (player, 2026-12-09: "in every automated test ... the colonists just
+/// idle in place, why don't you try building them a little base and giving them jobs too?"). Built once by the test
+/// day's first step, from a fixed random seed, on the same plain tile every time, then saved; every test loads that
+/// save, so all tests start from the same base and the same pending work.
+///
+/// Finished: a barracks (15 beds) and a kitchen/workshop (fueled stove, butcher table, simple research bench), both
+/// roofed, a stockpile with building materials, food and medicine. Pending work, so colonists do what a real colony
+/// does: wood floor blueprints in both rooms and a storage hall in blueprints (construction and hauling), three growing
+/// zones (sowing, later harvest), trees cut around the base, rock mined nearby, a few animals hunted (then butchered),
+/// stove and butcher bills, a research project. Everything is placed relative to the first colonist with checks, and
+/// anything that can't be placed is left out and counted in the summary line.
+/// </summary>
+public static class TestBase
+{
+    private const int Size = 44;
+
+    public static string Build(Map map, IntVec3 start)
+    {
+        var notes = new List<string>();
+        int skipped = 0;
+        IntVec3 o = FindSite(map, start, out int good);
+        notes.Add($"site at {o.x},{o.z} ({good}/{Size * Size} buildable)");
+
+        ThingDef wood = ThingDefOf.WoodLog;
+        var placed = new HashSet<IntVec3>();
+
+        bool Free(CellRect r) => r.Cells.All(c => c.InBounds(map) && c.Standable(map) && !placed.Contains(c)
+            && c.GetEdifice(map) == null && (map.terrainGrid.TerrainAt(c)?.affordances?.Contains(TerrainAffordanceDefOf.Heavy) ?? false));
+
+        Thing? Spawn(ThingDef? def, IntVec3 c, Rot4 rot, ThingDef? stuff = null)
+        {
+            if (def == null) { skipped++; return null; }
+            var r = GenAdj.OccupiedRect(c, rot, def.size);
+            if (!Free(r)) { skipped++; return null; }
+            Thing t = ThingMaker.MakeThing(def, def.MadeFromStuff ? stuff ?? GenStuff.DefaultStuffFor(def) : null);
+            t.SetFactionDirect(Faction.OfPlayer);
+            GenSpawn.Spawn(t, c, map, rot, WipeMode.Vanish);
+            foreach (var x in r) placed.Add(x);
+            return t;
+        }
+
+        void Blueprint(BuildableDef? def, IntVec3 c, Rot4 rot, ThingDef? stuff = null)
+        {
+            if (def == null) { skipped++; return; }
+            if (!GenConstruct.CanPlaceBlueprintAt(def, c, rot, map, false, null, null, stuff).Accepted) { skipped++; return; }
+            GenConstruct.PlaceBlueprintForBuild(def, c, map, rot, Faction.OfPlayer, stuff);
+            if (def is ThingDef td) foreach (var x in GenAdj.OccupiedRect(c, rot, td.size)) placed.Add(x);
+        }
+
+        // walls (spawned or as blueprints) around a rectangle, a door in the middle of the south side
+        void Room(CellRect r, bool built)
+        {
+            var door = new IntVec3(r.minX + r.Width / 2, 0, r.minZ);
+            foreach (var c in r.EdgeCells)
+            {
+                bool isDoor = c == door;
+                ThingDef def = isDoor ? ThingDefOf.Door : ThingDefOf.Wall;
+                if (built) Spawn(def, c, Rot4.North, wood); else Blueprint(def, c, Rot4.North, wood);
+            }
+            if (built)
+                foreach (var c in r.Cells)
+                    if (c.InBounds(map)) map.roofGrid.SetRoof(c, RoofDefOf.RoofConstructed);
+        }
+
+        CellRect Rect(int x, int z, int w, int h) => new CellRect(o.x + x, o.z + z, w, h);
+
+        // barracks: 17×13 outside, 15 beds along the north wall
+        var barracks = Rect(1, 1, 17, 13);
+        Room(barracks, true);
+        int beds = 0;
+        for (int i = 0; i < 15; i++)
+            if (Spawn(ThingDefOf.Bed, new IntVec3(barracks.minX + 1 + i, 0, barracks.maxZ - 2), Rot4.North, wood) != null) beds++;
+        // kitchen and workshop: 13×11 outside
+        var kitchen = Rect(20, 1, 13, 11);
+        Room(kitchen, true);
+        var stove = Spawn(DefDatabase<ThingDef>.GetNamedSilentFail("FueledStove"), new IntVec3(kitchen.minX + 3, 0, kitchen.maxZ - 1), Rot4.South, null);
+        var butcher = Spawn(DefDatabase<ThingDef>.GetNamedSilentFail("TableButcher"), new IntVec3(kitchen.minX + 9, 0, kitchen.maxZ - 1), Rot4.South, wood);
+        var bench = Spawn(DefDatabase<ThingDef>.GetNamedSilentFail("SimpleResearchBench"), new IntVec3(kitchen.minX + 6, 0, kitchen.minZ + 4), Rot4.South, wood);
+        // pending: wood floors in both rooms, a storage hall in blueprints
+        var floor = DefDatabase<TerrainDef>.GetNamedSilentFail("WoodPlankFloor");
+        int floors = 0;
+        foreach (var r in new[] { barracks.ContractedBy(1), kitchen.ContractedBy(1) })
+            foreach (var c in r.Cells)
+                if (floor != null && GenConstruct.CanPlaceBlueprintAt(floor, c, Rot4.North, map).Accepted) { GenConstruct.PlaceBlueprintForBuild(floor, c, map, Rot4.North, Faction.OfPlayer, null); floors++; }
+        Room(Rect(34, 1, 9, 12), false);
+
+        // stockpile with materials, food and medicine
+        var stockRect = Rect(1, 16, 17, 11);
+        var stock = new Zone_Stockpile(StorageSettingsPreset.DefaultStockpile, map.zoneManager);
+        map.zoneManager.RegisterZone(stock);
+        foreach (var c in stockRect.Cells) if (c.InBounds(map) && c.Standable(map) && !placed.Contains(c)) stock.AddCell(c);
+        IntVec3 drop = stockRect.CenterCell;
+        void Give(ThingDef? def, int count)
+        {
+            if (def == null) { skipped++; return; }
+            for (int left = count; left > 0;)
+            {
+                Thing t = ThingMaker.MakeThing(def);
+                t.stackCount = Math.Min(left, def.stackLimit);
+                left -= t.stackCount;
+                GenPlace.TryPlaceThing(t, drop, map, ThingPlaceMode.Near);
+            }
+        }
+        Give(ThingDefOf.WoodLog, 1500);
+        Give(ThingDefOf.Steel, 600);
+        Give(ThingDefOf.ComponentIndustrial, 40);
+        Give(ThingDefOf.MedicineHerbal, 30);
+
+        // growing zones (fertile cells only)
+        int zones = 0;
+        void Grow(CellRect r, string plant)
+        {
+            var def = DefDatabase<ThingDef>.GetNamedSilentFail(plant);
+            if (def == null) { skipped++; return; }
+            var z = new Zone_Growing(map.zoneManager);
+            map.zoneManager.RegisterZone(z);
+            z.SetPlantDefToGrow(def);
+            foreach (var c in r.Cells)
+                if (c.InBounds(map) && !placed.Contains(c) && c.GetEdifice(map) == null && map.zoneManager.ZoneAt(c) == null && map.fertilityGrid.FertilityAt(c) >= def.plant.fertilityMin)
+                    z.AddCell(c);
+            if (z.Cells.Count == 0) { z.Delete(); skipped++; } else zones++;
+        }
+        Grow(Rect(20, 14, 12, 12), "Plant_Potato");
+        Grow(Rect(20, 28, 12, 12), "Plant_Rice");
+        Grow(Rect(1, 29, 17, 12), "Plant_Corn");
+
+        // trees around the base cut, rock nearby mined, a few animals hunted
+        var dm = map.designationManager;
+        var area = new CellRect(o.x - 10, o.z - 10, Size + 20, Size + 20).ClipInsideMap(map);
+        int trees = 0;
+        foreach (var c in area.Cells)
+            foreach (var t in c.GetThingList(map))
+                if (t is Plant p && p.def.plant.IsTree && dm.DesignationOn(p, DesignationDefOf.CutPlant) == null && trees < 60) { dm.AddDesignation(new Designation(p, DesignationDefOf.CutPlant)); trees++; }
+        int mined = 0;
+        foreach (var c in GenRadial.RadialCellsAround(o + new IntVec3(Size / 2, 0, Size / 2), 56f, true))
+        {
+            if (mined >= 80) break;
+            if (!c.InBounds(map) || c.Fogged(map) || c.GetFirstMineable(map) == null || dm.DesignationAt(c, DesignationDefOf.Mine) != null) continue;
+            dm.AddDesignation(new Designation(c, DesignationDefOf.Mine)); mined++;
+        }
+        int hunted = 0;
+        foreach (var a in map.mapPawns.AllPawnsSpawned.Where(p => p.Faction == null && p.RaceProps.Animal && !p.RaceProps.predator && p.RaceProps.baseBodySize <= 1.2f)
+                     .OrderBy(p => p.Position.DistanceToSquared(start)).ThenBy(p => p.thingIDNumber).Take(4))
+        { dm.AddDesignation(new Designation(a, DesignationDefOf.Hunt)); hunted++; }
+
+        // bills and research
+        int bills = 0;
+        void AddBill(Thing? table, string recipe, int target)
+        {
+            var def = DefDatabase<RecipeDef>.GetNamedSilentFail(recipe);
+            if (table is not IBillGiver giver || def == null) { skipped++; return; }
+            var bill = def.MakeNewBill();
+            if (bill is Bill_Production bp && target > 0) { bp.repeatMode = BillRepeatModeDefOf.TargetCount; bp.targetCount = target; }
+            giver.BillStack.AddBill(bill); bills++;
+        }
+        AddBill(stove, "CookMealSimple", 30);
+        AddBill(butcher, "ButcherCorpseFlesh", 0);
+        if (stove != null) { var fuel = stove.TryGetComp<CompRefuelable>(); fuel?.Refuel(fuel.Props.fuelCapacity / 2f); }
+        var project = DefDatabase<ResearchProjectDef>.AllDefsListForReading.Where(r => r.CanStartNow && !r.IsFinished).OrderBy(r => r.baseCost).ThenBy(r => r.defName).FirstOrDefault();
+        if (project != null) Find.ResearchManager.SetCurrentProject(project);
+
+        notes.Add($"{beds} beds, stove {(stove != null ? "yes" : "no")}, butcher table {(butcher != null ? "yes" : "no")}, research bench {(bench != null ? "yes" : "no")}");
+        notes.Add($"pending: {floors} floor blueprints, storage hall blueprints, {zones} growing zones, {trees} trees to cut, {mined} rock cells to mine, {hunted} animals to hunt, {bills} bills, research {project?.defName ?? "none"}");
+        if (skipped > 0) notes.Add($"{skipped} pieces couldn't be placed");
+        return string.Join("; ", notes);
+    }
+
+    /// <summary>The nearest 44×44 square (searched outwards from the first colonist in 4-cell steps) whose cells are
+    /// mostly buildable ground: standable, heavy-building terrain, no rock, no roof.</summary>
+    private static IntVec3 FindSite(Map map, IntVec3 start, out int bestGood)
+    {
+        IntVec3 best = start - new IntVec3(Size / 2, 0, Size / 2);
+        bestGood = -1;
+        for (int ring = 0; ring <= 20; ring++)
+        {
+            for (int dx = -ring; dx <= ring; dx++)
+                for (int dz = -ring; dz <= ring; dz++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != ring) continue;
+                    var o = new IntVec3(start.x - Size / 2 + dx * 4, 0, start.z - Size / 2 + dz * 4);
+                    var r = new CellRect(o.x, o.z, Size, Size);
+                    if (!r.InBounds(map)) continue;
+                    int good = 0;
+                    foreach (var c in r.Cells)
+                        if (c.Standable(map) && c.GetEdifice(map) == null && !c.Roofed(map)
+                            && (map.terrainGrid.TerrainAt(c)?.affordances?.Contains(TerrainAffordanceDefOf.Heavy) ?? false))
+                            good++;
+                    if (good > bestGood) { bestGood = good; best = o; }
+                    if (good >= Size * Size * 97 / 100) return o;
+                }
+        }
+        return best;
+    }
+}
