@@ -34,3 +34,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0027](0027-refuel-throttle-like-bill-wake.md) | Refuelling waits until fuel appears (trim, like bills) | Accepted (v0.93, 2026-12-08, player's request) |
 | [0028](0028-stand-aside-covers-repeated-code-and-late-patchers.md) | Stand-aside checks cover code we repeat, and run again at game start | Accepted (v0.94.4, 2026-12-09) |
 | [0029](0029-bill-early-give-up-corrections-on-the-compatibility-tab.md) | Bill early give-up corrections for other mods' bill searches go on the Compatibility tab | Accepted (v0.94.5, 2026-12-09, player's choice) |
+| [0030](0030-automated-in-game-tests.md) | Automated in-game tests (Run buttons, fixed seed, armed battle) | Accepted (v0.95.0, 2026-12-09, player's request) |

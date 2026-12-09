@@ -130,6 +130,14 @@ Game reset (v0.89.1, always on, no setting): right after the game's own clean-up
 (MemoryUtility.ClearAllMapsAndWorld), our static references to the old game/maps/things are emptied (GameReset.Fields, rule R8).
 Profiler presets: Off, Quick look, Low FPS, Low TPS, New maps, Stutters, Bug hunt, Everything, plus "Ready-made
 tests" (v0.87.2): Freezes test (also sets the memory options under test), CE battle test (combat profiler alone), Stutter test (v0.87.3: hitch catcher 150 ms + map and pawn timers + slow paths 50 ms + path stats).
+Automated tests (v0.95, Tools tab, TestRunner; nothing hooked until one starts): after the ready-made profiler preset +
+restart, one "Run" button plays the test on real time: Arrivals (10 min Superfast: traveler group 2:00, trader caravan
+3:30, raid 5:00, trade request quest 6:30), Battle first run (saves "BMP-battle", spawns testDefenders armed drafted
+colonists + a testRaidPoints raid 35-50 cells away, fixed seed, testBattleSeconds at Normal, autosaves held), Battle
+repeat (same from a loaded BMP-battle, no save), Freezes (10 min Superfast, autosave at 5:00). Writes tests.csv
+(timed steps), test_<kind>_<time>.txt (self-checks, stand-asides, Compatibility tab, active mods) and a copy of the
+game log next to Player.log; pauses and says "done" at the end. Settings: testDefenders 20, testRaidPoints 5000,
+testBattleSeconds 300.
 Profilers (all off): stats, speed, plants, pawns (+ detail), map, stats lookups, world, things, spikes/saves,
 frame, interface, map generation, work givers + bills, combat (+ CE battle timers v0.84), storyteller (v0.83),
 hitch catcher (hitchMs), tick phases, events, diagnostics (hitch catcher names slow game/map/world components since v0.86; + gc_events.csv since v0.85: reason/kind/pause of every bigger GC, GC.Collect callers), rate log. The storyteller profiler times inside arrivals since v0.85 (pawn generation, spawning, other mods' hooks).

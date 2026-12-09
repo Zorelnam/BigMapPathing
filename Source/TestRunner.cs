@@ -1,0 +1,346 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using HarmonyLib;
+using RimWorld;
+using UnityEngine;
+using Verse;
+using Verse.AI;
+
+namespace BigMapPathing;
+
+/// <summary>
+/// v0.95 automated tests (Tools tab, player's request 2026-12-09). The ready-made test buttons choose the profilers
+/// (they are installed at launch, so that step still needs a restart). After loading a save, one "Run" button plays
+/// the whole test from a script on real time: the game speed, the arrivals or the battle, the autosave, the end. Every
+/// step is written with its time to tests.csv, so each stutter in the profiler files can be matched to its cause. At
+/// the end the game pauses, the self-check list, the stand-aside lists and the active mod list go to a summary file,
+/// and the game log so far is copied next to Player.log.
+///
+/// The battle: a fixed number of armed colonists (drafted, around a colonist of the map) against a raid of fixed points
+/// from a hostile faction, spawned a short walk away. All of it is drawn from a fixed random seed, so a second run from
+/// the same save (another mod list, e.g. without a performance mod) fights the same pawns in the same places.
+///
+/// Nothing is hooked until a test starts (ADR-0005/0011). The tests change the running game (arrivals, a raid, extra
+/// colonists): run them on a save you don't mind, and don't save afterwards. The battle's first run saves the game
+/// first as "BMP-battle" (an ordinary save) so the repeat can load it; autosaves are held during a battle.
+/// </summary>
+public static class TestRunner
+{
+    public enum Kind { None, Arrivals, BattleFirst, BattleRepeat, Freezes }
+    private sealed class Step { public float at; public string name = ""; public Action act = null!; public bool done; }
+
+    private static Kind running = Kind.None;
+    private static float startReal, endAfter;
+    private static readonly List<Step> steps = new();
+    private static TimeSpeed speed = TimeSpeed.Superfast;
+    private static string stepNow = "", lastResult = "";
+    private static float nextSpeedCheck;
+    private static bool hooked, holdAutosave, waitingForSave;
+    private static Map? map;
+    private static Game? game;
+    private const int Seed = 20261209;
+    private static readonly StringBuilder notes = new();
+
+    private static BigMapPathingSettings S => BigMapPathingMod.Settings;
+    public static bool Running => running != Kind.None;
+    public static string Status => Running ? $"running: {Title(running)}, {stepNow}, {Mathf.Max(0f, endAfter - Elapsed):F0} s left" : lastResult.Length > 0 ? lastResult : "no test run yet this session";
+    private static float Elapsed => Time.realtimeSinceStartup - startReal;
+    private static string Dir => Path.GetDirectoryName(Stats.FilePath)!;
+
+    public static string Title(Kind k) => k switch
+    {
+        Kind.Arrivals => "Arrivals test",
+        Kind.BattleFirst => "Battle test (first run)",
+        Kind.BattleRepeat => "Battle test (repeat)",
+        Kind.Freezes => "Freezes test",
+        _ => "",
+    };
+
+    /// <summary>The ready-made profiler preset each test expects (index in ProfilerPresets.Names).</summary>
+    public static string PresetFor(Kind k) => k switch
+    {
+        Kind.Arrivals => "Stutter test",
+        Kind.BattleFirst or Kind.BattleRepeat => "CE battle test",
+        Kind.Freezes => "Freezes test",
+        _ => "",
+    };
+
+    // ---------------- start / stop ----------------
+    public static void Start(Kind k)
+    {
+        if (Running) return;
+        map = Find.CurrentMap;
+        game = Current.Game;
+        if (map == null || game == null) { Messages.Message("Big Map Pathing: load a save first, then start the test.", MessageTypeDefOf.RejectInput, false); return; }
+        Hook();
+        // close the settings windows the button was pressed in (they pause the game), so the clock and the game run together
+        foreach (var w in Find.WindowStack.Windows.ToList())
+            if (w.forcePause) Find.WindowStack.TryRemove(w, false);
+        steps.Clear(); notes.Clear();
+        running = k;
+        startReal = Time.realtimeSinceStartup;
+        holdAutosave = false;
+        waitingForSave = false;
+        string preset = ProfilerPresets.Current(S);
+        Mark("start", $"preset now: {preset} (expected: {PresetFor(k)}); map {map.Size.x}x{map.Size.z}; tick {Find.TickManager.TicksGame}");
+        if (preset != PresetFor(k)) notes.AppendLine($"Note: the profiler preset was \"{preset}\", not \"{PresetFor(k)}\" (press that ready-made test and restart for the full data).");
+        switch (k)
+        {
+            case Kind.Arrivals:
+                speed = TimeSpeed.Superfast;
+                endAfter = 600f;
+                Add(120f, "traveler group", () => Incident("TravelerGroup", 1));
+                Add(210f, "trader caravan", () => Incident("TraderCaravanArrival", 2));
+                Add(300f, "raid (default points)", () => Incident(IncidentDefOf.RaidEnemy.defName, 3));
+                Add(390f, "trade request quest", () => Quest("TradeRequest", 4));
+                break;
+            case Kind.Freezes:
+                speed = TimeSpeed.Superfast;
+                endAfter = 600f;
+                Add(300f, "autosave", () => LongEventHandler.QueueLongEvent(() => Find.Autosaver.DoAutosave(), "Autosaving", false, null));
+                break;
+            case Kind.BattleFirst:
+            case Kind.BattleRepeat:
+                speed = TimeSpeed.Normal;
+                holdAutosave = true;
+                endAfter = 15f + Mathf.Max(30, S.testBattleSeconds);
+                if (k == Kind.BattleFirst)
+                {
+                    waitingForSave = true;
+                    Add(0f, "save as BMP-battle", () => LongEventHandler.QueueLongEvent(() => { try { GameDataSaveLoader.SaveGame("BMP-battle"); Mark("saved", "BMP-battle"); } finally { waitingForSave = false; } }, "Saving", false, null));
+                }
+                Add(5f, "battle spawned", Battle);
+                break;
+        }
+        Find.TickManager.CurTimeSpeed = speed;
+        Messages.Message($"Big Map Pathing: {Title(k)} started ({endAfter / 60f:F0} min). Leave the game running; it pauses itself at the end.", MessageTypeDefOf.NeutralEvent, false);
+    }
+
+    public static void Stop(string why)
+    {
+        if (!Running) return;
+        var k = running;
+        Mark("end", why);
+        running = Kind.None;
+        holdAutosave = false;
+        try { if (Find.TickManager != null) Find.TickManager.CurTimeSpeed = TimeSpeed.Paused; } catch { }
+        string summary = WriteSummary(k, why);
+        string log = CopyLog(k);
+        lastResult = $"{Title(k)} finished at {DateTime.Now:HH:mm} ({why}). Summary: {summary}; log copy: {log}";
+        Log.Message("[BigMapPathing] " + lastResult);
+        try
+        {
+            Find.WindowStack.Add(new Dialog_MessageBox($"{Title(k)} is done ({why}).\n\nThe game is paused. Quit to the main menu without saving, close the game, and tell Claude \"data ready\".\n\nWritten:\n{summary}\n{log}"));
+        }
+        catch { }
+    }
+
+    private static void Add(float at, string name, Action act) => steps.Add(new Step { at = at, name = name, act = act });
+
+    // ---------------- the per-frame driver (UIRoot_Play.UIRootOnGUI postfix, installed when a test starts) ----------------
+    private static void Hook()
+    {
+        if (hooked) return;
+        hooked = true;
+        var h = new Harmony("gabri.bigmappathing.tests");
+        h.Patch(AccessTools.Method(typeof(UIRoot_Play), nameof(UIRoot_Play.UIRootOnGUI)), postfix: new HarmonyMethod(typeof(TestRunner), nameof(OnGUI_Postfix)));
+        h.Patch(AccessTools.Method(typeof(Autosaver), nameof(Autosaver.AutosaverTick)), prefix: new HarmonyMethod(typeof(TestRunner), nameof(Autosave_Prefix)) { priority = Priority.First });
+    }
+
+    public static bool Autosave_Prefix(bool __runOriginal) => __runOriginal && !(Running && holdAutosave);
+
+    public static void OnGUI_Postfix()
+    {
+        if (!Running) return;
+        try
+        {
+            if (Current.Game == null || !ReferenceEquals(Current.Game, game) || map == null || map.Disposed) { Stop("the game or map was left"); return; }
+            if (Event.current.type == EventType.Repaint)
+            {
+                float t = Elapsed;
+                foreach (var st in steps)
+                {
+                    if (st.done || t < st.at) continue;
+                    if (waitingForSave && st.name != "save as BMP-battle") break; // nothing before the save is written
+                    st.done = true;
+                    stepNow = st.name;
+                    try { st.act(); }
+                    catch (Exception e) { Mark("step failed", $"{st.name}: {e.GetType().Name}: {e.Message}"); notes.AppendLine($"Step \"{st.name}\" failed: {e.Message}"); }
+                    break; // one step per frame
+                }
+                if (t >= endAfter) { Stop("time is up"); return; }
+                if (t >= nextSpeedCheck && !LongEventHandler.AnyEventNowOrWaiting)
+                {
+                    nextSpeedCheck = t + 1f;
+                    // letters and the game's own pauses stop the clock; the test keeps its speed (the game still
+                    // slows to normal by itself while enemies are in view)
+                    if (Find.TickManager.CurTimeSpeed != speed && !Find.WindowStack.WindowsForcePause) Find.TickManager.CurTimeSpeed = speed;
+                }
+            }
+            DrawBanner();
+        }
+        catch (Exception e) { Stop("error: " + e.Message); }
+    }
+
+    private static void DrawBanner()
+    {
+        var r = new Rect(UI.screenWidth / 2f - 260f, 4f, 520f, 26f);
+        Widgets.DrawBoxSolid(r, new Color(0f, 0f, 0f, 0.6f));
+        var old = Text.Anchor; Text.Anchor = TextAnchor.MiddleCenter; Text.Font = GameFont.Small;
+        Widgets.Label(r, $"Big Map Pathing test: {Title(running)} | {(stepNow.Length > 0 ? stepNow : "running")} | {Mathf.Max(0f, endAfter - Elapsed):F0} s left");
+        Text.Anchor = old;
+    }
+
+    // ---------------- arrivals ----------------
+    private static void Incident(string defName, int salt)
+    {
+        var def = DefDatabase<IncidentDef>.GetNamedSilentFail(defName);
+        if (def == null) { Mark("skipped", $"incident {defName} doesn't exist"); return; }
+        var parms = StorytellerUtility.DefaultParmsNow(def.category, map!);
+        parms.forced = true;
+        bool ok;
+        Rand.PushState(Seed + salt);
+        try { ok = def.Worker.TryExecute(parms); }
+        finally { Rand.PopState(); }
+        Mark(def.defName, ok ? $"fired (points {parms.points:F0}, faction {parms.faction?.Name ?? "-"})" : "the game refused it (conditions not met)");
+    }
+
+    private static void Quest(string defName, int salt)
+    {
+        var def = DefDatabase<QuestScriptDef>.GetNamedSilentFail(defName);
+        if (def == null) { Mark("skipped", $"quest {defName} doesn't exist"); return; }
+        float points = StorytellerUtility.DefaultThreatPointsNow(map!);
+        Quest? q;
+        Rand.PushState(Seed + salt);
+        try { q = QuestUtility.GenerateQuestAndMakeAvailable(def, points); }
+        finally { Rand.PopState(); }
+        if (q != null) QuestUtility.SendLetterQuestAvailable(q);
+        Mark(def.defName, q != null ? $"generated (points {points:F0}): {q.name}" : "the game made no quest");
+    }
+
+    // ---------------- the battle ----------------
+    private static void Battle()
+    {
+        var m = map!;
+        Rand.PushState(Seed);
+        try
+        {
+            // where: around the colonist with the lowest id (same save -> same place)
+            var anchorPawn = m.mapPawns.FreeColonistsSpawned.OrderBy(p => p.thingIDNumber).FirstOrDefault();
+            IntVec3 anchor = anchorPawn?.Position ?? m.Center;
+            var tp = TraverseParms.For(TraverseMode.PassDoors);
+
+            // defenders: an armed pawn kind (the game's mercenary gunner, or any humanlike kind that carries guns)
+            var kind = DefDatabase<PawnKindDef>.GetNamedSilentFail("Mercenary_Gunner")
+                       ?? DefDatabase<PawnKindDef>.AllDefsListForReading.Where(d => d.RaceProps?.Humanlike == true && d.weaponTags != null && d.weaponTags.Count > 0 && d.weaponMoney.max > 0).OrderBy(d => d.defName).FirstOrDefault();
+            int made = 0;
+            if (kind != null)
+            {
+                for (int i = 0; i < S.testDefenders; i++)
+                {
+                    var req = new PawnGenerationRequest(kind, Faction.OfPlayer, PawnGenerationContext.NonPlayer, forceGenerateNewPawn: true, mustBeCapableOfViolence: true, canGeneratePawnRelations: false, allowFood: false, allowAddictions: false);
+                    Pawn p = PawnGenerator.GeneratePawn(req);
+                    IntVec3 c = CellFinder.RandomClosewalkCellNear(anchor, m, 8);
+                    GenSpawn.Spawn(p, c, m);
+                    if (p.drafter != null) p.drafter.Drafted = true;
+                    made++;
+                }
+            }
+            Mark("defenders", $"{made} x {kind?.defName ?? "none found"} (armed, drafted) near {anchor}");
+
+            // raiders: a hostile humanlike faction with guns (the game's pirates if there are any)
+            var fac = Find.FactionManager.AllFactionsListForReading
+                .Where(f => !f.IsPlayer && !f.defeated && !f.Hidden && f.HostileTo(Faction.OfPlayer) && f.def.humanlikeFaction && f.def.techLevel >= TechLevel.Industrial && f.def.pawnGroupMakers != null && f.def.pawnGroupMakers.Count > 0)
+                .OrderBy(f => f.def == FactionDefOf.Pirate ? 0 : 1).ThenBy(f => f.loadID).FirstOrDefault();
+            if (fac == null) { Mark("raid", "no hostile humanlike faction with guns on this world"); return; }
+            IntVec3 center = IntVec3.Invalid;
+            for (int i = 0; i < 300 && !center.IsValid; i++)
+            {
+                float ang = Rand.Range(0f, 360f), dist = Rand.Range(35f, 50f);
+                var c = anchor + new Vector3(Mathf.Cos(ang * Mathf.Deg2Rad) * dist, 0f, Mathf.Sin(ang * Mathf.Deg2Rad) * dist).ToIntVec3();
+                if (c.InBounds(m) && c.Standable(m) && !c.Fogged(m) && m.reachability.CanReach(anchor, c, PathEndMode.OnCell, tp)) center = c;
+            }
+            int before = m.mapPawns.SpawnedPawnsInFaction(fac).Count;
+            var parms = StorytellerUtility.DefaultParmsNow(IncidentCategoryDefOf.ThreatBig, m);
+            parms.forced = true;
+            parms.points = S.testRaidPoints;
+            parms.faction = fac;
+            parms.raidStrategy = RaidStrategyDefOf.ImmediateAttack;
+            parms.raidArrivalMode = PawnsArrivalModeDefOf.EdgeWalkIn;
+            if (center.IsValid) parms.spawnCenter = center; // walk-in arrives at this cell instead of the map edge
+            bool ok = IncidentDefOf.RaidEnemy.Worker.TryExecute(parms);
+            int raiders = m.mapPawns.SpawnedPawnsInFaction(fac).Count - before;
+            Mark("raid", ok ? $"{raiders} raiders of {fac.Name} ({fac.def.defName}), {parms.points:F0} points, at {parms.spawnCenter} ({(center.IsValid ? "near the defenders" : "map edge: no open cell nearby")})" : "the game refused the raid");
+        }
+        finally { Rand.PopState(); }
+        stepNow = "fighting";
+    }
+
+    // ---------------- records ----------------
+    private static void Mark(string what, string detail)
+    {
+        try
+        {
+            string path = Path.Combine(Dir, "tests.csv");
+            Directory.CreateDirectory(Dir);
+            bool header = !File.Exists(path);
+            using var w = new StreamWriter(path, true);
+            if (header) w.WriteLine("realTime,test,second,gameTick,event,detail");
+            int tick = Find.TickManager?.TicksGame ?? -1;
+            w.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss},{Title(running)},{(Running ? Elapsed : 0f):F1},{tick},\"{what}\",\"{detail.Replace("\"", "'")}\"");
+        }
+        catch (Exception e) { Log.Warning($"[BigMapPathing] Test record failed: {e.Message}"); }
+        Log.Message($"[BigMapPathing] Test: {what}: {detail}");
+    }
+
+    private static string WriteSummary(Kind k, string why)
+    {
+        try
+        {
+            string path = Path.Combine(Dir, $"test_{k}_{DateTime.Now:yyyyMMdd-HHmm}.txt");
+            var sb = new StringBuilder();
+            sb.AppendLine($"Big Map Pathing v{BigMapPathingMod.ModVersion}: {Title(k)}, ended {DateTime.Now:yyyy-MM-dd HH:mm:ss} ({why})");
+            sb.AppendLine($"Profiler preset: {ProfilerPresets.Current(S)}");
+            if (notes.Length > 0) sb.AppendLine().Append(notes);
+            if (map != null && !map.Disposed)
+            {
+                sb.AppendLine();
+                sb.AppendLine($"Map {map.Size.x}x{map.Size.z}; pawns spawned {map.mapPawns.AllPawnsSpawnedCount}; colonists {map.mapPawns.FreeColonistsSpawnedCount}; hostiles {map.mapPawns.AllPawnsSpawned.Count(p => p.HostileTo(Faction.OfPlayer) && !p.Dead && !p.Downed)}");
+            }
+            sb.AppendLine().AppendLine("Self-checks:");
+            foreach (var g in Guard.All)
+            {
+                string st;
+                try { st = g.StatusText?.Invoke() ?? (g.Active ? $"on, {g.Checks} checks" : "turned itself off: " + g.Tripped); } catch { st = "?"; }
+                sb.AppendLine($"  {g.Name}: {st}");
+            }
+            sb.AppendLine().AppendLine("Standing aside for other mods:");
+            sb.AppendLine("  Rewrites: " + Rewrites.Status);
+            sb.AppendLine("  Reservation checks: " + (ReservationIndex.AsideFor.Length > 0 ? ReservationIndex.AsideFor : "none"));
+            sb.AppendLine("  Compatibility tab: " + CompatAuto.Summary());
+            sb.AppendLine().AppendLine("Active mods (load order):");
+            foreach (var mod in ModsConfig.ActiveModsInLoadOrder) sb.AppendLine($"  {mod.PackageIdPlayerFacing} | {mod.Name}");
+            File.WriteAllText(path, sb.ToString());
+            return path;
+        }
+        catch (Exception e) { return "summary failed: " + e.Message; }
+    }
+
+    private static string CopyLog(Kind k)
+    {
+        try
+        {
+            string src = Application.consoleLogPath;
+            if (string.IsNullOrEmpty(src) || !File.Exists(src)) return "no game log found";
+            string dest = Path.Combine(Path.GetDirectoryName(src)!, $"Player-{k}-{DateTime.Now:yyyyMMdd-HHmm}.log");
+            using (var i = new FileStream(src, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            using (var o = new FileStream(dest, FileMode.Create, FileAccess.Write))
+                i.CopyTo(o);
+            return dest;
+        }
+        catch (Exception e) { return "log copy failed: " + e.Message; }
+    }
+}

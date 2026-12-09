@@ -122,6 +122,7 @@ public class BigMapPathingSettings : ModSettings
     public bool profileUi = false;
     public bool profileStoryteller = false; // v0.83: storyteller.csv
     public int storytellerSpikeMs = 200;
+    public int testDefenders = 20, testRaidPoints = 5000, testBattleSeconds = 300; // v0.95 automated battle test
     public bool profileMap = false;
     public bool profileStats = false;
     public bool profileDetail = false;
@@ -300,6 +301,9 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref profileUi, "profileUi", false);
         Scribe_Values.Look(ref profileStoryteller, "profileStoryteller", false);
         Scribe_Values.Look(ref storytellerSpikeMs, "storytellerSpikeMs", 200);
+        Scribe_Values.Look(ref testDefenders, "testDefenders", 20);
+        Scribe_Values.Look(ref testRaidPoints, "testRaidPoints", 5000);
+        Scribe_Values.Look(ref testBattleSeconds, "testBattleSeconds", 300);
         Scribe_Values.Look(ref profileMap, "profileMap", false);
         Scribe_Values.Look(ref profileStats, "profileStats", false);
         Scribe_Values.Look(ref profileDetail, "profileDetail", false);
@@ -364,7 +368,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.94.7";
+    public const string ModVersion = "0.95.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -1059,6 +1063,38 @@ public class BigMapPathingMod : Mod
                 TooltipHandler.TipRegion(b, ProfilerPresets.Tips[general + i]);
             }
             l.Gap(4f);
+            // v0.95 automated tests: the ready-made test above picks the profilers (restart); this row plays the test
+            Rect row3 = l.GetRect(28f);
+            Widgets.Label(row3.LeftPart(0.2f), "Run a test now:");
+            if (Current.ProgramState != ProgramState.Playing)
+                Widgets.Label(row3.RightPart(0.8f), "(load a save first)");
+            else if (TestRunner.Running)
+            {
+                if (Widgets.ButtonText(new Rect(row3.x + row3.width * 0.2f, row3.y, row3.width * 0.8f - 4f, row3.height), "Stop the test")) TestRunner.Stop("stopped by you");
+            }
+            else
+            {
+                var kinds = new[] { TestRunner.Kind.Arrivals, TestRunner.Kind.BattleFirst, TestRunner.Kind.BattleRepeat, TestRunner.Kind.Freezes };
+                string[] tips =
+                {
+                    "Needs the \"Stutter test\" profilers (press it above, restart, load). 10 minutes at Superfast: a traveler group at 2:00, a trader caravan at 3:30, a raid at 5:00 and a trade request quest at 6:30, each from a fixed random seed. Every step is written with its time to tests.csv. At the end the game pauses and the summary and a copy of the game log are written.",
+                    "Needs the \"CE battle test\" profilers. Saves the game as \"BMP-battle\" first, then spawns the armed colonists (drafted, around your first colonist) and a raid of the chosen points a short walk away, from a fixed random seed, and runs at normal speed for the chosen time. Autosaves are held meanwhile.",
+                    "The same battle again: load \"BMP-battle\" first (e.g. with another mod list), then press this. Same seed, so the same pawns spawn in the same places. Doesn't save.",
+                    "Needs the \"Freezes test\" profilers. 10 minutes at Superfast with one autosave at 5:00.",
+                };
+                float bw = row3.width * 0.8f / kinds.Length;
+                for (int i = 0; i < kinds.Length; i++)
+                {
+                    Rect b = new Rect(row3.x + row3.width * 0.2f + i * bw, row3.y, bw - 4f, row3.height);
+                    if (Widgets.ButtonText(b, TestRunner.Title(kinds[i]))) TestRunner.Start(kinds[i]);
+                    TooltipHandler.TipRegion(b, tips[i] + "\n\nThe test changes the running game: don't save afterwards.");
+                }
+            }
+            l.Gap(4f);
+            Note(l, "    Automated test: " + TestRunner.Status);
+            s.testDefenders = IntSlider(l, $"        Battle test: {s.testDefenders} armed colonists", s.testDefenders, 5, 60, "How many armed, drafted colonists the battle test spawns. Default 20.");
+            s.testRaidPoints = IntSlider(l, $"        Battle test: raid of {s.testRaidPoints} points", s.testRaidPoints, 500, 20000, "Raid strength. Default 5,000.") / 100 * 100;
+            s.testBattleSeconds = IntSlider(l, $"        Battle test: {s.testBattleSeconds} s of fighting", s.testBattleSeconds, 60, 900, "Real seconds at normal speed after the spawn. Default 300.");
         }
         if (l.ButtonText("Turn off all logging and profilers"))
         {

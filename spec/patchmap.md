@@ -17,7 +17,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `AttackTargetFinder.BestAttackTarget` | CombatProfiler (timer) |
 | `AttackTargetFinder.BestShootTargetFromCurrentPosition` | CombatProfiler (timer) |
 | `AttackTargetsCache.GetPotentialTargetsFor` | CombatProfiler (timer) |
-| `Autosaver.AutosaverTick` | AutosaveRealTime (prefix) |
+| ⚠ `Autosaver.AutosaverTick` | AutosaveRealTime (prefix), TestRunner (prefix) |
 | `BeautyDrawer.BeautyDrawerOnGUI` | UiProfiler (timer) |
 | `BeautyUtility.AverageBeautyPerceptible` | ColonyFast (prefix) |
 | `BillStack.AddBill` | WorkSkip (postfix) |
@@ -328,7 +328,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `TraitSet.RemoveTrait` | SmallFast (prefix (forget memo)) |
 | `TurretTop.TurretTopTick` | CombatProfiler (timer) |
 | `UIRoot_Entry.UIRootOnGUI` | FrameCap (postfix) |
-| `UIRoot_Play.UIRootOnGUI` | ModCost (postfix), UiProfiler (timer) |
+| `UIRoot_Play.UIRootOnGUI` | ModCost (postfix), TestRunner (postfix), UiProfiler (timer) |
 | `UIRoot_Play.UIRootUpdate` | UiProfiler (timer) |
 | `Verb.CanHitTarget` | CombatProfiler (timer) |
 | `Verb.TryFindShootLineFromTo` | CombatProfiler (timer) |
@@ -433,6 +433,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **SpikeProfiler**: `IncidentWorker.TryExecute`, `MapFileCompressor.BuildCompressedString`, `MapFileCompressor.ExposeData`, `PawnGenerator.GeneratePawn`, `ScribeSaver.FinalizeSaving`
 - **StarvingFoodScan**: `FoodUtility.BestFoodSourceOnMap`, `GenClosest.ClosestThing_Global`
 - **StorytellerProfiler**: `Storyteller.StorytellerTick`
+- **TestRunner**: `Autosaver.AutosaverTick`, `UIRoot_Play.UIRootOnGUI`
 - **TextCache**: `Text.CalcHeight`, `Text.CalcSize`
 - **ThingProfiler**: `CalibThing.RunThing`, `Thing.DoTick`
 - **TickPhases**: `Thing.DoTick`, `TickList.Tick`

@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.94.7 (2026-12-09: VMF/VIF reservation fix, multi-level and seven-mod compatibility checks, bill compatibility corrections, game-start and 10 s stand-aside re-checks, final bug check; release v0.94.7 prepared). Rewritten 2026-12-08: the
+_Last updated: v0.95.0 (2026-12-09: automated in-game tests (ADR-0030); VMF/VIF reservation fix, multi-level and seven-mod compatibility checks, bill compatibility corrections, game-start and 10 s stand-aside re-checks, final bug check; release v0.94.7 prepared). Rewritten 2026-12-08: the
 per-run result history moved to the project docs (claude/stutters-2026-12-08.md, claude/stutters-2026-12-08-part7.md,
 claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps only what is open now._
 
@@ -16,6 +16,8 @@ claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps onl
   game's own PawnApparelGenerator. v0.93.3 times each part of it.
 
 ## Tests the player was asked to run
+**v0.95.0: the sessions are automated** (Tools tab → Run a test now; ADR-0030). Test day 2026-12-09: session 1 (Freezes) run
+by hand before the runner existed; sessions 2-4 with the Run buttons (see the experiment plan doc).
 **All pending tests are combined in one plan: project doc `claude/experiment-plan-2026-12-08.md`** (4 sessions:
 Freezes test; Stutter test with dev-triggered traveler group / trader caravan / raid / TradeRequest quest; CE battle
 with CEPP; the same battle without CEPP). v0.94.1 "timers A" built (spawn died-thought cleanup, game-over check,

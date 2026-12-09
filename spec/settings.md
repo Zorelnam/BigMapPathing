@@ -131,6 +131,9 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `profileUi` | bool | false | false |     Interface (profile_ui.csv) | Tools / Profiling and logs |
 | `profileStoryteller` | bool | false | false |     Storyteller: what slows down the arrival of quests and raids (storyteller.csv, storyte | Tools / Profiling and logs |
 | `storytellerSpikeMs` | int | 200 | 200 |         Log storyteller updates slower than {s.storytellerSpikeMs} ms | Tools / Profiling and logs |
+| `testDefenders` | int | 20 | 20 |         Battle test: {s.testDefenders} armed colonists | Tools / Profiling and logs |
+| `testRaidPoints` | int | 5000 | 5000 |         Battle test: raid of {s.testRaidPoints} points | Tools / Profiling and logs |
+| `testBattleSeconds` | int | 300 | 300 |         Battle test: {s.testBattleSeconds} s of fighting | Tools / Profiling and logs |
 | `profileMap` | bool | false | false |     Map systems (profile_map.csv) | Tools / Profiling and logs |
 | `profileStats` | bool | false | false |     Stat lookups (profile_stats.csv) | Tools / Profiling and logs |
 | `profileDetail` | bool | false | false |     Detailed pawn timers (per method, per work type) | Tools / Profiling and logs |
