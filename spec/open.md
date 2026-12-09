@@ -78,5 +78,5 @@ loners if Maximum speed isn't used, the stale Docs/roadmap.md (spec/ replaces it
 
 ## Releases
 - Published by the player: v0.36.2, v0.46.2, v0.46.6, v0.47.1, v0.48.0, v0.64.1 (and ModChecker v1.0).
-- Prepared, not published: v0.64.2 (superseded), **v0.93.4** (BigMapPathing-v0.93.4.zip + release-notes-v0.93.4.md,
-  everything since v0.64.1). The player publishes (tag v0.93.4).
+- Prepared, not published: v0.64.2 (superseded), v0.93.4 (superseded), **v0.94.7** (BigMapPathing-v0.94.7.zip +
+  release-notes-v0.94.7.md, everything since v0.64.1). The player publishes (tag v0.94.7).
