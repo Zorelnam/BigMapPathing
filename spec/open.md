@@ -41,8 +41,13 @@ the trade-request quest freeze, food search / refuel monitoring.
   proposed A (profiler rows for spawn/name/relation parts of pawn generation), then B (died-thought removal only for
   pawns that are referenced, exact by index) depending on data. The player's call.
 
-- Bug report 2026-12-09 (Vehicle Map Framework cross-map jobs, fast reservation checks): fixed in v0.94.3 (stand
-  aside per hooked check); the reporter can confirm with the setting back on. Other places VMF hooks that our
+- Bug report 2026-12-09 (cross-map jobs in vehicle interiors, fast reservation checks): the report named **Vehicle
+  Interior Framework** (workshop 3184281714, Enrico, on Vehicle Framework), not Vehicle Map Framework. The Workshop
+  item is removed; the local copy is the old 2024 XML-only "Movable RV w/ Interior!" (Pocket Dimensions, not
+  installed), so VIF's current code was NOT checked. Fixed generically in v0.94.3 (stand aside per hooked check):
+  our fast answer can only differ from the game's when another mod hooks those checks, which is exactly what now
+  stands aside. The reporter can confirm with the setting back on; the log line "Fast reservation checks stand
+  aside on ... (hooked by ...)" names the mods. Other places VMF hooks that our
   speed-ups touch (name match of VMF's 743 patch classes against our patch map): bill fail-fast counted ingredients on
   the bench's map only — fixed in v0.94.5 (Compatibility tab: count every map, ADR-0029). WorkSkip (trim) may delay cross-map work up to
   its memory. FuelSearchFast is exact across maps (wraps only the game's own fuel check; its global wrap needs the

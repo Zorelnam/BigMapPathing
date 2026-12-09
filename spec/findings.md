@@ -112,6 +112,9 @@
 - Plant.IngestibleNow (1.7 IL): base Thing.IngestibleNow (FireUtility.IsBurning, def.IsIngestible) first; tree → true;
   else false if growth < harvestMinGrowth, growth < 0.1, LeaflessNow, or (Spawned and max(snow, sand depth) >
   def.hideAtSnowOrSandDepth). v0.93.1 run: only ~25 food sources per starving search reach the walk check.
+- Vehicle Interior Framework (workshop 3184281714, Enrico; needs Vehicle Framework) is the mod the 2026-12-09 report
+  named. Its Workshop item is removed (Steam serves the old 2024 XML-only "Movable RV w/ Interior!", Chaotic.RVInterior,
+  on Pocket Dimensions), so its current code wasn't read. The VMF analysis below is what the fix was checked against.
 - Vehicle Map Framework (OELS.VehicleMapFramework, CC BY-NC-SA 4.0) prefixes ReservationManager.CanReserve /
   CanReserveStack (answers across maps and skips), TryGetReserver / ReservedBy / FirstRespectedReserver (switch
   `ref __instance` to the target map's manager and continue) and PhysicalInteractionReservationManager.IsReserved /
