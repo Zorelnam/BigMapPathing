@@ -167,6 +167,8 @@
   loads first, CE rewrites the wrong call → InvalidProgramException → CE's PatchAll aborts → backpack layer and headwear
   path fixes never apply. Fix: load CE before RimDark Framework (RimDark has no rule against it); CE #4854 (hardened match)
   fixes it upstream. Not a BMP issue.
+- "Not generating ores for asteroid step" (a mod's log line, not the game's) is printed once per ore lump in
+  GenStep_RocksFromGrid's lump scatter: 25 on a 250×250 flat map, 400 on 1000×1000 (4 lumps per 10k cells). Noise.
 
 Project docs index: pathfinding-findings, plant-profiling, pawn-profiling, gc-and-allocations, gc-test-2026-12-08, mapgen-2026-12-06,
 bills-2026-12-06, ui-profile-2026-12-06, findings-2026-12-07-v061-test, freezes-2026-12-07, code-review /

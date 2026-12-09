@@ -139,7 +139,7 @@ repeat (same from a loaded BMP-battle, no save), Freezes (10 min Superfast, auto
 game log next to Player.log; pauses and says "done" at the end. Settings: testDefenders 20, testRaidPoints 5000,
 testBattleSeconds 300.
 Profilers (all off): stats, speed, plants, pawns (+ detail), map, stats lookups, world, things, spikes/saves,
-frame, interface, map generation, work givers + bills, combat (+ CE battle timers v0.84), storyteller (v0.83),
+frame, interface, map generation (v0.95.1: a progress line every 30 s while a map generates, also mapgen_progress.txt), work givers + bills, combat (+ CE battle timers v0.84), storyteller (v0.83),
 hitch catcher (hitchMs), tick phases, events, diagnostics (hitch catcher names slow game/map/world components since v0.86; + gc_events.csv since v0.85: reason/kind/pause of every bigger GC, GC.Collect callers), rate log. The storyteller profiler times inside arrivals since v0.85 (pawn generation, spawning, other mods' hooks).
 
 ## Settings that belong to the features above (sub-options)

@@ -463,7 +463,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | MapGenProfiler.cs:43 | `h.Patch(m, prefix: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Prefix))` |
 | MapGenProfiler.cs:99 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
 | MapGenProfiler.cs:146 | `h.Patch(m, prefix: new HarmonyMethod(typeof(MapGenProfiler), prefix)` |
-| MapGenProfiler.cs:226 | `lateHarmony.Patch(m, prefix: new HarmonyMethod(pre)` |
+| MapGenProfiler.cs:232 | `lateHarmony.Patch(m, prefix: new HarmonyMethod(pre)` |
 | MapProfiler.cs:32 | `Profiler.AddAll(h, s, 1, field, method)` |
 | MapProfiler.cs:34 | `Profiler.AddAll(h, s, 1, fi.FieldType, method, field + "." + method)` |
 | MapProfiler.cs:60 | `) Profiler.AddAll(h, s, 1, "ListerBuildings", lb, "ListerBuildings." + lb + " (anywhere)")` |

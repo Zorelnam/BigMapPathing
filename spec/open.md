@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.95.0 (2026-12-09: automated in-game tests (ADR-0030); VMF/VIF reservation fix, multi-level and seven-mod compatibility checks, bill compatibility corrections, game-start and 10 s stand-aside re-checks, final bug check; release v0.94.7 prepared). Rewritten 2026-12-08: the
+_Last updated: v0.95.1 (2026-12-09: map generation progress report; automated in-game tests (ADR-0030); VMF/VIF reservation fix, multi-level and seven-mod compatibility checks, bill compatibility corrections, game-start and 10 s stand-aside re-checks, final bug check; release v0.94.7 prepared). Rewritten 2026-12-08: the
 per-run result history moved to the project docs (claude/stutters-2026-12-08.md, claude/stutters-2026-12-08-part7.md,
 claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps only what is open now._
 
@@ -16,6 +16,10 @@ claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps onl
   game's own PawnApparelGenerator. v0.93.3 times each part of it.
 
 ## Tests the player was asked to run
+**v0.95.1: new 1000×1000 map stuck on "Generating map"** (2026-12-09 13:50, v0.95.0): past GenStep_RocksFromGrid in 3 s,
+then silence for 8.5 min until closed; a 250×250 map 6 min earlier generated in ~6 s. Cause unknown (BMP not ruled
+out: no 1000×1000 map generated since v0.94). Asked: turn on the map generation timer (restart), retry the same
+world/tile, wait up to 15 min, send Player.log + mapgen_progress.txt (+ mapgen.csv if it finishes), and the biome.
 **v0.95.0: the sessions are automated** (Tools tab → Run a test now; ADR-0030). Test day 2026-12-09: session 1 (Freezes) run
 by hand before the runner existed; sessions 2-4 with the Run buttons (see the experiment plan doc).
 **All pending tests are combined in one plan: project doc `claude/experiment-plan-2026-12-08.md`** (4 sessions:

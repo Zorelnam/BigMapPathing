@@ -152,11 +152,17 @@ public static class MapGenProfiler
         if (stack.Count == 0) topStep = name;
         rows.Add(new Row { name = name, cls = cls, mod = mod, depth = stack.Count });
         stack.Push((rows.Count - 1, Stopwatch.GetTimestamp(), 0));
+        path.Add($"{name} ({cls}, {mod})");
+        curPath = string.Join(" > ", path);
+        curStepStart = Stopwatch.GetTimestamp();
     }
 
     private static void Pop()
     {
         if (mapDepth == 0 || stack.Count == 0) return;
+        if (path.Count > 0) path.RemoveAt(path.Count - 1);
+        curPath = path.Count == 0 ? "(between steps)" : string.Join(" > ", path);
+        curStepStart = Stopwatch.GetTimestamp();
         var (row, start, child) = stack.Pop();
         long dt = Stopwatch.GetTimestamp() - start;
         var r = rows[row];
@@ -241,7 +247,86 @@ public static class MapGenProfiler
             }
             Log.Message($"[BigMapPathing] Map generation timer: also timing {n} component setups and the other mods' spawn hooks.");
         }
-        if (mapDepth++ == 0) { rows.Clear(); stack.Clear(); mapStart = Stopwatch.GetTimestamp(); foreach (var a in aggs) if (a != null) { a.depth = 0; a.seen = 0; } byStep.Clear(); topStep = "(outside the steps)"; }
+        if (mapDepth++ == 0)
+        {
+            rows.Clear(); stack.Clear(); mapStart = Stopwatch.GetTimestamp(); foreach (var a in aggs) if (a != null) { a.depth = 0; a.seen = 0; } byStep.Clear(); topStep = "(outside the steps)";
+            path.Clear(); curPath = "(before the first step)"; curStepStart = mapStart;
+            StartBeat();
+        }
+    }
+
+    // v0.95.1: progress report while a map is being generated. The timer above writes only when the map is done,
+    // so a map that never finishes left nothing. Every 30 s a thread-pool timer reads (never writes) the generator's
+    // state: the step path, which timed functions are running right now (depth > 0: a rough call stack) and which
+    // were called since the last report. Written to mapgen_progress.txt first, then the log (Verse.Log is
+    // thread-safe; the file still gets the line if the log were blocked).
+    private const int BeatMs = 30000;
+    private static readonly List<string> path = new();
+    private static volatile string curPath = "";
+    private static long curStepStart;
+    private static System.Threading.Timer? beat;
+    private static long[] lastSeen = Array.Empty<long>();
+    private static int lastGen2;
+    public static string ProgressPath => Path.Combine(Path.GetDirectoryName(Stats.FilePath)!, "mapgen_progress.txt");
+
+    private static void StartBeat()
+    {
+        try
+        {
+            StopBeat();
+            lastSeen = new long[aggs.Count];
+            lastGen2 = GC.CollectionCount(2);
+            beat = new System.Threading.Timer(_ => Beat(), null, BeatMs, BeatMs);
+        }
+        catch (Exception e) { Log.Warning($"[BigMapPathing] Map generation progress report: {e.Message}"); }
+    }
+
+    private static void StopBeat()
+    {
+        var b = beat;
+        beat = null;
+        b?.Dispose();
+    }
+
+    private static string Secs(long ticks) { long s = ticks / Stopwatch.Frequency; return $"{s / 60}:{s % 60:00}"; }
+
+    private static void Beat()
+    {
+        try
+        {
+            if (beat == null || mapDepth == 0) return;
+            long now = Stopwatch.GetTimestamp();
+            var running = new List<string>();
+            var called = new List<(string label, long n)>();
+            for (int i = 0; i < aggs.Count && i < lastSeen.Length; i++)
+            {
+                var a = aggs[i];
+                if (a == null) continue;
+                if (a.depth > 0) running.Add(a.label);
+                long seen = a.seen, d = seen - lastSeen[i];
+                lastSeen[i] = seen;
+                if (d > 0) called.Add((a.label, d));
+            }
+            called.Sort((x, y) => y.n.CompareTo(x.n));
+            int gen2 = GC.CollectionCount(2);
+            var sb = new StringBuilder();
+            sb.Append($"[BigMapPathing] Map generation still running, {Secs(now - mapStart)} in. Step: {curPath}, for {Secs(now - curStepStart)}. ");
+            sb.Append(running.Count > 0 ? "Inside (timed functions running now): " + string.Join(", ", running) + ". " : "Inside no timed function. ");
+            sb.Append(called.Count > 0
+                ? "Last 30 s: " + string.Join(", ", called.GetRange(0, Math.Min(5, called.Count)).ConvertAll(c => $"{c.label} x{c.n:N0}")) + ". "
+                : "No timed function was started in the last 30 s (stuck, or busy in code the timer doesn't watch). ");
+            sb.Append($"Memory {GC.GetTotalMemory(false) >> 20} MB, full collections +{gen2 - lastGen2}.");
+            lastGen2 = gen2;
+            string line = sb.ToString();
+            try
+            {
+                Stats.CreateDir();
+                File.AppendAllText(ProgressPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " " + line + "\n");
+            }
+            catch { /* the log line below still goes out */ } // bugcheck: ok R3 progress file is best effort
+            Log.Message(line);
+        }
+        catch (Exception e) { try { Log.Warning($"[BigMapPathing] Map generation progress report: {e.Message}"); } catch { } } // bugcheck: ok R3 never throw on a pool thread
     }
 
     public static void Step_Prefix(GenStep __instance)
@@ -260,6 +345,7 @@ public static class MapGenProfiler
     {
         if (mapDepth == 0) return __exception;
         if (--mapDepth > 0) return __exception;
+        StopBeat();
         try { Write(__result, (Stopwatch.GetTimestamp() - mapStart) * 1000.0 / Stopwatch.Frequency); }
         catch (Exception e) { Log.Warning($"[BigMapPathing] mapgen.csv: {e.Message}"); }
         rows.Clear(); stack.Clear();
