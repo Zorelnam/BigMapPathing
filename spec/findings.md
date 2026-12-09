@@ -161,6 +161,12 @@
 - Combat Extended (Dec 6 build) already includes CEPP's projectile collision rewrite; CE upstream is absorbing such fixes.
 - CEPP ~35 toggles (`claude/ce-integration.md`); HRWO is 1.6-only and saves MapComponents; Missile Girl (RocketMan fork)
   ships game DLL copies and loads every DLL in its plugin folder; not active.
+- CE load-order trap (2026-12-09, missing `CE_Backpack_<bodytype>` / `Broadwrap_Male` textures): CE 16.7.4 (979aed6f0d)
+  transpiles DrawEquipmentAiming by rewriting `codes[Count-2]` (assumes it is Graphics.DrawMesh). RimDark 40k Framework
+  (Core40k.dll, RenderWeaponAttachments) inserts `ldarg0-2, ldloc0-1, call DrawAttachments` before every `ret`. If RimDark
+  loads first, CE rewrites the wrong call → InvalidProgramException → CE's PatchAll aborts → backpack layer and headwear
+  path fixes never apply. Fix: load CE before RimDark Framework (RimDark has no rule against it); CE #4854 (hardened match)
+  fixes it upstream. Not a BMP issue.
 
 Project docs index: pathfinding-findings, plant-profiling, pawn-profiling, gc-and-allocations, gc-test-2026-12-08, mapgen-2026-12-06,
 bills-2026-12-06, ui-profile-2026-12-06, findings-2026-12-07-v061-test, freezes-2026-12-07, code-review /
