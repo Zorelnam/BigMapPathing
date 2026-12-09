@@ -68,7 +68,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `fastQuestPick` | bool | true | true | Random quests: test-run only the quest that's picked | Colony / Colony (exact) |
 | `fastItemAccess` | bool | true | true | Quests: what the colony has, counted once | Colony / Colony (exact) |
 | `workScanFilter` | bool | true | true | Work searches look only at pawns the job can be for | Colony / Colony (exact) |
-| `compatDaRocks` | bool | false | false | Ore rocks that may hide a beetle stop ticking while nothing can happen (trim) | Compatibility / Dark Ages: Beasts and Monsters |
+| `compatDaRocks` | bool | true | true |  | (not in window / computed) |
 | `turretIdleScan` | bool | false | false | Idle turrets search less often while all is calm | Colony / Colony work (trim: timing changes) |
 | `turretIdleTicks` | int | 60 | 60 |     Wait between searches: {s.turretIdleTicks} ticks | Colony / Colony work (trim: timing changes) |
 | `lodPrisoners` | bool | false | false | Idle prisoners: light updates | Colony / Colony work (trim: timing changes) |

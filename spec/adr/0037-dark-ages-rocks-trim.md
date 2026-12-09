@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (v0.99.0, 2026-12-09, player: "make a compatibility patch to fix the Dark ages: beasts and
   monsters issue too")
+- **Amended by:** ADR-0038 (on by default, on Auto, at the player's request)
 - **Related:** ADR-0001 (trims off by default), ADR-0026 (CompatAuto switches only exact patches)
 
 ## Context

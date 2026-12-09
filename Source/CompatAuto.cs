@@ -11,7 +11,8 @@ namespace BigMapPathing;
 /// Each patch has a mode: Auto (default), On or Off. Auto = on when the mod it's made for is active and no mod that
 /// already does the same job is active; off otherwise. The result is written into the patch's usual setting before
 /// any patching happens (mod constructor), and again when the player changes a mode. Trims for specific mods (CE
-/// turret beat) are not automatic: trims stay off unless the player or a preset turns them on (ADR-0001).
+/// turret beat) are not automatic: trims stay off unless the player or a preset turns them on (ADR-0001). Exception
+/// chosen by the player: the Dark Ages ore rocks trim is on Auto (ADR-0038).
 /// </summary>
 public static class CompatAuto
 {
@@ -52,6 +53,9 @@ public static class CompatAuto
             Get = s => s.compatBillsIgnoreRadius, Set = (s, v) => s.compatBillsIgnoreRadius = v },
         new Entry { Id = "compatBillsAllMaps", Mod = "Vehicle Map Framework", Label = "Bills: count ingredients on every map", Needs = new[] { "OELS.VehicleMapFramework" },
             Get = s => s.compatBillsAllMaps, Set = (s, v) => s.compatBillsAllMaps = v },
+        // v0.99.1: a trim, but on Auto at the player's request (ADR-0038)
+        new Entry { Id = "compatDaRocks", Mod = "Dark Ages: Beasts and Monsters", Label = "Ore rocks that may hide a beetle off the tick list while quiet (trim)", Needs = new[] { "Van.Beasts" },
+            Get = s => s.compatDaRocks, Set = (s, v) => s.compatDaRocks = v },
     };
 
     public static Entry? Find(string id) => Entries.FirstOrDefault(e => e.Id == id);

@@ -91,7 +91,7 @@ public class BigMapPathingSettings : ModSettings
     public bool fastDeepDrill = true, fastRepairList = true, comfyTempMemo = true, fastFireStart = true, fastQuestPick = true;
     public bool fastItemAccess = true; // v0.96.1
     public bool workScanFilter = true; // v0.99.0
-    public bool compatDaRocks = false; // v0.99.0 trim (Compatibility tab, Dark Ages: Beasts and Monsters)
+    public bool compatDaRocks = true; // v0.99.0 trim; v0.99.1 on by default with Auto (player's choice, ADR-0038)
     public bool fastConnectivity = true; // v0.88
     public bool fastStarvingScan = true, starvingScanMemo = false; public int starvingScanMemoTicks = 2500; // v0.89
     public bool starvingScanShareHerd = false; // v0.90
@@ -239,7 +239,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastQuestPick, "fastQuestPick", true);
         Scribe_Values.Look(ref fastItemAccess, "fastItemAccess", true);
         Scribe_Values.Look(ref workScanFilter, "workScanFilter", true);
-        Scribe_Values.Look(ref compatDaRocks, "compatDaRocks", false);
+        Scribe_Values.Look(ref compatDaRocks, "compatDaRocks", true);
         Scribe_Values.Look(ref turretIdleScan, "turretIdleScan", false);
         Scribe_Values.Look(ref turretIdleTicks, "turretIdleTicks", 60);
         Scribe_Values.Look(ref lodPrisoners, "lodPrisoners", false);
@@ -371,7 +371,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.99.0";
+    public const string ModVersion = "0.99.1";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -1002,7 +1002,7 @@ public class BigMapPathingMod : Mod
     private static void DrawCompatibility(Listing_Standard l, BigMapPathingSettings s)
     {
         Note(l, "Speed-ups made for specific other mods. Since v0.87 each one is on Auto: it switches itself on when the mod it's made for is active (and no other mod already does the same job) and off when it isn't. You can force any of them On or Off with its button. Each also steps aside if that mod's code doesn't look the way it was checked against. Everything else in Big Map Pathing works with any mods.");
-        Note(l, "Detected now: " + string.Join(", ", new[] { ("ceteam.combatextended", "Combat Extended"), ("wowgag.ceperformancepatch", "CE Performance Patch"), ("dubwise.dubsbadhygiene", "Dubs Bad Hygiene"), ("vanillaexpanded.gravship", "Vanilla Gravship Expanded") }
+        Note(l, "Detected now: " + string.Join(", ", new[] { ("ceteam.combatextended", "Combat Extended"), ("wowgag.ceperformancepatch", "CE Performance Patch"), ("dubwise.dubsbadhygiene", "Dubs Bad Hygiene"), ("vanillaexpanded.gravship", "Vanilla Gravship Expanded"), ("Van.Beasts", "Dark Ages: Beasts and Monsters") }
             .Select(m => m.Item2 + (CompatAuto.Active(m.Item1) ? " (active)" : " (not active)"))));
 
         Section(l, "Combat Extended" + (Loaded("CETeam.CombatExtended") ? "  (loaded)" : "  (not loaded)"));
@@ -1016,8 +1016,7 @@ public class BigMapPathingMod : Mod
             (CeCompat.Loaded ? "" : "(Combat Extended isn't loaded, so this does nothing.) ") + "Only with Combat Extended; a trim, so it's never switched on automatically. CE turrets with no target search for one every tick (vanilla turrets: every 15 ticks). With this on, a CE turret without a target or forced target searches every 15 ticks. Turrets with a target still decide every tick, so their rate of fire is unchanged; an idle CE turret may react up to 15 ticks (0.25 s) later. Skipped: " + TurretIdle.CeBeatSkips.ToString("N0"));
 
         Section(l, "Dark Ages: Beasts and Monsters" + (Loaded("Van.Beasts") ? "  (loaded)" : "  (not loaded)"));
-        Check(l, "Ore rocks that may hide a beetle stop ticking while nothing can happen (trim)", ref s.compatDaRocks,
-            (Loaded("Van.Beasts") ? "" : "(Dark Ages: Beasts and Monsters isn't loaded, so this does nothing.) ") + "A trim, so it's never switched on automatically (on in the Balanced and Maximum presets). The mod's \"compacted steel\" ore rocks may hide an ironcasket beetle, so every one of them ticks every tick (test Dec 9: 539 rocks, about 0.16 ms per tick). While the beetle isn't emerging and the rock is healthy (or the beetle chance already failed), that tick does nothing, and the rock's health check also runs the moment it's damaged or mined. Such rocks are taken off the tick list and put back as soon as they're damaged into emerging, their health drops below the mod's threshold (checked every 250 ticks), or this is switched off. The difference: an emerging beetle can start a tick later. Nothing is saved. Status: " + DaRocks.Status);
+        CompatAuto.Row(l, s, "compatDaRocks", "Only with Dark Ages: Beasts and Monsters. A trim the player chose to have on automatically (ADR-0038). The mod's \"compacted steel\" ore rocks may hide an ironcasket beetle, so every one of them ticks every tick (test Dec 9: 539 rocks, about 0.16 ms per tick). While the beetle isn't emerging and the rock is healthy (or the beetle chance already failed), that tick does nothing, and the rock's health check also runs the moment it's damaged or mined. Such rocks are taken off the tick list and put back as soon as they're damaged into emerging, their health drops below the mod's threshold (checked every 250 ticks), or this is switched off. The difference: an emerging beetle can start a tick later. Nothing is saved. Status: " + DaRocks.Status);
 
         Section(l, "Dubs Bad Hygiene" + (Loaded("dubwise.dubsbadhygiene") ? "  (loaded)" : "  (not loaded)"));
         CompatAuto.Row(l, s, "compatDbhSewage", "Dubs Bad Hygiene visits ~600 map cells per tick (on 1000x1000) and, for each, makes a small helper object before checking whether the cell has any sewage; with none, it just sets the cell to 0. That's several MB of garbage per second at high speed, which makes the game's memory cleanups (the long freezes) come sooner. The same check now runs first without the object. Same result. Status: " + DbhCompat.Status + $", {DbhCompat.Skipped:N0} empty cells handled");

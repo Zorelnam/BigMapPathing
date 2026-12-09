@@ -42,3 +42,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0035](0035-cepp-removed.md) | Remove the CE Performance Patch from the player's mod list | Accepted (2026-12-09, choice delegated by the player) |
 | [0036](0036-work-scan-pawn-filter.md) | Work searches look only at pawns the job can be for (exact, on) | Accepted (v0.99.0, 2026-12-09, player's request) |
 | [0037](0037-dark-ages-rocks-trim.md) | Dark Ages ore rocks off the tick list while quiet (Compatibility tab, trim, off) | Accepted (v0.99.0, 2026-12-09, player's request) |
+| [0038](0038-dark-ages-rocks-on-auto.md) | The Dark Ages ore rocks trim is on by default, on Auto (exception to ADR-0001/0026) | Accepted (v0.99.1, 2026-12-09, player's decision) |

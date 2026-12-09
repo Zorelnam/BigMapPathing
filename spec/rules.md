@@ -16,7 +16,7 @@ rule names where it came from. If a rule seems to conflict with a request, ask.
 
 ## Defaults (ADR-0001, ADR-0010)
 - **On:** exact speed-ups, drawing speed-ups, self-checks, watched mode, Compatibility-tab patches (their exact ones).
-- **Off:** trims and experiments, interface options, steady frame rate, smooth camera, the speed readout, profilers.
+- **Off:** trims and experiments, interface options, steady frame rate, smooth camera, the speed readout, profilers. Exception the player chose: the Dark Ages ore rocks trim is on Auto (ADR-0038).
 - A fresh install starts exactly as the **Vanilla-safe** preset (v0.81). Existing installs keep their settings.
 - Camera zoom defaults: in to 3, out to 80 (v0.77.1).
 
