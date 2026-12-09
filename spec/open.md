@@ -51,7 +51,10 @@ Covers: v0.94.0 (outfits, all-characters list, JIT rows), the Freezes test secon
 the trade-request quest freeze, food search / refuel monitoring.
 
 ## Decisions waiting on data or on the player
-- **Next (2026-12-09 19:56, player: "whats next?"):** one click on "where the time goes" (v0.97.2; from v0.98.0 it first builds BMP-test-base, the colony with a working base, ~5 min more). Tick now ~2.8 ms
+- **Result 20:29 (findings.md):** work searches that never find a job are the largest single target (0.94 ms/tick
+  of 1.25 in a working colony); next: recognise the "scan every pawn on the map" work givers and answer the empty
+  ones without walking ~900 pawns (exact). Also: test base research bench placement and a vanilla research project.
+- (older) **Next (2026-12-09 19:56, player: "whats next?"):** one click on "where the time goes" (v0.97.2; from v0.98.0 it first builds BMP-test-base, the colony with a working base, ~5 min more). Tick now ~2.8 ms
   (Arrivals/Freezes sessions 18:17-18:40): pawns ~1.1 ms, MapPostTick 0.82 (map components 0.37, steady environment
   cell visits 0.24 = 150 cells/tick at 1.5 µs, wild plant spawner 0.10), WorldTick 0.34, TickList Long 0.16, other
   ticking things ~0.5. World and things have no breakdown with the 164-mod list yet. Then pick the largest exact target.

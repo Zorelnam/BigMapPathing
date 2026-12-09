@@ -202,3 +202,15 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   BestAttackTarget) 1.6 ms per call; where to shoot from (TryFindShootingPosition → CastPositionFinder) 3.7 ms per
   search in 26 of them (20 ms per search in the CEPP run, 7 searches), ~1,260 EvaluateCell per search at 2.8 µs, of
   which CastPositionPreference 1.3 µs (CoverUtility.CalculateOverallBlockChance 0.9 µs); ~60% of EvaluateCell untimed.
+- "Where the time goes" on BMP-test-base (v0.98.1, 2026-12-09 20:19-20:29, Low TPS profilers, so absolute TPS is
+  lower than without them: 141 TPS, sim 4.2 ms/tick, sim busy 58 %, other 15 ms/frame at 28 FPS). Base built: 14 beds,
+  stove, butcher table, no research bench, 16 pieces skipped, research picked a mod project (AYFatRendering).
+  Colonists worked (ConstructFinishFrames 12.8k jobs, GrowerSow 7.6k, Mine 1.7k, harvest 1.4k, hauling).
+  **Work searches 1.25 ms/tick, 0.94 of it in 40 work givers that never found a job** (no babies, patients or
+  dependencies in this colony): DoctorFeedHumanlikes 0.91 ms/scan (0.147 ms/tick), Breastfeed 0.54 ms/scan (0.143),
+  DeconstructForBlueprint 0.076, DoBillsCook 0.058 (no raw food), AdministerHemogen 0.050, StudyInteract 0.048,
+  EBSG AdministerResource/Dependency 0.046 + 0.045, HandlingFeedPatientAnimals 0.039, TendOtherUrgent 0.036,
+  BottleFeedBaby / PlayWithBaby / DBH washChild ~0.023-0.029 each. World pawns tick 0.37 ms/tick for ~28-31 awake world
+  pawns (27 faction leaders kept awake by hediffs, 17 of them Kindred_SunShroud). Ticking things besides pawns
+  0.51 ms/tick: DA_MineableSteelBeetle (Dark Ages: Beasts and Monsters) 539 rocks ticking every tick 0.16 ms/tick,
+  doors 249/tick 0.058, IsekaiComponent.CompTickRare 290 µs per call 0.059. Map upkeep unchanged (0.86 ms/tick).
