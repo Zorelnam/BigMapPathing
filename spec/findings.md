@@ -191,3 +191,14 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   startup by CeLighting). v0.97.0 resets only the touched cells; offline test 4M lookups identical (ADR-0034).
 - CE RayCastSuppression: `PawnsNearSegment(..., 3, false, true).Except(PawnsInRange(..., 3))` per bullet per tick: a new
   HashSet each call. Called from CheckForCollisionBetween (when ExactPosition.y ≤ 3) and the beam paths.
+- CE battle tests only (v0.97.1, 2026-12-09 19:35 with CEPP / 19:43 CEPP off + ours; 29 vs 26 raiders, 35.5k vs 34.0k
+  bullet ticks; whole-battle averages, earlier pair 18:44/18:52 recomputed the same way). Per call, CEPP / ours /
+  neither (18:52): ProjectileCE.Tick 47 / 45 / 80 µs; CheckForCollisionBetween 42 / 40 / 74; TryCollideWith 26 / 22 /
+  68; RayCastSuppression 16 / 21 / 21 µs (garbage 1.2 / 2.2 / 3.7 KB per call: set reuse cuts garbage, not time);
+  HighestCoverAt 0.30 / 0.31 µs. Lighting wipe confirmed as the bullet cost; ours = CEPP there. All CE roots 0.222 vs
+  0.245 ms/tick: the rest is CEPP's trims (TryStartCastOn 1.9k vs 10.4k calls, CurAmmoProjectile 0.65M vs 2.5M) plus
+  cover search (186 vs 273 µs/call). Self-checks clean (lighting 68, suppression 118).
+- Raiders' TryGiveJob (ours run): 66 calls, 3.2 ms each (0.013 ms/tick); target choice (UpdateEnemyTarget →
+  BestAttackTarget) 1.6 ms per call; where to shoot from (TryFindShootingPosition → CastPositionFinder) 3.7 ms per
+  search in 26 of them (20 ms per search in the CEPP run, 7 searches), ~1,260 EvaluateCell per search at 2.8 µs, of
+  which CastPositionPreference 1.3 µs (CoverUtility.CalculateOverallBlockChance 0.9 µs); ~60% of EvaluateCell untimed.

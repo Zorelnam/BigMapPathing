@@ -54,7 +54,9 @@ the trade-request quest freeze, food search / refuel monitoring.
 - Comfortable-temperature memo: its self-check failed once (13:25, Kaleun); default stays on (it turns itself off
   per session) until the caller logged on the next failure is known.
 - CE stage 2 (ADR-0034, player: remove CEPP, keep its good parts): v0.97.0 built the lighting wipe and the suppression
-  set. **Waiting for the player: one "CE battle tests only"** (v0.97.1, ~15 min) (BattleFirst = with CEPP, ours off; BattleRepeat = CEPP off,
+  set. Measured 2026-12-09 19:35/19:43 (findings.md): bullets at parity with CEPP, remaining gap 0.222 vs 0.245 ms/tick
+  is CEPP's trims + cover search. **Waiting for the player:** remove CEPP now, or after the cover search and raider
+  position search. Earlier note: (BattleFirst = with CEPP, ours off; BattleRepeat = CEPP off,
   ours on). Compare CE combat ms/tick with 0.287 (CEPP) and 0.716 (neither), and read the new target-choice rows
   (TryFindShootingPosition / CastPositionFinder / lighting lookups) to decide what to build next for raiders' 3-4 ms
   spikes. Next CEPP ideas by measured cost: projectile collision (sort key per compare, candidate lists), suppression
