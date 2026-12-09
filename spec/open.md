@@ -16,13 +16,9 @@ claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps onl
   game's own PawnApparelGenerator. v0.93.3 times each part of it.
 
 ## Tests the player was asked to run
-**v0.95.1: new 1000×1000 map stuck on "Generating map"** (2026-12-09 13:50, v0.95.0): past GenStep_RocksFromGrid in 3 s,
-then silence for 8.5 min until closed; a 250×250 map 6 min earlier generated in ~6 s. Cause unknown (BMP not ruled
-out: no 1000×1000 map generated since v0.94). Asked: turn on the map generation timer (restart), retry the same
-world/tile, wait up to 15 min, send Player.log + mapgen_progress.txt (+ mapgen.csv if it finishes), and the biome.
-Retry 14:15 (v0.95.1, timer on): NOT reproduced: 1000×1000 generated in 100.0 s (Dec 7: 97-150 s; Plants 62.7 s),
-then the player closed the game (confirmed: thought it was stuck) 4 s later during Game.FinalizeInit, ~1:45 after
-pressing start. Still open: the 13:50 run's 8.5 min of silence after RocksFromGrid. Asked to retry and wait ≥ 5 min.
+**Closed 2026-12-09: "stuck on Generating map" was not BMP.** Player: the scenario/start setup was wrong (a planet
+start offered where a space start was intended, VGE gravship start flow); with that sorted the game runs fine. The
+14:15 retry generated 1000×1000 in 100 s (normal). The v0.95.1 progress report stays in the map generation timer.
 **v0.95.0: the sessions are automated** (Tools tab → Run a test now; ADR-0030). Test day 2026-12-09: session 1 (Freezes) run
 by hand before the runner existed; sessions 2-4 with the Run buttons (see the experiment plan doc).
 **All pending tests are combined in one plan: project doc `claude/experiment-plan-2026-12-08.md`** (4 sessions:
