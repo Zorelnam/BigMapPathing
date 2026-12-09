@@ -15,7 +15,13 @@ claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps onl
 - Arrivals: TravelerGroup 1190 ms (outfits 986 ms for 5 pawns), TraderCaravan 964 ms (outfits 568 ms for 24): the
   game's own PawnApparelGenerator. v0.93.3 times each part of it.
 
-## Tests the player was asked to run
+## Low TPS since 2026-12-09 (player report 14:59): frame cost outside the simulation tripled
+speed.csv at Superfast: 2026-12-08 other 10-15 ms/frame, sim busy 60-76%, 300-390 TPS; 2026-12-09 (all maps, from
+13:44 on) other ~30 ms/frame, sim busy ~22%, 5 ticks/frame, 100-160 TPS, while sim cost per tick is fine (0.6-1.9 ms).
+steadyFps is on (30 FPS target), so the sim only gets what drawing/interface leave. Changed since yesterday: 49 mods
+added (incl. Beyond the Border [captures ~334k plants/rocks beyond the edge to draw], Ocean Overhaul x4 + Reefkin
+[sea textures], Vehicle Map Framework, VE Plants/Flowers/Animals...). Asked: frame + interface profilers on (map
+generation timer and storyteller profiler off), 2 min Superfast; or A/B Beyond the Border off watching "other ms".
 **Reopened 14:31 (v0.95.1 caught it): gravship arrival at an asteroid tile freezes.** GravshipUtility.ArriveNewMap →
 GetOrGenerateMap (synchronous, main thread). 200 ore-lump lines, then GenStep_MutatorPostTerrain (tile mutator workers'
 GeneratePostTerrain) for 4+ min: first 30 s spawned ~55k things (4M walkability notices, 1M path-cost updates); then a
