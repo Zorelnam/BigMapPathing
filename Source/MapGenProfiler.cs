@@ -117,6 +117,7 @@ public static class MapGenProfiler
     {
         __state = 0;
         if (mapDepth == 0 || id >= aggs.Count) return;
+        if (stackWanted && Environment.CurrentManagedThreadId == genThread) CaptureStack();
         var a = aggs[id];
         if (a == null || a.depth++ > 0) return;
         long n = ++a.seen;
@@ -251,6 +252,7 @@ public static class MapGenProfiler
         {
             rows.Clear(); stack.Clear(); mapStart = Stopwatch.GetTimestamp(); foreach (var a in aggs) if (a != null) { a.depth = 0; a.seen = 0; } byStep.Clear(); topStep = "(outside the steps)";
             path.Clear(); curPath = "(before the first step)"; curStepStart = mapStart;
+            genThread = Environment.CurrentManagedThreadId; stacksTaken = 0; stackWanted = false;
             StartBeat();
         }
     }
@@ -267,6 +269,25 @@ public static class MapGenProfiler
     private static System.Threading.Timer? beat;
     private static long[] lastSeen = Array.Empty<long>();
     private static int lastGen2;
+    // v0.95.2: when a step has run for over a minute, the next timed call on the generating thread writes its full call
+    // stack (every hook of every mod shows as a frame), up to 3 per map. Names the code that loops, which counts can't.
+    private const int StackAfterMs = 60000, MaxStacks = 3;
+    private static volatile bool stackWanted;
+    private static int genThread, stacksTaken;
+
+    private static void CaptureStack()
+    {
+        stackWanted = false;
+        stacksTaken++;
+        try
+        {
+            string line = $"[BigMapPathing] Map generation call stack {stacksTaken}/{MaxStacks} (step {curPath}, running for {Secs(Stopwatch.GetTimestamp() - curStepStart)}):\n" + new StackTrace(2, false);
+            try { Stats.CreateDir(); File.AppendAllText(ProgressPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " " + line + "\n"); }
+            catch { } // bugcheck: ok R3 progress file is best effort; the log line below still goes out
+            Log.Message(line);
+        }
+        catch { } // bugcheck: ok R3 a timer must never break map generation
+    }
     public static string ProgressPath => Path.Combine(Path.GetDirectoryName(Stats.FilePath)!, "mapgen_progress.txt");
 
     private static void StartBeat()
@@ -317,6 +338,7 @@ public static class MapGenProfiler
                 : "No timed function was started in the last 30 s (stuck, or busy in code the timer doesn't watch). ");
             sb.Append($"Memory {GC.GetTotalMemory(false) >> 20} MB, full collections +{gen2 - lastGen2}.");
             lastGen2 = gen2;
+            if ((now - curStepStart) * 1000 / Stopwatch.Frequency > StackAfterMs && stacksTaken < MaxStacks) stackWanted = true;
             string line = sb.ToString();
             try
             {

@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.95.1 (2026-12-09: map generation progress report; automated in-game tests (ADR-0030); VMF/VIF reservation fix, multi-level and seven-mod compatibility checks, bill compatibility corrections, game-start and 10 s stand-aside re-checks, final bug check; release v0.94.7 prepared). Rewritten 2026-12-08: the
+_Last updated: v0.95.2 (2026-12-09: map generation call stack of a stuck step; map generation progress report; automated in-game tests (ADR-0030); VMF/VIF reservation fix, multi-level and seven-mod compatibility checks, bill compatibility corrections, game-start and 10 s stand-aside re-checks, final bug check; release v0.94.7 prepared). Rewritten 2026-12-08: the
 per-run result history moved to the project docs (claude/stutters-2026-12-08.md, claude/stutters-2026-12-08-part7.md,
 claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps only what is open now._
 
@@ -16,7 +16,18 @@ claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps onl
   game's own PawnApparelGenerator. v0.93.3 times each part of it.
 
 ## Tests the player was asked to run
-**Closed 2026-12-09: "stuck on Generating map" was not BMP.** Player: the scenario/start setup was wrong (a planet
+**Reopened 14:31 (v0.95.1 caught it): gravship arrival at an asteroid tile freezes.** GravshipUtility.ArriveNewMap →
+GetOrGenerateMap (synchronous, main thread). 200 ore-lump lines, then GenStep_MutatorPostTerrain (tile mutator workers'
+GeneratePostTerrain) for 4+ min: first 30 s spawned ~55k things (4M walkability notices, 1M path-cost updates); then a
+steady loop every 30 s: SetRegionDirty ~11k, RegionLinkDatabase.LinkFrom ~4.2k, District.TouchesMapEdge ~2.4k,
+TryGenerateRegionFrom ~1.4k, District.AddRegion ~1.4k; sampled inside TryRebuildDirtyRegionsAndRooms > CreateOrUpdateRooms
+> NotifyAffectedDistrictsAndRoomsAndUpdateTemperatureVacuum each time. Reading: ~47 small top-level rebuilds per second,
+each one dirtying cells, making 1 region and re-notifying a huge room (vacuum broadcast to its things, cell counts):
+cost per rebuild grows with map size, so per-cell changes × room size. Which mutator/mod drives it: unknown → v0.95.2
+writes the generating thread's call stack after 60 s. Callers of the updater in staged mod DLLs: VGE 1/2, VEF, Fortified
+(Map.regionAndRoomUpdater refs), Vehicles (own region maker), ASB2/TrueLevels/others not active. BMP's hooks there:
+ColonyFast.Rooms_Prefix (cache bump only), FastMembership (District/Room lists). Not ruled out until the stack is seen.
+Earlier note: **"stuck on Generating map" (13:50) was thought not BMP** Player: the scenario/start setup was wrong (a planet
 start offered where a space start was intended, VGE gravship start flow); with that sorted the game runs fine. The
 14:15 retry generated 1000×1000 in 100 s (normal). The v0.95.1 progress report stays in the map generation timer.
 **v0.95.0: the sessions are automated** (Tools tab → Run a test now; ADR-0030). Test day 2026-12-09: session 1 (Freezes) run
