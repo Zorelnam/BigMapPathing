@@ -40,3 +40,9 @@ rule names where it came from. If a rule seems to conflict with a request, ask.
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   Claude-Session: <the session URL given in the session>
   ```
+
+## Player's mod-list preferences
+- **No Oskar Potocki / Vanilla Expanded content mods** (player, 2026-12-09): after today's mod-list change the frame cost
+  outside the simulation went from 10-15 to ~30 ms and TPS fell from 300-390 to 100-160; the player traced it to the
+  Vanilla Expanded mods. Remind the player of this whenever adding mods or suggesting one comes up. Note: Vanilla
+  Expanded Framework itself is a library many non-Oskar mods require (RimDark, VGE...); it may have to stay.
