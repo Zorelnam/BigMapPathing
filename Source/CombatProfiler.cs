@@ -96,6 +96,10 @@ public static class CombatProfiler
         All("Verse.AI.CastPositionFinder", "EvaluateCell", "CastPositionFinder.EvaluateCell");
         All("Verse.AI.CastPositionFinder", "CastPositionPreference", "CastPositionFinder.CastPositionPreference");
         All("Verse.CoverUtility", "CalculateOverallBlockChance", "CoverUtility.CalculateOverallBlockChance");
+        // v0.97.2: the rest of a cell check while raiders choose where to shoot from (2026-12-09: ~60% of EvaluateCell untimed)
+        All("Verse.Reachability", "CanReach", "Reachability.CanReach (any caller inside these timers)");
+        All("RimWorld.PawnUtility", "KnownDangerAt", "PawnUtility.KnownDangerAt");
+        All("Verse.PawnDestinationReservationManager", "CanReserve", "PawnDestinationReservationManager.CanReserve");
         All("Verse.AI.AttackTargetFinder", "GetShootingTargetScore", "AttackTargetFinder.GetShootingTargetScore");
         Profiler.AddPatchesOf(h, s, 1, AccessTools.Method(typeof(AttackTargetFinder), "GetShootingTargetScore"), "AttackTargetFinder.GetShootingTargetScore");
         All("CombatExtended.LightingTracker", "HighestCoverAt", "CE LightingTracker.HighestCoverAt (cover lookup)");

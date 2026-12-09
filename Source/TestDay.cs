@@ -33,9 +33,11 @@ public static class TestDay
     private const int Build = 0, Freezes = 1, Arrivals = 2, BattleFirst = 3, BattleRepeat = 4, Done = 5, Steps = 5;
     private static readonly string[] StepNames = { "build the test colony", "Freezes test", "Arrivals test", "Battle test (first run)", "Battle test (repeat, without the CE Performance Patch: Big Map Pathing's own CE speed-ups instead)", "done" };
     private static readonly int[] StepPreset = { 4, 8, 10, 9, 9 }; // ProfilerPresets.Names: New maps, Freezes test, Stutter test, CE battle test x2
+    private static string StepName(int i) => tpsOnly && i == Freezes ? "where the time goes (10 min at Superfast, Low TPS profilers)" : StepNames[i];
     private const float CountdownSeconds = 10f, StartDelaySeconds = 8f;
 
     private static int step = -1, attempt;
+    private static bool tpsOnly; // v0.97.2: "where the time goes": one 10-min session with the Low TPS profilers
     private static bool ceOnly; // v0.97.0: "CE battle tests only" (player: save testing time)
     private static bool ceppOff, done, actedThisLaunch, buildDone, testStarted, restartPending;
     private static float firstMenuFrame = -1f, readyAt = -1f, nextWindowSweep;
@@ -58,7 +60,7 @@ public static class TestDay
             if (!ReadState()) return;
             h.Patch(AccessTools.Method(typeof(UIRoot_Entry), nameof(UIRoot_Entry.UIRootOnGUI)), postfix: new HarmonyMethod(typeof(TestDay), nameof(EntryOnGUI_Postfix)));
             h.Patch(AccessTools.Method(typeof(UIRoot_Play), nameof(UIRoot_Play.UIRootOnGUI)), postfix: new HarmonyMethod(typeof(TestDay), nameof(PlayOnGUI_Postfix)));
-            Log.Message($"[BigMapPathing] Test day: next step {step + 1} of {Steps} ({StepNames[Math.Min(step, Done)]}), try {attempt + 1}.");
+            Log.Message($"[BigMapPathing] Test day: next step {step + 1} of {Steps} ({StepName(Math.Min(step, Done))}), try {attempt + 1}.");
         }
         catch (Exception e) { Log.Warning($"[BigMapPathing] Test day: {e.Message}"); }
     }
@@ -74,6 +76,7 @@ public static class TestDay
             if (i < 0 || optList.Any(o => o.label.StartsWith("Big Map Pathing:"))) return;
             optList.Insert(i + 1, new ListableOption("Big Map Pathing: run all tests", Confirm));
             optList.Insert(i + 2, new ListableOption("Big Map Pathing: CE battle tests only", ConfirmCe));
+            optList.Insert(i + 3, new ListableOption("Big Map Pathing: where the time goes", ConfirmTps));
         }
         catch { } // bugcheck: ok R3 a menu entry must never break the main menu
     }
@@ -105,7 +108,19 @@ public static class TestDay
             () => Begin(true), destructive: false, title: "CE battle tests"));
     }
 
-    private static void Begin(bool onlyCe)
+    private static void ConfirmTps()
+    {
+        bool have = File.Exists(GenFilePaths.FilePathForSavedGame(ColonySave));
+        Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
+            "Big Map Pathing: where the time goes (" + (have ? "about 13" : "about 18") + " minutes, unattended).\n\n" +
+            (have ? "" : "First the fixed test colony is built (there's no \"" + ColonySave + "\" save yet).\n") +
+            "Loads \"" + ColonySave + "\" and plays 10 minutes at Superfast with the profilers that break down each game tick (map, pawns, things, world, plants, work, combat).\n\n" +
+            "At the end your Big Map Pathing settings and your mod list are put back exactly as they are now.\n" +
+            "Every start shows a 10 second countdown with a Cancel button.\n\nStart now?",
+            () => Begin(false, true), destructive: false, title: "Where the time goes"));
+    }
+
+    private static void Begin(bool onlyCe, bool onlyTps = false)
     {
         try
         {
@@ -113,9 +128,11 @@ public static class TestDay
             File.Copy(SettingsFile(), SettingsBackup, true);
             if (File.Exists(GenFilePaths.ModsConfigFilePath)) File.Copy(GenFilePaths.ModsConfigFilePath, ModsBackup, true);
             File.AppendAllText(ResultsPath, $"\n=== Test day started {DateTime.Now:yyyy-MM-dd HH:mm:ss}, Big Map Pathing v{BigMapPathingMod.ModVersion} ===\n");
-            ceppOff = false; done = false; ceOnly = onlyCe;
+            ceppOff = false; done = false; ceOnly = onlyCe; tpsOnly = onlyTps;
             if (onlyCe) Result("CE battle tests only");
-            Prepare(onlyCe && File.Exists(GenFilePaths.FilePathForSavedGame(ColonySave)) ? BattleFirst : Build);
+            if (onlyTps) Result("where the time goes (Low TPS profilers, 10 min)");
+            bool have = File.Exists(GenFilePaths.FilePathForSavedGame(ColonySave));
+            Prepare(!have ? Build : onlyCe ? BattleFirst : onlyTps ? Freezes : Build);
             Restart("starting the test day");
         }
         catch (Exception e)
@@ -136,6 +153,7 @@ public static class TestDay
             attempt = kv.TryGetValue("attempt", out var a) ? int.Parse(a) : 0;
             ceppOff = kv.TryGetValue("ceppOff", out var c) && c == "1";
             ceOnly = kv.TryGetValue("ceOnly", out var o) && o == "1";
+            tpsOnly = kv.TryGetValue("tpsOnly", out var tp) && tp == "1";
             done = step >= Done;
             return true;
         }
@@ -143,7 +161,7 @@ public static class TestDay
     }
 
     private static void WriteState() =>
-        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\nceOnly={(ceOnly ? 1 : 0)}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
+        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\nceOnly={(ceOnly ? 1 : 0)}\ntpsOnly={(tpsOnly ? 1 : 0)}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
 
     private static void Result(string line)
     {
@@ -155,10 +173,11 @@ public static class TestDay
     private static void Prepare(int next)
     {
         if (ceOnly && (next == Freezes || next == Arrivals)) next = BattleFirst; // v0.97.0: battles only
+        if (tpsOnly && next > Freezes && next < Done) next = Done;              // v0.97.2: one session only
         step = next; attempt = 0;
         if (next < Done)
         {
-            ProfilerPresets.Apply(S, StepPreset[next]);
+            ProfilerPresets.Apply(S, tpsOnly && next == Freezes ? 3 : StepPreset[next]); // 3 = Low TPS
             if (next == BattleRepeat && ModsConfig.IsActive(CeppId))
             {
                 ModsConfig.SetActive(CeppId, false);
@@ -255,7 +274,7 @@ public static class TestDay
             var r = new Rect(UI.screenWidth / 2f - 330f, 8f, 660f, 34f);
             Widgets.DrawBoxSolid(r, new Color(0f, 0f, 0f, 0.75f));
             var old = Text.Anchor; Text.Anchor = TextAnchor.MiddleLeft; Text.Font = GameFont.Small;
-            Widgets.Label(new Rect(r.x + 10f, r.y, r.width - 150f, r.height), $"Big Map Pathing test day: step {step + 1} of {Steps}, {StepNames[step]}{(attempt > 0 ? $" (try {attempt + 1})" : "")}: starts in {Mathf.Max(0f, left):F0} s");
+            Widgets.Label(new Rect(r.x + 10f, r.y, r.width - 150f, r.height), $"Big Map Pathing test day: step {step + 1} of {Steps}, {StepName(step)}{(attempt > 0 ? $" (try {attempt + 1})" : "")}: starts in {Mathf.Max(0f, left):F0} s");
             Text.Anchor = old;
             if (Widgets.ButtonText(new Rect(r.xMax - 135f, r.y + 3f, 130f, 28f), "Cancel test day")) { Cancel(); return; }
             if (left > 0f || actedThisLaunch) return;
@@ -271,7 +290,7 @@ public static class TestDay
         WriteState();
         if (attempt > 2)
         {
-            Result($"step {step + 1} ({StepNames[step]}) failed twice; skipped");
+            Result($"step {step + 1} ({StepName(step)}) failed twice; skipped");
             Prepare(step + 1);
             Restart("skipping a step that failed twice");
             return;
@@ -286,12 +305,12 @@ public static class TestDay
         string save = step == BattleRepeat ? BattleSave : ColonySave;
         if (!File.Exists(GenFilePaths.FilePathForSavedGame(save)))
         {
-            Result($"step {step + 1} ({StepNames[step]}): save \"{save}\" is missing; skipped");
+            Result($"step {step + 1} ({StepName(step)}): save \"{save}\" is missing; skipped");
             Prepare(step + 1);
             Restart("a save is missing");
             return;
         }
-        Result($"step {step + 1}: loading \"{save}\" for the {StepNames[step]}");
+        Result($"step {step + 1}: loading \"{save}\" for the {StepName(step)}");
         GameDataSaveLoader.LoadGame(save);
     }
 
@@ -405,7 +424,7 @@ public static class TestDay
     /// <summary>Called by TestRunner.Stop when a test of the test day ends (instead of its "done" window).</summary>
     public static void TestFinished(TestRunner.Kind k, string why, string summary)
     {
-        Result($"step {step + 1} ({StepNames[step]}) ended: {why}; summary {summary}");
+        Result($"step {step + 1} ({StepName(step)}) ended: {why}; summary {summary}");
         Prepare(step + 1);
         restartPending = true;
     }

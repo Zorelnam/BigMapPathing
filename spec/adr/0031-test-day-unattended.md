@@ -45,3 +45,7 @@ The comparison session is gone with the memory restart option (ADR-0033): five s
 ## Amendment v0.97.1 (2026-12-09, player: "could we only run the CE related ones now to save some time")
 A second main-menu entry, "CE battle tests only": state flag ceOnly; Prepare maps Freezes/Arrivals to BattleFirst, so
 it runs BattleFirst (from BMP-test-colony, built first if missing) and BattleRepeat, then Done (files restored).
+
+## Amendment v0.97.2 (2026-12-09, after CEPP's removal, "whats next?")
+Third entry, "where the time goes": state flag tpsOnly; the Freezes step runs with profiler preset 3 (Low TPS) and
+every later step maps to Done. One 10-min session to break the tick down with the new 164-mod list.
