@@ -115,6 +115,9 @@
 - Vehicle Interior Framework (workshop 3184281714, Enrico; needs Vehicle Framework) is the mod the 2026-12-09 report
   named. Its Workshop item is removed (Steam serves the old 2024 XML-only "Movable RV w/ Interior!", Chaotic.RVInterior,
   on Pocket Dimensions), so its current code wasn't read. The VMF analysis below is what the fix was checked against.
+  Its page says it requires only Vehicle Framework, which itself touches no ReservationManager method (checked
+  2026-12-09), so the reservation hooks behind the report must be in VIF's own code; the v0.94.3 stand-aside covers
+  any such hook. Confirmation is up to the reporter (setting back on; the log names the hooking mods).
 - Vehicle Map Framework (OELS.VehicleMapFramework, CC BY-NC-SA 4.0) prefixes ReservationManager.CanReserve /
   CanReserveStack (answers across maps and skips), TryGetReserver / ReservedBy / FirstRespectedReserver (switch
   `ref __instance` to the target map's manager and continue) and PhysicalInteractionReservationManager.IsReserved /

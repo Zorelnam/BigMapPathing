@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.94.7 (2026-12-09, final bug check + release prep; seven-mod check + drawing re-checks; v0.94.5 bill compatibility corrections; True Levels / As Above So Below II check + late stand-aside checks; v0.94.3 VMF fix; release v0.93.4 prepared). Rewritten 2026-12-08: the
+_Last updated: v0.94.7 (2026-12-09: VMF/VIF reservation fix, multi-level and seven-mod compatibility checks, bill compatibility corrections, game-start and 10 s stand-aside re-checks, final bug check; release v0.94.7 prepared). Rewritten 2026-12-08: the
 per-run result history moved to the project docs (claude/stutters-2026-12-08.md, claude/stutters-2026-12-08-part7.md,
 claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps only what is open now._
 
@@ -46,8 +46,9 @@ the trade-request quest freeze, food search / refuel monitoring.
   item is removed; the local copy is the old 2024 XML-only "Movable RV w/ Interior!" (Pocket Dimensions, not
   installed), so VIF's current code was NOT checked. Fixed generically in v0.94.3 (stand aside per hooked check):
   our fast answer can only differ from the game's when another mod hooks those checks, which is exactly what now
-  stands aside. The reporter can confirm with the setting back on; the log line "Fast reservation checks stand
-  aside on ... (hooked by ...)" names the mods. Other places VMF hooks that our
+  stands aside. VIF requires only Vehicle Framework, which touches no reservation method, so the hook is in VIF's
+  own code. **Out of our hands (player, 2026-12-09):** the reporter can confirm with the setting back on; the log line
+  "Fast reservation checks stand aside on ... (hooked by ...)" names the mods. Nothing more to do unless they report back. Other places VMF hooks that our
   speed-ups touch (name match of VMF's 743 patch classes against our patch map): bill fail-fast counted ingredients on
   the bench's map only — fixed in v0.94.5 (Compatibility tab: count every map, ADR-0029). WorkSkip (trim) may delay cross-map work up to
   its memory. FuelSearchFast is exact across maps (wraps only the game's own fuel check; its global wrap needs the
