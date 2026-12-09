@@ -1,0 +1,54 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using Verse;
+
+namespace BigMapPathing;
+
+/// <summary>
+/// v0.94.4. Our "does another mod change this code?" checks first run when the game finishes loading mods
+/// (LongEventHandler.ExecuteWhenFinished, queued from our mod's constructor). Mods that patch from a
+/// [StaticConstructorOnStartup] class (As Above So Below II does) patch after that: the game queues those classes
+/// later in the same load. So every check that can safely run twice is registered here and runs again when the
+/// first game starts (Game.FinalizeInit), when every mod has patched. A check only ever turns a speed-up off
+/// (stands aside), never back on.
+/// </summary>
+public static class LateChecks
+{
+    private static readonly List<(string name, Action check)> checks = new();
+    private static bool done;
+
+    public static void Add(string name, Action check) => checks.Add((name, check));
+
+    /// <summary>From Game.FinalizeInit (main thread). Runs once per session.</summary>
+    public static void RunOnce()
+    {
+        if (done) return;
+        done = true;
+        foreach (var (name, check) in checks)
+        {
+            try { check(); }
+            catch (Exception e) { Log.Warning($"[BigMapPathing] Late check \"{name}\" failed (that speed-up unchanged): {e.Message}"); }
+        }
+    }
+
+    /// <summary>Other mods' Harmony ids with any patch (prefix, postfix, finalizer, transpiler) on these methods.</summary>
+    public static List<string> Others(params MethodBase?[] methods) =>
+        methods.Where(m => m != null).Select(m => Harmony.GetPatchInfo(m!)).Where(i => i != null)
+            .SelectMany(i => i!.Owners).Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct().ToList();
+
+    /// <summary>The compiler-made helpers of a method (its local functions and lambdas), in its type and nested types.</summary>
+    public static List<MethodBase> HelpersOf(Type type, string methodName)
+    {
+        var res = new List<MethodBase>();
+        string tag = "<" + methodName + ">";
+        foreach (var m in type.GetMethods(AccessTools.allDeclared))
+            if (m.Name.Contains(tag)) res.Add(m);
+        foreach (var nested in type.GetNestedTypes(AccessTools.all))
+            foreach (var m in nested.GetMethods(AccessTools.allDeclared))
+                if (m.Name.Contains(tag)) res.Add(m);
+        return res;
+    }
+}

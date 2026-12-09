@@ -88,30 +88,33 @@ public static class StarvingFoodScan
             finalizer: new HarmonyMethod(typeof(StarvingFoodScan), nameof(Best_Finalizer)) { priority = Priority.Last });
         h.Patch(global, prefix: new HarmonyMethod(typeof(StarvingFoodScan), nameof(Global_Prefix)) { priority = Priority.Last },
             finalizer: new HarmonyMethod(typeof(StarvingFoodScan), nameof(Global_Finalizer)) { priority = Priority.First });
-        LongEventHandler.ExecuteWhenFinished(() =>
+        LongEventHandler.ExecuteWhenFinished(CheckOthers);
+        LateChecks.Add("starving animals' food search", CheckOthers);
+    }
+
+    // another mod changing what "edible now" means could make our early check differ from its version (run at load and at game start)
+    private static void CheckOthers()
+    {
+        var others = new[] { AccessTools.PropertyGetter(typeof(Thing), nameof(Thing.IngestibleNow)), AccessTools.PropertyGetter(typeof(Plant), nameof(Plant.IngestibleNow)) }
+            .Where(m => m != null).Select(Harmony.GetPatchInfo).Where(i => i != null)
+            .SelectMany(i => i!.Owners).Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct().ToList();
+        if (others.Count > 0 && !Aside)
         {
-            // another mod changing what "edible now" means could make our early check differ from its version
-            var others = new[] { AccessTools.PropertyGetter(typeof(Thing), nameof(Thing.IngestibleNow)), AccessTools.PropertyGetter(typeof(Plant), nameof(Plant.IngestibleNow)) }
-                .Where(m => m != null).Select(Harmony.GetPatchInfo).Where(i => i != null)
-                .SelectMany(i => i!.Owners).Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct().ToList();
-            if (others.Count > 0)
-            {
-                Aside = true;
-                Log.Message("[BigMapPathing] Starving animals' food search: edible-now check stands aside (IngestibleNow patched by " + string.Join(", ", others) + ")");
-            }
-            var willEat = AccessTools.Method(typeof(FoodUtility), nameof(FoodUtility.WillEat), new[] { typeof(Pawn), typeof(Thing), typeof(Pawn), typeof(bool), typeof(bool) });
-            var weOwners = willEat == null ? null : Harmony.GetPatchInfo(willEat)?.Owners.Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct().ToList();
-            if (willEat == null)
-            {
-                DietAside = true;
-                Log.Message("[BigMapPathing] Starving animals' food search: diet check off (the game's WillEat(Pawn, Thing, ...) not found)");
-            }
-            else if (weOwners?.Count > 0)
-            {
-                willEatPatched = true;
-                Log.Message("[BigMapPathing] Starving animals' food search: diet check asks WillEat per food source (patched by " + string.Join(", ", weOwners!) + ")");
-            }
-        });
+            Aside = true;
+            Log.Message("[BigMapPathing] Starving animals' food search: edible-now check stands aside (IngestibleNow patched by " + string.Join(", ", others) + ")");
+        }
+        var willEat = AccessTools.Method(typeof(FoodUtility), nameof(FoodUtility.WillEat), new[] { typeof(Pawn), typeof(Thing), typeof(Pawn), typeof(bool), typeof(bool) });
+        var weOwners = willEat == null ? null : Harmony.GetPatchInfo(willEat)?.Owners.Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct().ToList();
+        if (willEat == null && !DietAside)
+        {
+            DietAside = true;
+            Log.Message("[BigMapPathing] Starving animals' food search: diet check off (the game's WillEat(Pawn, Thing, ...) not found)");
+        }
+        else if (willEat != null && weOwners?.Count > 0 && !willEatPatched)
+        {
+            willEatPatched = true;
+            Log.Message("[BigMapPathing] Starving animals' food search: diet check asks WillEat per food source (patched by " + string.Join(", ", weOwners!) + ")");
+        }
     }
 
     public struct Ctx { public Pawn? prev; public bool prevSkip, mine, skipped, prevVen; public FoodPreferability prevMin, prevMax; }
@@ -240,7 +243,7 @@ public static class StarvingFoodScan
 
         // 2. trim: a herd-mate found food a moment ago: look near that spot first (v0.91)
         (IntVec3 cell, int tick) hint = default;
-        bool haveHint = S.starvingScanShareFind && !preSelfCheck && foundNear.TryGetValue(ctx.thingIDNumber, out hint); // bugcheck: ok R1 cleared on game change
+        bool haveHint = S.starvingScanShareFind && !preSelfCheck && !Rewrites.NearestList && foundNear.TryGetValue(ctx.thingIDNumber, out hint); // bugcheck: ok R1 cleared on game change
         if (haveHint && (uint)(Find.TickManager.TicksGame - hint.tick) < (uint)Math.Max(1, S.starvingScanMemoTicks))
         {
             var near = NearestFirst(center, list, maxDistance, v, hint.cell, HintRadius * HintRadius);
@@ -249,7 +252,8 @@ public static class StarvingFoodScan
         }
 
         // 3. exact: nearest first, stop at the first food that passes (v0.91)
-        if (!S.fastStarvingNearest || !NearGuard.Active || preSelfCheck) return true;
+        // v0.94.4: another mod changes how the game's list search measures distance (True Levels: across levels): leave it the order
+        if (!S.fastStarvingNearest || !NearGuard.Active || preSelfCheck || Rewrites.NearestList) return true;
         if (NearGuard.Due()) { nearCheck = NearestFirst(center, list, maxDistance, v, null, 0); nearChecking = true; return true; }
         __result = NearestFirst(center, list, maxDistance, v, null, 0);
         NearSearches++;
@@ -263,7 +267,9 @@ public static class StarvingFoodScan
     private static Guard MakeNearGuard()
     {
         var g = Guard.Add("Starving animals' food search: nearest first");
-        g.StatusText = () => !S.fastStarvingNearest ? "off in settings" : !g.Active ? "turned itself off: " + g.Tripped
+        g.StatusText = () => !S.fastStarvingNearest ? "off in settings"
+            : Rewrites.NearestList ? "off: another mod changes the game's nearest-of-a-list search (see the log)"
+            : !g.Active ? "turned itself off: " + g.Tripped
             : S.selfChecks ? $"on, {g.Checks} self-checks passed" : "on (self-checks off)";
         return g;
     }

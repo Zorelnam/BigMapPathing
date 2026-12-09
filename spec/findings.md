@@ -118,6 +118,21 @@
   IsReservedBy. The target map comes from the thing's MapHeld, else the pawn's TargetMap, else the job's global
   target or ritual map, so for cell targets it can't be told from the arguments. Any fast answer that skips the
   original overrules the switch → v0.94.3 stands aside per method while other mods prefix it.
+- Game load order (1.7 PlayDataLoader.DoPlayLoad): mod constructors run in LoadAllActiveMods and their
+  ExecuteWhenFinished actions are queued first; StaticConstructorOnStartupUtility.CallAll is queued later in the same
+  load. So a check queued from our constructor runs BEFORE mods that patch from a [StaticConstructorOnStartup] class
+  (As Above So Below II: HarmonyBoot). v0.94.4: re-checks run again at the first Game.FinalizeInit (LateChecks).
+- True Levels (TrueLevels.Mod, 3827919030) and As Above So Below II (astryl.AsAboveSoBelow2, 3776015553): every level
+  is a band of ONE map (not separate maps like Vehicle Map Framework). Neither touches ReservationManager. Pathing:
+  both split cross-level trips (True Levels: CrossLevelPathing.TryFindPath from FindPathNow/PushRequest prefixes,
+  one flat path per level; ASB2: PushRequest/FindPathNow prefixes reject cross-band requests, StartPath prefix
+  reroutes), so each search the game runs stays on one level and our FastSearch copy is exact. True Levels
+  transpiles RegionTraverser.BFSWorker.BreadthFirstTraverseWork and Reachability.CheckRegionBasedReachability (stair
+  links), GenClosest.ClosestThing_Global's local Process and JobGiver_Work.TryIssueJobPackage's local ProcessCell
+  (distance across levels), and replaces GasGrid.Tick on levelled maps (prefix returning false; our FastGas already
+  stood aside for any bool prefix). True Levels changes map.info.Size around PathFinderMapData.GatherData only while
+  a map is being made (MapGenPatches.Presenting); our per-cell caches size from map.cellIndices, unaffected.
+  Long version: claude.ai project doc claude/levels-mods-2026-12-09.md.
 ## Mods and what we learned from them
 - Combat Extended (Dec 6 build) already includes CEPP's projectile collision rewrite; CE upstream is absorbing such fixes.
 - CEPP ~35 toggles (`claude/ce-integration.md`); HRWO is 1.6-only and saves MapComponents; Missile Girl (RocketMan fork)

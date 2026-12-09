@@ -70,16 +70,21 @@ public static class ReqApparelFast
         handles = AccessTools.MethodDelegate<Func<SpecificApparelRequirement, ThingDef, bool>>(hm);
         h.Patch(m, transpiler: new HarmonyMethod(typeof(ReqApparelFast), nameof(Transpiler)));
         var check = dc.GetMethods(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly).FirstOrDefault(y => y.Name.Contains("GenerateSpecificRequiredApparel") && y.ReturnType == typeof(bool));
-        LongEventHandler.ExecuteWhenFinished(() =>
+        watched = new MethodBase?[] { m, check, tm, hm };
+        LongEventHandler.ExecuteWhenFinished(CheckOthers);
+        LateChecks.Add("required clothes narrowed first", CheckOthers); // again at game start: mods with startup classes patch after loading
+    }
+
+    private static MethodBase?[] watched = new MethodBase?[0];
+    private static void CheckOthers()
+    {
+        var others = watched.Where(x => x != null).Select(x => Harmony.GetPatchInfo(x!)).Where(i => i != null)
+            .SelectMany(i => i!.Owners).Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct().ToList();
+        if (others.Count > 0 && !Aside)
         {
-            var others = new MethodBase?[] { m, check, tm, hm }.Where(x => x != null).Select(x => Harmony.GetPatchInfo(x!)).Where(i => i != null)
-                .SelectMany(i => i!.Owners).Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct().ToList();
-            if (others.Count > 0)
-            {
-                Aside = true; AsideWhy = "another mod patches the required-clothes code (" + string.Join(", ", others) + ")";
-                Log.Message("[BigMapPathing] Required clothes narrowed first: stands aside, " + AsideWhy);
-            }
-        });
+            Aside = true; AsideWhy = "another mod patches the required-clothes code (" + string.Join(", ", others) + ")";
+            Log.Message("[BigMapPathing] Required clothes narrowed first: stands aside, " + AsideWhy);
+        }
     }
 
     // Every `ldsfld allApparelPairs` becomes `ldloc.0; call Narrow(object)` (local 0 holds the requirement list and index).

@@ -62,16 +62,21 @@ public static class PawnListReuse
         h.Patch(AccessTools.Method(typeof(MapPawns), "DeRegisterPawn"), postfix: drop);
         // review 2026-12-08: a pawn dying moves from the alive part of the list to the dead part (order changes)
         h.Patch(AccessTools.Method(typeof(Pawn), nameof(Pawn.Kill)), postfix: drop);
-        LongEventHandler.ExecuteWhenFinished(() =>
+        watched = getter;
+        LongEventHandler.ExecuteWhenFinished(CheckOthers);
+        LateChecks.Add("all-characters list reuse", CheckOthers); // again at game start: mods with startup classes patch after loading
+    }
+
+    private static MethodBase? watched;
+    private static void CheckOthers()
+    {
+        var info = watched == null ? null : Harmony.GetPatchInfo(watched);
+        var others = info == null ? new List<string>() : info.Owners.Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct().ToList();
+        if (others.Count > 0 && !Aside)
         {
-            var info = Harmony.GetPatchInfo(getter);
-            var others = info == null ? new List<string>() : info.Owners.Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct().ToList();
-            if (others.Count > 0)
-            {
-                Aside = true; AsideWhy = "another mod patches the all-characters list (" + string.Join(", ", others) + ")";
-                Log.Message("[BigMapPathing] New pawns, all-characters list reuse: stands aside, " + AsideWhy);
-            }
-        });
+            Aside = true; AsideWhy = "another mod patches the all-characters list (" + string.Join(", ", others) + ")";
+            Log.Message("[BigMapPathing] New pawns, all-characters list reuse: stands aside, " + AsideWhy);
+        }
     }
 
     public static void Gen_Prefix(bool __runOriginal, out bool __state)

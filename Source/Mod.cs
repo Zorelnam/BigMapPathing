@@ -360,7 +360,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.94.3";
+    public const string ModVersion = "0.94.4";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -450,7 +450,7 @@ public class BigMapPathingMod : Mod
         catch (System.Exception e) { Log.Warning($"[BigMapPathing] {e.Message}"); }
     }
 
-    public static void GameReady_Postfix() { ModCost.Sync(); WorkGiverProfiler.Sync(); BillProfiler.Sync(); StorytellerProfiler.Sync(); }
+    public static void GameReady_Postfix() { LateChecks.RunOnce(); ModCost.Sync(); WorkGiverProfiler.Sync(); BillProfiler.Sync(); StorytellerProfiler.Sync(); }
 
     public override string SettingsCategory() => "Big Map Pathing";
 
@@ -759,7 +759,7 @@ public class BigMapPathingMod : Mod
                 "Animals closer than this to anything that isn't a calm wild animal never join a herd.");
         }
         Check(l, "Wander trips in one jump", ref s.wanderJump,
-            "An off-screen calm wild animal that goes wandering doesn't search a path or walk: it waits as long as the walk would take, then appears at its destination (always a place it could walk to). Its herd comes along. Anything that touches it on the way (the screen, selection, damage, hunting, designations) puts it at the matching point and it walks the rest normally.");
+            "An off-screen calm wild animal that goes wandering doesn't search a path or walk: it waits as long as the walk would take, then appears at its destination (always a place it could walk to). Its herd comes along. Anything that touches it on the way (the screen, selection, damage, hunting, designations) puts it at the matching point and it walks the rest normally. Trips over 40 cells walk as usual, and the whole thing stands aside while another mod changes how paths start (multi-level mods).");
         Check(l, "Resting loners pause", ref s.lonerLod,
             "An off-screen calm wild animal that is standing, waiting or lying down and isn't in a herd is taken off the tick list for 600 ticks at a time. When it comes back it catches up on hunger, rest, age and health for the whole time in one update, then carries on (it may stand a few seconds longer than it would have). Anything that touches it wakes it at once, like a herd. Nothing is saved.");
         s.plantBatch = IntSlider(l, s.plantBatch <= 1 ? "Wild plant batching: off" : $"Wild plant batching: every {s.plantBatch} turns, {s.plantBatch}x growth", s.plantBatch, 1, 8,

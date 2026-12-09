@@ -52,6 +52,15 @@ public static class GroundFast
                 prefix: new HarmonyMethod(typeof(GroundFast), nameof(Conditions_Prefix)) { priority = Priority.First });
         if (deteriorateOk)
             h.Patch(tryDet, prefix: new HarmonyMethod(typeof(GroundFast), nameof(Deteriorate_Prefix)) { priority = Priority.First });
+        // v0.94.4: again at game start, for mods that patch from startup classes (only turns parts off)
+        LateChecks.Add("faster ground weather visits", () =>
+        {
+            owners.Clear();
+            bool c = conditionsOk && Others(baseCell), d = deteriorateOk && (Others(finalRate) || Others(tryDet));
+            if (c) conditionsOk = false;
+            if (d) deteriorateOk = false;
+            if (c || d) Log.Message($"[BigMapPathing] Faster ground weather visits (seen at game start): {(c ? "conditions" : "")}{(c && d ? " and " : "")}{(d ? "deterioration" : "")} left to the game, patched by {string.Join(", ", owners.Distinct())}");
+        });
         if (!conditionsOk || !deteriorateOk)
             Log.Message($"[BigMapPathing] Faster ground weather visits: conditions {(conditionsOk ? "on" : "left to the game (another mod patches them)")}, deterioration {(deteriorateOk ? "on" : "left to the game (another mod patches it)")}. Patched by: {string.Join(", ", owners.Distinct())}");
     }
@@ -71,7 +80,7 @@ public static class GroundFast
     public static bool Conditions_Prefix(GameConditionManager __instance, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!BigMapPathingMod.Settings.fastGroundVisits || Rewrites.Conditions) return true;
+        if (!BigMapPathingMod.Settings.fastGroundVisits || Rewrites.Conditions || !conditionsOk) return true;
         for (var m = __instance; m != null; m = m.Parent)
         {
             var list = m.ActiveConditions;
@@ -85,7 +94,7 @@ public static class GroundFast
     public static bool Deteriorate_Prefix(Thing t, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!BigMapPathingMod.Settings.fastGroundVisits || t is Corpse || t.def.CanEverDeteriorate) return true;
+        if (!BigMapPathingMod.Settings.fastGroundVisits || !deteriorateOk || t is Corpse || t.def.CanEverDeteriorate) return true;
         DeteriorateSkips++;
         return false;
     }

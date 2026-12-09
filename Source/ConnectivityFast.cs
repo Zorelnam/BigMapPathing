@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -64,15 +65,20 @@ public static class ConnectivityFast
         h.Patch(upd, prefix: new HarmonyMethod(typeof(ConnectivityFast), nameof(Prefix)) { priority = Priority.Last },
             postfix: new HarmonyMethod(typeof(ConnectivityFast), nameof(Postfix)));
         // v0.89.1 (review): mods that patch later (at startup, after this constructor) are seen here
-        LongEventHandler.ExecuteWhenFinished(() =>
+        watched = upd;
+        LongEventHandler.ExecuteWhenFinished(CheckOthers);
+        LateChecks.Add("path-cost upkeep (connectivity)", CheckOthers); // again at game start: mods with startup classes patch after loading
+    }
+
+    private static MethodBase? watched;
+    private static void CheckOthers()
+    {
+        var later = watched == null ? null : Harmony.GetPatchInfo(watched)?.Owners.Where(x => !x.StartsWith("gabri.bigmappathing")).Distinct().ToList();
+        if (later != null && later.Count > 0 && !Aside)
         {
-            var later = Harmony.GetPatchInfo(upd)?.Owners.Where(x => !x.StartsWith("gabri.bigmappathing")).Distinct().ToList();
-            if (later != null && later.Count > 0)
-            {
-                Aside = true;
-                Log.Message("[BigMapPathing] Path-cost upkeep (connectivity) stands aside: patched by " + string.Join(", ", later));
-            }
-        });
+            Aside = true;
+            Log.Message("[BigMapPathing] Path-cost upkeep (connectivity) stands aside: patched by " + string.Join(", ", later));
+        }
     }
 
     // A failed check is found on a worker thread; it is reported (and the speed-up switched off) from the main thread.

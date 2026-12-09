@@ -11,7 +11,7 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 | Fast path search reset (lazy reset instead of full-map wipe) | fastReset | E | on | v0.1 | 83 → 116 TPS. FastSearch is a line-for-line copy of PathFinderJob.Execute (1.7.5021); stands aside if transpiled |
 | Path-cost upkeep: connectivity without a table wipe per changed cell | fastConnectivity | E | on | v0.88 | ConnectivitySource.UpdateIncrementally emptied a 160k set per changed cell (~20 us); offline test 0 mismatches, ~80x faster; self-checks; stands aside if patched |
 | Starving wild animals: edible-now check first in their whole-map food search | fastStarvingScan | E | on | v0.89 | vanilla LeaveIfStarving forceScanWholeMap; offline test 0 differences; self-checks; aside if IngestibleNow patched; v0.93.2: non-tree plants' growth/leafless/snow-sand tests before IsBurning |
-| Starving wild animals: nearest food first in their whole-map food search | fastStarvingNearest | E | on | v0.91 | NearestOrder.First (bucketed counting sort + per-bucket sort by (d2, list index)); offline test 0 differences; self-checks |
+| Starving wild animals: nearest food first in their whole-map food search | fastStarvingNearest | E | on | v0.91 | NearestOrder.First (bucketed counting sort + per-bucket sort by (d2, list index)); offline test 0 differences; self-checks; v0.94.4: stands aside (with the herd-mates' found-spot trim) when another mod patches ClosestThing_Global's body or its local Process step (True Levels: distance across levels) |
 | Starving wild animals: diet check (does this species eat this kind of food?) before the walk check | fastStarvingDiet | E | on | v0.92 | game's own WillEat(ThingDef) + preferability range + IsNutritionGivingIngestible, cached per def per search; v0.92.1: per-thing WillEat(Thing) when other mods patch it; self-check |
 | Refuel: fuel kind checked first in FindBestFuel's search (nearby + whole map) | fastFuelSearch | E | on | v0.92.1 | game's fuel check recognised by method; ThingFilter.Allows(def of inner) before forbidden/CanReserve/CanReach; same visit order; stands aside if Allows(Thing) or the check is patched; self-check |
 | Starving wild animals: no repeat of an empty whole-map food search | starvingScanMemo, starvingScanMemoTicks | T | off (Balanced/Max on, 2500) | v0.89 | nearby 30-region search still runs |
@@ -72,13 +72,13 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 | Deep wildlife (slow updates off-screen) | deepWildInterval, deepOthers, deepColonyAnimals | 15 (Balanced 60) | v0.8/v0.11 | |
 | Herds (followers off the tick list) | herdLod, herdMixedSpecies, herdRadius... | off (Max) | v0.38-v0.47 | riskiest code; removal candidate if Max unused |
 | Resting loners | lonerLod | off (Max) | | |
-| Wander jumps (X) | wanderJump | off (Max) | v0.41 | |
+| Wander jumps (X) | wanderJump | off (Max) | v0.41 | v0.94.4: trips over 40 cells walk; stands aside while another mod has a prefix/transpiler on Pawn_PathFollower.StartPath (As Above So Below II) |
 | Plant batching | plantBatch | 1 = off (Balanced 4, Max 8) | v0.38 | |
 | Wind / ground weather in coarser steps | windInterval, groundWeatherFactor | 1 (Balanced 10 / 4) | v0.8 | |
 | Winter: skip full snow, off-screen flecks, fish shadows | skipFullSnow, skipOffscreenFlecks, fewerFishShadows | on | v0.8/v0.16/v0.21 | |
 | World size: wildlife %, plants %, thinning, edge-first, corpse cleanup | wildlifePct, plantPct, ... | 100% / off | v0.8 | changes the world, not the save format |
 | World pawns: early mothball (on), aggressive mothball | earlyMothball, aggressiveMothball | on / off (Max) | v0.10 | |
-| Fast wild plant spawning checks (map generation) | fastPlantClusters | E, on | v0.58-v0.64 | ClusterIndex + PlantBfs |
+| Fast wild plant spawning checks (map generation) | fastPlantClusters | E, on | v0.58-v0.64 | ClusterIndex + PlantBfs; v0.94.4: PlantBfs's replayed region walk stands aside when another mod patches RegionTraverser (True Levels' stair links) |
 
 ## Drawing and interface
 | Feature | Key | Type | Default | Since |

@@ -73,17 +73,20 @@ public static class FuelSearchFast
             finalizer: new HarmonyMethod(typeof(FuelSearchFast), nameof(Reach_Finalizer)) { priority = Priority.First });
         h.Patch(AccessTools.Method(typeof(GenClosest), nameof(GenClosest.ClosestThing_Global)),
             prefix: new HarmonyMethod(typeof(FuelSearchFast), nameof(Global_Prefix)) { priority = Priority.Last });
-        LongEventHandler.ExecuteWhenFinished(() =>
+        LongEventHandler.ExecuteWhenFinished(CheckOthers);
+        LateChecks.Add("refuel fuel search", CheckOthers); // again at game start: mods with startup classes patch after loading
+    }
+
+    private static void CheckOthers()
+    {
+        var allowsThing = AccessTools.Method(typeof(ThingFilter), nameof(ThingFilter.Allows), new[] { typeof(Thing) });
+        var others = new[] { allowsThing, fuelCheck }.Where(m => m != null).Select(Harmony.GetPatchInfo).Where(i => i != null)
+            .SelectMany(i => i!.Owners).Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct().ToList();
+        if (others.Count > 0 && !Aside)
         {
-            var allowsThing = AccessTools.Method(typeof(ThingFilter), nameof(ThingFilter.Allows), new[] { typeof(Thing) });
-            var others = new[] { allowsThing, fuelCheck }.Where(m => m != null).Select(Harmony.GetPatchInfo).Where(i => i != null)
-                .SelectMany(i => i!.Owners).Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct().ToList();
-            if (others.Count > 0)
-            {
-                Aside = true; AsideWhy = "another mod patches the fuel filter or the fuel check (" + string.Join(", ", others) + ")";
-                Log.Message("[BigMapPathing] Refuel fuel search: stands aside, " + AsideWhy);
-            }
-        });
+            Aside = true; AsideWhy = "another mod patches the fuel filter or the fuel check (" + string.Join(", ", others) + ")";
+            Log.Message("[BigMapPathing] Refuel fuel search: stands aside, " + AsideWhy);
+        }
     }
 
     public struct St { public ThingFilter? prev; public IEnumerable? prevList; public bool mine; }

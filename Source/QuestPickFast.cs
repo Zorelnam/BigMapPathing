@@ -46,6 +46,16 @@ public static class QuestPickFast
             }
             // just below Priority.First, so the storyteller profiler's timer (Priority.First) starts before our pick runs
             h.Patch(choose, prefix: new HarmonyMethod(typeof(QuestPickFast), nameof(Prefix)) { priority = Priority.First - 1 });
+            // v0.94.4: again at game start, for mods that patch from startup classes (only turns it off)
+            LateChecks.Add("faster random quest pick", () =>
+            {
+                if (Aside) return;
+                var late = methods.SelectMany(m => Harmony.GetPatchInfo(m)?.Owners ?? Enumerable.Empty<string>())
+                    .Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct().ToList();
+                if (late.Count == 0) return;
+                Aside = true; AsideBy = string.Join(", ", late);
+                Log.Message("[BigMapPathing] Faster random quest pick stands aside (seen at game start): the chooser is patched by " + AsideBy);
+            });
         }
         catch (Exception e) { Aside = true; Log.Warning($"[BigMapPathing] Faster random quest pick off: {e.Message}"); }
     });

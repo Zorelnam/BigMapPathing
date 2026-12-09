@@ -107,6 +107,38 @@ public static class SmallFast
         else h.Patch(start, prefix: new HarmonyMethod(typeof(SmallFast), nameof(FireStart_Prefix)) { priority = Priority.First });
 
         if (notes.Count > 0) Log.Message("[BigMapPathing] Small exact speed-ups standing aside because other mods patch the same code: " + string.Join("; ", notes));
+        LateChecks.Add("small exact speed-ups", Late); // v0.94.4: again at game start, for mods that patch from startup classes
+    }
+
+    // Same rules as above, for patches added after loading. Only turns speed-ups off; nothing is patched here.
+    private static void Late()
+    {
+        var notes = new List<string>();
+        if (!DrillAside)
+        {
+            var o = Others(AccessTools.Method(typeof(CompDeepDrill), nameof(CompDeepDrill.CanDrillNow)))
+                .Concat(Others(AccessTools.Method(typeof(DeepDrillUtility), nameof(DeepDrillUtility.GetBaseResource))))
+                .Concat(Others(AccessTools.Method(typeof(DeepDrillUtility), nameof(DeepDrillUtility.RockForTerrain)))).Distinct().ToList();
+            if (o.Count > 0) { DrillAside = true; notes.Add("deep drill check (" + string.Join(", ", o) + ")"); }
+        }
+        if (!RepairAside)
+        {
+            var o = Others(AccessTools.Method(typeof(ListerBuildingsRepairable), "UpdateBuilding"));
+            if (o.Count > 0) { RepairAside = true; notes.Add("repair list (" + string.Join(", ", o) + ")"); }
+        }
+        if (!ComfyAside)
+        {
+            var o = Others(AccessTools.Method(typeof(GenTemperature), nameof(GenTemperature.ComfortableTemperatureRange), new[] { typeof(Pawn) }));
+            if (o.Count > 0) { ComfyAside = true; notes.Add("comfortable temperature (" + string.Join(", ", o) + ")"); }
+        }
+        if (!FireAside)
+        {
+            var start = AccessTools.Method(typeof(FireUtility), nameof(FireUtility.TryStartFireIn));
+            var info = start == null ? null : Harmony.GetPatchInfo(start);
+            var o = info == null ? new List<string>() : info.Transpilers.Select(t => t.owner).Where(x => !x.StartsWith("gabri.bigmappathing")).Distinct().ToList();
+            if (o.Count > 0) { FireAside = true; notes.Add("fire start (" + string.Join(", ", o) + ")"); }
+        }
+        if (notes.Count > 0) Log.Message("[BigMapPathing] Small exact speed-ups standing aside (seen at game start) because other mods patch the same code: " + string.Join("; ", notes));
     }
 
     // ---------------- deep drill ----------------

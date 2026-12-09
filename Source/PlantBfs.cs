@@ -89,7 +89,8 @@ public static class PlantBfs
 
     public static void Traverse(IntVec3 c, Map map, RegionEntryPredicate entry, RegionProcessor processor, int maxRegions, RegionType types, float radius, bool mayBuild)
     {
-        if (!BigMapPathingMod.Settings.fastPlantClusters || !SelfChecks.Plants.Active || map == null)
+        // v0.94.4: another mod changes the game's region walk (True Levels: stair links between levels): our replay would skip it
+        if (!BigMapPathingMod.Settings.fastPlantClusters || !SelfChecks.Plants.Active || map == null || Rewrites.RegionWalk)
         {
             RegionTraverser.BreadthFirstTraverse(c, map, entry, processor, maxRegions, types);
             return;

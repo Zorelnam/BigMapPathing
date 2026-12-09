@@ -27,6 +27,7 @@ public static class WanderJump
 {
     private const float TerrainFactor = 1.25f;
     private const int CheckInterval = 30, ScreenMargin = 15;
+    private const float MaxJumpCells = 40f;
 
     private sealed class Trip { public Pawn pawn = null!; public Job job = null!; public IntVec3 start, dest; public PathEndMode peMode; public int startTick, arriveTick; }
 
@@ -53,7 +54,8 @@ public static class WanderJump
     public static bool StartPath_Prefix(Pawn_PathFollower __instance, LocalTargetInfo dest, PathEndMode peMode, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (bypass || !(S.wanderJump && SelfChecks.Wander.Active) || !HerdLod.HooksOk || patherPawn == null) return true;
+        // v0.94.4: another mod reroutes path starts (As Above So Below II, between levels): leave every trip to it
+        if (bypass || !(S.wanderJump && SelfChecks.Wander.Active) || !HerdLod.HooksOk || patherPawn == null || Rewrites.StartPath) return true;
         Pawn p = patherPawn(__instance);
         if (p == null || p.Faction != null || !p.Spawned || !p.RaceProps.Animal) return true;
         if (HerdLod.Any && HerdLod.IsFollower(p)) return true; // followers don't travel on their own
@@ -70,6 +72,9 @@ public static class WanderJump
             if (Near(map, start) || Near(map, cell) || Find.Selector.IsSelected(p) || map.designationManager.DesignationOn(p) != null) return true;
             if (!map.reachability.CanReach(start, cell, PathEndMode.OnCell, TraverseParms.For(p))) return true; // vanilla handles it
             float dist = (cell - start).LengthHorizontal;
+            // v0.94.4: a wander trip is a short walk; a far destination means the walk isn't a straight line (True Levels
+            // links levels that lie far apart on the map), so the straight-line wait would be wrong: let it walk
+            if (dist > MaxJumpCells) return true;
             int now = Find.TickManager.TicksGame;
             int ticks = Mathf.Max(1, Mathf.CeilToInt(dist * p.TicksPerMoveCardinal * TerrainFactor));
             __instance.StopDead();
