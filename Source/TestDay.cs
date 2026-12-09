@@ -319,7 +319,13 @@ public static class TestDay
             if (restartPending) { if (!LongEventHandler.AnyEventNowOrWaiting) { restartPending = false; Restart($"next: step {step + 1}"); } return; }
             if (Current.ProgramState != ProgramState.Playing || Find.CurrentMap == null || LongEventHandler.AnyEventNowOrWaiting) return;
             float now = Time.realtimeSinceStartup;
-            if (readyAt < 0f) readyAt = now;
+            if (readyAt < 0f)
+            {
+                readyAt = now;
+                // v0.96.1: nothing runs between loading and the test's start (the repeat battle must start from the
+                // saved tick); the test sets its own speed
+                if (step >= 1) Find.TickManager.CurTimeSpeed = TimeSpeed.Paused;
+            }
             if (now >= nextWindowSweep)
             {
                 // nobody is watching: close windows that pause the game (start-of-game dialogs, mod news, quest offers)

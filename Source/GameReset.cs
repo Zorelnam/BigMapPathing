@@ -23,7 +23,7 @@ public static class GameReset
     private static readonly (Type type, string field)[] Fields =
     {
         (typeof(BillScan), "game"), (typeof(BillScan), "inner"), (typeof(BillScan), "seen"), (typeof(BillScan), "cands"), (typeof(BillScan), "pick"),
-        (typeof(GroupBar), "loadedFor"),
+        (typeof(GroupBar), "loadedFor"), (typeof(ItemAccessFast), "haveList"),
         (typeof(HerdLod), "game"), (typeof(HerdLod), "off"), (typeof(HerdLod), "lastInterval"), (typeof(HerdLod), "driveBuf"), (typeof(HerdLod), "leaderOf"),
         (typeof(HerdLod), "herdOf"), (typeof(HerdLod), "napUntil"), (typeof(HerdLod), "napRecheck"), (typeof(HerdLod), "napBuf"), (typeof(HerdLod), "candidates"),
         (typeof(HerdLod), "assigned"), (typeof(HerdLod), "leaderBuf"),

@@ -92,6 +92,7 @@ public class BigMapPathingSettings : ModSettings
     public bool watchUnknownHooks = true; // v0.78
     // v0.84: small exact checks, quest pick, turret and prisoner trims, Combat Extended stage 1
     public bool fastDeepDrill = true, fastRepairList = true, comfyTempMemo = true, fastFireStart = true, fastQuestPick = true;
+    public bool fastItemAccess = true; // v0.96.1
     public bool fastConnectivity = true; // v0.88
     public bool fastStarvingScan = true, starvingScanMemo = false; public int starvingScanMemoTicks = 2500; // v0.89
     public bool starvingScanShareHerd = false; // v0.90
@@ -239,6 +240,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref refuelWakeTicks, "refuelWakeTicks", 2500);
         Scribe_Values.Look(ref starvingScanShareFind, "starvingScanShareFind", false);
         Scribe_Values.Look(ref fastQuestPick, "fastQuestPick", true);
+        Scribe_Values.Look(ref fastItemAccess, "fastItemAccess", true);
         Scribe_Values.Look(ref turretIdleScan, "turretIdleScan", false);
         Scribe_Values.Look(ref turretIdleTicks, "turretIdleTicks", 60);
         Scribe_Values.Look(ref lodPrisoners, "lodPrisoners", false);
@@ -368,7 +370,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.96.0";
+    public const string ModVersion = "0.96.1";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -686,6 +688,8 @@ public class BigMapPathingMod : Mod
             "While a pawn is generated, the game rebuilds the list of every pawn (maps, world, caravans...) each time it looks at relations or names. It's now built once per generated pawn and rebuilt when a pawn joins or leaves the world or a map. Same pawns, same order. Status: " + PawnListReuse.Guard.StatusText!() + $", {PawnListReuse.Reused:N0} reused, {PawnListReuse.Builds:N0} built");
         Check(l, "Random quests: test-run only the quest that's picked", ref s.fastQuestPick,
             "To pick a random quest the game test-runs every possible quest first (each a dry run of the quest generator that can search the map), then picks one of those that could run. Now one is picked by the same weights first and only it is test-run; if it can't run, another is picked from the rest. Every quest keeps exactly the same chance, but a given save won't roll the same quest as in vanilla. Status: " + QuestPickFast.Status);
+        Check(l, "Quests: what the colony has, counted once", ref s.fastItemAccess,
+            "Quests that ask for or offer items (a trade request, for example) check, for every item in the game, how many of it the colony has or could get. The game answers each of those from one list of every thing on the map, walking the whole list for every item: on a 1000x1000 map that's around a million entries per item (test day Dec 9: a trade request froze the game for 15 seconds). The same list is now added up into a table once each time the game rebuilds it, and each question is a lookup. Same counts, same answers, same quest. Status: " + ItemAccessFast.Status);
 
 
         Section(l, "Colony work (trim: timing changes)");

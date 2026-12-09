@@ -69,6 +69,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `refuelWakeTicks` | ? | ? | 2500 |     Longest wait: {s.refuelWakeTicks} ticks | Colony / Colony work (trim: timing changes) |
 | `starvingScanShareFind` | bool | false | false |       Also share where food was found | Colony / Colony work (trim: timing changes) |
 | `fastQuestPick` | bool | true | true | Random quests: test-run only the quest that's picked | Colony / Colony (exact) |
+| `fastItemAccess` | bool | true | true | Quests: what the colony has, counted once | Colony / Colony (exact) |
 | `turretIdleScan` | bool | false | false | Idle turrets search less often while all is calm | Colony / Colony work (trim: timing changes) |
 | `turretIdleTicks` | int | 60 | 60 |     Wait between searches: {s.turretIdleTicks} ticks | Colony / Colony work (trim: timing changes) |
 | `lodPrisoners` | bool | false | false | Idle prisoners: light updates | Colony / Colony work (trim: timing changes) |

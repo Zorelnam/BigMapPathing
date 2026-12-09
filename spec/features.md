@@ -54,6 +54,7 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 | Comfortable temperature memo within a tick | comfyTempMemo | E | on | v0.84 | forgotten on apparel/equipment/hediff/gene/trait/life-stage change |
 | No fire start where a fire burns | fastFireStart | E | on | v0.84 | generic; covers CE incendiary fuel |
 | Random quests: test-run only the picked quest | fastQuestPick | E~ | on | v0.84 | same odds, different draw (ADR-0013) |
+| Quests: what the colony has, counted once | fastItemAccess | E | on | v0.96.1 | PlayerItemAccessibilityUtility.Accessible/PossiblyAccessible: per-rebuild def→count tables instead of a walk over every thing per item (test day: 15 s trade request); self-checked; stands aside |
 | Idle ideologies tick rarely | idleIdeoSkip | T | on (every preset) | v0.27 | |
 | Work search memory | workSkipTicks, workSkipKeyedTicks | T | off (Balanced 600; Max +1500 keyed) | v0.14 | firefighting, doctoring, patient care never skipped |
 | Better-storage re-check interval | haulRecheckInterval | T | 1 = vanilla (Balanced 4) | v0.15 | |

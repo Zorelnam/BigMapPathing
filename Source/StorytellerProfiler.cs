@@ -174,6 +174,11 @@ public static class StorytellerProfiler
                 foreach (var wm in All(typeof(RimWorld.Planet.WorldPathing), "FindPath")) Keyed(wm, "world path (WorldPathing.FindPath)");
                 foreach (var wm in All(typeof(RimWorld.Planet.CaravanArrivalTimeEstimator), "EstimatedTicksToArrive")) Keyed(wm, "caravan travel time (CaravanArrivalTimeEstimator)");
                 foreach (var wm in All(typeof(RimWorld.Planet.WorldReachability), "CanReach")) Keyed(wm, "world reachability (WorldReachability.CanReach)");
+                // v0.96.1: what the colony has (items asked for or offered); the list of every thing within 5 tiles is
+                // built once per frame, the questions were a walk over it each (test day 2026-12-09: 15 s trade request)
+                foreach (var wm in All(typeof(PlayerItemAccessibilityUtility), "CacheAccessibleThings")) Keyed(wm, "what the colony has: list of every thing built (PlayerItemAccessibilityUtility.CacheAccessibleThings)");
+                foreach (var wm in All(typeof(PlayerItemAccessibilityUtility), "Accessible")) Keyed(wm, "what the colony has: Accessible");
+                foreach (var wm in All(typeof(PlayerItemAccessibilityUtility), "PossiblyAccessible")) Keyed(wm, "what the colony has: PossiblyAccessible");
                 Log.Message($"[BigMapPathing] Storyteller profiler: {steps} quest steps timed.");
                 // every other mod's hook on those, each on its own row
                 int hooks = 0;

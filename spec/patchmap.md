@@ -246,6 +246,8 @@ features hook the same method (fine when intended; check the order/priority and 
 | `Plant.get_GrowthPerTick` | PlantBatch (postfix) |
 | `Plant.TickLong` | PlantBatch (prefix), PlantProfiler (timer) |
 | `PlantFallColors.SetFallShaderGlobals` | MapProfiler (timer) |
+| `PlayerItemAccessibilityUtility.Accessible` | ItemAccessFast (prefix) |
+| `PlayerItemAccessibilityUtility.PossiblyAccessible` | ItemAccessFast (prefix) |
 | `PollutionUtility.PawnPollutionTickInterval` | PawnProfiler (timer) |
 | `PortraitsCache.PortraitsCacheUpdate` | PortraitThrottle (postfix) |
 | `PortraitsCache.SetDirty` | PortraitThrottle (prefix) |
@@ -403,6 +405,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **HerdLod**: `DesignationManager.AddDesignation`, `MentalStateHandler.TryStartMentalState`, `Pawn.DeSpawn`, `Pawn_JobTracker.JobTrackerTickInterval`, `Pawn_JobTracker.StartJob`, `Selector.Select`, `Thing.TakeDamage`
 - **Hitches**: `TickManager.TickManagerUpdate`
 - **IdeoTrims**: `Ideo.IdeoTick`
+- **ItemAccessFast**: `PlayerItemAccessibilityUtility.Accessible`, `PlayerItemAccessibilityUtility.PossiblyAccessible`
 - **LazyScan**: `<every WorkGiver_Scanner subclass>.PotentialWorkThingsGlobal that filters AllThings by class`
 - **LowerOrderMemo**: `WildPlantSpawner.CalculatePlantsWhichCanGrowAt`, `WildPlantSpawner.EnoughLowerOrderPlantsNearby`
 - **MapGenProfiler**: `MapGenerator.GenerateMap`
@@ -505,6 +508,9 @@ features hook the same method (fine when intended; check the order/priority and 
 | StorytellerProfiler.cs:175 | `foreach (var wm in All(typeof(RimWorld.Planet.WorldPathing), "FindPath")) Keyed(wm, "world path (WorldPathing.FindPath)")` |
 | StorytellerProfiler.cs:176 | `foreach (var wm in All(typeof(RimWorld.Planet.CaravanArrivalTimeEstimator), "EstimatedTicksToArrive")) Keyed(wm, "caravan travel time (CaravanArrivalTimeEstimat` |
 | StorytellerProfiler.cs:177 | `foreach (var wm in All(typeof(RimWorld.Planet.WorldReachability), "CanReach")) Keyed(wm, "world reachability (WorldReachability.CanReach)")` |
+| StorytellerProfiler.cs:178 | `foreach (var wm in All(typeof(PlayerItemAccessibilityUtility), "CacheAccessibleThings")) Keyed(wm, "what the colony has: list of every thing built (PlayerItemAc` |
+| StorytellerProfiler.cs:181 | `foreach (var wm in All(typeof(PlayerItemAccessibilityUtility), "Accessible")) Keyed(wm, "what the colony has: Accessible")` |
+| StorytellerProfiler.cs:182 | `foreach (var wm in All(typeof(PlayerItemAccessibilityUtility), "PossiblyAccessible")) Keyed(wm, "what the colony has: PossiblyAccessible")` |
 | ThingProfiler.cs:86 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
 | TickPhases.cs:50 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
 | TickPhases.cs:78 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |

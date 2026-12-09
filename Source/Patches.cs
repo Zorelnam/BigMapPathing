@@ -130,6 +130,7 @@ public static class Patches
         Try("Dubs Bad Hygiene: sewage cells", () => DbhCompat.Apply(harmony));
         Try("Small exact checks (drill, repair list, temperature, fire start)", () => SmallFast.Apply(harmony));
         Try("Faster random quest pick", () => QuestPickFast.Apply(harmony));
+        Try("Item accessibility counted once", () => ItemAccessFast.Apply(harmony));
         Try("Turret search trims", () => TurretIdle.Apply(harmony));
         Try("Combat Extended stage 1", () => CeCompat.Apply(harmony));
         Try("Memory cleanup after loading (experiment)", () => harmony.Patch(AccessTools.Method(typeof(Game), nameof(Game.FinalizeInit)), postfix: new HarmonyMethod(typeof(GcTuner), nameof(GcTuner.FinalizeInit_Postfix))));

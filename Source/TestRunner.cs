@@ -38,7 +38,7 @@ public static class TestRunner
     private static TimeSpeed speed = TimeSpeed.Superfast;
     private static string stepNow = "", lastResult = "";
     private static float nextSpeedCheck;
-    private static bool hooked, holdAutosave, waitingForSave;
+    private static bool hooked, holdAutosave, waitingForSave, holdPaused;
     private static Map? map;
     private static Game? game;
     private const int Seed = 20261209;
@@ -106,6 +106,7 @@ public static class TestRunner
             case Kind.BattleRepeat:
                 speed = TimeSpeed.Normal;
                 holdAutosave = true;
+                holdPaused = true; // v0.96.1: no tick passes between the save/load and the battle, so the repeat starts from the same tick
                 endAfter = 15f + Mathf.Max(30, S.testBattleSeconds);
                 if (k == Kind.BattleFirst)
                 {
@@ -115,7 +116,7 @@ public static class TestRunner
                 Add(5f, "battle spawned", Battle);
                 break;
         }
-        Find.TickManager.CurTimeSpeed = speed;
+        Find.TickManager.CurTimeSpeed = holdPaused ? TimeSpeed.Paused : speed;
         Messages.Message($"Big Map Pathing: {Title(k)} started ({endAfter / 60f:F0} min). Leave the game running; it pauses itself at the end.", MessageTypeDefOf.NeutralEvent, false);
     }
 
@@ -126,6 +127,7 @@ public static class TestRunner
         Mark("end", why);
         running = Kind.None;
         holdAutosave = false;
+        holdPaused = false;
         try { if (Find.TickManager != null) Find.TickManager.CurTimeSpeed = TimeSpeed.Paused; } catch { }
         string summary = WriteSummary(k, why);
         string log = CopyLog(k);
@@ -178,7 +180,8 @@ public static class TestRunner
                     nextSpeedCheck = t + 1f;
                     // letters and the game's own pauses stop the clock; the test keeps its speed (the game still
                     // slows to normal by itself while enemies are in view)
-                    if (Find.TickManager.CurTimeSpeed != speed && !Find.WindowStack.WindowsForcePause) Find.TickManager.CurTimeSpeed = speed;
+                    var want = holdPaused ? TimeSpeed.Paused : speed;
+                    if (Find.TickManager.CurTimeSpeed != want && !Find.WindowStack.WindowsForcePause) Find.TickManager.CurTimeSpeed = want;
                 }
             }
             DrawBanner();
@@ -232,6 +235,9 @@ public static class TestRunner
             // where: around the colonist with the lowest id (same save -> same place)
             var anchorPawn = m.mapPawns.FreeColonistsSpawned.OrderBy(p => p.thingIDNumber).FirstOrDefault();
             IntVec3 anchor = anchorPawn?.Position ?? m.Center;
+            // v0.96.1: the repeat uses the first run's spots (written next to the other test files)
+            IntVec3 savedCenter = IntVec3.Invalid;
+            if (running == Kind.BattleRepeat && TryReadSetup(out var a0, out var c0)) { anchor = a0; savedCenter = c0; }
             var tp = TraverseParms.For(TraverseMode.PassDoors);
 
             // defenders: an armed pawn kind (the game's mercenary gunner, or any humanlike kind that carries guns)
@@ -257,7 +263,7 @@ public static class TestRunner
                 .Where(f => !f.IsPlayer && !f.defeated && !f.Hidden && f.HostileTo(Faction.OfPlayer) && f.def.humanlikeFaction && f.def.techLevel >= TechLevel.Industrial && f.def.pawnGroupMakers != null && f.def.pawnGroupMakers.Count > 0)
                 .OrderBy(f => f.def == FactionDefOf.Pirate ? 0 : 1).ThenBy(f => f.loadID).FirstOrDefault();
             if (fac == null) { Mark("raid", "no hostile humanlike faction with guns on this world"); return; }
-            IntVec3 center = IntVec3.Invalid;
+            IntVec3 center = savedCenter.IsValid && savedCenter.InBounds(m) ? savedCenter : IntVec3.Invalid;
             for (int i = 0; i < 300 && !center.IsValid; i++)
             {
                 float ang = Rand.Range(0f, 360f), dist = Rand.Range(35f, 50f);
@@ -272,12 +278,45 @@ public static class TestRunner
             parms.raidStrategy = RaidStrategyDefOf.ImmediateAttack;
             parms.raidArrivalMode = PawnsArrivalModeDefOf.EdgeWalkIn;
             if (center.IsValid) parms.spawnCenter = center; // walk-in arrives at this cell instead of the map edge
+            if (running == Kind.BattleFirst) WriteSetup(anchor, center);
             bool ok = IncidentDefOf.RaidEnemy.Worker.TryExecute(parms);
             int raiders = m.mapPawns.SpawnedPawnsInFaction(fac).Count - before;
             Mark("raid", ok ? $"{raiders} raiders of {fac.Name} ({fac.def.defName}), {parms.points:F0} points, at {parms.spawnCenter} ({(center.IsValid ? "near the defenders" : "map edge: no open cell nearby")})" : "the game refused the raid");
         }
-        finally { Rand.PopState(); }
+        finally
+        {
+            Rand.PopState();
+            holdPaused = false; // also when the battle couldn't be set up: the test then just runs on
+            Find.TickManager.CurTimeSpeed = speed;
+        }
         stepNow = "fighting";
+    }
+
+    private static string SetupPath => Path.Combine(Dir, "battle_setup.txt");
+
+    private static void WriteSetup(IntVec3 anchor, IntVec3 center)
+    {
+        try { File.WriteAllText(SetupPath, $"anchor={anchor.x},{anchor.z}\ncenter={center.x},{center.z}\n"); }
+        catch (Exception e) { Mark("note", "battle spots not written: " + e.Message); }
+    }
+
+    private static bool TryReadSetup(out IntVec3 anchor, out IntVec3 center)
+    {
+        anchor = center = IntVec3.Invalid;
+        try
+        {
+            if (!File.Exists(SetupPath)) return false;
+            foreach (var line in File.ReadAllLines(SetupPath))
+            {
+                var kv = line.Split('=');
+                if (kv.Length != 2) continue;
+                var xz = kv[1].Split(',');
+                var c = new IntVec3(int.Parse(xz[0]), 0, int.Parse(xz[1]));
+                if (kv[0] == "anchor") anchor = c; else if (kv[0] == "center") center = c;
+            }
+            return anchor.IsValid;
+        }
+        catch { return false; }
     }
 
     // ---------------- records ----------------

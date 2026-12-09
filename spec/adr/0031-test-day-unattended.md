@@ -28,3 +28,8 @@ change for each of four sessions, on a save the player had to keep.
 - The mod changes the player's ModsConfig.xml for one session and restores it from a file copy; a crash in that session
   leaves the patch off until the next launch finishes or the player cancels (the countdown's Cancel restores it).
 - Only the main-menu entry is hooked when no test day runs (a prefix on the option list, main menu only).
+
+## Amendment v0.96.1
+The first run's repeat battle wasn't the same fight (23 vs 29 raiders): ~500 ticks ran between loading and the battle.
+Now the game is paused from the first frame after loading until the test starts, battles stay paused until the battle
+has spawned, and the first battle writes its anchor and raid cells to battle_setup.txt for the repeat to reuse.
