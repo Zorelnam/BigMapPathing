@@ -174,3 +174,9 @@ Project docs index: pathfinding-findings, plant-profiling, pawn-profiling, gc-an
 bills-2026-12-06, ui-profile-2026-12-06, findings-2026-12-07-v061-test, freezes-2026-12-07, code-review /
 final-review / second-review (2026-12-07), review-2026-12-08, other-performance-mods, rimturbo-ideas, hrwo-ideas, missilegirl-ideas,
 ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-08 (+ part7), review-2026-12-08-fourth, review-2026-12-08-fifth, review-2026-12-08-sixth, wowgag-ideas-2026-12-08, fasterraidloading-ideas-2026-12-08, experiment-plan-2026-12-08.
+- Test day 2026-12-09 (v0.96.0, fresh 1000×1000 colony; long version claude/testday-2026-12-09.md): TradeRequest quest
+  froze 15.3 s in QuestNode_TradeRequest_GetRequestedThing: PlayerItemAccessibilityUtility.PossiblyAccessible scans the
+  per-frame list of every thing on the map (~1M+) once per candidate item def → O(defs × things), grows with map area.
+  Kindred's GeneratePawns postfix is 45-83% of each arrival (65-295 ms). CEPP halves CE per-call costs (projectile
+  2.2×, raider job 1.8×, shot 1.9×); raider target picking stays 3.2 ms/call. Cleanup-after-load (1.5 s) doesn't stop a
+  1.05 s full collection 20 s into play. Heap ~9.8 GB with "low memory" collections on the player's PC.
