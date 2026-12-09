@@ -177,6 +177,10 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
 - Test day 2026-12-09 (v0.96.0, fresh 1000×1000 colony; long version claude/testday-2026-12-09.md): TradeRequest quest
   froze 15.3 s in QuestNode_TradeRequest_GetRequestedThing: PlayerItemAccessibilityUtility.PossiblyAccessible scans the
   per-frame list of every thing on the map (~1M+) once per candidate item def → O(defs × things), grows with map area.
-  Kindred's GeneratePawns postfix is 45-83% of each arrival (65-295 ms). CEPP halves CE per-call costs (projectile
+  (Corrected in the second run: the Kindred rows billed the whole lazy pawn generation to its postfix; the cost is outfits.) CEPP halves CE per-call costs (projectile
   2.2×, raider job 1.8×, shot 1.9×); raider target picking stays 3.2 ms/call. Cleanup-after-load (1.5 s) doesn't stop a
   1.05 s full collection 20 s into play. Heap ~9.8 GB with "low memory" collections on the player's PC.
+- Test day 2 (v0.96.3): memory restart option on vs off on the same colony: same TPS (263 vs 271), same pauses
+  (~0.12 % vs ~0.11 %, 44+13 vs 51+16 collections), one post-load blocking full GC either way → no measurable benefit
+  today. Trade request 15.3 s → 0.33 s. Matched CE battle: CEPP 0.29 vs 0.72 ms/tick (−60 %). Profiler caveat: a
+  hook on an iterator method (GeneratePawns) times the whole enumeration.
