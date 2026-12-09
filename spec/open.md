@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.94.4 (2026-12-09, True Levels / As Above So Below II check + late stand-aside checks; v0.94.3 VMF fix; release v0.93.4 prepared). Rewritten 2026-12-08: the
+_Last updated: v0.94.5 (2026-12-09, bill compatibility corrections; True Levels / As Above So Below II check + late stand-aside checks; v0.94.3 VMF fix; release v0.93.4 prepared). Rewritten 2026-12-08: the
 per-run result history moved to the project docs (claude/stutters-2026-12-08.md, claude/stutters-2026-12-08-part7.md,
 claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps only what is open now._
 
@@ -43,20 +43,16 @@ the trade-request quest freeze, food search / refuel monitoring.
 
 - Bug report 2026-12-09 (Vehicle Map Framework cross-map jobs, fast reservation checks): fixed in v0.94.3 (stand
   aside per hooked check); the reporter can confirm with the setting back on. Other places VMF hooks that our
-  speed-ups touch (name match of VMF's 743 patch classes against our patch map): bill fail-fast counts ingredients on
-  the bench's map only, so cross-map ingredients (vehicle storage) fail fast until its self-check (every 50th) sees the
-  game find them and turns it off for the session — the v0.79.3 decision keeps bill speed-ups on when others patch the
-  ingredient search; reversing it for this case is the player's call. WorkSkip (trim) may delay cross-map work up to
+  speed-ups touch (name match of VMF's 743 patch classes against our patch map): bill fail-fast counted ingredients on
+  the bench's map only — fixed in v0.94.5 (Compatibility tab: count every map, ADR-0029). WorkSkip (trim) may delay cross-map work up to
   its memory. FuelSearchFast is exact across maps (wraps only the game's own fuel check; its global wrap needs the
   same list). The rest are profiler timers.
 
 - Multi-level mods checked 2026-12-09 (True Levels, As Above So Below II; ADR-0028, v0.94.4): no reservation hooks,
   pathing exact. Fixed: nearest-first food order and the plant-walk replay stand aside for True Levels' changes;
   wander jumps for ASB2's; all one-time stand-aside checks run again at game start. Not tested in game with either
-  mod. Left as is, the player's call: **bill fail-fast** counts ingredients within a bill's search radius by
-  straight-line distance; True Levels hooks the ingredient search (prefix "NoteTheBill") and may count ingredients
-  on another level as near, so a radius-limited bill could fail fast until the self-check (every 50th) turns it off —
-  same open question as for VMF (stand aside when others hook the ingredient search = reverses v0.79.3).
+  mod. Bill fail-fast with True Levels (radius measured
+  its own way): fixed in v0.94.5 by a Compatibility-tab correction (ADR-0029), not by reversing v0.79.3.
   Cosmetic, not changed: Wildlife LOD treats animals on the level shown through open air as off-screen (both mods
   clip the view to the viewed level).
 

@@ -41,6 +41,11 @@ public static class CompatAuto
             Get = s => s.compatDbhSewage, Set = (s, v) => s.compatDbhSewage = v },
         new Entry { Id = "skipEmptySaveGridsVge", Mod = "Vanilla Gravship Expanded", Label = "Faster saves: skip the empty vacuum-barrier roof grid", Needs = new[] { "vanillaexpanded.gravship" },
             Get = s => s.skipEmptySaveGridsVge, Set = (s, v) => s.skipEmptySaveGridsVge = v },
+        // v0.94.5: not speed-ups but corrections, so another mod's version of the same bill search still gets exact results
+        new Entry { Id = "compatBillsIgnoreRadius", Mod = "True Levels", Label = "Bills: count ingredients regardless of the search radius", Needs = new[] { "TrueLevels.Mod" },
+            Get = s => s.compatBillsIgnoreRadius, Set = (s, v) => s.compatBillsIgnoreRadius = v },
+        new Entry { Id = "compatBillsAllMaps", Mod = "Vehicle Map Framework", Label = "Bills: count ingredients on every map", Needs = new[] { "OELS.VehicleMapFramework" },
+            Get = s => s.compatBillsAllMaps, Set = (s, v) => s.compatBillsAllMaps = v },
     };
 
     public static Entry? Find(string id) => Entries.FirstOrDefault(e => e.Id == id);

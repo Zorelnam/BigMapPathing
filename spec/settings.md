@@ -90,6 +90,8 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `billPrecheck` | bool | true | true | Workbench pre-check | Colony / Colony (exact) |
 | `watchUnknownHooks` | bool | true | true |     Try speed-ups alongside other mods' unrecognised hooks (watched) | Overview / Status and self-checks |
 | `compatDbhSewage` | bool | true | true |  | (not in window / computed) |
+| `compatBillsIgnoreRadius` | bool | false | false |  | (not in window / computed) |
+| `compatBillsAllMaps` | bool | false | false |  | (not in window / computed) |
 | `offscreenFacing` | bool | false | false | Off-screen pawns don't turn to face where they're going | Drawing / Off-screen pawns (trim) |
 | `profileWorkGivers` | bool | false | false |     Work givers: each kind of work's search cost (work_givers.csv, bills.csv) | Tools / Profiling and logs |
 | `modCost` | bool | false | false | Cost per mod (top 3 in the readout, all in mod_cost.csv) | Overview / Speed readout |

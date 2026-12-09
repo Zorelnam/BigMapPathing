@@ -103,6 +103,8 @@ public class BigMapPathingSettings : ModSettings
     public bool turretIdleScan = false, lodPrisoners = false, ceTurretIdleBeat = false, ceAmmoProjectile = true;
     public int turretIdleTicks = 60;
     public bool compatDbhSewage = true; // v0.79 Compatibility: Dubs Bad Hygiene
+    public bool compatBillsIgnoreRadius = false; // v0.94.5 Compatibility (True Levels): bill early give-up counts ingredients regardless of the search radius
+    public bool compatBillsAllMaps = false; // v0.94.5 Compatibility (Vehicle Map Framework): bill early give-up counts ingredients on every map
     public bool profileWorkGivers = false; // v0.61
     public bool modCost = false; // v0.61
     public int workSkipKeyedTicks = 0; // v0.61
@@ -257,6 +259,8 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref billPrecheck, "billPrecheck", true);
         Scribe_Values.Look(ref watchUnknownHooks, "watchUnknownHooks", true);
         Scribe_Values.Look(ref compatDbhSewage, "compatDbhSewage", true);
+        Scribe_Values.Look(ref compatBillsIgnoreRadius, "compatBillsIgnoreRadius", false);
+        Scribe_Values.Look(ref compatBillsAllMaps, "compatBillsAllMaps", false);
         Scribe_Values.Look(ref offscreenFacing, "offscreenFacing", false);
         Scribe_Values.Look(ref profileWorkGivers, "profileWorkGivers", false);
         Scribe_Values.Look(ref modCost, "modCost", false);
@@ -360,7 +364,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.94.4";
+    public const string ModVersion = "0.94.5";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -995,6 +999,12 @@ public class BigMapPathingMod : Mod
         Section(l, "Dubs Bad Hygiene" + (Loaded("dubwise.dubsbadhygiene") ? "  (loaded)" : "  (not loaded)"));
         CompatAuto.Row(l, s, "compatDbhSewage", "Dubs Bad Hygiene visits ~600 map cells per tick (on 1000x1000) and, for each, makes a small helper object before checking whether the cell has any sewage; with none, it just sets the cell to 0. That's several MB of garbage per second at high speed, which makes the game's memory cleanups (the long freezes) come sooner. The same check now runs first without the object. Same result. Status: " + DbhCompat.Status + $", {DbhCompat.Skipped:N0} empty cells handled");
 
+
+        Section(l, "True Levels" + (Loaded("TrueLevels.Mod") ? "  (loaded)" : "  (not loaded)"));
+        CompatAuto.Row(l, s, "compatBillsIgnoreRadius", "True Levels measures a bill's ingredient search radius its own way (as if the levels were stacked, with a per-bill choice to use other floors). Our \"bills: fail at once when ingredients don't exist\" counts ingredients within the radius in a straight line, so it could give up on a bill True Levels would find ingredients for. With this on, that count leaves the radius out (ingredients anywhere on the map count), and the Maximum preset's \"bills search from a list\" leaves radius-limited bills to the game. Counting more can only make the early give-up happen less often; bills set to unlimited radius aren't affected.");
+
+        Section(l, "Vehicle Map Framework" + (Loaded("OELS.VehicleMapFramework") ? "  (loaded)" : "  (not loaded)"));
+        CompatAuto.Row(l, s, "compatBillsAllMaps", "Vehicle Map Framework lets colonists use ingredients on another map (a vehicle's interior and the map outside it). Our \"bills: fail at once when ingredients don't exist\" counted only the workbench's map, so it could give up on a bill whose ingredients are in a vehicle. With this on, it counts ingredients on every map, and the Maximum preset's \"bills search from a list\" leaves bills to the game while there is more than one map. Counting more can only make the early give-up happen less often.");
 
         Section(l, "Vanilla Gravship Expanded" + (Loaded("vanillaexpanded.gravship") ? "  (loaded)" : "  (not loaded)"));
         CompatAuto.Row(l, s, "skipEmptySaveGridsVge", "Vanilla Gravship Expanded keeps a vacuum-barrier roof color for every map cell (1,000,000 here) and writes all of them on every save, about 0.8 s. While every cell still has the default color, the grid isn't written; the mod rebuilds the same default grid when loading. This changes what goes into a save file (only by leaving out default data).");

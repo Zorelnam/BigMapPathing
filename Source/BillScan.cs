@@ -336,7 +336,11 @@ public static class BillScan
         var ings = bill.recipe.ingredients;
         Map map = pawn.Map;
         float r = bill.ingredientSearchRadius + 3f, r2 = r * r; // a little extra: the count must never be too low
-        bool limited = bill.ingredientSearchRadius < 999f;
+        // v0.94.5 Compatibility tab (both only widen the count, so the check can only say "maybe" more often):
+        // the radius is left out where a mod measures it its own way, and every map counts where a mod lets bills use
+        // ingredients on other maps
+        bool ignoreRadius = !storageOnly && S.compatBillsIgnoreRadius, allMaps = !storageOnly && S.compatBillsAllMaps;
+        bool limited = bill.ingredientSearchRadius < 999f && !ignoreRadius;
         IntVec3 at = billGiver.Position;
         var getter = bill.recipe.IngredientValueGetter;
         have.Clear();
@@ -345,7 +349,7 @@ public static class BillScan
         void Count(Thing t)
         {
             if (satisfied >= ings.Count || !Kind(t)) return;
-            if (limited && (t.PositionHeld - at).LengthHorizontalSquared >= r2) return;
+            if (limited && (!allMaps || ReferenceEquals(t.MapHeld, map)) && (t.PositionHeld - at).LengthHorizontalSquared >= r2) return;
             if (!bill.IsFixedOrAllowedIngredient(t)) return;
             bool forbiddenChecked = !storageOnly;
             for (int i = 0; i < ings.Count; i++)
@@ -360,44 +364,50 @@ public static class BillScan
             }
         }
         seen.Clear();
-        if (storageOnly)
+        var maps = allMaps ? Find.Maps : null;
+        int mapCount = maps?.Count ?? 1;
+        for (int mi = 0; mi < mapCount && satisfied < ings.Count; mi++)
         {
-            var groups = map.haulDestinationManager.AllGroupsListForReading;
-            for (int g = 0; g < groups.Count && satisfied < ings.Count; g++)
-                foreach (Thing t in groups[g].HeldThings) { Count(t); if (satisfied >= ings.Count) break; }
-        }
-        else
-        {
-            for (int i = 0; i < ings.Count && satisfied < ings.Count; i++)
-                foreach (ThingDef d in ings[i].filter.AllowedThingDefs)
-                {
-                    if (!bill.IsFixedOrAllowedIngredient(d)) continue;
-                    var list = map.listerThings.ThingsOfDef(d);
-                    for (int k = 0; k < list.Count && satisfied < ings.Count; k++) if (seen.Add(list[k])) Count(list[k]);
-                    if (satisfied >= ings.Count) break;
-                }
-        }
-        var sources = map.haulDestinationManager.AllHaulSourcesListForReading;
-        for (int i = 0; i < sources.Count && satisfied < ings.Count; i++)
-        {
-            if (!sources[i].HaulSourceEnabled) continue;
-            inner.Clear();
-            ThingOwnerUtility.GetAllThingsRecursively(sources[i], inner);
-            foreach (Thing t in inner) if (Kind(t) && seen.Add(t)) Count(t);
-            inner.Clear();
-        }
-        if (!storageOnly && satisfied < ings.Count)
-        {
-            // v0.57: everything held inside colony buildings (mod storage, hoppers, containers...): counting more can
-            // only make this check say "maybe" more often, never fail a bill the game could do.
-            var buildings = map.listerBuildings.allBuildingsColonist;
-            for (int i = 0; i < buildings.Count && satisfied < ings.Count; i++)
+            Map m = maps != null ? maps[mi] : map;
+            if (storageOnly)
             {
-                if (!(buildings[i] is IThingHolder holder)) continue;
+                var groups = m.haulDestinationManager.AllGroupsListForReading;
+                for (int g = 0; g < groups.Count && satisfied < ings.Count; g++)
+                    foreach (Thing t in groups[g].HeldThings) { Count(t); if (satisfied >= ings.Count) break; }
+            }
+            else
+            {
+                for (int i = 0; i < ings.Count && satisfied < ings.Count; i++)
+                    foreach (ThingDef d in ings[i].filter.AllowedThingDefs)
+                    {
+                        if (!bill.IsFixedOrAllowedIngredient(d)) continue;
+                        var list = m.listerThings.ThingsOfDef(d);
+                        for (int k = 0; k < list.Count && satisfied < ings.Count; k++) if (seen.Add(list[k])) Count(list[k]);
+                        if (satisfied >= ings.Count) break;
+                    }
+            }
+            var sources = m.haulDestinationManager.AllHaulSourcesListForReading;
+            for (int i = 0; i < sources.Count && satisfied < ings.Count; i++)
+            {
+                if (!sources[i].HaulSourceEnabled) continue;
                 inner.Clear();
-                ThingOwnerUtility.GetAllThingsRecursively(holder, inner, allowUnreal: false);
-                foreach (Thing t in inner) if (t != buildings[i] && Kind(t) && seen.Add(t)) Count(t);
+                ThingOwnerUtility.GetAllThingsRecursively(sources[i], inner);
+                foreach (Thing t in inner) if (Kind(t) && seen.Add(t)) Count(t);
                 inner.Clear();
+            }
+            if (!storageOnly && satisfied < ings.Count)
+            {
+                // v0.57: everything held inside colony buildings (mod storage, hoppers, containers...): counting more can
+                // only make this check say "maybe" more often, never fail a bill the game could do.
+                var buildings = m.listerBuildings.allBuildingsColonist;
+                for (int i = 0; i < buildings.Count && satisfied < ings.Count; i++)
+                {
+                    if (!(buildings[i] is IThingHolder holder)) continue;
+                    inner.Clear();
+                    ThingOwnerUtility.GetAllThingsRecursively(holder, inner, allowUnreal: false);
+                    foreach (Thing t in inner) if (t != buildings[i] && Kind(t) && seen.Add(t)) Count(t);
+                    inner.Clear();
+                }
             }
         }
         seen.Clear();
@@ -413,6 +423,8 @@ public static class BillScan
     {
         lastNoCandidates = false;
         if (usable == null || rootCell == null || inSet == null) return Unknown;
+        // v0.94.5 Compatibility tab: this list only knows straight-line distance on the colonist's own map
+        if ((S.compatBillsIgnoreRadius && bill.ingredientSearchRadius < 999f) || (S.compatBillsAllMaps && Find.Maps.Count > 1)) return Unknown;
         FillKinds(bill);
         Map map = pawn.Map;
         var ings = bill.recipe.ingredients;

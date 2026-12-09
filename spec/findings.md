@@ -133,6 +133,12 @@
   stood aside for any bool prefix). True Levels changes map.info.Size around PathFinderMapData.GatherData only while
   a map is being made (MapGenPatches.Presenting); our per-cell caches size from map.cellIndices, unaffected.
   Long version: claude.ai project doc claude/levels-mods-2026-12-09.md.
+- True Levels' bill radius: TheRadiusIsMeasuredFromAbove prefixes WorkGiver_DoBill.TryFindBestIngredientsHelper
+  (thingValidator, billGiver, searchRadius) and wraps the validator: distance measured with the levels stacked
+  (LevelLayout, the bench's level), plus a per-bill "use other floors" choice (BillsAcrossLevels, saved on the bill,
+  default from the billsFromOtherFloors option); NoteTheBill (prefix/finalizer on TryFindBestBillIngredients) sets the
+  bill being searched. Vehicle Map Framework makes vehicle interiors with MapGenerator.GenerateMap (so they are in
+  Find.Maps) and removes them with Game.DeinitAndRemoveMap. → v0.94.5 compatibility corrections for BillScan.
 ## Mods and what we learned from them
 - Combat Extended (Dec 6 build) already includes CEPP's projectile collision rewrite; CE upstream is absorbing such fixes.
 - CEPP ~35 toggles (`claude/ce-integration.md`); HRWO is 1.6-only and saves MapComponents; Missile Girl (RocketMan fork)

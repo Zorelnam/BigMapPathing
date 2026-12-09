@@ -120,6 +120,8 @@ active and no conflicting mod is; "Default" below means the Auto result when the
 | Combat Extended | Idle CE turrets on a 15-tick beat | ceTurretIdleBeat | T | off (Balanced+) | v0.84 |
 | Dubs Bad Hygiene | Sewage: no throwaway objects for empty cells | compatDbhSewage | E | on | v0.79 |
 | Vanilla Gravship Expanded | Skip default vacuum-barrier roof grid in saves | skipEmptySaveGridsVge | save exception | on | v0.81 |
+| True Levels | Bills: early give-up counts ingredients regardless of the search radius; list search (trim) leaves radius-limited bills to the game | compatBillsIgnoreRadius | correction (keeps billFastFail exact) | on | v0.94.5 |
+| Vehicle Map Framework | Bills: early give-up counts ingredients on every map; list search (trim) leaves bills to the game while there are 2+ maps | compatBillsAllMaps | correction (keeps billFastFail exact) | on | v0.94.5 |
 
 ## Safety and tools (Overview/Tools tabs)
 Self-checks (`selfChecks`, on), watched mode (`watchUnknownHooks`, on), paranoid mode (`verifyMode`, off),
