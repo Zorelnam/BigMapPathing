@@ -27,6 +27,8 @@ public static class TestBase
     {
         var notes = new List<string>();
         int skipped = 0;
+        var skippedWhat = new List<string>();
+        void Skip(string what) { skipped++; if (!skippedWhat.Contains(what)) skippedWhat.Add(what); }
         IntVec3 o = FindSite(map, start, out int good);
         notes.Add($"site at {o.x},{o.z} ({good}/{Size * Size} buildable)");
 
@@ -38,9 +40,9 @@ public static class TestBase
 
         Thing? Spawn(ThingDef? def, IntVec3 c, Rot4 rot, ThingDef? stuff = null)
         {
-            if (def == null) { skipped++; return null; }
+            if (def == null) { Skip("a missing building kind"); return null; }
             var r = GenAdj.OccupiedRect(c, rot, def.size);
-            if (!Free(r)) { skipped++; return null; }
+            if (!Free(r)) { Skip(def.defName); return null; }
             Thing t = ThingMaker.MakeThing(def, def.MadeFromStuff ? stuff ?? GenStuff.DefaultStuffFor(def) : null);
             t.SetFactionDirect(Faction.OfPlayer);
             GenSpawn.Spawn(t, c, map, rot, WipeMode.Vanish);
@@ -50,8 +52,8 @@ public static class TestBase
 
         void Blueprint(BuildableDef? def, IntVec3 c, Rot4 rot, ThingDef? stuff = null)
         {
-            if (def == null) { skipped++; return; }
-            if (!GenConstruct.CanPlaceBlueprintAt(def, c, rot, map, false, null, null, stuff).Accepted) { skipped++; return; }
+            if (def == null) { Skip("a missing blueprint kind"); return; }
+            if (!GenConstruct.CanPlaceBlueprintAt(def, c, rot, map, false, null, null, stuff).Accepted) { Skip(def.defName + " blueprint"); return; }
             GenConstruct.PlaceBlueprintForBuild(def, c, map, rot, Faction.OfPlayer, stuff);
             if (def is ThingDef td) foreach (var x in GenAdj.OccupiedRect(c, rot, td.size)) placed.Add(x);
         }
@@ -84,7 +86,19 @@ public static class TestBase
         Room(kitchen, true);
         var stove = Spawn(DefDatabase<ThingDef>.GetNamedSilentFail("FueledStove"), new IntVec3(kitchen.minX + 3, 0, kitchen.maxZ - 1), Rot4.South, null);
         var butcher = Spawn(DefDatabase<ThingDef>.GetNamedSilentFail("TableButcher"), new IntVec3(kitchen.minX + 9, 0, kitchen.maxZ - 1), Rot4.South, wood);
-        var bench = Spawn(DefDatabase<ThingDef>.GetNamedSilentFail("SimpleResearchBench"), new IntVec3(kitchen.minX + 6, 0, kitchen.minZ + 4), Rot4.South, wood);
+        // the research bench goes wherever it fits inside the kitchen (it's 3×2 with a work spot in front)
+        Thing? bench = null;
+        var benchDef = DefDatabase<ThingDef>.GetNamedSilentFail("SimpleResearchBench");
+        if (benchDef != null)
+            foreach (var c in kitchen.ContractedBy(2).Cells.OrderBy(c => c.z).ThenBy(c => c.x))
+            {
+                var r = GenAdj.OccupiedRect(c, Rot4.South, benchDef.size);
+                var spot = ThingUtility.InteractionCellWhenAt(benchDef, c, Rot4.South, map);
+                if (!Free(r) || !kitchen.ContractedBy(1).Contains(spot) || placed.Contains(spot) || !r.Cells.All(x => kitchen.ContractedBy(1).Contains(x))) continue;
+                bench = Spawn(benchDef, c, Rot4.South, wood);
+                if (bench != null) break;
+            }
+        if (bench == null) Skip("SimpleResearchBench");
         // pending: wood floors in both rooms, a storage hall in blueprints
         var floor = DefDatabase<TerrainDef>.GetNamedSilentFail("WoodPlankFloor");
         int floors = 0;
@@ -101,7 +115,7 @@ public static class TestBase
         IntVec3 drop = stockRect.CenterCell;
         void Give(ThingDef? def, int count)
         {
-            if (def == null) { skipped++; return; }
+            if (def == null) { Skip("a missing item kind"); return; }
             for (int left = count; left > 0;)
             {
                 Thing t = ThingMaker.MakeThing(def);
@@ -120,14 +134,14 @@ public static class TestBase
         void Grow(CellRect r, string plant)
         {
             var def = DefDatabase<ThingDef>.GetNamedSilentFail(plant);
-            if (def == null) { skipped++; return; }
+            if (def == null) { Skip(plant); return; }
             var z = new Zone_Growing(map.zoneManager);
             map.zoneManager.RegisterZone(z);
             z.SetPlantDefToGrow(def);
             foreach (var c in r.Cells)
                 if (c.InBounds(map) && !placed.Contains(c) && c.GetEdifice(map) == null && map.zoneManager.ZoneAt(c) == null && map.fertilityGrid.FertilityAt(c) >= def.plant.fertilityMin)
                     z.AddCell(c);
-            if (z.Cells.Count == 0) { z.Delete(); skipped++; } else zones++;
+            if (z.Cells.Count == 0) { z.Delete(); Skip(plant + " zone (no fertile cells)"); } else zones++;
         }
         Grow(Rect(20, 14, 12, 12), "Plant_Potato");
         Grow(Rect(20, 28, 12, 12), "Plant_Rice");
@@ -157,7 +171,7 @@ public static class TestBase
         void AddBill(Thing? table, string recipe, int target)
         {
             var def = DefDatabase<RecipeDef>.GetNamedSilentFail(recipe);
-            if (table is not IBillGiver giver || def == null) { skipped++; return; }
+            if (table is not IBillGiver giver || def == null) { Skip(recipe + " bill"); return; }
             var bill = def.MakeNewBill();
             if (bill is Bill_Production bp && target > 0) { bp.repeatMode = BillRepeatModeDefOf.TargetCount; bp.targetCount = target; }
             giver.BillStack.AddBill(bill); bills++;
@@ -165,12 +179,14 @@ public static class TestBase
         AddBill(stove, "CookMealSimple", 30);
         AddBill(butcher, "ButcherCorpseFlesh", 0);
         if (stove != null) { var fuel = stove.TryGetComp<CompRefuelable>(); fuel?.Refuel(fuel.Props.fuelCapacity / 2f); }
-        var project = DefDatabase<ResearchProjectDef>.AllDefsListForReading.Where(r => r.CanStartNow && !r.IsFinished).OrderBy(r => r.baseCost).ThenBy(r => r.defName).FirstOrDefault();
+        // a game research project (not a mod's), the cheapest available one
+        var project = DefDatabase<ResearchProjectDef>.AllDefsListForReading.Where(r => r.CanStartNow && !r.IsFinished && (r.modContentPack?.IsOfficialMod ?? false))
+            .OrderBy(r => r.baseCost).ThenBy(r => r.defName).FirstOrDefault();
         if (project != null) Find.ResearchManager.SetCurrentProject(project);
 
         notes.Add($"{beds} beds, stove {(stove != null ? "yes" : "no")}, butcher table {(butcher != null ? "yes" : "no")}, research bench {(bench != null ? "yes" : "no")}");
         notes.Add($"pending: {floors} floor blueprints, storage hall blueprints, {zones} growing zones, {trees} trees to cut, {mined} rock cells to mine, {hunted} animals to hunt, {bills} bills, research {project?.defName ?? "none"}");
-        if (skipped > 0) notes.Add($"{skipped} pieces couldn't be placed");
+        if (skipped > 0) notes.Add($"{skipped} pieces couldn't be placed ({string.Join(", ", skippedWhat)})");
         return string.Join("; ", notes);
     }
 

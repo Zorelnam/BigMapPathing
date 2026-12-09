@@ -44,6 +44,7 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 | Full storage cells skipped (≤250 ticks) | fastStorageCells | E~ (lags) | on | v0.12 | |
 | Map-wide work search: job check before path check | fastWorkScans | E | on | v0.12/v0.37 | restart needed |
 | Faster all-things work scans | fastLazyScans | E | on | v0.63 | modded firefighting 23 → 0.006 ms |
+| Work searches look only at pawns the job can be for (FeedPatient, Breastfeed, bottle feeding, TendOther*; ADR-0036) | workScanFilter | E | on | v0.99.0 | test base: these searches ~0.4 ms/tick, never found a job |
 | Faster outfits for new pawns | fastApparelPicks | E~ | on | v0.26 | same chances |
 | New pawns: required clothes narrowed first | fastReqApparel | E | on | v0.94 | WOWGAG idea; per-requirement pair list (TagsMatch+HandlesThing) in allApparelPairs order, rebuilt on list change; same Where output, same RNG; self-check; aside if patched |
 | New pawns: all-characters list reused during generation | fastPawnListGen | E | on | v0.94 | WOWGAG idea; PawnsFinder.AllMapsWorldAndTemporary_AliveOrDead cached inside GeneratePawn, dropped on world/map pawn add/remove and Pawn.Kill; self-check vs a fresh list |
@@ -119,6 +120,7 @@ active and no conflicting mod is; "Default" below means the Auto result when the
 | Combat Extended | Cover and light lookups without the whole-map wipe (ADR-0034) | ceLightingStamp | E | on (Auto: off while CE Performance Patch is active) | v0.97.0 |
 | Combat Extended | Suppression along a bullet's path without a new set each time (ADR-0034) | ceRayCastSuppression | E | on (Auto: off while CE Performance Patch is active) | v0.97.0 |
 | Combat Extended | Idle CE turrets on a 15-tick beat | ceTurretIdleBeat | T | off (Balanced+) | v0.84 |
+| Dark Ages: Beasts and Monsters | Ore rocks that may hide a beetle off the tick list while quiet (ADR-0037) | compatDaRocks | T | off (Balanced+) | v0.99.0 |
 | Dubs Bad Hygiene | Sewage: no throwaway objects for empty cells | compatDbhSewage | E | on | v0.79 |
 | Vanilla Gravship Expanded | Skip default vacuum-barrier roof grid in saves | skipEmptySaveGridsVge | save exception | on | v0.81 |
 | True Levels | Bills: early give-up counts ingredients regardless of the search radius; list search (trim) leaves radius-limited bills to the game | compatBillsIgnoreRadius | correction (keeps billFastFail exact) | on | v0.94.5 |

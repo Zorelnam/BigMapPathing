@@ -131,6 +131,8 @@ public static class Patches
         Try("Small exact checks (drill, repair list, temperature, fire start)", () => SmallFast.Apply(harmony));
         Try("Faster random quest pick", () => QuestPickFast.Apply(harmony));
         Try("Item accessibility counted once", () => ItemAccessFast.Apply(harmony));
+        Try("Work search pawn filter", () => WorkScanFilter.Apply(harmony));
+        Try("Dark Ages rocks", () => DaRocks.Apply(harmony));
         Try("Turret search trims", () => TurretIdle.Apply(harmony));
         Try("Combat Extended stage 1", () => CeCompat.Apply(harmony));
         System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(SelfChecks).TypeHandle);

@@ -53,6 +53,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `CompAmmoUser.get_SelectedAmmoProjectile` | CeFast (prefix) |
 | `CompDeepDrill.CanDrillNow` | SmallFast (prefix) |
 | `CompEggLayer.ProduceEgg` | RateLog (postfix) |
+| `CompEmergingAnimal.PostPostApplyDamage` | DaRocks (postfix) |
 | `CompFragments.Throw` | CombatProfiler (timer) |
 | `CompInventory.UpdateInventory` | CombatProfiler (timer) |
 | `CompSuppressable.AddSuppression` | CombatProfiler (timer) |
@@ -118,7 +119,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `JobGiver_GetFood.TryFindFishJob` | PawnProfiler (timer) |
 | `JobGiver_GetFood.TryGiveJob` | PawnProfiler (timer) |
 | `JobGiver_Work.PawnCanUseWorkGiver` | WorkGiverProfiler (prefix), WorkSkip (postfix), WorkSkip (prefix) |
-| `JobGiver_Work.TryIssueJobPackage` | Diagnostics (finalizer), Diagnostics (prefix), PawnProfiler (timer), WorkGiverProfiler (prefix), WorkSkip (prefix) |
+| ⚠ `JobGiver_Work.TryIssueJobPackage` | Diagnostics (finalizer), Diagnostics (prefix), PawnProfiler (timer), WorkGiverProfiler (prefix), WorkScanFilter (prefix), WorkSkip (prefix) |
 | `JobUtility.TryStartErrorRecoverJob` | PawnProfiler (timer) |
 | `LetterStack.LettersOnGUI` | UiProfiler (timer) |
 | `LightingTracker.GameGlowAt` | CeLighting (prefix), CombatProfiler (timer) |
@@ -401,6 +402,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **ColonyFast**: `BeautyUtility.AverageBeautyPerceptible`, `RegionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms`, `RoofGrid.SetRoof`, `SituationalThoughtHandler.UpdateAllMoodThoughts`, `StoreUtility.NoStorageBlockersIn`, `TerrainGrid.DoTerrainChangedEffects`, `Thing.set_Position`, `Thing.SplitOff`, `Thing.TryAbsorbStack`, `ThingGrid.DeregisterInCell`, `ThingGrid.RegisterInCell`
 - **CombatProfiler**: `AttackTargetFinder.BestAttackTarget`, `AttackTargetFinder.BestShootTargetFromCurrentPosition`, `AttackTargetFinder.GetShootingTargetScore`, `AttackTargetsCache.GetPotentialTargetsFor`, `Building_TurretGun.Tick`, `Building_TurretGun.TryFindNewTarget`, `Building_TurretGun.TryStartShootSomething`, `Building_TurretGunCE.Tick`, `Building_TurretGunCE.TryFindNewTarget`, `Building_TurretGunCE.TryOrderReload`, `Building_TurretGunCE.TryReloadViaAutoLoader`, `Building_TurretGunCE.TryStartShootSomething`, `CastPositionFinder.CastPositionPreference`, `CastPositionFinder.EvaluateCell`, `CastPositionFinder.TryFindCastPosition`, `CompAmmoUser.get_CurAmmoProjectile`, `CompFragments.Throw`, `CompInventory.UpdateInventory`, `CompSuppressable.AddSuppression`, `CompSuppressable.CompTickInterval`, `CompTacticalManager.TryStartCastChecks`, `CoverUtility.CalculateOverallBlockChance`, `ExplosionCE.Tick`, `Fire.TrySpread`, `FireUtility.TryStartFireIn`, `GenSight.LineOfSight`, `GenSight.LineOfSightToThing`, `IncendiaryFuel.TickInterval`, `JobGiver_AIFightEnemy.TryGiveJob`, `JobGiver_AIFightEnemy.UpdateEnemyTarget`, `LightingTracker.GameGlowAt`, `LightingTracker.HighestCoverAt`, `NonSnapAttackTargetFinder.BestShootTargetFromCurrentPosition`, `PawnDestinationReservationManager.CanReserve`, `PawnUtility.KnownDangerAt`, `ProjectileCE.CheckForCollisionBetween`, `ProjectileCE.Impact`, `ProjectileCE.RayCastSuppression`, `ProjectileCE.Tick`, `ProjectileCE.TryCollideWith`, `Reachability.CanReach`, `SuppressionUtility.GetCoverPositionFrom`, `SuppressionUtility.GetRunForCoverJob`, `SuppressionUtility.TryRequestHelp`, `TurretTop.TurretTopTick`, `Verb.CanHitTarget`, `Verb.TryFindShootLineFromTo`, `Verb_LaunchProjectile.TryCastShot`, `Verb_LaunchProjectileCE.CanHitFromCellIgnoringRange`, `Verb_LaunchProjectileCE.CanHitTargetFrom`, `Verb_LaunchProjectileCE.TryCastShot`, `Verb_LaunchProjectileCE.TryFindCEShootLineFromTo`, `Verb_LaunchProjectileCE.TryStartCastOn`, `VerbTracker.VerbsTick`
 - **ConnectivityFast**: `ConnectivitySource.UpdateIncrementally`
+- **DaRocks**: `CompEmergingAnimal.PostPostApplyDamage`
 - **DbhCompat**: `MapComponent_Hygiene.spreadSewage`
 - **Diagnostics**: `JobGiver_Work.TryIssueJobPackage`, `RegionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms`
 - **DrawFast**: `MapDrawer.DrawMapMesh`, `MapDrawer.MapMeshDrawerUpdate_First`, `PostTickVisuals.ProcessPostTickVisuals`, `Section.?`
@@ -460,6 +462,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **WildlifeLod**: `Pawn.Tick`
 - **WinterTrims**: `FleckManager.CreateFleck`, `SteadyEnvironmentEffects.AddFallenSnowAt`
 - **WorkGiverProfiler**: `JobGiver_Work.PawnCanUseWorkGiver`, `JobGiver_Work.TryIssueJobPackage`
+- **WorkScanFilter**: `JobGiver_Work.TryIssueJobPackage`
 - **WorkSkip**: `Area.set_Item`, `BillStack.AddBill`, `Blueprint.SpawnSetup`, `DesignationManager.AddDesignation`, `ForbidUtility.SetForbidden`, `JobGiver_Work.PawnCanUseWorkGiver`, `JobGiver_Work.TryIssueJobPackage`, `Zone.AddCell`, `Zone.RemoveCell`
 - **WorldPawnTrims**: `Pawn.TickMothballed`, `WorldPawns.ShouldMothball`, `WorldPawns.WorldPawnsTick`
 - **WorldTrims**: `Map.MapPostTick`, `Pawn.get_UpdateRateTicks`, `Thing.get_MaxTickIntervalRate`, `WildAnimalSpawner.get_DesiredTotalAnimalWeight`, `WildPlantSpawner.CheckSpawnWildPlantAt`, `WildPlantSpawner.get_CurrentPlantDensityFactor`
@@ -531,3 +534,9 @@ features hook the same method (fine when intended; check the order/priority and 
 | UiProfiler.cs:53 | `if (m != null && !m.IsAbstract) Profiler.Add(h, s, 3, $" map component: {t.Name}.MapComponentOnGUI [{t.Assembly.GetName().Name}]", m)` |
 | UiProfiler.cs:92 | `Profiler.Add(h, s, 2, $" alert: {t.Name}.{(name == "get_Active" ? "Active" : name)}{mod}", m)` |
 | UiProfiler.cs:115 | `Profiler.Add(h, s, depth, new string(' ', 2 * (depth - 1)) + $"[patch by {p.owner}] {type.Name}.{method}: {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Nam` |
+| WorkScanFilter.cs:94 | `h.Patch(M(typeof(WorkGiver_FeedPatient), "PotentialWorkThingsGlobal"), prefix: hungryPre)` |
+| WorkScanFilter.cs:95 | `h.Patch(M(typeof(WorkGiver_Breastfeed), "PotentialWorkThingsGlobal"), prefix: hungryPre)` |
+| WorkScanFilter.cs:96 | `h.Patch(M(typeof(WorkGiver_FeedBabyManually), "PotentialWorkThingsGlobal"), prefix: hungryPre)` |
+| WorkScanFilter.cs:98 | `h.Patch(M(typeof(WorkGiver_Tend), "PotentialWorkThingsGlobal"), postfix: tendPost)` |
+| WorkScanFilter.cs:99 | `h.Patch(M(typeof(WorkGiver_TendOther_Humanlike), "PotentialWorkThingsGlobal"), postfix: tendPost)` |
+| WorkScanFilter.cs:100 | `h.Patch(M(typeof(WorkGiver_TendOther_Animal), "PotentialWorkThingsGlobal"), postfix: tendPost)` |

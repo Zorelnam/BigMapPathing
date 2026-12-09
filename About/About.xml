@@ -3,7 +3,7 @@
   <name>Big Map Pathing</name>
   <author>gabri, Claude</author>
   <packageId>gabri.bigmappathing</packageId>
-  <modVersion>0.98.1</modVersion>
+  <modVersion>0.99.0</modVersion>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
@@ -27,6 +27,7 @@ Exact speed-ups (same results as the game, only faster; on by default):
 - Path-cost upkeep: changed cells are recomputed without wiping a 160,000-cell table each time (snow no longer stalls path searches).
 - Colony: bill ingredient searches fail at once when nothing usable exists and search from a list; a workbench pre-check skips bench searches that can't give a job; map-wide work scans check the job before the path. Refuelling looks only at the right kind of fuel before the reservation and reach checks.
 - Starving wild animals' last whole-map food search: food the species never eats and plants that can't be eaten now (under snow, leafless, too young) are turned down before the walk check, and food is checked nearest first.
+- Work searches for feeding patients and babies and for tending look only at pawns the job can be for, instead of every pawn on the map.
 - Small checks: deep drills, the repair list, comfortable temperature and fire starts on burning cells skip repeated work; random quests test-run only the picked quest (same odds for every quest).
 - Combat Extended: ammo-to-projectile lookups without garbage; cover and light lookups without wiping a whole-map table every tick; bullet suppression without a new set per bullet.
 

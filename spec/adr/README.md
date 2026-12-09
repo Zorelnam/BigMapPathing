@@ -40,3 +40,5 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0033](0033-memory-restart-option-removed.md) | The memory restart option is removed (no measurable benefit) | Accepted (v0.96.4, 2026-12-09, player's decision) |
 | [0034](0034-integrate-cepp-exact-ideas.md) | Build our own versions of the CE Performance Patch's exact ideas, so it can be removed | Accepted (v0.97.0, 2026-12-09, player's request) |
 | [0035](0035-cepp-removed.md) | Remove the CE Performance Patch from the player's mod list | Accepted (2026-12-09, choice delegated by the player) |
+| [0036](0036-work-scan-pawn-filter.md) | Work searches look only at pawns the job can be for (exact, on) | Accepted (v0.99.0, 2026-12-09, player's request) |
+| [0037](0037-dark-ages-rocks-trim.md) | Dark Ages ore rocks off the tick list while quiet (Compatibility tab, trim, off) | Accepted (v0.99.0, 2026-12-09, player's request) |

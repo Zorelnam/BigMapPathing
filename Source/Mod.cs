@@ -90,6 +90,8 @@ public class BigMapPathingSettings : ModSettings
     // v0.84: small exact checks, quest pick, turret and prisoner trims, Combat Extended stage 1
     public bool fastDeepDrill = true, fastRepairList = true, comfyTempMemo = true, fastFireStart = true, fastQuestPick = true;
     public bool fastItemAccess = true; // v0.96.1
+    public bool workScanFilter = true; // v0.99.0
+    public bool compatDaRocks = false; // v0.99.0 trim (Compatibility tab, Dark Ages: Beasts and Monsters)
     public bool fastConnectivity = true; // v0.88
     public bool fastStarvingScan = true, starvingScanMemo = false; public int starvingScanMemoTicks = 2500; // v0.89
     public bool starvingScanShareHerd = false; // v0.90
@@ -236,6 +238,8 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref starvingScanShareFind, "starvingScanShareFind", false);
         Scribe_Values.Look(ref fastQuestPick, "fastQuestPick", true);
         Scribe_Values.Look(ref fastItemAccess, "fastItemAccess", true);
+        Scribe_Values.Look(ref workScanFilter, "workScanFilter", true);
+        Scribe_Values.Look(ref compatDaRocks, "compatDaRocks", false);
         Scribe_Values.Look(ref turretIdleScan, "turretIdleScan", false);
         Scribe_Values.Look(ref turretIdleTicks, "turretIdleTicks", 60);
         Scribe_Values.Look(ref lodPrisoners, "lodPrisoners", false);
@@ -367,7 +371,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.98.1";
+    public const string ModVersion = "0.99.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -692,6 +696,8 @@ public class BigMapPathingMod : Mod
             "To pick a random quest the game test-runs every possible quest first (each a dry run of the quest generator that can search the map), then picks one of those that could run. Now one is picked by the same weights first and only it is test-run; if it can't run, another is picked from the rest. Every quest keeps exactly the same chance, but a given save won't roll the same quest as in vanilla. Status: " + QuestPickFast.Status);
         Check(l, "Quests: what the colony has, counted once", ref s.fastItemAccess,
             "Quests that ask for or offer items (a trade request, for example) check, for every item in the game, how many of it the colony has or could get. The game answers each of those from one list of every thing on the map, walking the whole list for every item: on a 1000x1000 map that's around a million entries per item (test day Dec 9: a trade request froze the game for 15 seconds). The same list is now added up into a table once each time the game rebuilds it, and each question is a lookup. Same counts, same answers, same quest. Status: " + ItemAccessFast.Status);
+        Check(l, "Work searches look only at pawns the job can be for", ref s.workScanFilter,
+            "Feeding patients, breastfeeding and bottle-feeding babies, and tending list \"every hungry pawn\" or \"every pawn with a health condition\" on the map as candidates, so each colonist's work search asked all ~900 pawns of a 1000x1000 map how hungry they are and then turned down every wild animal one by one (test Dec 9 on a working base: these searches never found a job and cost about 0.4 ms per tick). For exactly these game work types the list now holds only pawns that pass the tests the game's job check applies first (a person or an animal as the job needs, not a baby, should be fed or tended by the colony, a baby that can suckle), in the game's order; the others would be turned down anyway, so it's the same job for the same pawn. Restart to switch off completely. Status: " + WorkScanFilter.Status);
 
 
         Section(l, "Colony work (trim: timing changes)");
@@ -1008,6 +1014,10 @@ public class BigMapPathingMod : Mod
         CompatAuto.Row(l, s, "ceRayCastSuppression", "Only with Combat Extended. For every flying bullet, every tick, CE finds the pawns near the bit of path it just flew (minus those near where it started) and suppresses them, building a new set object each time to do the \"minus\". Here one set is reused. Same pawns, same order, CE's own suppression code. Stands aside while another mod (e.g. the CE Performance Patch) patches it. Status: " + (CeCompat.Loaded ? CeCompat.SuppressionStatus() : "Combat Extended not loaded"));
         Check(l, "Idle CE turrets search on a 15-tick beat (trim)", ref s.ceTurretIdleBeat,
             (CeCompat.Loaded ? "" : "(Combat Extended isn't loaded, so this does nothing.) ") + "Only with Combat Extended; a trim, so it's never switched on automatically. CE turrets with no target search for one every tick (vanilla turrets: every 15 ticks). With this on, a CE turret without a target or forced target searches every 15 ticks. Turrets with a target still decide every tick, so their rate of fire is unchanged; an idle CE turret may react up to 15 ticks (0.25 s) later. Skipped: " + TurretIdle.CeBeatSkips.ToString("N0"));
+
+        Section(l, "Dark Ages: Beasts and Monsters" + (Loaded("Van.Beasts") ? "  (loaded)" : "  (not loaded)"));
+        Check(l, "Ore rocks that may hide a beetle stop ticking while nothing can happen (trim)", ref s.compatDaRocks,
+            (Loaded("Van.Beasts") ? "" : "(Dark Ages: Beasts and Monsters isn't loaded, so this does nothing.) ") + "A trim, so it's never switched on automatically (on in the Balanced and Maximum presets). The mod's \"compacted steel\" ore rocks may hide an ironcasket beetle, so every one of them ticks every tick (test Dec 9: 539 rocks, about 0.16 ms per tick). While the beetle isn't emerging and the rock is healthy (or the beetle chance already failed), that tick does nothing, and the rock's health check also runs the moment it's damaged or mined. Such rocks are taken off the tick list and put back as soon as they're damaged into emerging, their health drops below the mod's threshold (checked every 250 ticks), or this is switched off. The difference: an emerging beetle can start a tick later. Nothing is saved. Status: " + DaRocks.Status);
 
         Section(l, "Dubs Bad Hygiene" + (Loaded("dubwise.dubsbadhygiene") ? "  (loaded)" : "  (not loaded)"));
         CompatAuto.Row(l, s, "compatDbhSewage", "Dubs Bad Hygiene visits ~600 map cells per tick (on 1000x1000) and, for each, makes a small helper object before checking whether the cell has any sewage; with none, it just sets the cell to 0. That's several MB of garbage per second at high speed, which makes the game's memory cleanups (the long freezes) come sooner. The same check now runs first without the object. Same result. Status: " + DbhCompat.Status + $", {DbhCompat.Skipped:N0} empty cells handled");
