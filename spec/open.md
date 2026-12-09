@@ -30,7 +30,7 @@ ColonyFast.Rooms_Prefix (cache bump only), FastMembership (District/Room lists).
 14:45 (v0.95.2 loaded): gravship arrival at another tile generated fine in 87 s (MutatorPostTerrain 0.4 s). So the
 freeze depends on the destination tile's mutators. Game mutators whose GeneratePostTerrain spawns or destroys things:
 Caves family (CaveLakes, IceCaves [+ RemoveBulkCollapsingRoofs], LavaCaves: Thing.Destroy), Crevasse (Spawn + SetRoof),
-IceDunes, Iceberg (Spawn). Asked the player for the frozen tile's features; the 13:50 new-game freeze (silent right
+IceDunes, Iceberg (Spawn), River and Headwater (Thing.Destroy on rock under the river + RemoveBulkCollapsingRoofs + SetRoof). Asked the player for the frozen tile's features; the 13:50 new-game freeze (silent right
 after rocks, i.e. Terrain/MutatorPostTerrain) may be the same cause.
 Earlier note: **"stuck on Generating map" (13:50) was thought not BMP** Player: the scenario/start setup was wrong (a planet
 start offered where a space start was intended, VGE gravship start flow); with that sorted the game runs fine. The
