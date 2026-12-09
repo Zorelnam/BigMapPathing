@@ -87,6 +87,19 @@ public static class CombatProfiler
         All("CombatExtended.ProjectileCE", "RayCastSuppression", "ProjectileCE.RayCastSuppression");
         All("CombatExtended.ProjectileCE", "TryCollideWith", "ProjectileCE.TryCollideWith");
         All("CombatExtended.SuppressionUtility", "GetCoverPositionFrom", "SuppressionUtility.GetCoverPositionFrom");
+        // v0.97: what a raider's TryGiveJob spends its 3-4 ms on (test day 2026-12-09: BestAttackTarget was ~1.1 ms of it)
+        All("RimWorld.JobGiver_AIFightEnemy", "UpdateEnemyTarget", "JobGiver_AIFightEnemy.UpdateEnemyTarget (choose target)");
+        foreach (Type t in typeof(JobGiver_AIFightEnemy).AllSubclassesNonAbstract().Prepend(typeof(JobGiver_AIFightEnemy)).Distinct())
+            if (t.GetMethod("TryFindShootingPosition", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.DeclaredOnly) != null)
+                All(t.FullName!, "TryFindShootingPosition", t.Name + ".TryFindShootingPosition (choose where to shoot from)");
+        All("Verse.AI.CastPositionFinder", "TryFindCastPosition", "CastPositionFinder.TryFindCastPosition");
+        All("Verse.AI.CastPositionFinder", "EvaluateCell", "CastPositionFinder.EvaluateCell");
+        All("Verse.AI.CastPositionFinder", "CastPositionPreference", "CastPositionFinder.CastPositionPreference");
+        All("Verse.CoverUtility", "CalculateOverallBlockChance", "CoverUtility.CalculateOverallBlockChance");
+        All("Verse.AI.AttackTargetFinder", "GetShootingTargetScore", "AttackTargetFinder.GetShootingTargetScore");
+        Profiler.AddPatchesOf(h, s, 1, AccessTools.Method(typeof(AttackTargetFinder), "GetShootingTargetScore"), "AttackTargetFinder.GetShootingTargetScore");
+        All("CombatExtended.LightingTracker", "HighestCoverAt", "CE LightingTracker.HighestCoverAt (cover lookup)");
+        All("CombatExtended.LightingTracker", "GameGlowAt", "CE LightingTracker.GameGlowAt (light lookup)");
         Profiler.Finish(s);
     }
 }

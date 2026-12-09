@@ -72,6 +72,8 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `lodPrisoners` | bool | false | false | Idle prisoners: light updates | Colony / Colony work (trim: timing changes) |
 | `ceTurretIdleBeat` | bool | false | false | Idle CE turrets search on a 15-tick beat (trim) | Compatibility / Combat Extended |
 | `ceAmmoProjectile` | bool | true | true |  | (not in window / computed) |
+| `ceLightingStamp` | bool | true | true |  | (not in window / computed) |
+| `ceRayCastSuppression` | bool | true | true |  | (not in window / computed) |
 | `zoomOutMax` | int | 80 | 80 |  | (not in window / computed) |
 | `zoomInMin` | int | 3 | 3 |  | (not in window / computed) |
 | `pawnMarkers` | bool | false | false | Pawn markers when zoomed out | Camera / Camera |

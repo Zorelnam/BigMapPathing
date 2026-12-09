@@ -38,3 +38,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0031](0031-test-day-unattended.md) | The test day runs unattended from the main menu (own colony, restarts itself) | Accepted (v0.96.0, 2026-12-09, player's request) |
 | [0032](0032-no-memory-cleanup-after-loading.md) | No forced memory cleanup after loading (experiment removed) | Accepted (v0.96.2, 2026-12-09, player's decision) |
 | [0033](0033-memory-restart-option-removed.md) | The memory restart option is removed (no measurable benefit) | Accepted (v0.96.4, 2026-12-09, player's decision) |
+| [0034](0034-integrate-cepp-exact-ideas.md) | Build our own versions of the CE Performance Patch's exact ideas, so it can be removed | Accepted (v0.97.0, 2026-12-09, player's request) |

@@ -31,7 +31,7 @@ public static class TestDay
     private const int ColonySeed = 20261210, ExtraColonists = 12, Meals = 150;
     // v0.96.4: the memory restart option is gone, and with it the second Freezes session that compared it (v0.96.3)
     private const int Build = 0, Freezes = 1, Arrivals = 2, BattleFirst = 3, BattleRepeat = 4, Done = 5, Steps = 5;
-    private static readonly string[] StepNames = { "build the test colony", "Freezes test", "Arrivals test", "Battle test (first run)", "Battle test (repeat, without the CE Performance Patch)", "done" };
+    private static readonly string[] StepNames = { "build the test colony", "Freezes test", "Arrivals test", "Battle test (first run)", "Battle test (repeat, without the CE Performance Patch: Big Map Pathing's own CE speed-ups instead)", "done" };
     private static readonly int[] StepPreset = { 4, 8, 10, 9, 9 }; // ProfilerPresets.Names: New maps, Freezes test, Stutter test, CE battle test x2
     private const float CountdownSeconds = 10f, StartDelaySeconds = 8f;
 
@@ -83,7 +83,7 @@ public static class TestDay
             "The game will restart itself between the steps:\n" +
             "1. build a fixed test colony (new world, 1000×1000 map, 15 colonists) and save it as \"BMP-test-colony\";\n" +
             "2. Freezes test (10 min); 3. Arrivals test (10 min); 4. CE battle (5 min, saves \"BMP-battle\");\n" +
-            "5. the same battle with the CE Performance Patch switched off (it is switched back on at the end).\n\n" +
+            "5. the same battle with the CE Performance Patch switched off and Big Map Pathing's own CE speed-ups on instead (it is switched back on at the end).\n\n" +
             "At the end your Big Map Pathing settings and your mod list are put back exactly as they are now.\n" +
             "Every start shows a 10 second countdown with a Cancel button.\n\nStart now?",
             Begin, destructive: false, title: "Run all tests"));

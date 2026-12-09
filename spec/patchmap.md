@@ -16,6 +16,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | ⚠ `Area.set_Item` | RefuelWake (patch), WorkSkip (patch) |
 | `AttackTargetFinder.BestAttackTarget` | CombatProfiler (timer) |
 | `AttackTargetFinder.BestShootTargetFromCurrentPosition` | CombatProfiler (timer) |
+| `AttackTargetFinder.GetShootingTargetScore` | CombatProfiler (timer) |
 | `AttackTargetsCache.GetPotentialTargetsFor` | CombatProfiler (timer) |
 | ⚠ `Autosaver.AutosaverTick` | AutosaveRealTime (prefix), TestRunner (prefix) |
 | `BeautyDrawer.BeautyDrawerOnGUI` | UiProfiler (timer) |
@@ -39,6 +40,9 @@ features hook the same method (fine when intended; check the order/priority and 
 | `CameraDriver.get_CurrentZoom` | CameraFeatures (prefix) |
 | `CameraDriver.Update` | CameraFeatures (prefix), UiProfiler (timer) |
 | `CameraFeatures.Draw_Postfix` | MapProfiler (timer) |
+| `CastPositionFinder.CastPositionPreference` | CombatProfiler (timer) |
+| `CastPositionFinder.EvaluateCell` | CombatProfiler (timer) |
+| `CastPositionFinder.TryFindCastPosition` | CombatProfiler (timer) |
 | `CellFinder.TryFindRandomReachableCellNearPosition` | NearCellFast (prefix), PawnProfiler (timer) |
 | `ColonistBar.CheckRecacheEntries` | GroupBar (postfix), GroupBar (prefix) |
 | `ColonistBar.ColonistBarOnGUI` | GroupBar (prefix), UiProfiler (timer) |
@@ -55,6 +59,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `CompSuppressable.CompTickInterval` | CombatProfiler (timer) |
 | `CompTacticalManager.TryStartCastChecks` | CombatProfiler (timer) |
 | `ConnectivitySource.UpdateIncrementally` | ConnectivityFast (prefix) |
+| `CoverUtility.CalculateOverallBlockChance` | CombatProfiler (timer) |
 | `DangerTracker.ExposeData` | SaveTrims (prefix) |
 | ⚠ `DesignationManager.AddDesignation` | HerdLod (postfix), WorkSkip (postfix) |
 | `DesignatorManager.DesignationManagerOnGUI` | UiProfiler (timer) |
@@ -109,12 +114,15 @@ features hook the same method (fine when intended; check the order/priority and 
 | `IncidentWorker.TryExecute` | SpikeProfiler (timer) |
 | `JobDriver.DriverTick` | PawnProfiler (timer) |
 | `JobGiver_AIFightEnemy.TryGiveJob` | CombatProfiler (timer) |
+| `JobGiver_AIFightEnemy.UpdateEnemyTarget` | CombatProfiler (timer) |
 | `JobGiver_GetFood.TryFindFishJob` | PawnProfiler (timer) |
 | `JobGiver_GetFood.TryGiveJob` | PawnProfiler (timer) |
 | `JobGiver_Work.PawnCanUseWorkGiver` | WorkGiverProfiler (prefix), WorkSkip (postfix), WorkSkip (prefix) |
 | `JobGiver_Work.TryIssueJobPackage` | Diagnostics (finalizer), Diagnostics (prefix), PawnProfiler (timer), WorkGiverProfiler (prefix), WorkSkip (prefix) |
 | `JobUtility.TryStartErrorRecoverJob` | PawnProfiler (timer) |
 | `LetterStack.LettersOnGUI` | UiProfiler (timer) |
+| `LightingTracker.GameGlowAt` | CeLighting (prefix), CombatProfiler (timer) |
+| `LightingTracker.HighestCoverAt` | CeLighting (prefix), CombatProfiler (timer) |
 | `ListerBuildingsRepairable.UpdateBuilding` | SmallFast (prefix) |
 | `ListerHaulables.ListerHaulablesTick` | MapTrims (prefix) |
 | ⚠ `ListerThings.Add` | BillWake (postfix), RefuelWake (postfix) |
@@ -254,7 +262,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `PostTickVisuals.ProcessPostTickVisuals` | DrawFast (prefix) |
 | `ProjectileCE.CheckForCollisionBetween` | CombatProfiler (timer) |
 | `ProjectileCE.Impact` | CombatProfiler (timer) |
-| `ProjectileCE.RayCastSuppression` | CombatProfiler (timer) |
+| `ProjectileCE.RayCastSuppression` | CeSuppression (prefix), CombatProfiler (timer) |
 | `ProjectileCE.Tick` | CombatProfiler (timer) |
 | `ProjectileCE.TryCollideWith` | CombatProfiler (timer) |
 | `RCellFinder.TryFindBestExitSpot` | PawnProfiler (timer) |
@@ -385,9 +393,11 @@ features hook the same method (fine when intended; check the order/priority and 
 - **CameraFeatures**: `CameraDriver.CameraDriverOnGUI`, `CameraDriver.Expose`, `CameraDriver.get_CurrentZoom`, `CameraDriver.Update`, `DynamicDrawManager.DrawDynamicThings`, `Pawn.DynamicDrawPhaseAt`, `RememberedCameraPos.ExposeData`, `ThingOverlays.ThingOverlaysOnGUI`
 - **CEDefer**: `Harmony_Thing_SpawnSetup.Postfix`, `MapGenerator.GenerateMap`
 - **CeFast**: `CompAmmoUser.get_CurAmmoProjectile`, `CompAmmoUser.get_SelectedAmmoProjectile`
+- **CeLighting**: `LightingTracker.GameGlowAt`, `LightingTracker.HighestCoverAt`
+- **CeSuppression**: `ProjectileCE.RayCastSuppression`
 - **ClusterIndex**: `ThingGrid.Deregister`, `ThingGrid.Register`, `WildPlantSpawner.CalculateDistancesToNearbyClusters`
 - **ColonyFast**: `BeautyUtility.AverageBeautyPerceptible`, `RegionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms`, `RoofGrid.SetRoof`, `SituationalThoughtHandler.UpdateAllMoodThoughts`, `StoreUtility.NoStorageBlockersIn`, `TerrainGrid.DoTerrainChangedEffects`, `Thing.set_Position`, `Thing.SplitOff`, `Thing.TryAbsorbStack`, `ThingGrid.DeregisterInCell`, `ThingGrid.RegisterInCell`
-- **CombatProfiler**: `AttackTargetFinder.BestAttackTarget`, `AttackTargetFinder.BestShootTargetFromCurrentPosition`, `AttackTargetsCache.GetPotentialTargetsFor`, `Building_TurretGun.Tick`, `Building_TurretGun.TryFindNewTarget`, `Building_TurretGun.TryStartShootSomething`, `Building_TurretGunCE.Tick`, `Building_TurretGunCE.TryFindNewTarget`, `Building_TurretGunCE.TryOrderReload`, `Building_TurretGunCE.TryReloadViaAutoLoader`, `Building_TurretGunCE.TryStartShootSomething`, `CompAmmoUser.get_CurAmmoProjectile`, `CompFragments.Throw`, `CompInventory.UpdateInventory`, `CompSuppressable.AddSuppression`, `CompSuppressable.CompTickInterval`, `CompTacticalManager.TryStartCastChecks`, `ExplosionCE.Tick`, `Fire.TrySpread`, `FireUtility.TryStartFireIn`, `GenSight.LineOfSight`, `GenSight.LineOfSightToThing`, `IncendiaryFuel.TickInterval`, `JobGiver_AIFightEnemy.TryGiveJob`, `NonSnapAttackTargetFinder.BestShootTargetFromCurrentPosition`, `ProjectileCE.CheckForCollisionBetween`, `ProjectileCE.Impact`, `ProjectileCE.RayCastSuppression`, `ProjectileCE.Tick`, `ProjectileCE.TryCollideWith`, `SuppressionUtility.GetCoverPositionFrom`, `SuppressionUtility.GetRunForCoverJob`, `SuppressionUtility.TryRequestHelp`, `TurretTop.TurretTopTick`, `Verb.CanHitTarget`, `Verb.TryFindShootLineFromTo`, `Verb_LaunchProjectile.TryCastShot`, `Verb_LaunchProjectileCE.CanHitFromCellIgnoringRange`, `Verb_LaunchProjectileCE.CanHitTargetFrom`, `Verb_LaunchProjectileCE.TryCastShot`, `Verb_LaunchProjectileCE.TryFindCEShootLineFromTo`, `Verb_LaunchProjectileCE.TryStartCastOn`, `VerbTracker.VerbsTick`
+- **CombatProfiler**: `AttackTargetFinder.BestAttackTarget`, `AttackTargetFinder.BestShootTargetFromCurrentPosition`, `AttackTargetFinder.GetShootingTargetScore`, `AttackTargetsCache.GetPotentialTargetsFor`, `Building_TurretGun.Tick`, `Building_TurretGun.TryFindNewTarget`, `Building_TurretGun.TryStartShootSomething`, `Building_TurretGunCE.Tick`, `Building_TurretGunCE.TryFindNewTarget`, `Building_TurretGunCE.TryOrderReload`, `Building_TurretGunCE.TryReloadViaAutoLoader`, `Building_TurretGunCE.TryStartShootSomething`, `CastPositionFinder.CastPositionPreference`, `CastPositionFinder.EvaluateCell`, `CastPositionFinder.TryFindCastPosition`, `CompAmmoUser.get_CurAmmoProjectile`, `CompFragments.Throw`, `CompInventory.UpdateInventory`, `CompSuppressable.AddSuppression`, `CompSuppressable.CompTickInterval`, `CompTacticalManager.TryStartCastChecks`, `CoverUtility.CalculateOverallBlockChance`, `ExplosionCE.Tick`, `Fire.TrySpread`, `FireUtility.TryStartFireIn`, `GenSight.LineOfSight`, `GenSight.LineOfSightToThing`, `IncendiaryFuel.TickInterval`, `JobGiver_AIFightEnemy.TryGiveJob`, `JobGiver_AIFightEnemy.UpdateEnemyTarget`, `LightingTracker.GameGlowAt`, `LightingTracker.HighestCoverAt`, `NonSnapAttackTargetFinder.BestShootTargetFromCurrentPosition`, `ProjectileCE.CheckForCollisionBetween`, `ProjectileCE.Impact`, `ProjectileCE.RayCastSuppression`, `ProjectileCE.Tick`, `ProjectileCE.TryCollideWith`, `SuppressionUtility.GetCoverPositionFrom`, `SuppressionUtility.GetRunForCoverJob`, `SuppressionUtility.TryRequestHelp`, `TurretTop.TurretTopTick`, `Verb.CanHitTarget`, `Verb.TryFindShootLineFromTo`, `Verb_LaunchProjectile.TryCastShot`, `Verb_LaunchProjectileCE.CanHitFromCellIgnoringRange`, `Verb_LaunchProjectileCE.CanHitTargetFrom`, `Verb_LaunchProjectileCE.TryCastShot`, `Verb_LaunchProjectileCE.TryFindCEShootLineFromTo`, `Verb_LaunchProjectileCE.TryStartCastOn`, `VerbTracker.VerbsTick`
 - **ConnectivityFast**: `ConnectivitySource.UpdateIncrementally`
 - **DbhCompat**: `MapComponent_Hygiene.spreadSewage`
 - **Diagnostics**: `JobGiver_Work.TryIssueJobPackage`, `RegionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms`
@@ -460,6 +470,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | CombatProfiler.cs:34 | `void All(string type, string method, string? label = null) => Profiler.AddAll(h, s, 1, type, method, label ?? $"{type}.{method}")` |
 | CombatProfiler.cs:53 | `void Root(string type, string method, string label)` |
 | CombatProfiler.cs:61 | `foreach (var m in ms) Profiler.AddRoot(h, s, ms.Count > 1 ? $"{label}({string.Join(",", m.GetParameters().Select(p => p.ParameterType.Name))})" : label, m)` |
+| CombatProfiler.cs:93 | `foreach (Type t in typeof(JobGiver_AIFightEnemy).AllSubclassesNonAbstract().Prepend(typeof(JobGiver_AIFightEnemy)).Distinct()) if (t.GetMethod("TryFindShootingP` |
 | Events.cs:30 | `h.Patch(m, postfix: new HarmonyMethod(typeof(Events), postfix))` |
 | GatherProbe.cs:44 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GatherProbe), nameof(Prefix))` |
 | GatherProbe.cs:68 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GatherProbe), nameof(Global_Prefix))` |

@@ -24,7 +24,18 @@ public static class CeCompat
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void ApplyCe(Harmony h) => CeFast.Apply(h);
+    private static void ApplyCe(Harmony h)
+    {
+        CeFast.Apply(h);
+        try { CeLighting.Apply(h); } catch (System.Exception e) { CeLighting.Aside = true; CeLighting.AsideBy = "setup failed"; Log.Warning("[BigMapPathing] CE cover/light lookups speed-up off: " + e.Message); }
+        try { CeSuppression.Apply(h); } catch (System.Exception e) { CeSuppression.Aside = true; CeSuppression.AsideBy = "setup failed"; Log.Warning("[BigMapPathing] CE suppression speed-up off: " + e.Message); }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static string LightingStatus() { try { return CeLighting.Status; } catch { return "unavailable"; } }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static string SuppressionStatus() { try { return CeSuppression.Status; } catch { return "unavailable"; } }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static string AmmoStatus()

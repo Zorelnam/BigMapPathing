@@ -184,3 +184,10 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   (~0.12 % vs ~0.11 %, 44+13 vs 51+16 collections), one post-load blocking full GC either way → no measurable benefit
   today. Trade request 15.3 s → 0.33 s. Matched CE battle: CEPP 0.29 vs 0.72 ms/tick (−60 %). Profiler caveat: a
   hook on an iterator method (GeneratePawns) times the whole enumeration.
+- CE LightingTracker (CE 979aed6f0d): HighestCoverAt and GameGlowAt each `Array.Fill(cache, -1f)` over the whole map on
+  the first call of every TicksAbs (2 × 4 MB on 1000×1000). Callers: ProjectileCE collision (1156, 1724), shot report
+  and shoot line (Verb_LaunchProjectileCE 677, 1478), suppression cover rating, AI_Utility, Verb_ShootCE, CE's
+  GetShootingTargetScore postfix. Only those two methods and the constructor touch the arrays/tick fields (checked at
+  startup by CeLighting). v0.97.0 resets only the touched cells; offline test 4M lookups identical (ADR-0034).
+- CE RayCastSuppression: `PawnsNearSegment(..., 3, false, true).Except(PawnsInRange(..., 3))` per bullet per tick: a new
+  HashSet each call. Called from CheckForCollisionBetween (when ExactPosition.y ≤ 3) and the beam paths.

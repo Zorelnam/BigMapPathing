@@ -99,6 +99,7 @@ public class BigMapPathingSettings : ModSettings
     public bool fastReqApparel = true, fastPawnListGen = true; // v0.94
     public bool refuelWake = false; public int refuelWakeTicks = 2500; // v0.93
     public bool turretIdleScan = false, lodPrisoners = false, ceTurretIdleBeat = false, ceAmmoProjectile = true;
+    public bool ceLightingStamp = true, ceRayCastSuppression = true; // v0.97 (ADR-0034)
     public int turretIdleTicks = 60;
     public bool compatDbhSewage = true; // v0.79 Compatibility: Dubs Bad Hygiene
     public bool compatBillsIgnoreRadius = false; // v0.94.5 Compatibility (True Levels): bill early give-up counts ingredients regardless of the search radius
@@ -240,6 +241,8 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref lodPrisoners, "lodPrisoners", false);
         Scribe_Values.Look(ref ceTurretIdleBeat, "ceTurretIdleBeat", false);
         Scribe_Values.Look(ref ceAmmoProjectile, "ceAmmoProjectile", true);
+        Scribe_Values.Look(ref ceLightingStamp, "ceLightingStamp", true);
+        Scribe_Values.Look(ref ceRayCastSuppression, "ceRayCastSuppression", true);
         Scribe_Values.Look(ref zoomOutMax, "zoomOutMax", 80);
         Scribe_Values.Look(ref zoomInMin, "zoomInMin", 3);
         Scribe_Values.Look(ref pawnMarkers, "pawnMarkers", false);
@@ -364,7 +367,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.96.4";
+    public const string ModVersion = "0.97.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -1001,6 +1004,8 @@ public class BigMapPathingMod : Mod
 
         CompatAuto.Row(l, s, "skipEmptySaveGrids", "Combat Extended keeps two map grids (muzzle-flash light and danger) that write one value per map cell (1,000,000 here) on every save, about 1 s together. When a grid holds nothing (no flash in the last 500 ticks, no danger left), it isn't written; Combat Extended rebuilds the same empty grid when loading. This is the one option that changes what goes into a save file (only by leaving out empty data). Skipped so far: " + SaveTrims.Skipped + " grids (~" + (SaveTrims.SkippedMsEstimate / 1000.0).ToString("F1") + " s, both mods)");
         CompatAuto.Row(l, s, "ceAmmoProjectile", "Only with Combat Extended. \"Which projectile does the loaded ammo fire?\" is asked for every shot, aim check and tooltip; CE answers with a search that makes a small throwaway object each time. The same search is done with a plain loop. Same answer. Stands aside while another mod (e.g. the CE Performance Patch) patches it. Status: " + (CeCompat.Loaded ? CeCompat.AmmoStatus() : "Combat Extended not loaded"));
+        CompatAuto.Row(l, s, "ceLightingStamp", "Only with Combat Extended. CE remembers the cover height and light it looked up for each map cell during the current tick, and the first lookup of every new tick wipes that memory for the whole map (two arrays of 1,000,000 cells, about 8 MB written per tick in a fight). Here only the cells looked up since the last wipe are put back, which leaves the arrays exactly as CE's wipe would; CE's own lookup code then runs unchanged. Same answers. Stands aside while another mod (e.g. the CE Performance Patch) patches it. Status: " + (CeCompat.Loaded ? CeCompat.LightingStatus() : "Combat Extended not loaded"));
+        CompatAuto.Row(l, s, "ceRayCastSuppression", "Only with Combat Extended. For every flying bullet, every tick, CE finds the pawns near the bit of path it just flew (minus those near where it started) and suppresses them, building a new set object each time to do the \"minus\". Here one set is reused. Same pawns, same order, CE's own suppression code. Stands aside while another mod (e.g. the CE Performance Patch) patches it. Status: " + (CeCompat.Loaded ? CeCompat.SuppressionStatus() : "Combat Extended not loaded"));
         Check(l, "Idle CE turrets search on a 15-tick beat (trim)", ref s.ceTurretIdleBeat,
             (CeCompat.Loaded ? "" : "(Combat Extended isn't loaded, so this does nothing.) ") + "Only with Combat Extended; a trim, so it's never switched on automatically. CE turrets with no target search for one every tick (vanilla turrets: every 15 ticks). With this on, a CE turret without a target or forced target searches every 15 ticks. Turrets with a target still decide every tick, so their rate of fire is unchanged; an idle CE turret may react up to 15 ticks (0.25 s) later. Skipped: " + TurretIdle.CeBeatSkips.ToString("N0"));
 
