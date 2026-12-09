@@ -1,6 +1,6 @@
 # ADR-0009: Garbage collector: the restart option stays; the config button stays with honest text
 
-- **Status:** Accepted (v0.33; correction 2026-12-07; size choice v0.83)
+- **Status:** Restart option superseded by ADR-0033 (removed v0.96.4); the config-button part stands. Was: Accepted (v0.33; correction 2026-12-07; size choice v0.83)
 
 ## Context
 Frequent gen0/gen1 collections cost ~6% of time. On Waylith/.NET 10, System.GC.Gen0Size in runtimeconfig is ignored and Gen0MaxBudget is accepted but changes little; only the DOTNET_GCgen0size environment variable at process start works, and no mod code runs early enough to set it.

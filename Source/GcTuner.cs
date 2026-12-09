@@ -191,70 +191,8 @@ public static class GcTuner
         }
     }
 
-    // ---- v0.33: relaunch with the GC environment variable ----
-    // The gen0 minimum budget (GCgen0size) is read only from the environment when the runtime starts, so the mod
-    // restarts the game once, early in loading, with DOTNET_GCgen0size set. A guard variable stops loops.
-    public const string EnvVar = "DOTNET_GCgen0size";
-    // v0.83: the size is a setting (16/32/64/128 MB). It applies per GC heap: this runtime uses server GC (8 heaps on the
-    // player's PC), so 128 MB meant up to ~1 GB of young objects per collection and ~1.2 s pauses (A/B/C test 2026-12-07).
-    // v0.96.3 (player): 16 MB at most; 32, 64 and 128 MB gave longer pauses for the same total (tests 2026-12-07/08)
-    public static readonly int[] Sizes = { 8, 16 };
-    public static int SizeMB => Sizes.Contains(BigMapPathingMod.Settings.gcRelaunchMB) ? BigMapPathingMod.Settings.gcRelaunchMB : 16;
-    public static string EnvValue => "0x" + ((long)SizeMB * 1024 * 1024).ToString("X"); // hex, as the runtime reads it
-    public const string Guard = "BIGMAPPATHING_RELAUNCHED";
-    public static string RelaunchStatus = "off";
-
-    public static bool EnvActive => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(EnvVar));
-
-    /// <summary>Called first thing in the mod constructor. Returns only if no relaunch happens.</summary>
-    public static void MaybeRelaunch()
-    {
-        try
-        {
-            if (EnvActive) { RelaunchStatus = $"active ({EnvVar}={Environment.GetEnvironmentVariable(EnvVar)} = {ActiveSizeText()}" + (Environment.GetEnvironmentVariable(Guard) == "1" ? ", relaunched by this mod)" : ", set outside the game)"); return; }
-            if (!BigMapPathingMod.Settings.gcRelaunch) { RelaunchStatus = "off"; return; }
-            if (Environment.GetEnvironmentVariable(Guard) == "1") { RelaunchStatus = "relaunched, but the variable didn't arrive; not trying again"; return; }
-            string? exe = Environment.ProcessPath;
-            if (string.IsNullOrEmpty(exe) || !File.Exists(exe)) { RelaunchStatus = "couldn't find the game's program file"; return; }
-            var args = Environment.GetCommandLineArgs().Skip(1).ToList();
-            ProcessStartInfo psi;
-            if (OperatingSystem.IsWindows())
-            {
-                // Start the new game ~2 s later (through a hidden cmd), so this process has exited and released
-                // Player.log and the other files the new one opens at startup.
-                string Q(string a) => "\"" + a.Replace("\"", "\\\"") + "\"";
-                string cmdLine = "/c ping -n 3 127.0.0.1 >nul & start \"\" " + Q(exe) + (args.Count > 0 ? " " + string.Join(" ", args.Select(Q)) : "");
-                psi = new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe", cmdLine) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Environment.CurrentDirectory };
-            }
-            else
-            {
-                psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Environment.CurrentDirectory };
-                foreach (var a in args) psi.ArgumentList.Add(a);
-            }
-            psi.Environment[EnvVar] = EnvValue;
-            psi.Environment[Guard] = "1";
-            Log.Message($"[BigMapPathing] Restarting the game once with {EnvVar}={EnvValue} (larger memory cleanup threshold): {psi.FileName} {psi.Arguments}{string.Join(" ", psi.ArgumentList)}");
-            var child = Process.Start(psi);
-            if (child == null) { RelaunchStatus = "restart failed (no process)"; return; }
-            Environment.Exit(0);
-        }
-        catch (Exception e)
-        {
-            RelaunchStatus = "restart failed: " + e.Message;
-            Log.Warning("[BigMapPathing] GC relaunch failed, continuing normally: " + e);
-        }
-    }
-
-    private static string ActiveSizeText()
-    {
-        try
-        {
-            string v = Environment.GetEnvironmentVariable(EnvVar) ?? "";
-            long b = Convert.ToInt64(v.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? v.Substring(2) : v, 16);
-            return (b / (1024 * 1024)) + " MB per heap";
-        }
-        catch { return "unreadable"; }
-    }
+    // v0.33-v0.96.3 had a "restart once at launch with DOTNET_GCgen0size" option; removed in v0.96.4 (ADR-0033): on the
+    // same colony, on vs off made no measurable difference (test day 2026-12-09).
 
     /// <summary>How many heaps the garbage collector uses this session (server GC has one per core group).</summary>
     public static int HeapCount()
@@ -269,26 +207,4 @@ public static class GcTuner
     }
 
 
-    public static void DrawRelaunch(Listing_Standard l)
-    {
-        var s = BigMapPathingMod.Settings;
-        bool before = s.gcRelaunch;
-        int beforeMB = s.gcRelaunchMB;
-        int heaps = HeapCount();
-        l.CheckboxLabeled($"Larger memory cleanup threshold: restart the game once at launch with it (adds ~10 s to startup)", ref s.gcRelaunch,
-            "The runtime only reads this setting from the environment when the game starts, so the mod restarts RimWorld once, early in loading, with DOTNET_GCgen0size set. " +
-            "Test on 2026-12-07 (128 MB): small cleanups fell from ~16 to ~0.4 per 5 s and total time paused halved, but each cleanup took ~12x longer, with ~1.2 s pauses every minute or two. " +
-            "Test on 2026-12-08: 16 MB ~15 ms per small cleanup, 0.48% of the time paused; 32 MB ~48 ms (up to ~100), 0.44%; without the option ~14 ms but ~25x more often, 4.4%. Full cleanups (~1.2 s every 5-8 min) happened at 16, 32 and 128 MB alike. "
-            + "A smaller size gives more but shorter pauses. Steam may show the game as stopped after the restart; playing is unaffected. Takes effect next launch.");
-        if (s.gcRelaunch)
-        {
-            if (l.ButtonText($"    Size: {SizeMB} MB per heap (this runtime uses {heaps} heap{(heaps == 1 ? "" : "s")}, so up to ~{SizeMB * heaps} MB between cleanups). Click to change; applies next launch."))
-            {
-                int i = Array.IndexOf(Sizes, SizeMB);
-                s.gcRelaunchMB = Sizes[(i + 1) % Sizes.Length];
-            }
-        }
-        if (before != s.gcRelaunch || beforeMB != s.gcRelaunchMB) s.Write();
-        l.Label("  Status this session: " + RelaunchStatus);
-    }
 }

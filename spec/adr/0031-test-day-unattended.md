@@ -38,3 +38,6 @@ has spawned, and the first battle writes its anchor and raid cells to battle_set
 A second Freezes session with the memory restart option off (its variables removed from the restarted process), right
 after the first, so the restart option is compared with the game's own memory settings on the same colony. The
 other sessions use the option as the player had it. Six steps, about an hour.
+
+## Amendment v0.96.4
+The comparison session is gone with the memory restart option (ADR-0033): five steps again, about 50 minutes.

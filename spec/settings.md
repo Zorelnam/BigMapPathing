@@ -34,8 +34,6 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `skipEmptySaveGrids` | bool | true | true |  | (not in window / computed) |
 | `skipEmptySaveGridsVge` | bool | true | true |  | (not in window / computed) |
 | `gcTuneApplied` | bool | false | false |  | (not in window / computed) |
-| `gcRelaunch` | bool | false | false |  | (not in window / computed) |
-| `gcRelaunchMB` | int | 16 | 16 |  | (not in window / computed) |
 | `profileThings` | bool | false | false |     Thing ticks (profile_things.csv) | Tools / Profiling and logs |
 | `profileSpikes` | bool | false | false |     Rare spikes and saves (profile_spikes.csv, saves.csv) | Tools / Profiling and logs |
 | `fastBeauty` | bool | true | true | Beauty cell cache (at most 500 ticks old) | Colony / Colony (exact) |

@@ -17,10 +17,9 @@ namespace BigMapPathing;
 /// sessions because the profilers are installed at launch:
 ///   0 build: a fixed test colony (fixed world seed, the first flat temperate-forest tile with no river, road, coast
 ///     or tile features, 1000×1000, Crashlanded + 12 colonists + food), saved as "BMP-test-colony";
-///   1 Freezes test, 2 Freezes test without the memory restart option (v0.96.3), 3 Arrivals test, 4 Battle test
-///   (first run, saves "BMP-battle"), each from BMP-test-colony;
-///   5 Battle test (repeat) from BMP-battle with the CE Performance Patch switched off for that one session;
-///   6 done: the settings file and ModsConfig.xml are put back from the copies taken at the start.
+///   1 Freezes test, 2 Arrivals test, 3 Battle test (first run, saves "BMP-battle"), each from BMP-test-colony;
+///   4 Battle test (repeat) from BMP-battle with the CE Performance Patch switched off for that one session;
+///   5 done: the settings file and ModsConfig.xml are put back from the copies taken at the start.
 /// A small state file (BigMapPathing/testday.txt) says which step is next; every launch shows a 10 s countdown with a
 /// Cancel button first. A step that fails twice is skipped. Nothing is hooked unless the state file exists, except the
 /// main-menu entry (a prefix on the menu's option list, main menu only).
@@ -30,14 +29,13 @@ public static class TestDay
     public const string ColonySave = "BMP-test-colony", BattleSave = "BMP-battle", CeppId = "wowgag.ceperformancepatch";
     private const string WorldSeed = "bmp-test-day";
     private const int ColonySeed = 20261210, ExtraColonists = 12, Meals = 150;
-    // v0.96.3: a second Freezes session with the memory restart option off (the game's own memory settings), to compare
-    private const int Build = 0, Freezes = 1, FreezesVanilla = 2, Arrivals = 3, BattleFirst = 4, BattleRepeat = 5, Done = 6, Steps = 6;
-    private static readonly string[] StepNames = { "build the test colony", "Freezes test", "Freezes test without the memory restart option", "Arrivals test", "Battle test (first run)", "Battle test (repeat, without the CE Performance Patch)", "done" };
-    private static readonly int[] StepPreset = { 4, 8, 8, 10, 9, 9 }; // ProfilerPresets.Names: New maps, Freezes test x2, Stutter test, CE battle test x2
+    // v0.96.4: the memory restart option is gone, and with it the second Freezes session that compared it (v0.96.3)
+    private const int Build = 0, Freezes = 1, Arrivals = 2, BattleFirst = 3, BattleRepeat = 4, Done = 5, Steps = 5;
+    private static readonly string[] StepNames = { "build the test colony", "Freezes test", "Arrivals test", "Battle test (first run)", "Battle test (repeat, without the CE Performance Patch)", "done" };
+    private static readonly int[] StepPreset = { 4, 8, 10, 9, 9 }; // ProfilerPresets.Names: New maps, Freezes test, Stutter test, CE battle test x2
     private const float CountdownSeconds = 10f, StartDelaySeconds = 8f;
 
     private static int step = -1, attempt;
-    private static bool origRelaunch = true;
     private static bool ceppOff, done, actedThisLaunch, buildDone, testStarted, restartPending;
     private static float firstMenuFrame = -1f, readyAt = -1f, nextWindowSweep;
     private static string lastNote = "";
@@ -81,12 +79,11 @@ public static class TestDay
     private static void Confirm()
     {
         Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
-            "Big Map Pathing test day (about an hour, unattended).\n\n" +
+            "Big Map Pathing test day (about 50 minutes, unattended).\n\n" +
             "The game will restart itself between the steps:\n" +
             "1. build a fixed test colony (new world, 1000×1000 map, 15 colonists) and save it as \"BMP-test-colony\";\n" +
-            "2. Freezes test (10 min); 3. the same without the memory restart option (10 min);\n" +
-            "4. Arrivals test (10 min); 5. CE battle (5 min, saves \"BMP-battle\");\n" +
-            "6. the same battle with the CE Performance Patch switched off (it is switched back on at the end).\n\n" +
+            "2. Freezes test (10 min); 3. Arrivals test (10 min); 4. CE battle (5 min, saves \"BMP-battle\");\n" +
+            "5. the same battle with the CE Performance Patch switched off (it is switched back on at the end).\n\n" +
             "At the end your Big Map Pathing settings and your mod list are put back exactly as they are now.\n" +
             "Every start shows a 10 second countdown with a Cancel button.\n\nStart now?",
             Begin, destructive: false, title: "Run all tests"));
@@ -101,7 +98,6 @@ public static class TestDay
             if (File.Exists(GenFilePaths.ModsConfigFilePath)) File.Copy(GenFilePaths.ModsConfigFilePath, ModsBackup, true);
             File.AppendAllText(ResultsPath, $"\n=== Test day started {DateTime.Now:yyyy-MM-dd HH:mm:ss}, Big Map Pathing v{BigMapPathingMod.ModVersion} ===\n");
             ceppOff = false; done = false;
-            origRelaunch = S.gcRelaunch;
             Prepare(Build);
             Restart("starting the test day");
         }
@@ -122,7 +118,6 @@ public static class TestDay
             step = int.Parse(kv["step"]);
             attempt = kv.TryGetValue("attempt", out var a) ? int.Parse(a) : 0;
             ceppOff = kv.TryGetValue("ceppOff", out var c) && c == "1";
-            origRelaunch = !kv.TryGetValue("origRelaunch", out var o) || o == "1";
             done = step >= Done;
             return true;
         }
@@ -130,7 +125,7 @@ public static class TestDay
     }
 
     private static void WriteState() =>
-        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\norigRelaunch={(origRelaunch ? 1 : 0)}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
+        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
 
     private static void Result(string line)
     {
@@ -145,11 +140,6 @@ public static class TestDay
         if (next < Done)
         {
             ProfilerPresets.Apply(S, StepPreset[next]);
-            // the memory restart option: off for the comparison session, as the player had it everywhere else
-            // (the Freezes preset turns it on at 16 MB)
-            if (next == FreezesVanilla) S.gcRelaunch = false;
-            else if (next != Freezes) S.gcRelaunch = origRelaunch;
-            S.Write();
             if (next == BattleRepeat && ModsConfig.IsActive(CeppId))
             {
                 ModsConfig.SetActive(CeppId, false);
@@ -214,8 +204,8 @@ public static class TestDay
                 psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Environment.CurrentDirectory };
                 foreach (var a in args) psi.ArgumentList.Add(a);
             }
-            // the memory restart option's variables are inherited by the new process; without them when it is off
-            if (!S.gcRelaunch) { psi.Environment.Remove(GcTuner.EnvVar); psi.Environment.Remove(GcTuner.Guard); }
+            // the removed memory restart option (before v0.96.4) set these; a game started by it passes them on
+            psi.Environment.Remove("DOTNET_GCgen0size"); psi.Environment.Remove("BIGMAPPATHING_RELAUNCHED");
             Log.Message($"[BigMapPathing] Test day: restarting the game ({why}).");
             Process.Start(psi);
             Environment.Exit(0);
@@ -352,7 +342,7 @@ public static class TestDay
             if (step >= Freezes && step < Done && !testStarted && !TestRunner.Running)
             {
                 testStarted = true;
-                TestRunner.Start(step switch { Freezes or FreezesVanilla => TestRunner.Kind.Freezes, Arrivals => TestRunner.Kind.Arrivals, BattleFirst => TestRunner.Kind.BattleFirst, _ => TestRunner.Kind.BattleRepeat });
+                TestRunner.Start(step switch { Freezes => TestRunner.Kind.Freezes, Arrivals => TestRunner.Kind.Arrivals, BattleFirst => TestRunner.Kind.BattleFirst, _ => TestRunner.Kind.BattleRepeat });
             }
         }
         catch (Exception e) { Log.Error($"[BigMapPathing] Test day (in game): {e}"); }

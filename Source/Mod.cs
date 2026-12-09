@@ -63,8 +63,6 @@ public class BigMapPathingSettings : ModSettings
     public bool skipEmptySaveGrids = true; // Combat Extended grids (muzzle flashes, danger)
     public bool skipEmptySaveGridsVge = true; // v0.81: Vanilla Gravship Expanded grid, split from the above
     public bool gcTuneApplied = false; // v0.30: remembers that the GC tuning button was used
-    public bool gcRelaunch = false; // v0.33: restart once at launch with DOTNET_GCgen0size
-    public int gcRelaunchMB = 16; // v0.96.3: 8 or 16 only
     public Dictionary<string, int>? compatModes = new(); // v0.87: Compatibility-tab patch modes (missing = Auto) // v0.83: its size per heap (16/32/64/128)
     public bool profileThings = false;
     public bool profileSpikes = false;
@@ -202,8 +200,6 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref skipEmptySaveGrids, "skipEmptySaveGrids", true);
         Scribe_Values.Look(ref skipEmptySaveGridsVge, "skipEmptySaveGridsVge", true);
         Scribe_Values.Look(ref gcTuneApplied, "gcTuneApplied", false);
-        Scribe_Values.Look(ref gcRelaunch, "gcRelaunch", false);
-        Scribe_Values.Look(ref gcRelaunchMB, "gcRelaunchMB", 16);
         Scribe_Collections.Look(ref compatModes, "compatModes", LookMode.Value, LookMode.Value);
         if (Scribe.mode == LoadSaveMode.PostLoadInit) compatModes ??= new Dictionary<string, int>();
         Scribe_Values.Look(ref profileThings, "profileThings", false);
@@ -368,14 +364,13 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.96.3";
+    public const string ModVersion = "0.96.4";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
     public BigMapPathingMod(ModContentPack content) : base(content)
     {
         Settings = GetSettings<BigMapPathingSettings>();
-        GcTuner.MaybeRelaunch(); // v0.33: may restart the game (only if the player turned it on)
         if (Settings.settingsVersion < 2)
         {
             // v0.14.2: profiling is for testing; switch all of it off once for existing installs.
@@ -401,8 +396,7 @@ public class BigMapPathingMod : Mod
         }
         if (Settings.settingsVersion < 5)
         {
-            // v0.96.3: the memory restart size is 8 or 16 MB now; a larger stored size becomes 16
-            if (Settings.gcRelaunchMB > 16) Settings.gcRelaunchMB = 16;
+            // v0.96.3 capped the memory restart size; the option itself is gone since v0.96.4
             Settings.settingsVersion = 5;
             WriteSettings();
         }
@@ -1045,7 +1039,6 @@ public class BigMapPathingMod : Mod
         Note(l, $"Path searches since launch: {Stats.LifetimeSearches:N0} (fast: {Stats.LifetimeFast:N0})");
 
         Section(l, "Memory");
-        GcTuner.DrawRelaunch(l);
         GcTuner.DrawSettings(l);
 
         Section(l, "Profiling and logs", "For measuring only; none of this makes the game faster. Unticked profilers aren't installed after a restart.");

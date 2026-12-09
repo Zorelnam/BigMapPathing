@@ -223,7 +223,7 @@ public static class Patches
             Log.Message($"[BigMapPathing] GC: server {System.Runtime.GCSettings.IsServerGC}, latency {System.Runtime.GCSettings.LatencyMode}; " + string.Join(", ", parts));
         }
         catch (Exception e) { Log.Message($"[BigMapPathing] GC settings unavailable: {e.Message}"); }
-        try { Log.Message("[BigMapPathing] " + GcTuner.StartupStatus() + "; restart-with-variable: " + GcTuner.RelaunchStatus); } catch { }
+        try { Log.Message("[BigMapPathing] " + GcTuner.StartupStatus()); } catch { }
         Log.Message($"[BigMapPathing] v{BigMapPathingMod.ModVersion} loaded. {Status}. Fast reset: {BigMapPathingMod.Settings.fastReset}. Fast list removal: {BigMapPathingMod.Settings.fastListRemove}. Fast spawned search: {BigMapPathingMod.Settings.fastSpawnedSearch}. Wildlife LOD: {BigMapPathingMod.Settings.wildlifeLod} (every {BigMapPathingMod.Settings.lodInterval}). Stats: {Stats.FilePath}");
     }
 
