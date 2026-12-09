@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.94.6 (2026-12-09, seven-mod check + drawing re-checks; v0.94.5 bill compatibility corrections; True Levels / As Above So Below II check + late stand-aside checks; v0.94.3 VMF fix; release v0.93.4 prepared). Rewritten 2026-12-08: the
+_Last updated: v0.94.7 (2026-12-09, final bug check + release prep; seven-mod check + drawing re-checks; v0.94.5 bill compatibility corrections; True Levels / As Above So Below II check + late stand-aside checks; v0.94.3 VMF fix; release v0.93.4 prepared). Rewritten 2026-12-08: the
 per-run result history moved to the project docs (claude/stutters-2026-12-08.md, claude/stutters-2026-12-08-part7.md,
 claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps only what is open now._
 

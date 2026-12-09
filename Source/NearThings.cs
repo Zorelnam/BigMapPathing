@@ -94,11 +94,32 @@ public static class NearThings
     // v0.94.6: re-checked every 10 s while on. Some mods add their drawing rewrites while you play (Vehicle Framework's
     // SmashTools library rewrites the view checks when one of its extra camera views opens); our short list would then
     // leave out what that view shows. A re-check can only turn this off.
+    // The full check reads the patched drawing code (expensive), so the re-check only compares how many patches of each
+    // kind the watched methods have, and redoes the full check when that changed.
     private static int lastCheckMs;
     private static bool loggedOn;
+    private static string lastSig = "";
+    private static System.Reflection.MethodBase?[]? sigMethods;
+    private static string Sig()
+    {
+        var t = typeof(DynamicDrawManager);
+        sigMethods ??= new[] { nameof(DynamicDrawManager.DrawDynamicThings), "ComputeCulledThings", "PreDrawVisibleThings", "DrawSilhouettes" }
+            .Select(n => (System.Reflection.MethodBase?)AccessTools.Method(t, n)).ToArray();
+        var sb = new System.Text.StringBuilder();
+        foreach (var m in sigMethods)
+        {
+            var i = m == null ? null : Harmony.GetPatchInfo(m);
+            sb.Append(i == null ? "-" : $"{i.Prefixes.Count},{i.Postfixes.Count},{i.Finalizers.Count},{i.Transpilers.Count}").Append(';');
+        }
+        return sb.ToString();
+    }
     private static bool Safe()
     {
-        if (safe == 1 && unchecked(Environment.TickCount - lastCheckMs) > 10000) safe = -1;
+        if (safe == 1 && unchecked(Environment.TickCount - lastCheckMs) > 10000)
+        {
+            lastCheckMs = Environment.TickCount;
+            if (Sig() != lastSig) safe = -1;
+        }
         if (safe >= 0) return safe == 1;
         lastCheckMs = Environment.TickCount;
         safe = 0;
@@ -121,6 +142,7 @@ public static class NearThings
                 if (Foreign(m, true)) { var i = Harmony.GetPatchInfo(m)!; NotSafeReason = $"another mod hooks into {name}: " + string.Join(", ", i.Owners.Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct()); return false; }
             }
             safe = 1;
+            lastSig = Sig();
             if (!loggedOn) { loggedOn = true; Log.Message("[BigMapPathing] Check only things near the view: on."); }
             return true;
         }

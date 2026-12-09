@@ -251,16 +251,35 @@ public static class DrawFast
 
     // v0.94.6: re-checked every 10 s while on (see NearThings: SmashTools rewrites DrawMapMesh when an extra camera view
     // opens, mid-game). Only the first check logs its findings; a re-check can only turn this off.
+    // The full check reads the layers' code (expensive), so the re-check only compares how many patches of each kind the
+    // watched methods have, and redoes the full check when that changed.
     private static int drawCheckMs;
     private static bool drawLogged;
+    private static string drawSig = "";
+    private static readonly List<MethodBase> drawWatched = new();
+    private static string DrawSig()
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var m in drawWatched)
+        {
+            var i = Harmony.GetPatchInfo(m);
+            sb.Append(i == null ? "-" : $"{i.Prefixes.Count},{i.Postfixes.Count},{i.Finalizers.Count},{i.Transpilers.Count}").Append(';');
+        }
+        return sb.ToString();
+    }
     private static bool DrawSafe()
     {
-        if (drawSafe == 1 && unchecked(Environment.TickCount - drawCheckMs) > 10000) drawSafe = -1;
+        if (drawSafe == 1 && unchecked(Environment.TickCount - drawCheckMs) > 10000)
+        {
+            drawCheckMs = Environment.TickCount;
+            if (DrawSig() != drawSig) drawSafe = -1;
+        }
         if (drawSafe >= 0) return drawSafe == 1;
         drawCheckMs = Environment.TickCount;
         bool quiet = drawLogged;
         drawLogged = true;
         drawSafe = 0;
+        drawWatched.Clear();
         try
         {
             bool Foreign(MethodBase? m, bool anyKind)
@@ -270,12 +289,15 @@ public static class DrawFast
                 var all = anyKind ? i.Prefixes.Concat(i.Postfixes).Concat(i.Finalizers).Concat(i.Transpilers) : i.Transpilers;
                 return all.Any(p => !p.owner.StartsWith("gabri.bigmappathing"));
             }
+            foreach (var wm in new[] { AccessTools.Method(typeof(MapDrawer), nameof(MapDrawer.DrawMapMesh)), AccessTools.Method(typeof(Section), nameof(Section.DrawDynamicSections)) })
+                if (wm != null) drawWatched.Add(wm);
             if (Foreign(AccessTools.Method(typeof(MapDrawer), nameof(MapDrawer.DrawMapMesh)), false)) { DrawNotSafeReason = "another mod rewrites the map drawing"; return false; }
             if (Foreign(AccessTools.Method(typeof(Section), nameof(Section.DrawDynamicSections)), true)) { DrawNotSafeReason = "another mod hooks into off-screen section drawing"; return false; }
             foreach (var t in GenTypes.AllSubclassesNonAbstract(typeof(SectionLayer_Dynamic)))
             {
                 var m = t.GetMethod(nameof(SectionLayer_Dynamic.ShouldDrawDynamic), new[] { typeof(CellRect) });
                 if (m == null || sunType == null) { DrawNotSafeReason = $"no off-screen check found on {t.Name}"; return false; }
+                drawWatched.Add(m);
                 if (m.DeclaringType != sunType && m.DeclaringType != edgeType)
                 {
                     int n = NearViewMargin(m);
@@ -294,6 +316,7 @@ public static class DrawFast
             }
             shadowRect = AccessTools.MethodDelegate<Func<Map, CellRect, CellRect>>(AccessTools.Method(sunType, "GetSunShadowsViewRect"));
             drawSafe = 1;
+            drawSig = DrawSig();
             if (!quiet) Log.Message("[BigMapPathing] Draw only the map near the view: on.");
             return true;
         }
