@@ -55,3 +55,7 @@ The colony step also builds a small base with pending work (TestBase: rooms, bed
 stockpile, floor and hall blueprints, growing zones, tree cutting, mining, hunting, bills, research), inside the same
 fixed Rand state. New save name BMP-test-base (the idle BMP-test-colony stays on disk but is no longer used), so
 measurements from v0.98.0 on are not comparable with earlier test-day numbers.
+
+## Amendment v0.98.1 (2026-12-09, player: the main menu's buttons ran off the screen)
+One main-menu entry, "Big Map Pathing: tests", opens a float menu with the three test choices. Rule for later: add
+no more main-menu entries; new tests go into this menu.

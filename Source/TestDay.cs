@@ -74,11 +74,20 @@ public static class TestDay
             string newColony = "NewColony".Translate();
             int i = optList.FindIndex(o => o.label == newColony);
             if (i < 0 || optList.Any(o => o.label.StartsWith("Big Map Pathing:"))) return;
-            optList.Insert(i + 1, new ListableOption("Big Map Pathing: run all tests", Confirm));
-            optList.Insert(i + 2, new ListableOption("Big Map Pathing: CE battle tests only", ConfirmCe));
-            optList.Insert(i + 3, new ListableOption("Big Map Pathing: where the time goes", ConfirmTps));
+            // v0.98.1: one entry that opens a small menu (player: with three entries the main menu ran off the screen)
+            optList.Insert(i + 1, new ListableOption("Big Map Pathing: tests", ShowTests));
         }
         catch { } // bugcheck: ok R3 a menu entry must never break the main menu
+    }
+
+    private static void ShowTests()
+    {
+        Find.WindowStack.Add(new FloatMenu(new List<FloatMenuOption>
+        {
+            new FloatMenuOption("Where the time goes (one 10-minute session, ~13-18 min)", ConfirmTps),
+            new FloatMenuOption("CE battle tests only (two battles, ~15-20 min)", ConfirmCe),
+            new FloatMenuOption("Run all tests (~55 min)", Confirm),
+        }, "Big Map Pathing tests (unattended)"));
     }
 
     private static void Confirm()
