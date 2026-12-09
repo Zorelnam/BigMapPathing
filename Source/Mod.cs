@@ -65,7 +65,6 @@ public class BigMapPathingSettings : ModSettings
     public bool gcTuneApplied = false; // v0.30: remembers that the GC tuning button was used
     public bool gcRelaunch = false; // v0.33: restart once at launch with DOTNET_GCgen0size
     public int gcRelaunchMB = 128;
-    public bool gcCleanAfterLoad = false; // v0.86 experiment
     public Dictionary<string, int>? compatModes = new(); // v0.87: Compatibility-tab patch modes (missing = Auto) // v0.83: its size per heap (16/32/64/128)
     public bool profileThings = false;
     public bool profileSpikes = false;
@@ -205,7 +204,6 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref gcTuneApplied, "gcTuneApplied", false);
         Scribe_Values.Look(ref gcRelaunch, "gcRelaunch", false);
         Scribe_Values.Look(ref gcRelaunchMB, "gcRelaunchMB", 128);
-        Scribe_Values.Look(ref gcCleanAfterLoad, "gcCleanAfterLoad", false);
         Scribe_Collections.Look(ref compatModes, "compatModes", LookMode.Value, LookMode.Value);
         if (Scribe.mode == LoadSaveMode.PostLoadInit) compatModes ??= new Dictionary<string, int>();
         Scribe_Values.Look(ref profileThings, "profileThings", false);
@@ -370,7 +368,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.96.1";
+    public const string ModVersion = "0.96.2";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 

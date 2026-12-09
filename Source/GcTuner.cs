@@ -267,27 +267,6 @@ public static class GcTuner
         return 1;
     }
 
-    // v0.86: full compacting cleanup when a save finishes loading (experiment, off by default)
-    public static int CleanedAfterLoad;
-    public static double LastCleanMs;
-
-    public static void FinalizeInit_Postfix()
-    {
-        if (!BigMapPathingMod.Settings.gcCleanAfterLoad) return;
-        LongEventHandler.ExecuteWhenFinished(() =>
-        {
-            try
-            {
-                long t = System.Diagnostics.Stopwatch.GetTimestamp();
-                System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
-                GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
-                LastCleanMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                CleanedAfterLoad++;
-                Log.Message($"[BigMapPathing] Full memory cleanup after loading: {LastCleanMs:F0} ms, heap now {GC.GetTotalMemory(false) / 1048576} MB");
-            }
-            catch (Exception e) { Log.Warning($"[BigMapPathing] Memory cleanup after loading failed: {e.Message}"); }
-        });
-    }
 
     public static void DrawRelaunch(Listing_Standard l)
     {
@@ -308,12 +287,7 @@ public static class GcTuner
                 s.gcRelaunchMB = Sizes[(i + 1) % Sizes.Length];
             }
         }
-        bool beforeClean = s.gcCleanAfterLoad;
-        l.CheckboxLabeled("Experiment: one full memory cleanup at the end of loading a save", ref s.gcCleanAfterLoad,
-            "Test on 2026-12-08 (gc_events.csv): a few minutes after loading a save, the runtime does one blocking, compacting full cleanup of the ~9 GB heap (1.2-1.3 s freeze); later full cleanups ran in the background (~25 ms pause). " +
-            "With this on, the mod asks for that full, compacting cleanup right when loading finishes, while the loading screen is still up, hoping the later freeze doesn't happen. Doesn't change the game, only when the cleanup runs. Unproven: check gc_events.csv. " +
-            $"Done this session: {CleanedAfterLoad}x, last {LastCleanMs:F0} ms.");
-        if (before != s.gcRelaunch || beforeMB != s.gcRelaunchMB || beforeClean != s.gcCleanAfterLoad) s.Write();
+        if (before != s.gcRelaunch || beforeMB != s.gcRelaunchMB) s.Write();
         l.Label("  Status this session: " + RelaunchStatus);
     }
 }

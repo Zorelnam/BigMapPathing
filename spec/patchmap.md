@@ -83,7 +83,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `ForbidUtility.IsForbidden` | PawnProfiler (timer) |
 | ⚠ `ForbidUtility.SetForbidden` | RefuelWake (patch), WorkSkip (patch) |
 | `FreezeManager.DoCellSteadyEffects` | MapTrims (prefix) |
-| ⚠ `Game.FinalizeInit` | BigMapPathingMod (postfix), GcTuner (postfix) |
+| `Game.FinalizeInit` | BigMapPathingMod (postfix) |
 | ⚠ `GameConditionManager.DoSteadyEffects` | GroundFast (prefix), MapProfiler (timer), MapTrims (prefix), RateLog (postfix) |
 | `GasGrid.SetDirect (int-index overloads)` | FastGas (postfix) |
 | `GasGrid.Tick` | FastGas (prefix) |
@@ -399,7 +399,6 @@ features hook the same method (fine when intended; check the order/priority and 
 - **FrameCap**: `TickManager.TickManagerUpdate`, `UIRoot_Entry.UIRootOnGUI`
 - **FuelSearchFast**: `GenClosest.ClosestThing_Global`, `GenClosest.ClosestThingReachable`
 - **GameReset**: `MemoryUtility.ClearAllMapsAndWorld`
-- **GcTuner**: `Game.FinalizeInit`
 - **GroundFast**: `GameConditionManager.DoSteadyEffects`, `SteadyEnvironmentEffects.TryDoDeteriorate`
 - **GroupBar**: `ColonistBar.CheckRecacheEntries`, `ColonistBar.ColonistBarOnGUI`, `ColonistBar.ColonistsOrCorpsesInScreenRect`, `ColonistBar.TryGetEntryAt`
 - **HerdLod**: `DesignationManager.AddDesignation`, `MentalStateHandler.TryStartMentalState`, `Pawn.DeSpawn`, `Pawn_JobTracker.JobTrackerTickInterval`, `Pawn_JobTracker.StartJob`, `Selector.Select`, `Thing.TakeDamage`

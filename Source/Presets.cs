@@ -99,7 +99,7 @@ public static class ProfilerPresets
         "Hitches: hitch catcher (30 ms), rare spikes and saves, work givers, slow path searches (20 ms) and the event timeline.",
         "Correctness: paranoid mode (every speed-up checks itself against the game), diagnostics and the event timeline.",
         "Every profiler and log except cost per mod, detailed pawn timers and path heat maps (slow; for one-off deep dives).",
-        "v0.87.2: the freeze test in one click. Diagnostics (with gc_events.csv), speed log, hitch catcher at 200 ms and the storyteller profiler. Also sets the memory options being tested: restart option ON at 16 MB per heap, and the \"full memory cleanup at the end of loading\" experiment ON. Restart, load the save, play ~10 minutes.",
+        "v0.87.2: the freeze test in one click. Diagnostics (with gc_events.csv), speed log, hitch catcher at 200 ms and the storyteller profiler. Also sets the memory option being tested: restart option ON at 16 MB per heap. Restart, load the save, play ~10 minutes.",
         "v0.87.2: the Combat Extended battle test in one click. Only the turrets-and-combat profiler (with the CE battle timers); everything else off, speed readout off, so nothing else blocks its timers. Restart, fight a big raid.",
         "v0.87.3: names what is inside a stutter. Hitch catcher at 150 ms with the map and pawn timers (so a slow animal or a slow map step shows which part was slow), slow path searches (50 ms, with who asked), path stats, the storyteller profiler (v0.88.2; storyteller and arrival rows from 50 ms since v0.94.1), diagnostics and the speed log. Memory options are left as they are. Restart, load the save, play until the stutters come back.",
     };
@@ -121,12 +121,12 @@ public static class ProfilerPresets
         Fill(s, which);
         if (which != 0 && which != 4 && which != 6 && which != 9) s.speedReadout = true;
         if (which == 9) s.speedReadout = false; // the combat profiler's timers must be the only roots running
-        if (which == 8) { s.gcRelaunch = true; s.gcRelaunchMB = 16; s.gcCleanAfterLoad = true; } // the memory options under test
+        if (which == 8) { s.gcRelaunch = true; s.gcRelaunchMB = 16; } // the memory option under test (v0.96.2: cleanup-after-loading removed)
         Verify.Configure(s.verifyMode, s.verifyRate);
         WorkGiverProfiler.Sync(); BillProfiler.Sync(); StorytellerProfiler.Sync();
         SpeedReadout.Sync();
         s.Write();
-        Messages.Message($"Big Map Pathing: profiler preset \"{Names[which]}\" set{(which == 8 ? " (also: memory restart option on at 16 MB, cleanup after loading on)" : "")}. Restart the game so the profilers are installed (or removed); the work giver profiler and the speed readout already work.", MessageTypeDefOf.NeutralEvent, false);
+        Messages.Message($"Big Map Pathing: profiler preset \"{Names[which]}\" set{(which == 8 ? " (also: memory restart option on at 16 MB)" : "")}. Restart the game so the profilers are installed (or removed); the work giver profiler and the speed readout already work.", MessageTypeDefOf.NeutralEvent, false);
     }
 
     private static bool Same(BigMapPathingSettings a, BigMapPathingSettings b) =>

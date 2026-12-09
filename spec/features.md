@@ -107,8 +107,6 @@ steady frame rate (`steadyFps`, 30/60, off; Max on at 30), smooth camera (off; B
 ## Memory
 - GC config button (GcTuner, writes runtimeconfig; ~1/3 fewer small cleanups measured) and the **GC restart option**
   (`gcRelaunch`, `gcRelaunchMB` 8/16/32/64/128 per heap, off; 16 MB measured best). See ADR-0009.
-- Experiment (v0.86, off): `gcCleanAfterLoad`, one full compacting cleanup when a save finishes loading, to move the
-  post-load blocking full cleanup (~1.3 s) into the loading screen. Unproven.
 
 ## Compatibility tab (specific mods)
 Since v0.87 the exact patches here are **Auto / On / Off** (`compatModes`, ADR-0026): Auto = on when the mod is
@@ -178,6 +176,7 @@ that's fine: `spec/overlaps.md`.
 ## Rejected or deferred ideas (don't rebuild without a new reason)
 | Idea | Source | Decision | Why |
 |---|---|---|---|
+| Forced full memory cleanup when loading ends (`gcCleanAfterLoad`, v0.86) | ours | removed (v0.96.2, ADR-0032) | test day 2026-12-09: +1.5 s loading, and the 1.05 s full collection 20 s into play still happened |
 | Exact skip for fully grown plants | HRWO | rejected (v0.84) | the checks are most of a grown plant's update; the timing version (plant batching) exists |
 | Quest points clamp when ≤ 0 | HRWO | deferred | changes quests; only if storyteller.csv shows test runs failing repeatedly |
 | Dev cleanup tools | HRWO | rejected | touch saves |

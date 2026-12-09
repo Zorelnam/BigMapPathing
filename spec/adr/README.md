@@ -36,3 +36,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0029](0029-bill-early-give-up-corrections-on-the-compatibility-tab.md) | Bill early give-up corrections for other mods' bill searches go on the Compatibility tab | Accepted (v0.94.5, 2026-12-09, player's choice) |
 | [0030](0030-automated-in-game-tests.md) | Automated in-game tests (Run buttons, fixed seed, armed battle) | Accepted (v0.95.0, 2026-12-09, player's request) |
 | [0031](0031-test-day-unattended.md) | The test day runs unattended from the main menu (own colony, restarts itself) | Accepted (v0.96.0, 2026-12-09, player's request) |
+| [0032](0032-no-memory-cleanup-after-loading.md) | No forced memory cleanup after loading (experiment removed) | Accepted (v0.96.2, 2026-12-09, player's decision) |
