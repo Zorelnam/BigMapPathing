@@ -1,0 +1,30 @@
+# ADR-0031: The test day runs unattended from the main menu
+
+- **Status:** Accepted (v0.96.0, 2026-12-09, player's request)
+- **Extends:** ADR-0030
+
+## Context
+After rebuilding the mod list the player had no saves left and asked: "build test scenarios on your own and just make
+me click one or two buttons". ADR-0030's Run buttons still needed a preset, a restart, loading a save and a mod-list
+change for each of four sessions, on a save the player had to keep.
+
+## Decision
+- One main-menu entry, "Big Map Pathing: run all tests", with a confirmation. A state file (BigMapPathing/testday.txt)
+  holds the next step; the game restarts itself between steps (the memory option's relaunch method).
+- Step 1 builds its own colony, the same every time for the same mod list: the game's dev quick-test setup with a fixed
+  world seed, the first plain tile in tile order (temperate forest, flat or small hills, no river, road, coast or tile
+  features: the 2026-12-09 asteroid freeze came from a tile feature), 1000×1000 (750 on a second try), Crashlanded + 12
+  colonists + 150 survival meals, saved as "BMP-test-colony".
+- Steps 2–5 are ADR-0030's Freezes, Arrivals, Battle (first) and Battle (repeat) tests with their presets; the repeat
+  switches the CE Performance Patch off through ModsConfig for that session.
+- At the end the settings file and ModsConfig.xml are copied back from the copies taken at the start (exact, including
+  load order). Cancel (on every launch's 10 s countdown) does the same.
+- Unattended means nobody answers windows: while a test day runs, windows that pause the game are closed. A step that
+  fails twice is skipped and written to testday_results.txt.
+
+## Consequences
+- The data are from a fresh colony, not the player's long-running save: comparable between test days with the same
+  mod list, not with earlier measurements on the winter save.
+- The mod changes the player's ModsConfig.xml for one session and restores it from a file copy; a crash in that session
+  leaves the patch off until the next launch finishes or the player cancels (the countdown's Cancel restores it).
+- Only the main-menu entry is hooked when no test day runs (a prefix on the option list, main menu only).

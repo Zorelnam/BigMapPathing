@@ -152,6 +152,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `NaturalRandomQuestChooser.ChooseNaturalRandomQuest` | QuestPickFast (prefix) |
 | `Need_Beauty.CurrentInstantBeauty` | PawnProfiler (timer) |
 | `NonSnapAttackTargetFinder.BestShootTargetFromCurrentPosition` | CombatProfiler (timer) |
+| `OptionListingUtility.DrawOptionListing` | TestDay (prefix) |
 | `OverlayDrawer.RenderForbiddenBigOverlay` | ScreenTidy (prefix) |
 | `OverlayDrawer.RenderForbiddenOverlay` | ScreenTidy (prefix) |
 | `OverlayDrawer.RenderForbiddenRefuelOverlay` | ScreenTidy (prefix) |
@@ -327,8 +328,8 @@ features hook the same method (fine when intended; check the order/priority and 
 | `TraitSet.GainTrait` | SmallFast (prefix (forget memo)) |
 | `TraitSet.RemoveTrait` | SmallFast (prefix (forget memo)) |
 | `TurretTop.TurretTopTick` | CombatProfiler (timer) |
-| `UIRoot_Entry.UIRootOnGUI` | FrameCap (postfix) |
-| `UIRoot_Play.UIRootOnGUI` | ModCost (postfix), TestRunner (postfix), UiProfiler (timer) |
+| ⚠ `UIRoot_Entry.UIRootOnGUI` | FrameCap (postfix), TestDay (postfix) |
+| ⚠ `UIRoot_Play.UIRootOnGUI` | ModCost (postfix), TestDay (postfix), TestRunner (postfix), UiProfiler (timer) |
 | `UIRoot_Play.UIRootUpdate` | UiProfiler (timer) |
 | `Verb.CanHitTarget` | CombatProfiler (timer) |
 | `Verb.TryFindShootLineFromTo` | CombatProfiler (timer) |
@@ -433,6 +434,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **SpikeProfiler**: `IncidentWorker.TryExecute`, `MapFileCompressor.BuildCompressedString`, `MapFileCompressor.ExposeData`, `PawnGenerator.GeneratePawn`, `ScribeSaver.FinalizeSaving`
 - **StarvingFoodScan**: `FoodUtility.BestFoodSourceOnMap`, `GenClosest.ClosestThing_Global`
 - **StorytellerProfiler**: `Storyteller.StorytellerTick`
+- **TestDay**: `OptionListingUtility.DrawOptionListing`, `UIRoot_Entry.UIRootOnGUI`, `UIRoot_Play.UIRootOnGUI`
 - **TestRunner**: `Autosaver.AutosaverTick`, `UIRoot_Play.UIRootOnGUI`
 - **TextCache**: `Text.CalcHeight`, `Text.CalcSize`
 - **ThingProfiler**: `CalibThing.RunThing`, `Thing.DoTick`

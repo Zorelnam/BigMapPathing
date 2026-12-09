@@ -1,0 +1,383 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using HarmonyLib;
+using RimWorld;
+using RimWorld.Planet;
+using UnityEngine;
+using Verse;
+
+namespace BigMapPathing;
+
+/// <summary>
+/// v0.96.0 "test day" (player's request 2026-12-09: "build test scenarios on your own and just make me click one or two
+/// buttons"; ADR-0031). One main-menu entry runs the whole experiment unattended, restarting the game between
+/// sessions because the profilers are installed at launch:
+///   0 build: a fixed test colony (fixed world seed, the first flat temperate-forest tile with no river, road, coast
+///     or tile features, 1000×1000, Crashlanded + 12 colonists + food), saved as "BMP-test-colony";
+///   1 Freezes test, 2 Arrivals test, 3 Battle test (first run, saves "BMP-battle"), each from BMP-test-colony;
+///   4 Battle test (repeat) from BMP-battle with the CE Performance Patch switched off for that one session;
+///   5 done: the settings file and ModsConfig.xml are put back from the copies taken at the start.
+/// A small state file (BigMapPathing/testday.txt) says which step is next; every launch shows a 10 s countdown with a
+/// Cancel button first. A step that fails twice is skipped. Nothing is hooked unless the state file exists, except the
+/// main-menu entry (a prefix on the menu's option list, main menu only).
+/// </summary>
+public static class TestDay
+{
+    public const string ColonySave = "BMP-test-colony", BattleSave = "BMP-battle", CeppId = "wowgag.ceperformancepatch";
+    private const string WorldSeed = "bmp-test-day";
+    private const int ColonySeed = 20261210, ExtraColonists = 12, Meals = 150;
+    private static readonly string[] StepNames = { "build the test colony", "Freezes test", "Arrivals test", "Battle test (first run)", "Battle test (repeat, without the CE Performance Patch)", "done" };
+    private static readonly int[] StepPreset = { 4, 8, 10, 9, 9 }; // ProfilerPresets.Names: New maps, Freezes test, Stutter test, CE battle test x2
+    private const float CountdownSeconds = 10f, StartDelaySeconds = 8f;
+
+    private static int step = -1, attempt;
+    private static bool ceppOff, done, actedThisLaunch, buildDone, testStarted, restartPending;
+    private static float firstMenuFrame = -1f, readyAt = -1f, nextWindowSweep;
+    private static string lastNote = "";
+
+    private static string Dir => Path.GetDirectoryName(Stats.FilePath)!;
+    private static string StatePath => Path.Combine(Dir, "testday.txt");
+    private static string ResultsPath => Path.Combine(Dir, "testday_results.txt");
+    private static string SettingsBackup => Path.Combine(Dir, "testday-settings-backup.xml");
+    private static string ModsBackup => Path.Combine(Dir, "testday-modsconfig-backup.xml");
+    public static bool Active => step >= 0;
+    private static BigMapPathingSettings S => BigMapPathingMod.Settings;
+
+    // ---------------- install ----------------
+    public static void Install(Harmony h)
+    {
+        try
+        {
+            h.Patch(AccessTools.Method(typeof(OptionListingUtility), nameof(OptionListingUtility.DrawOptionListing)), prefix: new HarmonyMethod(typeof(TestDay), nameof(Menu_Prefix)));
+            if (!ReadState()) return;
+            h.Patch(AccessTools.Method(typeof(UIRoot_Entry), nameof(UIRoot_Entry.UIRootOnGUI)), postfix: new HarmonyMethod(typeof(TestDay), nameof(EntryOnGUI_Postfix)));
+            h.Patch(AccessTools.Method(typeof(UIRoot_Play), nameof(UIRoot_Play.UIRootOnGUI)), postfix: new HarmonyMethod(typeof(TestDay), nameof(PlayOnGUI_Postfix)));
+            Log.Message($"[BigMapPathing] Test day: next step {step + 1} of 5 ({StepNames[Math.Min(step, 5)]}), try {attempt + 1}.");
+        }
+        catch (Exception e) { Log.Warning($"[BigMapPathing] Test day: {e.Message}"); }
+    }
+
+    // ---------------- the main-menu entry ----------------
+    public static void Menu_Prefix(List<ListableOption> optList)
+    {
+        try
+        {
+            if (Current.ProgramState != ProgramState.Entry || Active || optList == null) return;
+            string newColony = "NewColony".Translate();
+            int i = optList.FindIndex(o => o.label == newColony);
+            if (i < 0 || optList.Any(o => o.label.StartsWith("Big Map Pathing:"))) return;
+            optList.Insert(i + 1, new ListableOption("Big Map Pathing: run all tests", Confirm));
+        }
+        catch { } // bugcheck: ok R3 a menu entry must never break the main menu
+    }
+
+    private static void Confirm()
+    {
+        Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
+            "Big Map Pathing test day (about 50 minutes, unattended).\n\n" +
+            "The game will restart itself between the steps:\n" +
+            "1. build a fixed test colony (new world, 1000×1000 map, 15 colonists) and save it as \"BMP-test-colony\";\n" +
+            "2. Freezes test (10 min); 3. Arrivals test (10 min); 4. CE battle (5 min, saves \"BMP-battle\");\n" +
+            "5. the same battle with the CE Performance Patch switched off (it is switched back on at the end).\n\n" +
+            "At the end your Big Map Pathing settings and your mod list are put back exactly as they are now.\n" +
+            "Every start shows a 10 second countdown with a Cancel button.\n\nStart now?",
+            Begin, destructive: false, title: "Run all tests"));
+    }
+
+    private static void Begin()
+    {
+        try
+        {
+            Directory.CreateDirectory(Dir);
+            File.Copy(SettingsFile(), SettingsBackup, true);
+            if (File.Exists(GenFilePaths.ModsConfigFilePath)) File.Copy(GenFilePaths.ModsConfigFilePath, ModsBackup, true);
+            File.AppendAllText(ResultsPath, $"\n=== Test day started {DateTime.Now:yyyy-MM-dd HH:mm:ss}, Big Map Pathing v{BigMapPathingMod.ModVersion} ===\n");
+            ceppOff = false; done = false;
+            Prepare(0);
+            Restart("starting the test day");
+        }
+        catch (Exception e)
+        {
+            Log.Error($"[BigMapPathing] Test day couldn't start: {e}");
+            Messages.Message("Big Map Pathing: the test day couldn't start: " + e.Message, MessageTypeDefOf.RejectInput, false);
+        }
+    }
+
+    // ---------------- state ----------------
+    private static bool ReadState()
+    {
+        try
+        {
+            if (!File.Exists(StatePath)) return false;
+            var kv = File.ReadAllLines(StatePath).Select(l => l.Split(new[] { '=' }, 2)).Where(p => p.Length == 2).ToDictionary(p => p[0].Trim(), p => p[1].Trim());
+            step = int.Parse(kv["step"]);
+            attempt = kv.TryGetValue("attempt", out var a) ? int.Parse(a) : 0;
+            ceppOff = kv.TryGetValue("ceppOff", out var c) && c == "1";
+            done = step >= 5;
+            return true;
+        }
+        catch (Exception e) { Log.Warning($"[BigMapPathing] Test day state unreadable, ignored: {e.Message}"); step = -1; return false; }
+    }
+
+    private static void WriteState() =>
+        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
+
+    private static void Result(string line)
+    {
+        try { File.AppendAllText(ResultsPath, $"{DateTime.Now:HH:mm:ss} {line}\n"); } catch { } // bugcheck: ok R3 results file is best effort
+        Log.Message("[BigMapPathing] Test day: " + line);
+    }
+
+    /// <summary>Sets up everything the next launch needs for <paramref name="next"/>, and writes the state.</summary>
+    private static void Prepare(int next)
+    {
+        step = next; attempt = 0;
+        if (next < 5)
+        {
+            ProfilerPresets.Apply(S, StepPreset[next]);
+            if (next == 4 && ModsConfig.IsActive(CeppId))
+            {
+                ModsConfig.SetActive(CeppId, false);
+                ModsConfig.Save();
+                ceppOff = true;
+                Result("CE Performance Patch switched off for the repeat battle");
+            }
+        }
+        else
+        {
+            RestoreFiles();
+            Result("settings and mod list put back");
+        }
+        WriteState();
+    }
+
+    private static void RestoreFiles()
+    {
+        if (File.Exists(SettingsBackup)) File.Copy(SettingsBackup, SettingsFile(), true);
+        if (File.Exists(ModsBackup)) File.Copy(ModsBackup, GenFilePaths.ModsConfigFilePath, true);
+        ceppOff = false;
+    }
+
+    private static void Cancel()
+    {
+        try
+        {
+            RestoreFiles();
+            Result($"cancelled by the player before step {step + 1}; settings and mod list put back");
+            File.Delete(StatePath);
+            step = -1;
+            Restart("test day cancelled (restarting so the restored settings are read)");
+        }
+        catch (Exception e) { Log.Error($"[BigMapPathing] Test day cancel failed: {e}"); }
+    }
+
+    private static string SettingsFile()
+    {
+        var m = AccessTools.Method(typeof(LoadedModManager), "GetSettingsFilename");
+        var mod = LoadedModManager.GetMod<BigMapPathingMod>();
+        if (m != null && mod != null) return (string)m.Invoke(null, new object[] { mod.Content.FolderName, mod.GetType().Name });
+        return Path.Combine(GenFilePaths.ConfigFolderPath, "Mod_BigMapPathing_BigMapPathingMod.xml");
+    }
+
+    // ---------------- restart (same way as the memory option's relaunch) ----------------
+    private static void Restart(string why)
+    {
+        try
+        {
+            string? exe = Environment.ProcessPath;
+            if (string.IsNullOrEmpty(exe) || !File.Exists(exe)) { Log.Error("[BigMapPathing] Test day: can't find the game's program file to restart; restart the game by hand."); return; }
+            var args = Environment.GetCommandLineArgs().Skip(1).ToList();
+            ProcessStartInfo psi;
+            if (OperatingSystem.IsWindows())
+            {
+                string Q(string a) => "\"" + a.Replace("\"", "\\\"") + "\"";
+                string cmdLine = "/c ping -n 4 127.0.0.1 >nul & start \"\" " + Q(exe) + (args.Count > 0 ? " " + string.Join(" ", args.Select(Q)) : "");
+                psi = new ProcessStartInfo(Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe", cmdLine) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Environment.CurrentDirectory };
+            }
+            else
+            {
+                psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Environment.CurrentDirectory };
+                foreach (var a in args) psi.ArgumentList.Add(a);
+            }
+            Log.Message($"[BigMapPathing] Test day: restarting the game ({why}).");
+            Process.Start(psi);
+            Environment.Exit(0);
+        }
+        catch (Exception e) { Log.Error($"[BigMapPathing] Test day restart failed; restart the game by hand: {e}"); }
+    }
+
+    // ---------------- main menu: countdown, then the step ----------------
+    public static void EntryOnGUI_Postfix()
+    {
+        if (!Active) return;
+        try
+        {
+            if (LongEventHandler.AnyEventNowOrWaiting) return;
+            if (firstMenuFrame < 0f) firstMenuFrame = Time.realtimeSinceStartup;
+            if (done)
+            {
+                if (!actedThisLaunch)
+                {
+                    actedThisLaunch = true;
+                    File.Delete(StatePath);
+                    step = -1;
+                    Find.WindowStack.Add(new Dialog_MessageBox("Big Map Pathing test day finished.\n\nYour settings and mod list are back as they were. The results are in the BigMapPathing folder (testday_results.txt and the test files).\n\nTell Claude \"data ready\"."));
+                }
+                return;
+            }
+            float left = CountdownSeconds - (Time.realtimeSinceStartup - firstMenuFrame);
+            var r = new Rect(UI.screenWidth / 2f - 330f, 8f, 660f, 34f);
+            Widgets.DrawBoxSolid(r, new Color(0f, 0f, 0f, 0.75f));
+            var old = Text.Anchor; Text.Anchor = TextAnchor.MiddleLeft; Text.Font = GameFont.Small;
+            Widgets.Label(new Rect(r.x + 10f, r.y, r.width - 150f, r.height), $"Big Map Pathing test day: step {step + 1} of 5, {StepNames[step]}{(attempt > 0 ? $" (try {attempt + 1})" : "")}: starts in {Mathf.Max(0f, left):F0} s");
+            Text.Anchor = old;
+            if (Widgets.ButtonText(new Rect(r.xMax - 135f, r.y + 3f, 130f, 28f), "Cancel test day")) { Cancel(); return; }
+            if (left > 0f || actedThisLaunch) return;
+            actedThisLaunch = true;
+            StartStep();
+        }
+        catch (Exception e) { Log.Error($"[BigMapPathing] Test day (main menu): {e}"); }
+    }
+
+    private static void StartStep()
+    {
+        attempt++;
+        WriteState();
+        if (attempt > 2)
+        {
+            Result($"step {step + 1} ({StepNames[step]}) failed twice; skipped");
+            Prepare(step + 1);
+            Restart("skipping a step that failed twice");
+            return;
+        }
+        if (step == 0)
+        {
+            int size = attempt == 1 ? 1000 : 750; // a second try (e.g. after running out of memory) uses a smaller map
+            Result($"step 1: building the test colony ({size}×{size}, world seed \"{WorldSeed}\")");
+            LongEventHandler.QueueLongEvent(() => { SetupTestGame(size); PageUtility.InitGameStart(); }, "GeneratingMap", true, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
+            return;
+        }
+        string save = step == 4 ? BattleSave : ColonySave;
+        if (!File.Exists(GenFilePaths.FilePathForSavedGame(save)))
+        {
+            Result($"step {step + 1} ({StepNames[step]}): save \"{save}\" is missing; skipped");
+            Prepare(step + 1);
+            Restart("a save is missing");
+            return;
+        }
+        Result($"step {step + 1}: loading \"{save}\" for the {StepNames[step]}");
+        GameDataSaveLoader.LoadGame(save);
+    }
+
+    /// <summary>The game's dev quick test (Root_Play.SetupForQuickTestPlay) with a fixed world, a chosen tile and size.</summary>
+    private static void SetupTestGame(int size)
+    {
+        Current.ProgramState = ProgramState.Entry;
+        Game.ClearCaches();
+        Current.Game = new Game();
+        Current.Game.InitData = new GameInitData();
+        Current.Game.Scenario = ScenarioDefOf.Crashlanded.scenario;
+        Find.Scenario.PreConfigure();
+        Current.Game.storyteller = new Storyteller(StorytellerDefOf.Cassandra, DifficultyDefOf.Rough);
+        Current.Game.World = WorldGenerator.GenerateWorld(0.3f, WorldSeed, OverallRainfall.Normal, OverallTemperature.Normal, OverallPopulation.Normal, LandmarkDensity.Normal);
+        Find.GameInitData.startingTile = PickTile(out string why);
+        Find.GameInitData.mapSize = size;
+        Find.Scenario.PostIdeoChosen();
+        lastNote = why;
+    }
+
+    /// <summary>The first tile (in tile order, so the same every time) that is plain: temperate forest, flat or small
+    /// hills, no river, road, coast or tile features (the asteroid freeze of 2026-12-09 was a tile feature).</summary>
+    private static PlanetTile PickTile(out string why)
+    {
+        var layer = Find.WorldGrid.Surface;
+        for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < layer.TilesCount; i++)
+            {
+                Tile t = layer[i];
+                if (t.PrimaryBiome != BiomeDefOf.TemperateForest) continue;
+                if (t.hilliness != Hilliness.Flat && (pass == 0 || t.hilliness != Hilliness.SmallHills)) continue;
+                if (t.Mutators.Count > 0 || t.IsCoastal) continue;
+                if (t is SurfaceTile st && ((st.Rivers?.Count ?? 0) > 0 || (st.Roads?.Count ?? 0) > 0)) continue;
+                if (!TileFinder.IsValidTileForNewSettlement(t.tile)) continue;
+                why = $"tile {i} (temperate forest, {t.hilliness}, no features)";
+                return t.tile;
+            }
+        why = "no plain temperate-forest tile; a random starting tile";
+        return TileFinder.RandomStartingTile();
+    }
+
+    // ---------------- in a game: build, or start the test ----------------
+    public static void PlayOnGUI_Postfix()
+    {
+        if (!Active || done) return;
+        try
+        {
+            if (restartPending) { if (!LongEventHandler.AnyEventNowOrWaiting) { restartPending = false; Restart($"next: step {step + 1}"); } return; }
+            if (Current.ProgramState != ProgramState.Playing || Find.CurrentMap == null || LongEventHandler.AnyEventNowOrWaiting) return;
+            float now = Time.realtimeSinceStartup;
+            if (readyAt < 0f) readyAt = now;
+            if (now >= nextWindowSweep)
+            {
+                // nobody is watching: close windows that pause the game (start-of-game dialogs, mod news, quest offers)
+                nextWindowSweep = now + 3f;
+                foreach (var w in Find.WindowStack.Windows.ToList())
+                    if (w.forcePause) Find.WindowStack.TryRemove(w, false);
+            }
+            if (now - readyAt < StartDelaySeconds) return; // bugcheck: ok R2 real-time seconds (float), not game ticks
+            if (step == 0 && !buildDone) { buildDone = true; Build(); return; }
+            if (step >= 1 && step <= 4 && !testStarted && !TestRunner.Running)
+            {
+                testStarted = true;
+                TestRunner.Start(step switch { 1 => TestRunner.Kind.Freezes, 2 => TestRunner.Kind.Arrivals, 3 => TestRunner.Kind.BattleFirst, _ => TestRunner.Kind.BattleRepeat });
+            }
+        }
+        catch (Exception e) { Log.Error($"[BigMapPathing] Test day (in game): {e}"); }
+    }
+
+    private static void Build()
+    {
+        var m = Find.CurrentMap;
+        int made = 0;
+        Rand.PushState(ColonySeed);
+        try
+        {
+            var first = m.mapPawns.FreeColonistsSpawned.OrderBy(p => p.thingIDNumber).FirstOrDefault();
+            IntVec3 at = first?.Position ?? m.Center;
+            for (int i = 0; i < ExtraColonists; i++)
+            {
+                var req = new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer, PawnGenerationContext.NonPlayer, forceGenerateNewPawn: true);
+                Pawn p = PawnGenerator.GeneratePawn(req);
+                GenSpawn.Spawn(p, CellFinder.RandomClosewalkCellNear(at, m, 6), m);
+                made++;
+            }
+            for (int left = Meals; left > 0;)
+            {
+                Thing meal = ThingMaker.MakeThing(ThingDefOf.MealSurvivalPack);
+                meal.stackCount = Math.Min(left, meal.def.stackLimit);
+                left -= meal.stackCount;
+                GenPlace.TryPlaceThing(meal, at, m, ThingPlaceMode.Near);
+            }
+        }
+        finally { Rand.PopState(); }
+        Result($"step 1: colony built on {lastNote}; map {m.Size.x}×{m.Size.z}; {m.mapPawns.FreeColonistsSpawnedCount} colonists ({made} added), {Meals} survival meals");
+        LongEventHandler.QueueLongEvent(() =>
+        {
+            GameDataSaveLoader.SaveGame(ColonySave);
+            Result($"step 1: saved as \"{ColonySave}\"");
+            Prepare(1);
+            restartPending = true;
+        }, "Saving", false, null);
+    }
+
+    /// <summary>Called by TestRunner.Stop when a test of the test day ends (instead of its "done" window).</summary>
+    public static void TestFinished(TestRunner.Kind k, string why, string summary)
+    {
+        Result($"step {step + 1} ({StepNames[step]}) ended: {why}; summary {summary}");
+        Prepare(step + 1);
+        restartPending = true;
+    }
+}

@@ -131,6 +131,7 @@ public static class TestRunner
         string log = CopyLog(k);
         lastResult = $"{Title(k)} finished at {DateTime.Now:HH:mm} ({why}). Summary: {summary}; log copy: {log}";
         Log.Message("[BigMapPathing] " + lastResult);
+        if (TestDay.Active) { TestDay.TestFinished(k, why, summary); return; } // v0.96: the test day goes on by itself
         try
         {
             Find.WindowStack.Add(new Dialog_MessageBox($"{Title(k)} is done ({why}).\n\nThe game is paused. Quit to the main menu without saving, close the game, and tell Claude \"data ready\".\n\nWritten:\n{summary}\n{log}"));

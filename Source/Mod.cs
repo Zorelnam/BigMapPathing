@@ -368,7 +368,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.95.2";
+    public const string ModVersion = "0.96.0";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -453,6 +453,7 @@ public class BigMapPathingMod : Mod
         FastSearch.LongTripColonist = Settings.longTripColonist;
         NearCellFast.Enabled = Settings.fastNearCellSearch;
         SpeedReadout.Sync();
+        TestDay.Install(harmony); // v0.96: main-menu "run all tests"; its other hooks only while a test day is under way
         // v0.61: after a game is loaded every mod has patched, so the optional per-mod and work giver timers go in then
         try { harmony.Patch(AccessTools.Method(typeof(Game), nameof(Game.FinalizeInit)), postfix: new HarmonyMethod(typeof(BigMapPathingMod), nameof(GameReady_Postfix))); }
         catch (System.Exception e) { Log.Warning($"[BigMapPathing] {e.Message}"); }
