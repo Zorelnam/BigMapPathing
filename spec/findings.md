@@ -139,6 +139,18 @@
   default from the billsFromOtherFloors option); NoteTheBill (prefix/finalizer on TryFindBestBillIngredients) sets the
   bill being searched. Vehicle Map Framework makes vehicle interiors with MapGenerator.GenerateMap (so they are in
   Find.Maps) and removes them with Game.DeinitAndRemoveMap. → v0.94.5 compatibility corrections for BillScan.
+- Seven mods checked 2026-12-09 (v0.94.6; long version claude/seven-mods-2026-12-09.md). Weathering and Mines
+  (MinesAutomated) use no Harmony. Pick Up And Haul (dreadarm), Deep and Deeper and Vanilla Vehicles Expanded (+T3)
+  hook nothing we hook (PUAH's BillStack.FirstShouldDoNow guard only makes the game find less; our bench pre-check
+  uses AnyShouldDoNow and can only let the game search). Project RimFactory (1.7 loads the root Assemblies folder):
+  SpawnedFoodSearchInnerScan transpiler works around ClosestThing_Global (our food search stays exact);
+  ReservationManager.Reserve prefix (our index reads the reservation list itself); Thing.set_Position prefix/postfix
+  only for items (category Item; ours only pawns). Vehicle Framework patches through SmashTools.HarmonyPatcher (no
+  attributes): StartPath prefix (WanderJump stands aside since v0.94.4), GasGrid.GasCanMoveTo (FastGas calls the
+  game's TryDiffuseGases, so it applies), Notify_BuildingRepaired (calls UpdateBuilding by reflection; our repair
+  skip is exact). SmashTools.CameraController/CameraView.PatchOcclusionCulling add transpilers to
+  DynamicDrawManager.DrawDynamicThings, MapDrawer.DrawMapMesh, CellRenderer and a MapDrawer.ViewRect patch **at run
+  time, when an extra camera view opens** → NearThings and DrawFast re-check every 10 s (v0.94.6).
 ## Mods and what we learned from them
 - Combat Extended (Dec 6 build) already includes CEPP's projectile collision rewrite; CE upstream is absorbing such fixes.
 - CEPP ~35 toggles (`claude/ce-integration.md`); HRWO is 1.6-only and saves MapComponents; Missile Girl (RocketMan fork)

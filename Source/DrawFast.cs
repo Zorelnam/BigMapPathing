@@ -249,9 +249,17 @@ public static class DrawFast
         catch { return -1; }
     }
 
+    // v0.94.6: re-checked every 10 s while on (see NearThings: SmashTools rewrites DrawMapMesh when an extra camera view
+    // opens, mid-game). Only the first check logs its findings; a re-check can only turn this off.
+    private static int drawCheckMs;
+    private static bool drawLogged;
     private static bool DrawSafe()
     {
+        if (drawSafe == 1 && unchecked(Environment.TickCount - drawCheckMs) > 10000) drawSafe = -1;
         if (drawSafe >= 0) return drawSafe == 1;
+        drawCheckMs = Environment.TickCount;
+        bool quiet = drawLogged;
+        drawLogged = true;
         drawSafe = 0;
         try
         {
@@ -274,17 +282,19 @@ public static class DrawFast
                     if (n >= 0)
                     {
                         if (n > extraMargin) extraMargin = n;
-                        Log.Message($"[BigMapPathing] Near-view drawing: {t.Name} only draws within {n} cells of the view (and its sun shadow side), so it is kept.");
+                        if (!quiet) Log.Message($"[BigMapPathing] Near-view drawing: {t.Name} only draws within {n} cells of the view (and its sun shadow side), so it is kept.");
                     }
                     else if (BigMapPathingMod.Settings.selfChecks && BigMapPathingMod.Settings.watchUnknownHooks && (watched = true))
-                        Log.Message($"[BigMapPathing] Near-view drawing: can't tell from its code where {t.Name} ({t.Assembly.GetName().Name}) draws; the self-check watches it while you play.");
+                    {
+                        if (!quiet) Log.Message($"[BigMapPathing] Near-view drawing: can't tell from its code where {t.Name} ({t.Assembly.GetName().Name}) draws; the self-check watches it while you play.");
+                    }
                     else { DrawNotSafeReason = $"a mod adds its own off-screen drawing layer ({t.Name}) that isn't limited to the area near the view (turn self-checks on to try it anyway)"; return false; }
                 }
                 if (Foreign(m, true)) { DrawNotSafeReason = $"another mod hooks into {t.Name}"; return false; }
             }
             shadowRect = AccessTools.MethodDelegate<Func<Map, CellRect, CellRect>>(AccessTools.Method(sunType, "GetSunShadowsViewRect"));
             drawSafe = 1;
-            Log.Message("[BigMapPathing] Draw only the map near the view: on.");
+            if (!quiet) Log.Message("[BigMapPathing] Draw only the map near the view: on.");
             return true;
         }
         catch (Exception e) { DrawNotSafeReason = e.Message; return false; }

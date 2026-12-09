@@ -91,9 +91,16 @@ public static class NearThings
             postfix: new HarmonyMethod(typeof(NearThings), nameof(Position_Postfix)));
     }
 
+    // v0.94.6: re-checked every 10 s while on. Some mods add their drawing rewrites while you play (Vehicle Framework's
+    // SmashTools library rewrites the view checks when one of its extra camera views opens); our short list would then
+    // leave out what that view shows. A re-check can only turn this off.
+    private static int lastCheckMs;
+    private static bool loggedOn;
     private static bool Safe()
     {
+        if (safe == 1 && unchecked(Environment.TickCount - lastCheckMs) > 10000) safe = -1;
         if (safe >= 0) return safe == 1;
+        lastCheckMs = Environment.TickCount;
         safe = 0;
         try
         {
@@ -114,7 +121,7 @@ public static class NearThings
                 if (Foreign(m, true)) { var i = Harmony.GetPatchInfo(m)!; NotSafeReason = $"another mod hooks into {name}: " + string.Join(", ", i.Owners.Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct()); return false; }
             }
             safe = 1;
-            Log.Message("[BigMapPathing] Check only things near the view: on.");
+            if (!loggedOn) { loggedOn = true; Log.Message("[BigMapPathing] Check only things near the view: on."); }
             return true;
         }
         catch (Exception e) { NotSafeReason = e.Message; return false; }

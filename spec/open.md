@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.94.5 (2026-12-09, bill compatibility corrections; True Levels / As Above So Below II check + late stand-aside checks; v0.94.3 VMF fix; release v0.93.4 prepared). Rewritten 2026-12-08: the
+_Last updated: v0.94.6 (2026-12-09, seven-mod check + drawing re-checks; v0.94.5 bill compatibility corrections; True Levels / As Above So Below II check + late stand-aside checks; v0.94.3 VMF fix; release v0.93.4 prepared). Rewritten 2026-12-08: the
 per-run result history moved to the project docs (claude/stutters-2026-12-08.md, claude/stutters-2026-12-08-part7.md,
 claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps only what is open now._
 
@@ -53,6 +53,10 @@ the trade-request quest freeze, food search / refuel monitoring.
   wander jumps for ASB2's; all one-time stand-aside checks run again at game start. Not tested in game with either
   mod. Bill fail-fast with True Levels (radius measured
   its own way): fixed in v0.94.5 by a Compatibility-tab correction (ADR-0029), not by reversing v0.79.3.
+- Seven active mods checked 2026-12-09 (v0.94.6, claude/seven-mods-2026-12-09.md): Vehicle Framework, VVE, Deep
+  and Deeper, Mines, Project RimFactory, Pick Up And Haul, Weathering. One fix (drawing re-checks for SmashTools'
+  mid-game camera patches); everything else exact or untouched. Not tested in game. Higher-risk mod not checked:
+  RimExodus – Seamless World (subscribed, not in the Dec 8 mod list).
   Cosmetic, not changed: Wildlife LOD treats animals on the level shown through open air as off-screen (both mods
   clip the view to the viewed level).
 

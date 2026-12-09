@@ -31,6 +31,11 @@ code, with True Levels' change, runs); everything else is unchanged. With As Abo
 A mod that patches only after the first game has started is still missed by the load-time checks (ReservationIndex
 re-checks every 10 s; FastGas, NearThings, DrawFast decide at first use).
 
+## Amendment (v0.94.6)
+Vehicle Framework's SmashTools library adds drawing transpilers mid-game (when an extra camera view opens), after
+even the game-start re-check. NearThings and DrawFast now re-run their other-mod checks every 10 s while on (only
+turning off), like ReservationIndex.
+
 ## References
 Source/LateChecks.cs, Source/Rewrites.cs, spec/findings.md (load order, levels mods), spec/overlaps.md,
 claude.ai project doc claude/levels-mods-2026-12-09.md, CHANGELOG v0.94.4
