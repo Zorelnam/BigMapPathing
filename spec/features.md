@@ -33,7 +33,7 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 | Freezing: only water and cells near ice | freezeWaterOnly | E | on | v0.11 | without Odyssey: just advances the cycle (v0.82) |
 | Fast district and room bookkeeping | fastDistricts | E | on | v0.59 | one rebuild 35 s → 1.7 s at map generation |
 | Faster ground weather visits | fastGroundVisits | E | on | v0.62 | game conditions 0.22 → 0.01 ms/tick |
-| Fast reservation checks | fastReservations | E | on | v0.12 | index updated incrementally (v0.75) |
+| Fast reservation checks | fastReservations | E | on | v0.12 | index updated incrementally (v0.75); v0.94.3: per check, stands aside while another mod has a prefix or transpiler on it (Vehicle Map Framework cross-map bug), re-checked every 10 s |
 | Fast region moves | fastRegionMoves | E | on | v0.12 | stands aside: CE rewrites the Position setter |
 
 ## Colony (exact) and colony work (trims)

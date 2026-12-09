@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.94.2 (2026-12-08, sixth review; release v0.93.4 prepared, v0.94.0 deployed after it). Rewritten 2026-12-08: the
+_Last updated: v0.94.3 (2026-12-09, VMF reservation bug fix; release v0.93.4 prepared, v0.94.0 deployed after it). Rewritten 2026-12-08: the
 per-run result history moved to the project docs (claude/stutters-2026-12-08.md, claude/stutters-2026-12-08-part7.md,
 claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps only what is open now._
 
@@ -40,6 +40,9 @@ the trade-request quest freeze, food search / refuel monitoring.
 - Faster raid loading (yqy.FastRaidLoading, source shipped, no license → ideas only), `claude/fasterraidloading-ideas-2026-12-08, experiment-plan-2026-12-08.md`:
   proposed A (profiler rows for spawn/name/relation parts of pawn generation), then B (died-thought removal only for
   pawns that are referenced, exact by index) depending on data. The player's call.
+
+- Bug report 2026-12-09 (Vehicle Map Framework cross-map jobs, fast reservation checks): fixed in v0.94.3 (stand
+  aside per hooked check); the reporter can confirm with the setting back on.
 
 ## Known open problems
 - Starving animals' food search: 70-80 ms per search remains (see above). Ideas not built: a per-map list of

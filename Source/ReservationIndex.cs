@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using RimWorld;
@@ -15,6 +16,14 @@ namespace BigMapPathing;
 /// (rebuilt whenever the list changes, detected through List's internal version number) and answers
 /// those questions without scanning. When a target is reserved, vanilla's scan runs as usual, so
 /// results and their order are identical.
+///
+/// v0.94.3 (bug report, Vehicle Interior / Vehicle Map Framework): other mods' prefixes on these methods may send the
+/// question to another map's reservation manager (pawns inside a vehicle's own map working on the outside map), or
+/// answer it across maps themselves. Our fast answer skips the game's method, so a prefix of theirs that runs after
+/// ours, or that only switches which manager the game's method runs on, was overruled: "nobody reserved it" for a
+/// thing reserved on the other map, and pawns stood idle with reservation errors. Now each method's fast answer
+/// stands aside while any other mod has a prefix or transpiler on that method (ADR-0007), checked after loading and
+/// again every 10 seconds (ADR-0016: never latched).
 /// </summary>
 public static class ReservationIndex
 {
@@ -35,14 +44,52 @@ public static class ReservationIndex
     private static AccessTools.FieldRef<List<ReservationManager.Reservation>, int> versionRef = null!;
     public static long FastAnswers;
 
+    // per method: another mod has a prefix or transpiler on it (index = order in Methods)
+    private static readonly string[] Methods = { nameof(ReservationManager.IsReserved), nameof(ReservationManager.TryGetReserver), nameof(ReservationManager.FirstRespectedReserver),
+        nameof(ReservationManager.IsReservedAndRespected), nameof(ReservationManager.ReservedBy), nameof(ReservationManager.OnlyReservationsForJobDef),
+        nameof(ReservationManager.ReserversOf), nameof(ReservationManager.CanReserve), nameof(ReservationManager.CanReserveStack) };
+    private const int MIsReserved = 0, MTryGetReserver = 1, MFirstRespected = 2, MReservedRespected = 3, MReservedBy = 4, MOnlyForJobDef = 5, MReserversOf = 6, MCanReserve = 7, MCanReserveStack = 8;
+    private static readonly bool[] aside = new bool[9];
+    private static readonly System.Reflection.MethodBase?[] patched = new System.Reflection.MethodBase?[9];
+    private static int lastCheckMs = int.MinValue / 2;
+    public static string AsideFor = "";
+
+    // Who else hooks these methods (their prefixes may redirect or answer the question; transpilers change it).
+    private static void CheckOthers()
+    {
+        lastCheckMs = Environment.TickCount;
+        var names = new List<string>(); var owners = new HashSet<string>();
+        for (int i = 0; i < patched.Length; i++)
+        {
+            var info = patched[i] == null ? null : Harmony.GetPatchInfo(patched[i]!);
+            bool a = false;
+            if (info != null)
+                foreach (var p in info.Prefixes.Concat(info.Transpilers))
+                    if (!p.owner.StartsWith("gabri.bigmappathing")) { a = true; owners.Add(p.owner); }
+            if (a) names.Add(Methods[i]);
+            aside[i] = a;
+        }
+        string now = names.Count == 0 ? "" : string.Join(", ", names) + " (hooked by " + string.Join(", ", owners) + ")";
+        if (now != AsideFor)
+        {
+            AsideFor = now;
+            Log.Message(now.Length == 0 ? "[BigMapPathing] Fast reservation checks: no other mod hooks them, all on."
+                : "[BigMapPathing] Fast reservation checks stand aside on " + now + "; the game's own checks run there.");
+        }
+    }
+
     public static void Apply(Harmony h)
     {
         listRef = AccessTools.FieldRefAccess<ReservationManager, List<ReservationManager.Reservation>>("reservations");
         mapRef = AccessTools.FieldRefAccess<ReservationManager, Map>("map");
         versionRef = AccessTools.FieldRefAccess<List<ReservationManager.Reservation>, int>("_version");
         var t = typeof(ReservationManager);
-        void P(string name, string prefix, System.Type[]? args = null) =>
-            h.Patch(args == null ? AccessTools.Method(t, name) : AccessTools.Method(t, name, args), prefix: new HarmonyMethod(typeof(ReservationIndex), prefix));
+        void P(string name, string prefix, System.Type[]? args = null)
+        {
+            var m = args == null ? AccessTools.Method(t, name) : AccessTools.Method(t, name, args);
+            h.Patch(m, prefix: new HarmonyMethod(typeof(ReservationIndex), prefix));
+            patched[Array.IndexOf(Methods, name)] = m;
+        }
         P(nameof(ReservationManager.IsReserved), nameof(IsReserved_Prefix));
         P(nameof(ReservationManager.TryGetReserver), nameof(TryGetReserver_Prefix));
         P(nameof(ReservationManager.FirstRespectedReserver), nameof(FirstRespected_Prefix));
@@ -52,6 +99,7 @@ public static class ReservationIndex
         P(nameof(ReservationManager.ReserversOf), nameof(ReserversOf_Prefix));
         P(nameof(ReservationManager.CanReserve), nameof(CanReserve_Prefix));
         P(nameof(ReservationManager.CanReserveStack), nameof(CanReserveStack_Prefix));
+        LongEventHandler.ExecuteWhenFinished(CheckOthers);
     }
 
     private static bool On => BigMapPathingMod.Settings.fastReservations && !Rewrites.Reservations && SelfChecks.Reservations.Active;
@@ -101,9 +149,11 @@ public static class ReservationIndex
         if (c > 0) map[key] = c; else map.Remove(key);
     }
 
-    private static bool Skip(ReservationManager rm, LocalTargetInfo target, bool runOriginal)
+    private static bool Skip(int method, ReservationManager rm, LocalTargetInfo target, bool runOriginal)
     {
-        if (!runOriginal || !On || Verify.Vanilla || AnyFor(rm, target)) return false;
+        if (!runOriginal || !On || Verify.Vanilla) return false;
+        if (unchecked(Environment.TickCount - lastCheckMs) > 10000) CheckOthers(); // other mods may hook later (ADR-0016)
+        if (aside[method] || AnyFor(rm, target)) return false;
         if (Verify.Sample()) CheckIndex(rm, target);
         return true;
     }
@@ -125,43 +175,43 @@ public static class ReservationIndex
 
     public static bool IsReserved_Prefix(ReservationManager __instance, LocalTargetInfo target, ref bool __result, bool __runOriginal)
     {
-        if (!Skip(__instance, target, __runOriginal)) return __runOriginal;
+        if (!Skip(MIsReserved, __instance, target, __runOriginal)) return __runOriginal;
         __result = false; FastAnswers++; return false;
     }
 
     public static bool TryGetReserver_Prefix(ReservationManager __instance, LocalTargetInfo target, ref Pawn? reserver, ref bool __result, bool __runOriginal)
     {
-        if (!Skip(__instance, target, __runOriginal)) return __runOriginal;
+        if (!Skip(MTryGetReserver, __instance, target, __runOriginal)) return __runOriginal;
         reserver = null; __result = false; FastAnswers++; return false;
     }
 
     public static bool FirstRespected_Prefix(ReservationManager __instance, LocalTargetInfo target, ref Pawn? __result, bool __runOriginal)
     {
-        if (!Skip(__instance, target, __runOriginal)) return __runOriginal;
+        if (!Skip(MFirstRespected, __instance, target, __runOriginal)) return __runOriginal;
         __result = null; FastAnswers++; return false;
     }
 
     public static bool ReservedRespectedFaction_Prefix(ReservationManager __instance, LocalTargetInfo target, ref bool __result, bool __runOriginal)
     {
-        if (!Skip(__instance, target, __runOriginal)) return __runOriginal;
+        if (!Skip(MReservedRespected, __instance, target, __runOriginal)) return __runOriginal;
         __result = false; FastAnswers++; return false;
     }
 
     public static bool ReservedBy_Prefix(ReservationManager __instance, LocalTargetInfo target, ref bool __result, bool __runOriginal)
     {
-        if (!Skip(__instance, target, __runOriginal)) return __runOriginal;
+        if (!Skip(MReservedBy, __instance, target, __runOriginal)) return __runOriginal;
         __result = false; FastAnswers++; return false;
     }
 
     public static bool OnlyForJobDef_Prefix(ReservationManager __instance, LocalTargetInfo target, bool requireAtLeastOne, ref bool __result, bool __runOriginal)
     {
-        if (!Skip(__instance, target, __runOriginal)) return __runOriginal;
+        if (!Skip(MOnlyForJobDef, __instance, target, __runOriginal)) return __runOriginal;
         __result = target.IsValid && !requireAtLeastOne; FastAnswers++; return false;
     }
 
     public static bool ReserversOf_Prefix(ReservationManager __instance, LocalTargetInfo target, HashSet<Pawn> reserversOut, bool __runOriginal)
     {
-        if (!Skip(__instance, target, __runOriginal)) return __runOriginal;
+        if (!Skip(MReserversOf, __instance, target, __runOriginal)) return __runOriginal;
         mapRef(__instance).physicalInteractionReservationManager.ReserversOf(target, reserversOut);
         FastAnswers++; return false;
     }
@@ -169,7 +219,7 @@ public static class ReservationIndex
     // Vanilla CanReserve with the reservation scans removed, valid only when nobody reserved the target.
     public static bool CanReserve_Prefix(ReservationManager __instance, Pawn claimant, LocalTargetInfo target, int maxPawns, int stackCount, ReservationLayerDef layer, bool ignoreOtherReservations, ref bool __result, bool __runOriginal)
     {
-        if (claimant == null || !Skip(__instance, target, __runOriginal)) return __runOriginal;
+        if (claimant == null || !Skip(MCanReserve, __instance, target, __runOriginal)) return __runOriginal;
         __result = CanReserveFast(__instance, claimant, target, stackCount, ignoreOtherReservations);
         if (Verify.Sample())
         {
@@ -211,7 +261,7 @@ public static class ReservationIndex
 
     public static bool CanReserveStack_Prefix(ReservationManager __instance, Pawn claimant, LocalTargetInfo target, bool ignoreOtherReservations, ref int __result, bool __runOriginal)
     {
-        if (claimant == null || !Skip(__instance, target, __runOriginal)) return __runOriginal;
+        if (claimant == null || !Skip(MCanReserveStack, __instance, target, __runOriginal)) return __runOriginal;
         Map map = mapRef(__instance);
         FastAnswers++;
         __result = 0;

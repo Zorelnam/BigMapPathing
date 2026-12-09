@@ -360,7 +360,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.94.2";
+    public const string ModVersion = "0.94.3";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -638,7 +638,7 @@ public class BigMapPathingMod : Mod
         Check(l, "Bills: fail at once when the ingredients don't exist", ref s.billFastFail,
             "Before a crafting bill searches the map for ingredients (up to ~130 ms on a 1000x1000 map), every item the bill could ever use is added up from the game's own lists, ignoring forbidden, reserved and unreachable (so the count can only be too high). If even that isn't enough, the search would fail anyway, so the bill fails at once. Also counts items held inside colony buildings (mod storage, containers). Checks itself against the game's search every 50th time and switches itself off for the session if it ever counted too few. Surgery is not affected.");
         Check(l, "Fast reservation checks", ref s.fastReservations,
-            "\"Is this reserved?\" is asked many times per tick and vanilla scans every reservation on the map each time. Unreserved targets (almost all of them) are answered from a set instead. Identical results.");
+            "\"Is this reserved?\" is asked many times per tick and vanilla scans every reservation on the map each time. Unreserved targets (almost all of them) are answered from a set instead. Identical results. Where another mod hooks one of these checks (for example to answer across maps, like vehicles with their own interior map), that check is left to the game and that mod." + (ReservationIndex.AsideFor.Length > 0 ? " Standing aside now on: " + ReservationIndex.AsideFor : ""));
         Check(l, "Fast pawn steps between regions", ref s.fastRegionMoves,
             "Vanilla takes a pawn out of every region list and puts it back on every step, even when it stays in the same regions. Only real changes are applied. Same membership.");
         Check(l, "Fast mood thought update", ref s.fastMood,

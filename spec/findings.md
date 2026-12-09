@@ -112,6 +112,12 @@
 - Plant.IngestibleNow (1.7 IL): base Thing.IngestibleNow (FireUtility.IsBurning, def.IsIngestible) first; tree → true;
   else false if growth < harvestMinGrowth, growth < 0.1, LeaflessNow, or (Spawned and max(snow, sand depth) >
   def.hideAtSnowOrSandDepth). v0.93.1 run: only ~25 food sources per starving search reach the walk check.
+- Vehicle Map Framework (OELS.VehicleMapFramework, CC BY-NC-SA 4.0) prefixes ReservationManager.CanReserve /
+  CanReserveStack (answers across maps and skips), TryGetReserver / ReservedBy / FirstRespectedReserver (switch
+  `ref __instance` to the target map's manager and continue) and PhysicalInteractionReservationManager.IsReserved /
+  IsReservedBy. The target map comes from the thing's MapHeld, else the pawn's TargetMap, else the job's global
+  target or ritual map, so for cell targets it can't be told from the arguments. Any fast answer that skips the
+  original overrules the switch → v0.94.3 stands aside per method while other mods prefix it.
 ## Mods and what we learned from them
 - Combat Extended (Dec 6 build) already includes CEPP's projectile collision rewrite; CE upstream is absorbing such fixes.
 - CEPP ~35 toggles (`claude/ce-integration.md`); HRWO is 1.6-only and saves MapComponents; Missile Girl (RocketMan fork)
