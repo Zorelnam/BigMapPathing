@@ -36,6 +36,7 @@ public static class TestDay
     private const float CountdownSeconds = 10f, StartDelaySeconds = 8f;
 
     private static int step = -1, attempt;
+    private static bool ceOnly; // v0.97.0: "CE battle tests only" (player: save testing time)
     private static bool ceppOff, done, actedThisLaunch, buildDone, testStarted, restartPending;
     private static float firstMenuFrame = -1f, readyAt = -1f, nextWindowSweep;
     private static string lastNote = "";
@@ -72,6 +73,7 @@ public static class TestDay
             int i = optList.FindIndex(o => o.label == newColony);
             if (i < 0 || optList.Any(o => o.label.StartsWith("Big Map Pathing:"))) return;
             optList.Insert(i + 1, new ListableOption("Big Map Pathing: run all tests", Confirm));
+            optList.Insert(i + 2, new ListableOption("Big Map Pathing: CE battle tests only", ConfirmCe));
         }
         catch { } // bugcheck: ok R3 a menu entry must never break the main menu
     }
@@ -86,10 +88,24 @@ public static class TestDay
             "5. the same battle with the CE Performance Patch switched off and Big Map Pathing's own CE speed-ups on instead (it is switched back on at the end).\n\n" +
             "At the end your Big Map Pathing settings and your mod list are put back exactly as they are now.\n" +
             "Every start shows a 10 second countdown with a Cancel button.\n\nStart now?",
-            Begin, destructive: false, title: "Run all tests"));
+            () => Begin(false), destructive: false, title: "Run all tests"));
     }
 
-    private static void Begin()
+    private static void ConfirmCe()
+    {
+        bool have = File.Exists(GenFilePaths.FilePathForSavedGame(ColonySave));
+        Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
+            "Big Map Pathing: CE battle tests only (" + (have ? "about 15" : "about 20") + " minutes, unattended).\n\n" +
+            "The game will restart itself between the steps:\n" +
+            (have ? "" : "- build the fixed test colony first (there's no \"" + ColonySave + "\" save yet);\n") +
+            "- CE battle from \"" + ColonySave + "\" with the CE Performance Patch (5 min, saves \"" + BattleSave + "\");\n" +
+            "- the same battle with the CE Performance Patch switched off and Big Map Pathing's own CE speed-ups on instead (it is switched back on at the end).\n\n" +
+            "At the end your Big Map Pathing settings and your mod list are put back exactly as they are now.\n" +
+            "Every start shows a 10 second countdown with a Cancel button.\n\nStart now?",
+            () => Begin(true), destructive: false, title: "CE battle tests"));
+    }
+
+    private static void Begin(bool onlyCe)
     {
         try
         {
@@ -97,8 +113,9 @@ public static class TestDay
             File.Copy(SettingsFile(), SettingsBackup, true);
             if (File.Exists(GenFilePaths.ModsConfigFilePath)) File.Copy(GenFilePaths.ModsConfigFilePath, ModsBackup, true);
             File.AppendAllText(ResultsPath, $"\n=== Test day started {DateTime.Now:yyyy-MM-dd HH:mm:ss}, Big Map Pathing v{BigMapPathingMod.ModVersion} ===\n");
-            ceppOff = false; done = false;
-            Prepare(Build);
+            ceppOff = false; done = false; ceOnly = onlyCe;
+            if (onlyCe) Result("CE battle tests only");
+            Prepare(onlyCe && File.Exists(GenFilePaths.FilePathForSavedGame(ColonySave)) ? BattleFirst : Build);
             Restart("starting the test day");
         }
         catch (Exception e)
@@ -118,6 +135,7 @@ public static class TestDay
             step = int.Parse(kv["step"]);
             attempt = kv.TryGetValue("attempt", out var a) ? int.Parse(a) : 0;
             ceppOff = kv.TryGetValue("ceppOff", out var c) && c == "1";
+            ceOnly = kv.TryGetValue("ceOnly", out var o) && o == "1";
             done = step >= Done;
             return true;
         }
@@ -125,7 +143,7 @@ public static class TestDay
     }
 
     private static void WriteState() =>
-        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
+        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\nceOnly={(ceOnly ? 1 : 0)}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
 
     private static void Result(string line)
     {
@@ -136,6 +154,7 @@ public static class TestDay
     /// <summary>Sets up everything the next launch needs for <paramref name="next"/>, and writes the state.</summary>
     private static void Prepare(int next)
     {
+        if (ceOnly && (next == Freezes || next == Arrivals)) next = BattleFirst; // v0.97.0: battles only
         step = next; attempt = 0;
         if (next < Done)
         {
@@ -378,7 +397,7 @@ public static class TestDay
         {
             GameDataSaveLoader.SaveGame(ColonySave);
             Result($"step 1: saved as \"{ColonySave}\"");
-            Prepare(Freezes);
+            Prepare(ceOnly ? BattleFirst : Freezes);
             restartPending = true;
         }, "Saving", false, null);
     }

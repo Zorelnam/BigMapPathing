@@ -41,3 +41,7 @@ other sessions use the option as the player had it. Six steps, about an hour.
 
 ## Amendment v0.96.4
 The comparison session is gone with the memory restart option (ADR-0033): five steps again, about 50 minutes.
+
+## Amendment v0.97.1 (2026-12-09, player: "could we only run the CE related ones now to save some time")
+A second main-menu entry, "CE battle tests only": state flag ceOnly; Prepare maps Freezes/Arrivals to BattleFirst, so
+it runs BattleFirst (from BMP-test-colony, built first if missing) and BattleRepeat, then Done (files restored).
