@@ -42,7 +42,13 @@ the trade-request quest freeze, food search / refuel monitoring.
   pawns that are referenced, exact by index) depending on data. The player's call.
 
 - Bug report 2026-12-09 (Vehicle Map Framework cross-map jobs, fast reservation checks): fixed in v0.94.3 (stand
-  aside per hooked check); the reporter can confirm with the setting back on.
+  aside per hooked check); the reporter can confirm with the setting back on. Other places VMF hooks that our
+  speed-ups touch (name match of VMF's 743 patch classes against our patch map): bill fail-fast counts ingredients on
+  the bench's map only, so cross-map ingredients (vehicle storage) fail fast until its self-check (every 50th) sees the
+  game find them and turns it off for the session — the v0.79.3 decision keeps bill speed-ups on when others patch the
+  ingredient search; reversing it for this case is the player's call. WorkSkip (trim) may delay cross-map work up to
+  its memory. FuelSearchFast is exact across maps (wraps only the game's own fuel check; its global wrap needs the
+  same list). The rest are profiler timers.
 
 ## Known open problems
 - Starving animals' food search: 70-80 ms per search remains (see above). Ideas not built: a per-map list of
