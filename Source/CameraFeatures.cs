@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using RimWorld;
 using UnityEngine;
@@ -53,11 +54,16 @@ public static class CameraFeatures
             prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Expose_Prefix)), finalizer: new HarmonyMethod(typeof(CameraFeatures), nameof(Expose_Finalizer)));
         h.Patch(AccessTools.Method(typeof(RememberedCameraPos), nameof(RememberedCameraPos.ExposeData)),
             prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Remembered_Prefix)), finalizer: new HarmonyMethod(typeof(CameraFeatures), nameof(Remembered_Finalizer)));
+        VmfCompat.RegisterCamera();
         LongEventHandler.ExecuteWhenFinished(CheckOtherCameraMods);
         if (!lateCheckAdded) { lateCheckAdded = true; LateChecks.Add("camera zoom range", CheckOtherCameraMods); }
     }
 
     private static bool lateCheckAdded;
+
+    /// <summary>v1.0.0: other mods' camera patches that were read and found compatible (Compatibility tab): owner ->
+    /// full names of the patch classes read.</summary>
+    public static readonly Dictionary<string, HashSet<string>> ReviewedPatches = new();
 
     /// <summary>v1.0.0: the camera switch was turned off (UiHooks unpatched the hooks): the zoom range and pan speed go
     /// back to what the game (or another camera mod) had before we changed them.</summary>
@@ -77,11 +83,17 @@ public static class CameraFeatures
     private static void CheckOtherCameraMods()
     {
         if (ZoomAside) return;
-        var others = LateChecks.Others(AccessTools.Method(typeof(CameraDriver), nameof(CameraDriver.Update)),
+        var watched = new System.Reflection.MethodBase?[] { AccessTools.Method(typeof(CameraDriver), nameof(CameraDriver.Update)),
             AccessTools.PropertyGetter(typeof(CameraDriver), nameof(CameraDriver.CurrentZoom)),
             AccessTools.PropertyGetter(typeof(CameraDriver), nameof(CameraDriver.RootSize)),
             AccessTools.PropertySetter(typeof(CameraDriver), nameof(CameraDriver.RootSize)),
-            AccessTools.Method(typeof(CameraDriver), "ApplyPositionToGameObject"));
+            AccessTools.Method(typeof(CameraDriver), "ApplyPositionToGameObject") };
+        var others = LateChecks.Others(watched);
+        // v1.0.0: patches read on the Compatibility tab (only from the exact classes reviewed) don't count
+        others.RemoveAll(owner => ReviewedPatches.TryGetValue(owner, out var classes) && watched.Where(m => m != null)
+            .Select(m => Harmony.GetPatchInfo(m!)).Where(i => i != null)
+            .SelectMany(i => i!.Prefixes.Concat(i.Postfixes).Concat(i.Transpilers).Concat(i.Finalizers))
+            .Where(p => p.owner == owner).All(p => classes.Contains(p.PatchMethod.DeclaringType?.FullName ?? "")));
         if (others.Count == 0) return;
         StandAside("another mod hooks the camera (" + string.Join(", ", others) + ")");
     }

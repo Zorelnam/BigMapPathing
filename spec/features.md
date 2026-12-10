@@ -127,6 +127,7 @@ active and no conflicting mod is; "Default" below means the Auto result when the
 | Combat Extended | Idle CE turrets on a 15-tick beat | ceTurretIdleBeat | T | off (Balanced+) | v0.84 |
 | Simple Baby Carry | Work search pawn filter alongside its breastfeeding and tending patches (ADR-0039) | compatSbcWorkScan | E | on (Auto) | v0.99.5 |
 | Vehicle Map Framework | Hunting check (ADR-0040) alongside its shooting-position prefix (ADR-0042) | compatVmfHuntCheck | E | on (Auto) | v0.99.10 |
+| Vehicle Map Framework | Wider zoom range alongside its camera pan-limit transpiler (ADR-0048) | compatVmfCamera | E | on (Auto) | v1.0.0 |
 | Dark Ages: Beasts and Monsters | Ore rocks that may hide a beetle off the tick list while quiet (ADR-0037) | compatDaRocks | T | on (Auto, player's choice, ADR-0038) | v0.99.0 |
 | Dubs Bad Hygiene | Sewage: no throwaway objects for empty cells | compatDbhSewage | E | on | v0.79 |
 | Vanilla Gravship Expanded | Skip default vacuum-barrier roof grid in saves | skipEmptySaveGridsVge | save exception | on | v0.81 |

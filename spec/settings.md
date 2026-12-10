@@ -74,6 +74,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `compatDaRocks` | bool | true | true |  | (not in window / computed) |
 | `compatSbcWorkScan` | bool | true | true |  | (not in window / computed) |
 | `compatVmfHuntCheck` | bool | true | true |  | (not in window / computed) |
+| `compatVmfCamera` | bool | true | true |  | (not in window / computed) |
 | `turretIdleScan` | bool | false | false | Idle turrets search less often while all is calm | Colony / Colony work (trim: timing changes) |
 | `turretIdleTicks` | int | 60 | 60 |     Wait between searches: {s.turretIdleTicks} ticks | Colony / Colony work (trim: timing changes) |
 | `lodPrisoners` | bool | false | false | Idle prisoners: light updates | Colony / Colony work (trim: timing changes) |

@@ -52,3 +52,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0045](0045-release-1-0-0.md) | Release 1.0.0; the tests menu shows in dev mode only | Accepted (v1.0.0, 2026-12-10, player's choices) |
 | [0046](0046-camera-tab-and-switch.md) | Camera options on their own tab, with one switch that unhooks all of them | Accepted (v1.0.0, 2026-12-10) |
 | [0047](0047-no-fast-pawn-lookups.md) | Fast pawn lookups (hediff/gene/skill/need tables) not built: 0.0025 ms/tick measured | Accepted (2026-12-10) |
+| [0048](0048-vmf-camera.md) | Wider zoom range alongside Vehicle Map Framework's camera patch (Compatibility tab, Auto) | Accepted (v1.0.0, 2026-12-10) |
