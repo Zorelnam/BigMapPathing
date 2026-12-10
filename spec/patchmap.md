@@ -498,6 +498,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | MapProfiler.cs:175 | `Profiler.Add(h, s, 4, $" [patch by {p.owner}] {t}.{m}: {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name}", p.PatchMethod)` |
 | MapProfiler.cs:204 | `Profiler.Add(h, s, 1, $"[patch by {p.owner}] {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name}", p.PatchMethod)` |
 | ModCost.cs:80 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre)` |
+| PathBuffers.cs:61 | `h.Patch(init, transpiler: new HarmonyMethod(typeof(PathBuffers), nameof(Init_Transpiler)))` |
 | PawnProfiler.cs:48 | `void All(int d, string type, string method, string? label = null) => Profiler.AddAll(h, s, d, type, method, label)` |
 | PawnProfiler.cs:187 | `Profiler.Add(h, s, depth, $"{t.Name}.{mn} [{t.Assembly.GetName().Name}]", m)` |
 | PlantProfiler.cs:22 | `void A(int d, string label, MethodBase? m) => Profiler.Add(h, s, d, label, m)` |

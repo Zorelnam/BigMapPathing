@@ -269,3 +269,11 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
 - RimWorld 1.7 PathFinder.ComputeWorkThisTick takes every due request (no cap); each scheduled path job takes a pooled
   PathUniqueState (providers ushort[cells], blocked [cells], excluded list) and PathJobOutput, created with the map's
   cell count when the pools are empty (first ticks after loading).
+- 2026-12-10 09:22-09:32 "where the time goes" (v0.99.10): **OOM cause found.** oom.txt: game process 32.98 GB
+  private (21 GB in RAM), managed heap 10.1 GB, PC commit 48.9 of 49.1 GB; thrown in Waylith NativeAllocationRuntime
+  ← NativeList ctor ← PathFinder.PathJobOutput.Initialize ← GetOrCreatePathJobOutput ← ScheduleBatchedPathJobs
+  (vanilla). memory.csv: process 23.8 GB at start → 32.9 GB at +10 s, flat after (heap flat): ~9 GB of pooled path
+  buffers (12 MB path list + ~3 MB state per concurrent search, ~600 at once after loading). → ADR-0043.
+  Same run: 136 TPS (same as before). Hunting check on alongside VMF (2 self-checks): HunterHunt 8 scans, 20 ms avg,
+  max 94 ms, 160 ms total (before: 9 scans, 88 ms avg, max 418 ms, 796 ms total). Work searches 5.6 s total.
+  The recorder counted the Harmony rethrow as a second error (fixed: one record per error).

@@ -134,6 +134,7 @@ public static class Patches
         Try("Work search pawn filter", () => WorkScanFilter.Apply(harmony));
         Try("Hunting check", () => HuntCheckFast.Apply(harmony));
         Try("Out-of-memory recorder", MemoryWatch.Start); // v0.99.10
+        Try("Small path buffers", () => PathBuffers.Apply(harmony)); // v0.99.11
         Try("Dark Ages rocks", () => DaRocks.Apply(harmony));
         Try("Turret search trims", () => TurretIdle.Apply(harmony));
         Try("Combat Extended stage 1", () => CeCompat.Apply(harmony));
@@ -259,10 +260,11 @@ public static class Patches
     // Main thread.
     public static void Tick_Prefix(out long __state) => __state = Stopwatch.GetTimestamp();
 
-    public static void Tick_Postfix(long __state)
+    public static void Tick_Postfix(PathFinder __instance, long __state)
     {
         Stats.AddMainThread(Stopwatch.GetTimestamp() - __state);
         Stats.MaybeFlush();
+        PathBuffers.AfterTick(__instance); // v0.99.11
     }
 
     private static AccessTools.FieldRef<PathFinder, Map>? pathFinderMapRef;

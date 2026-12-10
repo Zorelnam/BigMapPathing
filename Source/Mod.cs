@@ -14,6 +14,7 @@ public class BigMapPathingSettings : ModSettings
     // so an existing settings file without a key means "the old default" and must keep reading as that.
     // Exact optimizations
     public bool fastReset = true;
+    public bool smallPathBuffers = true; // v0.99.11 exact (ADR-0043)
     public bool fastListRemove = true;
     public bool fastSpawnedRemove = true;
     public bool fastSpawnedSearch = true;
@@ -177,6 +178,7 @@ public class BigMapPathingSettings : ModSettings
     public override void ExposeData()
     {
         Scribe_Values.Look(ref fastReset, "fastReset", true);
+        Scribe_Values.Look(ref smallPathBuffers, "smallPathBuffers", true);
         Scribe_Values.Look(ref fastListRemove, "fastListRemove", true);
         Scribe_Values.Look(ref fastSpawnedRemove, "fastSpawnedRemove", true);
         Scribe_Values.Look(ref fastSpawnedSearch, "fastSpawnedSearch", true);
@@ -377,7 +379,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.99.10";
+    public const string ModVersion = "0.99.11";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -618,6 +620,8 @@ public class BigMapPathingMod : Mod
         Section(l, "Map and world bookkeeping (exact)");
         Check(l, "Fast path search reset", ref s.fastReset,
             "Vanilla clears a node array the size of the whole map before every path search. Only the cells a search touches are reset instead. Identical paths.");
+        Check(l, "Path search buffers sized to the path, not the map", ref s.smallPathBuffers,
+            "Every path search the game runs in a tick gets its own buffer for the finished path, with room for one entry per map cell: 12 MB each on 1000x1000. Right after loading, hundreds of pawns ask for a path at once, and the game kept ~600 of these (about 9 GB) for the rest of the session; in the Dec 10 test this ran the PC out of memory. The buffer now starts with room for 1,024 cells and grows when a path is longer; spare buffers beyond 64 are freed every 250 ticks. Same paths. Restart after changing. Status: " + PathBuffers.Status);
         Check(l, "Fast thing removal (map thing lists)", ref s.fastListRemove,
             "Removing anything from the map searched lists of every thing one by one. Positions are indexed instead. Same result and order.");
         Check(l, "Fast spawned-things search", ref s.fastSpawnedSearch,

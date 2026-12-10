@@ -5,6 +5,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | key | type | fresh install | old-file default | shown as | where |
 |---|---|---|---|---|---|
 | `fastReset` | bool | true | true | Fast path search reset | Speed / Map and world bookkeeping (exact) |
+| `smallPathBuffers` | bool | true | true | Path search buffers sized to the path, not the map | Speed / Map and world bookkeeping (exact) |
 | `fastListRemove` | bool | true | true | Fast thing removal (map thing lists) | Speed / Map and world bookkeeping (exact) |
 | `fastSpawnedRemove` | bool | true | true |  | (not in window / computed) |
 | `fastSpawnedSearch` | bool | true | true | Fast spawned-things search | Speed / Map and world bookkeeping (exact) |

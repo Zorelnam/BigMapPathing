@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.99.10 (2026-12-10: OOM recorder + memory.csv (ADR-0042), hunting check alongside VMF; code review (camera save clamp); OOM race fix (ADR-0041), camera stand-aside, hunting check vs VEF; hunting check first position (ADR-0040); work-giver totals correction, DA rocks confirmed, base site fix; SBC compat for the work filter (ADR-0039), DA rocks reasons; test base recreation/toilets/wells; test base benches/stockpile/walls fixed; test base hunters armed, rebuild-only test; Dark Ages rocks trim on Auto (ADR-0038); work search pawn filter (ADR-0036), Dark Ages rocks trim (ADR-0037); test colony with a working base (BMP-test-base); CEPP removed (ADR-0035); "where the time goes" test entry; CE-battles-only test entry; CE stage 2 started (ADR-0034: whole-map lighting wipe, suppression set; raider target-choice timers); memory restart option removed; restart option 8/16 MB; test day adds a Freezes session without it; cleanup-after-loading removed; trade-request freeze fix + test-day battle match; unattended test day; map generation call stack of a stuck step; map generation progress report; automated in-game tests (ADR-0030); VMF/VIF reservation fix, multi-level and seven-mod compatibility checks, bill compatibility corrections, game-start and 10 s stand-aside re-checks, final bug check; release v0.94.7 prepared). Rewritten 2026-12-08: the
+_Last updated: v0.99.11 (2026-12-10: OOM cause found, small path buffers (ADR-0043); OOM recorder + memory.csv (ADR-0042), hunting check alongside VMF; code review (camera save clamp); OOM race fix (ADR-0041), camera stand-aside, hunting check vs VEF; hunting check first position (ADR-0040); work-giver totals correction, DA rocks confirmed, base site fix; SBC compat for the work filter (ADR-0039), DA rocks reasons; test base recreation/toilets/wells; test base benches/stockpile/walls fixed; test base hunters armed, rebuild-only test; Dark Ages rocks trim on Auto (ADR-0038); work search pawn filter (ADR-0036), Dark Ages rocks trim (ADR-0037); test colony with a working base (BMP-test-base); CEPP removed (ADR-0035); "where the time goes" test entry; CE-battles-only test entry; CE stage 2 started (ADR-0034: whole-map lighting wipe, suppression set; raider target-choice timers); memory restart option removed; restart option 8/16 MB; test day adds a Freezes session without it; cleanup-after-loading removed; trade-request freeze fix + test-day battle match; unattended test day; map generation call stack of a stuck step; map generation progress report; automated in-game tests (ADR-0030); VMF/VIF reservation fix, multi-level and seven-mod compatibility checks, bill compatibility corrections, game-start and 10 s stand-aside re-checks, final bug check; release v0.94.7 prepared). Rewritten 2026-12-08: the
 per-run result history moved to the project docs (claude/stutters-2026-12-08.md, claude/stutters-2026-12-08-part7.md,
 claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps only what is open now._
 
@@ -51,17 +51,11 @@ Covers: v0.94.0 (outfits, all-characters list, JIT rows), the Freezes test secon
 the trade-request quest freeze, food search / refuel monitoring.
 
 ## Decisions waiting on data or on the player
-- **OOM at test start still happens (08:26 run, v0.99.8): cause unknown.** The reservation race fix (ADR-0041) did not
-  cure it. 4 of ~6 Freezes-type runs since 2026-12-09 21:08; always PathFinderTick "+0x109", ~0.7 s after unpausing a
-  freshly loaded map; the game survives it except once (22:22). v0.99.10 records the throw point's call stack and the
-  memory numbers (oom.txt) and memory.csv during tests. Next: read oom.txt from the next run that hits it; if the PC's
-  commit charge is at its limit, it's memory pressure (pagefile/commit), else look at the failing allocation. Only
-  then bisect (one run with profilers off / our path features off) if still unclear.
-  Player (08:54): during the 08:26 run they launched another game on the same PC, which may explain that one
-  (memory pressure); unknown for 21:08, 22:22, 22:35.
-- **Hunting check vs VMF (v0.99.10):** 08:26 run had it standing aside for VMF (HunterHunt 9 scans, 88 ms avg, max
-  0.42 s, unchanged). Compatibility entry compatVmfHuntCheck lets it run; check "Hunting check" self-checks and
-  HunterHunt in the next run.
+- **OOM at test start: cause found (09:22 run, oom.txt), fix built in v0.99.11 (ADR-0043), not tested.** The game's
+  path search buffers: ~600 searches right after loading, 12 MB path list + ~3 MB state each, ~9 GB native kept in
+  pools; PC commit hit its 49 GB limit. Check in the next run's memory.csv: the jump at +10 s should be ~1.8 GB and go
+  back down within ~250 ticks; Small path buffers status in the summary. If it doesn't, cap searches per tick (trim).
+- **Hunting check vs VMF: works (09:22 run).** 2 self-checks; HunterHunt 88 → 20 ms avg, max 418 → 94 ms.
 - **Watch:** "WorkGiver_DoBill provided target TableButcher but yielded no actual job" once in 2 of 4 runs on the new
   test base (21:51, 22:45; not in 08:26): HasJobOnThing said yes, JobOnThing no, for the butcher table. Candidates: billFastFail /
   billPrecheck (ours, exact, self-checked), or the other JobOnThing hooks (Fortified, Mend, Goblins, VMF). If it

@@ -25,6 +25,7 @@ namespace BigMapPathing;
 public static class MemoryWatch
 {
     private static int seen;
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Exception, object> recordedErrors = new();
     private static bool hooked, csvHeader;
     private static float nextRow;
     private static string Dir => Path.GetDirectoryName(Stats.FilePath)!;
@@ -40,6 +41,8 @@ public static class MemoryWatch
     private static void OnFirstChance(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs e)
     {
         if (e.Exception is not OutOfMemoryException) return;
+        // v0.99.11: a rethrow (Harmony finalizers rethrow the same error) is seen again: record each error once
+        lock (recordedErrors) { if (recordedErrors.TryGetValue(e.Exception, out _)) return; recordedErrors.Add(e.Exception, recordedErrors); }
         int n = Interlocked.Increment(ref seen);
         if (n > 5) return;
         try
