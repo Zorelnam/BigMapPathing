@@ -93,6 +93,7 @@ public class BigMapPathingSettings : ModSettings
     public bool workScanFilter = true; // v0.99.0
     public bool fastHuntCheck = true; // v0.99.7
     public bool compatSbcWorkScan = true; // v0.99.5 exact (Compatibility tab, Simple Baby Carry)
+    public bool compatVmfHuntCheck = true; // v0.99.10 exact (Compatibility tab, Vehicle Map Framework)
     public bool compatDaRocks = true; // v0.99.0 trim; v0.99.1 on by default with Auto (player's choice, ADR-0038)
     public bool fastConnectivity = true; // v0.88
     public bool fastStarvingScan = true, starvingScanMemo = false; public int starvingScanMemoTicks = 2500; // v0.89
@@ -244,6 +245,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastHuntCheck, "fastHuntCheck", true);
         Scribe_Values.Look(ref compatDaRocks, "compatDaRocks", true);
         Scribe_Values.Look(ref compatSbcWorkScan, "compatSbcWorkScan", true);
+        Scribe_Values.Look(ref compatVmfHuntCheck, "compatVmfHuntCheck", true);
         Scribe_Values.Look(ref turretIdleScan, "turretIdleScan", false);
         Scribe_Values.Look(ref turretIdleTicks, "turretIdleTicks", 60);
         Scribe_Values.Look(ref lodPrisoners, "lodPrisoners", false);
@@ -375,7 +377,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.99.9";
+    public const string ModVersion = "0.99.10";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -1038,6 +1040,7 @@ public class BigMapPathingMod : Mod
 
         Section(l, "Vehicle Map Framework" + (Loaded("OELS.VehicleMapFramework") ? "  (loaded)" : "  (not loaded)"));
         CompatAuto.Row(l, s, "compatBillsAllMaps", "Vehicle Map Framework lets colonists use ingredients on another map (a vehicle's interior and the map outside it). Our \"bills: fail at once when ingredients don't exist\" counted only the workbench's map, so it could give up on a bill whose ingredients are in a vehicle. With this on, it counts ingredients on every map, and the Maximum preset's \"bills search from a list\" leaves bills to the game while there is more than one map. Counting more can only make the early give-up happen less often.");
+        CompatAuto.Row(l, s, "compatVmfHuntCheck", "Only with Vehicle Map Framework. That mod patches the game's \"best place to shoot from\" search, so \"Hunting check stops at the first place to shoot from\" stood aside (test Dec 10: hunters' work searches 88 ms on average, up to 0.4 s). Its patch was read: when the hunter and the animal are on different maps (one inside a vehicle) it answers with its own copy of the search and skips the game's; otherwise the game's search runs unchanged. The speed-up only works inside the game's search, which that copy never uses, so the answers are the same. Any other patch from that mod on the search still makes the speed-up stand aside, and its self-check still compares with the full search. Restart after changing. Status: " + HuntCheckFast.Status);
 
         Section(l, "Vanilla Gravship Expanded" + (Loaded("vanillaexpanded.gravship") ? "  (loaded)" : "  (not loaded)"));
         CompatAuto.Row(l, s, "skipEmptySaveGridsVge", "Vanilla Gravship Expanded keeps a vacuum-barrier roof color for every map cell (1,000,000 here) and writes all of them on every save, about 0.8 s. While every cell still has the default color, the grid isn't written; the mod rebuilds the same default grid when loading. This changes what goes into a save file (only by leaving out default data).");

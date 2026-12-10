@@ -86,6 +86,8 @@ public static class TestRunner
         waitingForSave = false;
         string preset = ProfilerPresets.Current(S);
         Mark("start", $"preset now: {preset} (expected: {PresetFor(k)}); map {map.Size.x}x{map.Size.z}; tick {Find.TickManager.TicksGame}");
+        MemoryWatch.TestStarted();
+        notes.AppendLine("Memory at the start: " + MemoryWatch.Line()); // v0.99.10
         if (preset != PresetFor(k)) notes.AppendLine($"Note: the profiler preset was \"{preset}\", not \"{PresetFor(k)}\" (press that ready-made test and restart for the full data).");
         switch (k)
         {
@@ -174,6 +176,7 @@ public static class TestRunner
                     catch (Exception e) { Mark("step failed", $"{st.name}: {e.GetType().Name}: {e.Message}"); notes.AppendLine($"Step \"{st.name}\" failed: {e.Message}"); }
                     break; // one step per frame
                 }
+                MemoryWatch.TestFrame(t, Title(running)); // v0.99.10
                 if (t >= endAfter) { Stop("time is up"); return; }
                 if (t >= nextSpeedCheck && !LongEventHandler.AnyEventNowOrWaiting)
                 {
@@ -345,6 +348,7 @@ public static class TestRunner
             sb.AppendLine($"Big Map Pathing v{BigMapPathingMod.ModVersion}: {Title(k)}, ended {DateTime.Now:yyyy-MM-dd HH:mm:ss} ({why})");
             sb.AppendLine($"Profiler preset: {ProfilerPresets.Current(S)}");
             if (notes.Length > 0) sb.AppendLine().Append(notes);
+            sb.AppendLine("Memory at the end: " + MemoryWatch.Line() + $"; out-of-memory errors recorded this session: {MemoryWatch.Recorded} (oom.txt)"); // v0.99.10
             if (map != null && !map.Disposed)
             {
                 sb.AppendLine();

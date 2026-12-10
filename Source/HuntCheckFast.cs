@@ -34,6 +34,10 @@ public static class HuntCheckFast
     public static string AsideBy = "";
     public static long Checks, CellsSkipped;
 
+    /// <summary>v0.99.10: other mods' patches on the position search that were read and found compatible (Compatibility tab):
+    /// owner -> the full names of the patch classes read. Any other patch from that owner still counts.</summary>
+    public static readonly Dictionary<string, HashSet<string>> ReviewedSearchPatches = new();
+
     private static AccessTools.FieldRef<IntVec3>? bestSpot;
     private static MethodInfo? canFind;
     private static bool existenceOnly, stop, fullRun;
@@ -52,6 +56,7 @@ public static class HuntCheckFast
     {
         try
         {
+            VmfCompat.Register();
             canFind = AccessTools.Method(typeof(WorkGiver_HunterHunt), "CanFindHuntingPosition");
             var tryFind = AccessTools.Method(typeof(CastPositionFinder), nameof(CastPositionFinder.TryFindCastPosition));
             var eval = AccessTools.Method(typeof(CastPositionFinder), "EvaluateCell");
@@ -63,7 +68,7 @@ public static class HuntCheckFast
             // Vanilla Expanded Framework widening the range for melee-range weapons): the first-cell stop is exact for
             // any request (v0.99.8)
             var watched = new MethodBase?[] { canFind, eval, pref };
-            List<string> Foreign() => LateChecks.Others(watched).Concat(LateChecks.OthersBeyondInputPrefixes(tryFind)).Distinct().ToList();
+            List<string> Foreign() => LateChecks.Others(watched).Concat(SearchOthers(tryFind)).Distinct().ToList();
             var others = Foreign();
             if (others.Count > 0) { Aside = true; AsideBy = "another mod patches it (" + string.Join(", ", others) + ")"; Log.Message("[BigMapPathing] Hunting check speed-up stands aside: " + AsideBy); return; }
             h.Patch(canFind, prefix: new HarmonyMethod(typeof(HuntCheckFast), nameof(Can_Prefix)) { priority = Priority.First },
@@ -82,6 +87,21 @@ public static class HuntCheckFast
         }
         catch (Exception e) { Aside = true; AsideBy = "setup failed: " + e.Message; }
     });
+
+    /// <summary>Owners of patches on the position search that could change how it works, leaving out prefixes that only
+    /// change the request and the reviewed ones (prefixes only, from the exact class that was read).</summary>
+    private static IEnumerable<string> SearchOthers(MethodBase tryFind)
+    {
+        var info = Harmony.GetPatchInfo(tryFind);
+        foreach (var owner in LateChecks.OthersBeyondInputPrefixes(tryFind))
+        {
+            if (info != null && ReviewedSearchPatches.TryGetValue(owner, out var classes)
+                && !info.Postfixes.Concat(info.Transpilers).Concat(info.Finalizers).Any(p => p.owner == owner)
+                && info.Prefixes.Where(p => p.owner == owner).All(p => classes.Contains(p.PatchMethod.DeclaringType?.FullName ?? "")))
+                continue;
+            yield return owner;
+        }
+    }
 
     private static bool On => S.fastHuntCheck && !Aside && Guard.Active && UnityData.IsInMainThread;
 

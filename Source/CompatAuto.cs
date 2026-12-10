@@ -55,6 +55,8 @@ public static class CompatAuto
             Get = s => s.compatBillsAllMaps, Set = (s, v) => s.compatBillsAllMaps = v },
         new Entry { Id = "compatSbcWorkScan", Mod = "Simple Baby Carry", Label = "Work searches look only at pawns the job can be for, alongside its breastfeeding and tending patches", Needs = new[] { "b4ttl3m3ds.simplebabycarry" },
             Get = s => s.compatSbcWorkScan, Set = (s, v) => s.compatSbcWorkScan = v },
+        new Entry { Id = "compatVmfHuntCheck", Mod = "Vehicle Map Framework", Label = "Hunting check stops at the first place to shoot from, alongside its shooting-position patch", Needs = new[] { "OELS.VehicleMapFramework" },
+            Get = s => s.compatVmfHuntCheck, Set = (s, v) => s.compatVmfHuntCheck = v },
         // v0.99.1: a trim, but on Auto at the player's request (ADR-0038)
         new Entry { Id = "compatDaRocks", Mod = "Dark Ages: Beasts and Monsters", Label = "Ore rocks that may hide a beetle off the tick list while quiet (trim)", Needs = new[] { "Van.Beasts" },
             Get = s => s.compatDaRocks, Set = (s, v) => s.compatDaRocks = v },

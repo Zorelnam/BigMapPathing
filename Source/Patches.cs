@@ -133,6 +133,7 @@ public static class Patches
         Try("Item accessibility counted once", () => ItemAccessFast.Apply(harmony));
         Try("Work search pawn filter", () => WorkScanFilter.Apply(harmony));
         Try("Hunting check", () => HuntCheckFast.Apply(harmony));
+        Try("Out-of-memory recorder", MemoryWatch.Start); // v0.99.10
         Try("Dark Ages rocks", () => DaRocks.Apply(harmony));
         Try("Turret search trims", () => TurretIdle.Apply(harmony));
         Try("Combat Extended stage 1", () => CeCompat.Apply(harmony));

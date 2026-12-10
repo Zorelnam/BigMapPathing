@@ -254,3 +254,18 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   PathFinderMapData.GatherData (Parallel.ForEach over path data sources) and FleckSystemBase.ForceDraw
   (GenThreading.SliceWorkNoAlloc); everything else found (DefDatabase, XML, save list, tile finder) is loading/UI.
   Only ReservationIndex sat on the GatherData path (fixed v0.99.8). Fixed: camera save clamp while standing aside.
+- 2026-12-10 08:23-08:36 "where the time goes" (v0.99.8, base from 22:16): Superfast 138 TPS mean (3.9 ms/tick), same
+  as 21:09-22:45 runs (146-153) within noise. Work searches 7.0 s total in 10 min (GrowerSow 1.56 s, HunterHunt 0.80 s
+  in 9 scans, 88 ms avg, max 0.42 s; BottleFeedBaby 0.80 s). The OOM in PathFinderTick happened again 0.7 s after
+  start, so the ReservationIndex race (ADR-0041) was not (or not the only) cause. Hunting check and the zoom range
+  stood aside for Vehicle Map Framework; reservation checks stood aside on 5 methods for VMF; DA rocks 539 parked;
+  work filter on for 6 types, 82 self-checks. No DoBill "no actual job" error this time.
+- Harmony 2.x (player's build) emits `rethrow` when a finalizer returns the caught exception unchanged (MethodCreator.
+  EmitFinalization), so our timer finalizers don't cut stacks short. The OOM's stack ending at PathFinderTick "+0x109"
+  (same Ref id each time) is how the game/Waylith reports it.
+- Vehicle Map Framework 1.7: Patch_CastPositionFinder_TryFindCastPosition = one bool prefix; when caster.Map !=
+  target.MapHeld but same base map it runs CastPositionFinderOnVehicle.TryFindCastPosition (own EvaluateCell, own
+  statics) and skips the game's; otherwise the game's search runs. → compatVmfHuntCheck (ADR-0042).
+- RimWorld 1.7 PathFinder.ComputeWorkThisTick takes every due request (no cap); each scheduled path job takes a pooled
+  PathUniqueState (providers ushort[cells], blocked [cells], excluded list) and PathJobOutput, created with the map's
+  cell count when the pools are empty (first ticks after loading).

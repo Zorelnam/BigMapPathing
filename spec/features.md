@@ -109,6 +109,9 @@ steady frame rate (`steadyFps`, 30/60, off; Max on at 30), smooth camera (off; B
 ## Memory
 - GC config button (GcTuner, writes runtimeconfig; ~1/3 fewer small cleanups measured on Dec 2). See ADR-0009. The
   restart-at-launch option was removed in v0.96.4 (ADR-0033).
+- Out-of-memory recorder (MemoryWatch, v0.99.10, ADR-0042, always on, no setting): first 5 OutOfMemoryExceptions per
+  session recorded at the throw point (stack + process/GC/Windows commit numbers) to oom.txt and the log; during
+  automated tests memory.csv every 10 s and memory at start/end in the summary.
 
 ## Compatibility tab (specific mods)
 Since v0.87 the exact patches here are **Auto / On / Off** (`compatModes`, ADR-0026): Auto = on when the mod is
@@ -122,6 +125,7 @@ active and no conflicting mod is; "Default" below means the Auto result when the
 | Combat Extended | Suppression along a bullet's path without a new set each time (ADR-0034) | ceRayCastSuppression | E | on (Auto: off while CE Performance Patch is active) | v0.97.0 |
 | Combat Extended | Idle CE turrets on a 15-tick beat | ceTurretIdleBeat | T | off (Balanced+) | v0.84 |
 | Simple Baby Carry | Work search pawn filter alongside its breastfeeding and tending patches (ADR-0039) | compatSbcWorkScan | E | on (Auto) | v0.99.5 |
+| Vehicle Map Framework | Hunting check (ADR-0040) alongside its shooting-position prefix (ADR-0042) | compatVmfHuntCheck | E | on (Auto) | v0.99.10 |
 | Dark Ages: Beasts and Monsters | Ore rocks that may hide a beetle off the tick list while quiet (ADR-0037) | compatDaRocks | T | on (Auto, player's choice, ADR-0038) | v0.99.0 |
 | Dubs Bad Hygiene | Sewage: no throwaway objects for empty cells | compatDbhSewage | E | on | v0.79 |
 | Vanilla Gravship Expanded | Skip default vacuum-barrier roof grid in saves | skipEmptySaveGridsVge | save exception | on | v0.81 |
