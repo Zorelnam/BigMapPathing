@@ -81,7 +81,7 @@ public static class Rewrites
         SpawnedRemove = T(AccessTools.Method(typeof(ThingOwner<Thing>), "Remove", new[] { typeof(Thing) }), "spawned-things removal");
         ListRemove = T(AccessTools.Method(typeof(ListerThings), "RemoveSwap"), "thing list removal");
         // v0.80: two more methods an exact speed-up replaces (or skips whole)
-        Overlays = T(AccessTools.Method(typeof(ThingOverlays), nameof(ThingOverlays.ThingOverlaysOnGUI)), "map labels");
+        Overlays = T(AccessTools.Method(typeof(ThingOverlays), nameof(ThingOverlays.ThingOverlaysOnGUI)), "map labels, unless that change only swaps the per-thing label call (checked when labels are first drawn)");
         Conditions = T(AccessTools.Method(typeof(GameConditionManager), nameof(GameConditionManager.DoSteadyEffects)), "ground visits (game conditions)");
         bool res = false;
         foreach (var name in new[] { nameof(ReservationManager.IsReserved), nameof(ReservationManager.TryGetReserver), nameof(ReservationManager.FirstRespectedReserver),

@@ -133,7 +133,10 @@ public static class BillScan
                 }
                 else QuickFails++;
                 int now = Find.TickManager.TicksGame;
-                if (lastOutside.TryGetValue(bill, out int last) && now >= last && now - last < OutsideInterval) // bugcheck: ok R2 now >= last handled
+                // v1.0.2 review: not within the same tick. The work search asks each bench twice in one tick (first
+                // "is there a job?", then "give me the job"); waiting on the second ask turned a found job into none
+                // ("WorkGiver_DoBill provided target TableButcher but yielded no actual job": corpses lie outside storage)
+                if (lastOutside.TryGetValue(bill, out int last) && now > last && now - last < OutsideInterval) // bugcheck: ok R2 now > last handled
                 {
                     OutsideWaits++;
                     path = "storage first: waiting before the next outside search";

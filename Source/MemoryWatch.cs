@@ -41,12 +41,15 @@ public static class MemoryWatch
     private static void OnFirstChance(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs e)
     {
         if (e.Exception is not OutOfMemoryException) return;
-        // v0.99.11: a rethrow (Harmony finalizers rethrow the same error) is seen again: record each error once
-        lock (recordedErrors) { if (recordedErrors.TryGetValue(e.Exception, out _)) return; recordedErrors.Add(e.Exception, recordedErrors); }
-        int n = Interlocked.Increment(ref seen);
-        if (n > 5) return;
+        if (Volatile.Read(ref seen) >= 5 || inHandler) return; // v1.0.2 review: nothing more to record; not from inside itself
+        inHandler = true;
         try
         {
+            // v0.99.11: a rethrow (Harmony finalizers rethrow the same error) is seen again: record each error once.
+            // v1.0.2 review: inside the try, so running out of memory here can't throw out of this handler
+            lock (recordedErrors) { if (recordedErrors.TryGetValue(e.Exception, out _)) return; recordedErrors.Add(e.Exception, recordedErrors); }
+            int n = Interlocked.Increment(ref seen);
+            if (n > 5) return;
             string stack;
             try { stack = new StackTrace(1, false).ToString(); } catch { stack = "(the call stack could not be read)"; }
             string text = $"==== {DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} out of memory #{n} on thread {Thread.CurrentThread.ManagedThreadId}" +
@@ -56,7 +59,10 @@ public static class MemoryWatch
             try { Log.Warning("[BigMapPathing] Out of memory recorded (oom.txt): " + text); } catch { }
         }
         catch { }
+        finally { inHandler = false; }
     }
+
+    [ThreadStatic] private static bool inHandler;
 
     // ---------------- memory numbers ----------------
 

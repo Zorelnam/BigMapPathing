@@ -56,26 +56,29 @@ public static class ScreenTidy
         if (mouseFrame == Time.frameCount) return;
         mouseFrame = Time.frameCount;
         mouseCell = UI.MouseCell();
-        bool key = false;
-        if (S.tidyRevealKey)
-        {
-            // v1.0.0 (player: Left Alt did nothing): this runs while the interface is drawn, so the drawing event says
-            // whether Alt is held (the polled key state may not work on this engine)
-            var ev = Event.current;
-            if (ev != null && ev.alt) key = true;
-            else if (keyOk)
-            {
-                try { key = Input.GetKey(KeyCode.LeftAlt); }
-                catch { keyOk = false; } // the engine layer may not support polling keys: then only hover and zoom reveal
-            }
-        }
-        revealAll = key || (S.tidyRevealZoomedIn && Find.CameraDriver != null && Find.CameraDriver.CurrentZoom == CameraZoomRange.Closest);
+        revealAll = S.tidyRevealZoomedIn && Find.CameraDriver != null && Find.CameraDriver.CurrentZoom == CameraZoomRange.Closest;
+    }
+
+    // v1.0.0 (player: Left Alt did nothing): the interface event says whether Alt is held (the polled key state may not
+    // work on this engine). v1.0.2 review: asked on every call, not once a frame. Status icons are drawn with the map,
+    // before the interface, where there is no interface event; the frame's first answer came from there and also
+    // decided the labels drawn later in the interface. Outside the interface the last interface event's answer is used.
+    private static bool lastAlt;
+    private static bool AltHeld()
+    {
+        if (!S.tidyRevealKey) return false;
+        var ev = Event.current;
+        if (ev != null) lastAlt = ev.alt;
+        if (lastAlt) return true;
+        if (!keyOk) return false;
+        try { return Input.GetKey(KeyCode.LeftAlt); }
+        catch { keyOk = false; return false; } // the engine layer may not support polling keys: then only hover and zoom reveal
     }
 
     private static bool Show(Thing t)
     {
         Refresh();
-        if (revealAll) return true;
+        if (revealAll || AltHeld()) return true;
         if (t.Spawned && (t.Position == mouseCell || (t.def.size.x * t.def.size.z > 1 && t.OccupiedRect().Contains(mouseCell)))) return true;
         Hidden++;
         return false;

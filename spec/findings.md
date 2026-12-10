@@ -173,7 +173,7 @@
 Project docs index: pathfinding-findings, plant-profiling, pawn-profiling, gc-and-allocations, gc-test-2026-12-08, mapgen-2026-12-06,
 bills-2026-12-06, ui-profile-2026-12-06, findings-2026-12-07-v061-test, freezes-2026-12-07, code-review /
 final-review / second-review (2026-12-07), review-2026-12-08, other-performance-mods, rimturbo-ideas, hrwo-ideas, missilegirl-ideas,
-ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-08 (+ part7), review-2026-12-08-fourth, review-2026-12-08-fifth, review-2026-12-08-sixth, wowgag-ideas-2026-12-08, fasterraidloading-ideas-2026-12-08, experiment-plan-2026-12-08.
+ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-08 (+ part7), review-2026-12-08-fourth, review-2026-12-08-fifth, review-2026-12-08-sixth, review-2026-12-10, review-2026-12-10-full, wowgag-ideas-2026-12-08, fasterraidloading-ideas-2026-12-08, experiment-plan-2026-12-08.
 - Test day 2026-12-09 (v0.96.0, fresh 1000×1000 colony; long version claude/testday-2026-12-09.md): TradeRequest quest
   froze 15.3 s in QuestNode_TradeRequest_GetRequestedThing: PlayerItemAccessibilityUtility.PossiblyAccessible scans the
   per-frame list of every thing on the map (~1M+) once per candidate item def → O(defs × things), grows with map area.
@@ -304,3 +304,13 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   before the game-start late check saw VMF's camera hook, so the game's CurrentZoom (our prefix off while aside) used
   min 3 → Closest only below 4. Stack counts and bed owners draw only at Closest. Fixed (PutBack). Also tidy screen's
   Left Alt reveal used Input.GetKey only; now Event.current.alt.
+- 2026-12-10 full code review (v1.0.2; claude/review-2026-12-10-full.md). DoBill "yielded no actual job" (TableButcher,
+  4 test logs): JobGiver_Work asks a scanner twice in one tick (GenClosest validator → HasJobOnThing → JobOnThing,
+  then JobOnThing on the chosen thing; IL of 1.7 TryIssueJobPackage, the job is made right after that giver's scan,
+  inside the loop). BillScan storage-first stored lastOutside[bill] = now on the first ask; the second ask saw
+  now - last = 0 < 2000 → wait → no ingredients → null job, and vanilla then set nextTickToSearchForIngredients.
+  Corpses are outside storage, hence the butcher table. Fixed: wait only when now > last. Also: status icons are drawn
+  in Map.MapUpdate (OverlayDrawer.DrawAllOverlays), before OnGUI; GUI-only state (Event.current) must not be cached per
+  frame from there. Callers of CameraDriver.CurrentZoom during the label pass: Thing/Building_Bed/CompAssignableToPawn/
+  CompThingContainer.DrawGUIOverlay only. VGE MaintenanceAndDeterioration and CE DangerTracker/LightingTracker save
+  methods hold only their grid (IL), so skipping them is safe.
