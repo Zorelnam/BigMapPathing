@@ -190,6 +190,7 @@ that's fine: `spec/overlaps.md`.
 - **Fast pawn lookups (hediff/gene/skill/need index tables, RimTurbo idea):** measured 0.0025 ms/tick on the test base; lists are 0-2 entries for most pawns (ADR-0047). The counter (profileLookups) stays to recheck late-game saves.
 | Idea | Source | Decision | Why |
 |---|---|---|---|
+| Breaking News tribe hunt jobs marked to ignore hunt designations (stops its eat/hunt job loop) | ours, from a player log | rejected (ADR-0049) | their bug, harmless; player: the mod is in a good spot, leave it |
 | Memory restart option (`gcRelaunch`, restart at launch with DOTNET_GCgen0size, v0.33-v0.96.3) | ours | removed (v0.96.4, ADR-0033) | same colony on vs off: 263 vs 271 TPS, ~0.12 % vs ~0.11 % paused |
 | Forced full memory cleanup when loading ends (`gcCleanAfterLoad`, v0.86) | ours | removed (v0.96.2, ADR-0032) | test day 2026-12-09: +1.5 s loading, and the 1.05 s full collection 20 s into play still happened |
 | Exact skip for fully grown plants | HRWO | rejected (v0.84) | the checks are most of a grown plant's update; the timing version (plant batching) exists |
