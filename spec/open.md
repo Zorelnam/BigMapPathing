@@ -144,6 +144,7 @@ loners if Maximum speed isn't used, the stale Docs/roadmap.md (spec/ replaces it
 
 ## Releases
 - **v1.0.0 published by the player** (GitHub release, tag at 739c8ac, before the Camera tab and the label fixes).
-- **v1.0.1 (2026-12-10 14:02, player: "make a release pls"):** tag v1.0.1 pushed; GitHub release created from
-  release-notes-v1.0.1.md with BigMapPathing-v1.0.1.zip (see the session for whether the asset upload needed the
-  player). Camera tab, label distance, VMF camera compat, stack-count and Left Alt fixes: confirmed in game.
+- **v1.0.1 prepared (2026-12-10 14:02, player: "make a release pls"):** main at 78dbd77 pushed; the tag push was
+  refused (HTTP 403, tag pushes are blocked from sessions; not routed around). The player creates the GitHub release
+  (tag v1.0.1 on main, notes release-notes-v1.0.1.md, asset BigMapPathing-v1.0.1.zip). Camera tab, label distance,
+  VMF camera compat, stack-count and Left Alt fixes: confirmed in game.
