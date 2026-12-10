@@ -80,6 +80,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `ceAmmoProjectile` | bool | true | true |  | (not in window / computed) |
 | `ceLightingStamp` | bool | true | true |  | (not in window / computed) |
 | `ceRayCastSuppression` | bool | true | true |  | (not in window / computed) |
+| `cameraFeatures` | bool | true | true | Big Map Pathing camera changes | Camera / Camera |
 | `zoomOutMax` | int | 80 | 80 |  | (not in window / computed) |
 | `zoomInMin` | int | 3 | 3 |  | (not in window / computed) |
 | `pawnMarkers` | bool | false | false | Pawn markers when zoomed out | Camera / Camera |

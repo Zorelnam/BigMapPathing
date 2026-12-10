@@ -8,7 +8,7 @@ using Verse;
 namespace BigMapPathing;
 
 /// <summary>
-/// v0.64 camera features for big maps (Drawing and UI tab, all off by default).
+/// v0.64 camera features for big maps (own Camera tab since v1.0.0, with one switch that unhooks all of them).
 ///  1. Wider zoom range: the normal map camera may zoom further out and closer in. Everything that depends on the
 ///     zoom level (labels, sounds, detail) still uses the vanilla zoom steps, and saves only ever store a vanilla
 ///     zoom (a wider zoom is written as the nearest vanilla one), so saves stay exactly vanilla.
@@ -54,7 +54,19 @@ public static class CameraFeatures
         h.Patch(AccessTools.Method(typeof(RememberedCameraPos), nameof(RememberedCameraPos.ExposeData)),
             prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Remembered_Prefix)), finalizer: new HarmonyMethod(typeof(CameraFeatures), nameof(Remembered_Finalizer)));
         LongEventHandler.ExecuteWhenFinished(CheckOtherCameraMods);
-        LateChecks.Add("camera zoom range", CheckOtherCameraMods);
+        if (!lateCheckAdded) { lateCheckAdded = true; LateChecks.Add("camera zoom range", CheckOtherCameraMods); }
+    }
+
+    private static bool lateCheckAdded;
+
+    /// <summary>v1.0.0: the camera switch was turned off (UiHooks unpatched the hooks): the zoom range and pan speed go
+    /// back to what the game (or another camera mod) had before we changed them.</summary>
+    public static void Restore()
+    {
+        foreach (var kv in vanillaRange)
+            if (!ZoomAside && (!lastWritten.TryGetValue(kv.Key, out var w) || kv.Key.sizeRange == w)) kv.Key.sizeRange = kv.Value;
+        foreach (var kv in vanillaMoveScale) kv.Key.moveSpeedScale = kv.Value;
+        lastWritten.Clear();
     }
 
     // another mod hooking the camera's update, zoom step or zoom setter: its zoom handling wins

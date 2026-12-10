@@ -13,6 +13,7 @@ Read in this order at the start of every session (CLAUDE.md says the same):
 | [settings.md](settings.md) | Every saved setting (generated: `python3 Tools/gen_settings.py`) | settings change |
 | [architecture.md](architecture.md) | How the code is organised and the safety frameworks | structure changes |
 | [environment.md](environment.md) | Paths, tools, build and release procedure, runtime facts | paths or procedure change |
+| [plan-*.md](plan-fast-lookups.md) | Plans waiting for the player's go | a plan is made or done |
 | [findings.md](findings.md) | Short list of measurements and game-code facts; index of the long project docs | new measurements |
 
 **Things worth remembering** (one line each, details in the ADR):

@@ -34,8 +34,10 @@ public static class UiHooks
         Add("alertlimit", "Alert check limit", () => S.alertCheckMs > 0, UiTrims.Apply);
         Add("alertsoff", "Switch off single alerts", () => S.disabledAlerts.Count > 0, AlertToggle.Apply);
         Add("portraits", "Portrait redraw limit", () => S.portraitLimit || S.profileUi, PortraitThrottle.Apply, PortraitThrottle.ReleaseAll);
-        Add("markers", "Pawn markers", () => S.pawnMarkers, CameraFeatures.ApplyMarkers, () => CameraFeatures.MarkersNow = false);
-        Add("labels", "Hide labels when zoomed out", () => S.zoomHideLabels, CameraFeatures.ApplyLabels);
+        // v1.0.0: the camera's zoom range is hooked in only while the camera switch is on (its own tab)
+        Add("camera", "Camera zoom range", () => S.cameraFeatures, CameraFeatures.Apply, CameraFeatures.Restore);
+        Add("markers", "Pawn markers", () => S.cameraFeatures && S.pawnMarkers, CameraFeatures.ApplyMarkers, () => CameraFeatures.MarkersNow = false);
+        Add("labels", "Hide labels when zoomed out", () => S.cameraFeatures && S.zoomHideLabels, CameraFeatures.ApplyLabels);
         Add("groups", "Colonist bar groups", () => S.groupedBar, GroupBar.Apply, GroupBar.MarkDirty);
         Add("tidy", "Tidy screen", () => S.tidyOn, ScreenTidy.Apply);
         Sync();

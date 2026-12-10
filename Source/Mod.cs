@@ -79,6 +79,7 @@ public class BigMapPathingSettings : ModSettings
     public bool fastOverlays = true; // v0.61
     public bool fastGroundVisits = true; // v0.62
     public bool fastLazyScans = true; // v0.63
+    public bool cameraFeatures = true; // v1.0.0 master switch for every camera change (own tab)
     public int zoomOutMax = 80, zoomInMin = 3; // v0.64 camera; defaults 80 / 3 since v0.77.1 (vanilla 60 / 11)
     public bool pawnMarkers = false, markersReplacePawns = true, zoomHideLabels = false;
     public int markerZoom = 40, markerSize = 14, labelHideZoom = 45;
@@ -255,6 +256,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref ceAmmoProjectile, "ceAmmoProjectile", true);
         Scribe_Values.Look(ref ceLightingStamp, "ceLightingStamp", true);
         Scribe_Values.Look(ref ceRayCastSuppression, "ceRayCastSuppression", true);
+        Scribe_Values.Look(ref cameraFeatures, "cameraFeatures", true);
         Scribe_Values.Look(ref zoomOutMax, "zoomOutMax", 80);
         Scribe_Values.Look(ref zoomInMin, "zoomInMin", 3);
         Scribe_Values.Look(ref pawnMarkers, "pawnMarkers", false);
@@ -480,9 +482,9 @@ public class BigMapPathingMod : Mod
     public override string SettingsCategory() => "Big Map Pathing";
 
     // ---------------- settings window (v0.42.1: four tabs, short labels, details in tooltips) ----------------
-    private static readonly string[] TabNames = { "Overview", "Speed", "Colony", "Nature", "Drawing and UI", "Colonist bar", "Compatibility", "Tools" };
-    private static readonly Vector2[] scrolls = new Vector2[8];
-    private static readonly float[] heights = { 2000f, 2000f, 2000f, 2000f, 2000f, 2000f, 2000f, 2000f };
+    private static readonly string[] TabNames = { "Overview", "Speed", "Colony", "Nature", "Drawing and UI", "Camera", "Colonist bar", "Compatibility", "Tools" };
+    private static readonly Vector2[] scrolls = new Vector2[9];
+    private static readonly float[] heights = { 2000f, 2000f, 2000f, 2000f, 2000f, 2000f, 2000f, 2000f, 2000f };
     private static readonly Color Dim = new Color(0.65f, 0.65f, 0.65f);
 
     private static int IntSlider(Listing_Standard l, string label, int value, int min, int max, string? tip = null)
@@ -533,8 +535,9 @@ public class BigMapPathingMod : Mod
             case 2: DrawColony(l, s); break;
             case 3: DrawNature(l, s); break;
             case 4: DrawDrawing(l, s); break;
-            case 5: DrawColonistBar(l, s); break;
-            case 6: DrawCompatibility(l, s); break;
+            case 5: DrawCamera(l, s); break; // v1.0.0: the camera options have their own tab
+            case 6: DrawColonistBar(l, s); break;
+            case 7: DrawCompatibility(l, s); break;
             default: DrawTools(l, s); break;
         }
         heights[tab] = l.CurHeight + 40f;
@@ -880,7 +883,6 @@ public class BigMapPathingMod : Mod
         s.sectionsPerFrame = IntSlider(l, s.sectionsPerFrame == 0 ? "Spread map redraws over frames: off" : $"Spread map redraws over frames: at most {s.sectionsPerFrame} changed map sections per frame", s.sectionsPerFrame, 0, 20,
             "Every frame the game rebuilds every changed part of the map that's on screen. Zoomed out on a big map that's about 14 parts per frame (mostly growing plants), around 5 ms. With a limit, the rest wait for the next frames (never more than 10 frames), so a plant's new growth stage may show a fraction of a second later. 0 = off (vanilla). Waited so far: " + SectionSpread.Deferred.ToString("N0"));
         SectionSpread.Sync();
-        DrawCamera(l, s);
         DrawTidy(l, s);
         DrawAlerts(l, s);
     }
@@ -931,7 +933,15 @@ public class BigMapPathingMod : Mod
     // v0.64 camera
     private static void DrawCamera(Listing_Standard l, BigMapPathingSettings s)
     {
-        Section(l, "Camera", "Zoom levels: 11 = vanilla closest, 60 = vanilla furthest. Saves always store a vanilla zoom.");
+        Section(l, "Camera");
+        Check(l, "Big Map Pathing camera changes", ref s.cameraFeatures,
+            "One switch for everything on this tab: the wider zoom range, pawn markers and hiding labels when zoomed out. Off: none of it is hooked into the game (the camera is exactly the game's own, or another camera mod's), and the settings below are kept for when you switch it back on. Takes effect at once.");
+        if (!s.cameraFeatures)
+        {
+            Note(l, "Off: the camera, its zoom range, labels and pawn drawing are the game's own (or another camera mod's).");
+            return;
+        }
+        Note(l, "Zoom levels: 11 = vanilla closest, 60 = vanilla furthest. Saves always store a vanilla zoom.");
         if (CameraFeatures.ZoomAsideBy.Length > 0)
             l.Label("    Zoom range " + CameraFeatures.ZoomStatus + ". The two sliders below do nothing while that mod sets the zoom; use its settings.");
         s.zoomOutMax = IntSlider(l, s.zoomOutMax <= 60 ? "Zoom out up to: 60 (vanilla)" : $"Zoom out up to: {s.zoomOutMax}", s.zoomOutMax, 60, 250,

@@ -122,7 +122,6 @@ public static class Patches
         Try("Fast plant region walks", () => PlantBfs.Apply(harmony));
         Try("Faster ground weather visits", () => GroundFast.Apply(harmony));
         Try("Faster all-things work scans", () => LazyScan.Apply(harmony));
-        Try("Camera features", () => CameraFeatures.Apply(harmony));
         Try("Spread map redraws", () => SectionSpread.Apply(harmony));
         Try("Map drawing speed-ups", () => DrawFast.Apply(harmony));
         Try("Check only things near the view", () => NearThings.Apply(harmony));
