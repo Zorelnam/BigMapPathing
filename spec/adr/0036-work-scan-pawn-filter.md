@@ -10,6 +10,10 @@ MaxNutrition stat per pawn) or every pawn with any hediff; JobGiver_Work then ru
 (30-region BFS over the Pawn group first, then the list with our validity-before-reachability order), and the job check
 turns down wild animals one by one.
 
+**Correction (2026-12-09 21:55):** the 1.25 / 0.94 ms/tick above came from summing work_givers.csv rows, which are
+cumulative; the real totals are ~0.045 / 0.033 ms/tick. The per-search costs are right, and the filter is exact and
+works (feed patients 0.95 → 0.08 ms per search), but its effect on TPS is about 0.01 ms/tick.
+
 ## Decision
 For exactly those game types (FeedPatient, Breastfeed, BottleFeedBaby, TendOther, TendOtherUrgent,
 TendOther_Humanlike, TendOther_Animal), inside JobGiver_Work.TryIssueJobPackage only (forced=false), the candidate list

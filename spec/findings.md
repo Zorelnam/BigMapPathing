@@ -223,3 +223,14 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   (1.7 DLL): Tend.HasJobOnThing postfix turns false→true only for a baby with ShouldBeTendedNowByPlayer; Breastfeed
   prefixes/postfix only set null/false; FeedBabyManually PTG postfix prepends carried babies; BottleFeedBaby.JobOnThing
   postfix may redirect the job (not reviewed further).
+- **Correction (2026-12-09 21:55): work_givers.csv rows are cumulative per session** (searches, scans, msTotal keep
+  growing); summing rows inflated totals ~25×. Correct (last row per session): work searches 0.045 ms/tick on the old
+  base (20:19 and 21:09), 0.11 on the new base (21:42); work givers that never found a job 0.033-0.038 ms/tick, not
+  0.94. Per-search figures (msTotal/scans) were right: feed patients 0.95 → 0.10 → 0.08 ms, breastfeed 0.56 → 0.83
+  (aside) → 0.05 ms with the Simple Baby Carry entry. So ADR-0036 is exact and works but is worth ~0.01 ms/tick.
+- New base (v0.99.5 build, 21:42-21:52): Dark Ages rocks 538 parked, DA_MineableSteelBeetle 0.162 → 0.0001 ms/tick,
+  "everything else" ticking 0.50 → 0.37 ms/tick. **CE hunting: HunterHunt 14 scans, 310 ms each, max 2,256 ms**
+  (WorkGiver_HunterHunt.CanFindHuntingPosition → CastPositionFinder.TryFindCastPosition with CE's verb: long CE range
+  × CE line-of-sight per cell; the HasJobOnThing only needs whether a position exists). Base: one wall and one well
+  not placed (bad cells) → v0.99.6 picks a site where every structure cell is buildable and clears plants first.
+  One "WorkGiver_DoBill provided target TableButcher but yielded no actual job" error (watch: bill fail-fast/precheck?).

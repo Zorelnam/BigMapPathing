@@ -42,6 +42,12 @@ public static class TestBase
         {
             if (def == null) { Skip("a missing building kind"); return null; }
             var r = GenAdj.OccupiedRect(c, rot, def.size);
+            // plants and rock chunks under it go first, as a player would cut and haul them (v0.99.6: a well on a
+            // tree cell was skipped)
+            if (r.Cells.All(x => x.InBounds(map) && !placed.Contains(x) && x.GetEdifice(map) == null))
+                foreach (var x in r.Cells)
+                    foreach (var old in x.GetThingList(map).ToList())
+                        if (old is Plant || (old.def.category == ThingCategory.Item && old.def.thingCategories?.Contains(ThingCategoryDefOf.Chunks) == true)) old.Destroy(DestroyMode.Vanish);
             if (!Free(r)) { Skip(def.defName); return null; }
             Thing t = ThingMaker.MakeThing(def, def.MadeFromStuff ? stuff ?? GenStuff.DefaultStuffFor(def) : null);
             t.SetFactionDirect(Faction.OfPlayer);
@@ -314,11 +320,31 @@ public static class TestBase
 
     /// <summary>The nearest 44×44 square (searched outwards from the first colonist in 4-cell steps) whose cells are
     /// mostly buildable ground: standable, heavy-building terrain, no rock, no roof.</summary>
+    // v0.99.6 every cell a wall, building or well goes on (relative to the site's corner) must be buildable, or the
+    // site isn't taken (the 21:37 base lost a wall to a bad cell and so had a hole)
+    private static readonly CellRect[] Structures =
+    {
+        new CellRect(1, 1, 17, 13), new CellRect(20, 1, 13, 11), new CellRect(34, 1, 9, 12), new CellRect(34, 15, 9, 7),
+        new CellRect(35, 24, 1, 1), new CellRect(41, 24, 1, 1), new CellRect(36, 31, 1, 1), new CellRect(40, 31, 1, 1),
+    };
+
+    /// <summary>A cell a player could build on after cutting plants and hauling chunks away.</summary>
+    private static bool Buildable(Map map, IntVec3 c)
+    {
+        if (!c.InBounds(map) || c.Fogged(map) || c.GetEdifice(map) != null || c.Roofed(map)) return false;
+        if (!(map.terrainGrid.TerrainAt(c)?.affordances?.Contains(TerrainAffordanceDefOf.Heavy) ?? false)) return false;
+        if (!c.Walkable(map)) return false;
+        foreach (var t in c.GetThingList(map))
+            if (!(t is Plant || t.def.category == ThingCategory.Item || t.def.category == ThingCategory.Filth)) return false;
+        return true;
+    }
+
     private static IntVec3 FindSite(Map map, IntVec3 start, out int bestGood)
     {
         IntVec3 best = start - new IntVec3(Size / 2, 0, Size / 2);
         bestGood = -1;
-        for (int ring = 0; ring <= 20; ring++)
+        int bestStructBad = int.MaxValue;
+        for (int ring = 0; ring <= 30; ring++)
         {
             for (int dx = -ring; dx <= ring; dx++)
                 for (int dz = -ring; dz <= ring; dz++)
@@ -327,13 +353,14 @@ public static class TestBase
                     var o = new IntVec3(start.x - Size / 2 + dx * 4, 0, start.z - Size / 2 + dz * 4);
                     var r = new CellRect(o.x, o.z, Size, Size);
                     if (!r.InBounds(map)) continue;
+                    int structBad = 0;
+                    foreach (var sr in Structures)
+                        foreach (var c in sr.Cells)
+                            if (!Buildable(map, o + c)) structBad++;
                     int good = 0;
-                    foreach (var c in r.Cells)
-                        if (c.Standable(map) && c.GetEdifice(map) == null && !c.Roofed(map)
-                            && (map.terrainGrid.TerrainAt(c)?.affordances?.Contains(TerrainAffordanceDefOf.Heavy) ?? false))
-                            good++;
-                    if (good > bestGood) { bestGood = good; best = o; }
-                    if (good >= Size * Size * 97 / 100) return o;
+                    foreach (var c in r.Cells) if (Buildable(map, c)) good++;
+                    if (structBad < bestStructBad || (structBad == bestStructBad && good > bestGood)) { bestStructBad = structBad; bestGood = good; best = o; }
+                    if (structBad == 0 && good >= Size * Size * 90 / 100) return o;
                 }
         }
         return best;

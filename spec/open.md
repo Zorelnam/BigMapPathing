@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.99.5 (2026-12-09: SBC compat for the work filter (ADR-0039), DA rocks reasons; test base recreation/toilets/wells; test base benches/stockpile/walls fixed; test base hunters armed, rebuild-only test; Dark Ages rocks trim on Auto (ADR-0038); work search pawn filter (ADR-0036), Dark Ages rocks trim (ADR-0037); test colony with a working base (BMP-test-base); CEPP removed (ADR-0035); "where the time goes" test entry; CE-battles-only test entry; CE stage 2 started (ADR-0034: whole-map lighting wipe, suppression set; raider target-choice timers); memory restart option removed; restart option 8/16 MB; test day adds a Freezes session without it; cleanup-after-loading removed; trade-request freeze fix + test-day battle match; unattended test day; map generation call stack of a stuck step; map generation progress report; automated in-game tests (ADR-0030); VMF/VIF reservation fix, multi-level and seven-mod compatibility checks, bill compatibility corrections, game-start and 10 s stand-aside re-checks, final bug check; release v0.94.7 prepared). Rewritten 2026-12-08: the
+_Last updated: v0.99.6 (2026-12-09: work-giver totals correction, DA rocks confirmed, base site fix; SBC compat for the work filter (ADR-0039), DA rocks reasons; test base recreation/toilets/wells; test base benches/stockpile/walls fixed; test base hunters armed, rebuild-only test; Dark Ages rocks trim on Auto (ADR-0038); work search pawn filter (ADR-0036), Dark Ages rocks trim (ADR-0037); test colony with a working base (BMP-test-base); CEPP removed (ADR-0035); "where the time goes" test entry; CE-battles-only test entry; CE stage 2 started (ADR-0034: whole-map lighting wipe, suppression set; raider target-choice timers); memory restart option removed; restart option 8/16 MB; test day adds a Freezes session without it; cleanup-after-loading removed; trade-request freeze fix + test-day battle match; unattended test day; map generation call stack of a stuck step; map generation progress report; automated in-game tests (ADR-0030); VMF/VIF reservation fix, multi-level and seven-mod compatibility checks, bill compatibility corrections, game-start and 10 s stand-aside re-checks, final bug check; release v0.94.7 prepared). Rewritten 2026-12-08: the
 per-run result history moved to the project docs (claude/stutters-2026-12-08.md, claude/stutters-2026-12-08-part7.md,
 claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps only what is open now._
 
@@ -51,7 +51,11 @@ Covers: v0.94.0 (outfits, all-characters list, JIT rows), the Freezes test secon
 the trade-request quest freeze, food search / refuel monitoring.
 
 ## Decisions waiting on data or on the player
-- **v0.99.0 built (ADR-0036, ADR-0037): waiting for the player:** (Dark Ages rocks trim is on Auto since v0.99.1)
+- **21:55 results (findings.md):** work-giver totals were overstated ~25× (cumulative CSV); DA rocks confirmed. **Next
+  candidate: CE hunting freezes** (HunterHunt 310 ms per search, max 2.26 s): CanFindHuntingPosition only needs a yes/no,
+  but runs the full best-position search with CE's line of sight. Proposed to the player, not built. Also watch the one
+  "WorkGiver_DoBill ... yielded no actual job" error.
+- (older) **v0.99.0 built (ADR-0036, ADR-0037): waiting for the player:** (Dark Ages rocks trim is on Auto since v0.99.1)
   then (on the OLD base, for the before/after; then "Rebuild the test base only" for guns, bench, game research) "where the time goes" again (same BMP-test-base save) and compare with 20:19: work_givers.csv for
   DoctorFeedHumanlikes / BreastfeedBaby / BottleFeedBaby / Tend* ms per scan, profile_things.csv for DA_MineableSteelBeetle,
   self-check lines. Next candidates from the same table: EBSG / DBH / Hemogen givers, StudyInteract, DoBillsCook with no
