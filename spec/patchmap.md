@@ -482,6 +482,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | GatherProbe.cs:44 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GatherProbe), nameof(Prefix))` |
 | GatherProbe.cs:68 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GatherProbe), nameof(Global_Prefix))` |
 | GcEvents.cs:49 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GcEvents), nameof(Collect_Prefix)))` |
+| LookupCounter.cs:80 | `h.Patch(m, prefix: new HarmonyMethod(p)` |
 | MapGenProfiler.cs:43 | `h.Patch(m, prefix: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Prefix))` |
 | MapGenProfiler.cs:99 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
 | MapGenProfiler.cs:147 | `h.Patch(m, prefix: new HarmonyMethod(typeof(MapGenProfiler), prefix)` |

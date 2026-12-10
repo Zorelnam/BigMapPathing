@@ -51,8 +51,8 @@ Covers: v0.94.0 (outfits, all-characters list, JIT rows), the Freezes test secon
 the trade-request quest freeze, food search / refuel monitoring.
 
 ## Decisions waiting on data or on the player
-- **Fast pawn lookups (hediff/gene/skill/need): plan in spec/plan-fast-lookups.md, waiting for the player's go.** Step 1
-  counts calls and entries walked; build only if ≥ 0.05 ms/tick.
+- **Fast pawn lookups (hediff/gene/skill/need): step 1 built (LookupCounter, profile_lookups.csv + lookup_callers.csv),
+  waiting for a "where the time goes" run.** Build step 2 only if ≥ 0.05 ms/tick (spec/plan-fast-lookups.md).
 - **Next round done (ADR-0044).** Open from it: measure "Faster map labels" now running alongside Field Tents
   (expected ~0.8 ms/frame less; summary line "faster map labels"). World pawns, Wildlife LOD, CE shooting positions:
   decided (no change). Next drawing candidates: DrawDynamicThings 1.0 ms/frame, colonist bar 0.52, map components'

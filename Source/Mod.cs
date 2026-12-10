@@ -66,6 +66,7 @@ public class BigMapPathingSettings : ModSettings
     public bool gcTuneApplied = false; // v0.30: remembers that the GC tuning button was used
     public Dictionary<string, int>? compatModes = new(); // v0.87: Compatibility-tab patch modes (missing = Auto) // v0.83: its size per heap (16/32/64/128)
     public bool profileThings = false;
+    public bool profileLookups = false; // v1.0.0 lookup counter (spec/plan-fast-lookups.md)
     public bool profileSpikes = false;
     public bool fastBeauty = true;
     public bool fastStorageCells = true;
@@ -212,6 +213,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Collections.Look(ref compatModes, "compatModes", LookMode.Value, LookMode.Value);
         if (Scribe.mode == LoadSaveMode.PostLoadInit) compatModes ??= new Dictionary<string, int>();
         Scribe_Values.Look(ref profileThings, "profileThings", false);
+        Scribe_Values.Look(ref profileLookups, "profileLookups", false);
         Scribe_Values.Look(ref profileSpikes, "profileSpikes", false);
         Scribe_Values.Look(ref fastBeauty, "fastBeauty", true);
         Scribe_Values.Look(ref fastStorageCells, "fastStorageCells", true);
@@ -440,6 +442,8 @@ public class BigMapPathingMod : Mod
         catch (System.Exception e) { Log.Error($"[BigMapPathing] Save breakdown failed (fixes still active): {e}"); }
         if (Settings.profileThings) try { ThingProfiler.Apply(harmony); }
         catch (System.Exception e) { Log.Error($"[BigMapPathing] Thing tick timer failed (fixes still active): {e}"); }
+        if (Settings.profileLookups) try { LookupCounter.Apply(harmony); }
+        catch (System.Exception e) { Log.Error($"[BigMapPathing] Lookup counter failed (fixes still active): {e}"); }
         if (Settings.profileMapGen) try { MapGenProfiler.Apply(harmony); }
         catch (System.Exception e) { Log.Error($"[BigMapPathing] Map generation timer failed (fixes still active): {e}"); }
         if (Settings.profileCombat) try { CombatProfiler.Apply(harmony); }
@@ -1145,7 +1149,7 @@ public class BigMapPathingMod : Mod
         {
             s.writeStats = s.writeSpeed = s.profilePlants = s.profilePawns = s.profileMap = s.profileStats = s.profileWorld = false;
             s.profileWorkGivers = s.modCost = s.profileFrame = s.profileUi = s.profileMapGen = s.profileCombat = s.pathHeatmaps = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = s.profileDetail = false;
-            s.profileStoryteller = false; StorytellerProfiler.Sync();
+            s.profileStoryteller = false; StorytellerProfiler.Sync(); s.profileLookups = false;
             s.slowPathMs = 0; s.hitchMs = 0;
             s.verifyMode = false; s.rateLog = false; s.watchGameUpdates = false;
             Verify.Configure(false, s.verifyRate);
@@ -1168,6 +1172,7 @@ public class BigMapPathingMod : Mod
         Note(l, "Profilers (restart required; they slow the game while on):");
         Check(l, "    Thing ticks (profile_things.csv)", ref s.profileThings, "How long each kind of thing spent ticking, every 5 seconds.");
         Check(l, "    Pawn ticks (profile_pawns.csv)", ref s.profilePawns);
+        Check(l, "    Pawn lookups (profile_lookups.csv)", ref s.profileLookups, "Counts how often the game and mods ask a pawn \"do you have this condition / gene / skill / need\" and how many list entries each question walks, to see whether faster lookups would be worth building. Status: " + LookupCounter.Status);
         Check(l, "    Detailed pawn timers (per method, per work type)", ref s.profileDetail, "Needs pawn ticks on.");
         if (s.profileDetail && l.ButtonText("    Detailed timers measure: " + PawnProfiler.TargetName(s.detailTarget) + " (click to change)"))
             s.detailTarget = (s.detailTarget + 1) % 3;

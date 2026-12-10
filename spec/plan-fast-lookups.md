@@ -1,6 +1,6 @@
 # Plan: fast "does this pawn have X" lookups (hediffs, genes, skills, needs)
 
-Status: **plan, waiting for the player's go** (2026-12-10). Idea seen in RimTurbo v1.3.0 (FastModdedLookupsPatches).
+Status: **step 1 built (LookupCounter, v1.0.0, profileLookups; on in the Low TPS preset), waiting for a "where the time goes" run** (2026-12-10, player: "Yes, lets count"). Idea seen in RimTurbo v1.3.0 (FastModdedLookupsPatches).
 We take the idea only, not its code (ADR-0003).
 
 ## The question

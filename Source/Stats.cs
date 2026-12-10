@@ -126,6 +126,7 @@ public static class Stats
         try { PathHeatmap.Flush(); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] heat maps: {e.Message}", 77140414); }
         try { Hitches.Flush(); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] hitches: {e.Message}", 77140415); }
         try { Events.Flush(); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] events: {e.Message}", 77140416); }
+        if (BigMapPathingMod.Settings.profileLookups) try { LookupCounter.Flush(gameTick); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] lookup counter: {e.Message}", 77140440); }
         if (BigMapPathingMod.Settings.profileThings) try { ThingProfiler.Flush(gameTick); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] thing timer: {e.Message}", 77140422); }
         if (BigMapPathingMod.Settings.profileDiag) try { Diagnostics.Flush(); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] diagnostics: {e.Message}", 77140417); }
         try { SpeedTrims.Flush(tps); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] speed: {e.Message}", 77140406); }

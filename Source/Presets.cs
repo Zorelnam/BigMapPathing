@@ -108,7 +108,7 @@ public static class ProfilerPresets
     {
         s.writeStats = s.writeSpeed = s.profilePlants = s.profilePawns = s.profileMap = s.profileStats = s.profileWorld = false;
         s.profileWorkGivers = s.profileFrame = s.profileUi = s.profileMapGen = s.profileCombat = s.pathHeatmaps = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = s.profileDetail = false;
-        s.profileStoryteller = false;
+        s.profileStoryteller = false; s.profileLookups = false;
         s.slowPathMs = 0; s.hitchMs = 0;
         s.storytellerSpikeMs = 200; // v0.94.1: the default; the Stutter test lowers it
         s.verifyMode = false; s.rateLog = false;
@@ -134,7 +134,7 @@ public static class ProfilerPresets
         && a.profileFrame == b.profileFrame && a.profileUi == b.profileUi && a.profileMapGen == b.profileMapGen && a.profileCombat == b.profileCombat
         && a.pathHeatmaps == b.pathHeatmaps && a.profileSpikes == b.profileSpikes && a.profileThings == b.profileThings && a.profileEvents == b.profileEvents
         && a.profileDiag == b.profileDiag && a.profileDetail == b.profileDetail && a.slowPathMs == b.slowPathMs && a.hitchMs == b.hitchMs
-        && a.verifyMode == b.verifyMode && a.profileStoryteller == b.profileStoryteller;
+        && a.verifyMode == b.verifyMode && a.profileStoryteller == b.profileStoryteller && a.profileLookups == b.profileLookups;
 
     /// <summary>Which profiler preset the settings match (ignoring the speed readout), or "custom".</summary>
     public static string Current(BigMapPathingSettings s)
@@ -159,13 +159,13 @@ public static class ProfilerPresets
         {
             case 1: s.writeSpeed = true; s.profileSpikes = true; break;
             case 2: s.profileFrame = true; s.profileUi = true; s.hitchMs = 50; break;
-            case 3: s.writeSpeed = true; s.profileMap = s.profilePawns = s.profileThings = s.profileWorld = s.profilePlants = s.profileWorkGivers = s.profileCombat = true; break;
+            case 3: s.writeSpeed = true; s.profileMap = s.profilePawns = s.profileThings = s.profileWorld = s.profilePlants = s.profileWorkGivers = s.profileCombat = s.profileLookups = true; break;
             case 4: s.profileMapGen = true; break;
             case 5: s.hitchMs = 30; s.profileSpikes = s.profileWorkGivers = s.profileEvents = s.profileStoryteller = true; s.slowPathMs = 20; break;
             case 6: s.verifyMode = true; s.profileDiag = s.profileEvents = true; break;
             case 7:
                 s.writeStats = s.writeSpeed = s.profilePlants = s.profilePawns = s.profileMap = s.profileStats = s.profileWorld = true;
-                s.profileWorkGivers = s.profileFrame = s.profileUi = s.profileMapGen = s.profileCombat = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = s.profileStoryteller = true;
+                s.profileWorkGivers = s.profileFrame = s.profileUi = s.profileMapGen = s.profileCombat = s.profileSpikes = s.profileThings = s.profileEvents = s.profileDiag = s.profileStoryteller = s.profileLookups = true;
                 s.hitchMs = 30; s.slowPathMs = 20;
                 break;
             case 8: s.profileDiag = s.writeSpeed = s.profileStoryteller = true; s.hitchMs = 200; break;
