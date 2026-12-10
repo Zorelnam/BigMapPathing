@@ -61,10 +61,14 @@ public static class CameraFeatures
 
     /// <summary>v1.0.0: the camera switch was turned off (UiHooks unpatched the hooks): the zoom range and pan speed go
     /// back to what the game (or another camera mod) had before we changed them.</summary>
-    public static void Restore()
+    public static void Restore() => PutBack();
+
+    /// <summary>The zoom range goes back wherever it is still what we wrote (another mod's later change is left alone),
+    /// and the pan speed goes back.</summary>
+    private static void PutBack()
     {
         foreach (var kv in vanillaRange)
-            if (!ZoomAside && (!lastWritten.TryGetValue(kv.Key, out var w) || kv.Key.sizeRange == w)) kv.Key.sizeRange = kv.Value;
+            if (lastWritten.TryGetValue(kv.Key, out var w) && kv.Key.sizeRange == w) kv.Key.sizeRange = kv.Value;
         foreach (var kv in vanillaMoveScale) kv.Key.moveSpeedScale = kv.Value;
         lastWritten.Clear();
     }
@@ -86,8 +90,11 @@ public static class CameraFeatures
     {
         if (ZoomAside) return;
         ZoomAsideBy = why;
-        // put back the pan speed we scaled; the zoom range is the other mod's from now on
-        foreach (var kv in vanillaMoveScale) kv.Key.moveSpeedScale = kv.Value;
+        // put back the zoom range and pan speed we wrote; the camera is the other mod's from now on.
+        // v1.0.0 fix (player: stack counts gone): the range we had already written was left in place, while the zoom
+        // steps went back to the game's formula, which then saw a range starting at 3 and called the camera
+        // "Closest" (the only step that shows stack counts and bed owners) only below zoom 4.
+        PutBack();
         Log.Message("[BigMapPathing] Wider zoom range stands aside: " + why + ". That mod's zoom settings apply.");
     }
 

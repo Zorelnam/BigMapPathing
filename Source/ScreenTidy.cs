@@ -57,10 +57,17 @@ public static class ScreenTidy
         mouseFrame = Time.frameCount;
         mouseCell = UI.MouseCell();
         bool key = false;
-        if (S.tidyRevealKey && keyOk)
+        if (S.tidyRevealKey)
         {
-            try { key = Input.GetKey(KeyCode.LeftAlt); }
-            catch { keyOk = false; } // the engine layer may not support polling keys: then only hover and zoom reveal
+            // v1.0.0 (player: Left Alt did nothing): this runs while the interface is drawn, so the drawing event says
+            // whether Alt is held (the polled key state may not work on this engine)
+            var ev = Event.current;
+            if (ev != null && ev.alt) key = true;
+            else if (keyOk)
+            {
+                try { key = Input.GetKey(KeyCode.LeftAlt); }
+                catch { keyOk = false; } // the engine layer may not support polling keys: then only hover and zoom reveal
+            }
         }
         revealAll = key || (S.tidyRevealZoomedIn && Find.CameraDriver != null && Find.CameraDriver.CurrentZoom == CameraZoomRange.Closest);
     }

@@ -299,3 +299,8 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   walked; 1.10 ns per entry) → not built (ADR-0047). Same day 11:54 check run of the map-labels fix (v0.99.13):
   159 TPS median vs 138.5 at 10:28, other ms/frame 13.8 vs 14.7 (≈ the 0.9 ms of labels); no errors from us.
   DoBill "yielded no actual job" (TableButcher) once again in the 12:47 run (3 of 7 runs on the new base).
+- 2026-12-10 13:41 player: no stack counts at close zoom. Cause: CameraFeatures.StandAside (v0.99.8) restored
+  moveSpeedScale but not sizeRange; Update_Prefix had already written the widened range (3-80) in the first frames
+  before the game-start late check saw VMF's camera hook, so the game's CurrentZoom (our prefix off while aside) used
+  min 3 → Closest only below 4. Stack counts and bed owners draw only at Closest. Fixed (PutBack). Also tidy screen's
+  Left Alt reveal used Input.GetKey only; now Event.current.alt.
