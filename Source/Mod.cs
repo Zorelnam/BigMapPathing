@@ -946,6 +946,8 @@ public class BigMapPathingMod : Mod
             return;
         }
         Note(l, "Zoom levels: 11 = vanilla closest, 60 = vanilla furthest. Saves always store a vanilla zoom.");
+        if (s.tidyOn && (s.tidyHideItemLabels || s.tidyHideColonists || s.tidyHideColonyAnimals || s.tidyHideBedLabels))
+            Note(l, "Missing labels or stack counts? \"Tidy the screen\" on the Drawing and UI tab hides them (they show under the mouse" + (s.tidyRevealKey ? ", while holding Left Alt" : "") + (s.tidyRevealZoomedIn ? " and when zoomed all the way in" : "") + "). The camera switch doesn't change that.");
         if (CameraFeatures.ZoomAsideBy.Length > 0)
             l.Label("    Zoom range " + CameraFeatures.ZoomStatus + ". The two sliders below do nothing while that mod sets the zoom; use its settings.");
         s.zoomOutMax = IntSlider(l, s.zoomOutMax <= 60 ? "Zoom out up to: 60 (vanilla)" : $"Zoom out up to: {s.zoomOutMax}", s.zoomOutMax, 60, 250,
