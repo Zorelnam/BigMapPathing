@@ -146,4 +146,5 @@ loners if Maximum speed isn't used, the stale Docs/roadmap.md (spec/ replaces it
 - **v1.0.0 final (2026-12-10 13:51, player: "go ahead with the rebuilt release"):** BigMapPathing-v1.0.0.zip
   (DLL = commit c76f721) + release-notes-v1.0.0.md handed to the player to publish (GitHub release, tag v1.0.0;
   Workshop). Check runs 11:54/12:47 passed (labels, no errors). The last camera fixes (zoom range put back on standing
-  aside, Left Alt, VMF camera compat) are not tested in game: if the player reports anything, fix as 1.0.1.
+  aside, Left Alt, VMF camera compat) and the label distance option (commit 0c38d4a): player confirmed 14:01 that
+  stack counts are back and the label distance works. Final zip = 0c38d4a.
