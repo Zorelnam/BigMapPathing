@@ -98,10 +98,11 @@ public static class TestBase
         // v0.99.3 workbenches (player: they faced the wall, so nobody could use them): each goes where its whole
         // footprint and its work spot are inside the room, the work spot free and kept free, trying spots along the
         // walls first and every rotation; the work spot faces into the room
-        var inner = kitchen.ContractedBy(1);
-        Thing? Bench(string defName, ThingDef? stuff)
+        // Put: anything with its footprint (and work spot, if it has one) inside a room's floor
+        Thing? Put(string defName, CellRect inner, ThingDef? stuff, bool optional = false)
         {
             var def = DefDatabase<ThingDef>.GetNamedSilentFail(defName);
+            if (def == null && optional) return null;
             if (def == null) { Skip(defName); return null; }
             foreach (var c in inner.Cells.OrderBy(c => Math.Min(Math.Min(c.x - inner.minX, inner.maxX - c.x), Math.Min(c.z - inner.minZ, inner.maxZ - c.z))).ThenByDescending(c => c.z).ThenBy(c => c.x))
                 foreach (var rot in new[] { Rot4.North, Rot4.East, Rot4.West, Rot4.South })
@@ -123,9 +124,44 @@ public static class TestBase
             Skip(defName);
             return null;
         }
-        var stove = Bench("FueledStove", null);
-        var butcher = Bench("TableButcher", wood);
-        var bench = Bench("SimpleResearchBench", wood);
+        var stove = Put("FueledStove", kitchen.ContractedBy(1), null);
+        var butcher = Put("TableButcher", kitchen.ContractedBy(1), wood);
+        var bench = Put("SimpleResearchBench", kitchen.ContractedBy(1), wood);
+
+        // v0.99.4 (player: constant tantrums: no recreation, no toilets, no water): a dining table with chairs and a chess
+        // table in the barracks, horseshoes outside; with Dubs Bad Hygiene a washroom (pit latrines, wash buckets) and
+        // two primitive wells next to it
+        int comforts = 0;
+        void Chairs(Thing? table)
+        {
+            if (table == null) return;
+            var tr = table.OccupiedRect();
+            var chair = DefDatabase<ThingDef>.GetNamedSilentFail("DiningChair") ?? DefDatabase<ThingDef>.GetNamedSilentFail("Stool");
+            if (chair == null) { Skip("a chair kind"); return; }
+            for (int x = tr.minX; x <= tr.maxX; x++)
+            {
+                if (Spawn(chair, new IntVec3(x, 0, tr.minZ - 1), Rot4.North, wood) != null) comforts++;
+                if (Spawn(chair, new IntVec3(x, 0, tr.maxZ + 1), Rot4.South, wood) != null) comforts++;
+            }
+        }
+        // the barracks floor below the beds (beds take the two top rows)
+        var lounge = new CellRect(barracks.minX + 2, barracks.minZ + 2, barracks.Width - 4, barracks.Height - 6);
+        var dining = Put("Table2x2c", lounge, wood);
+        if (dining != null) { comforts++; Chairs(dining); }
+        var chess = Put("ChessTable", lounge, wood, optional: true);
+        if (chess != null) { comforts++; Chairs(chess); }
+        foreach (var at in new[] { (o + new IntVec3(36, 0, 31)), (o + new IntVec3(40, 0, 31)) })
+            if (Spawn(DefDatabase<ThingDef>.GetNamedSilentFail("HorseshoesPin"), at, Rot4.North, wood) != null) comforts++;
+        int hygiene = 0;
+        if (DefDatabase<ThingDef>.GetNamedSilentFail("PitLatrine") != null)
+        {
+            var washroom = Rect(34, 15, 9, 7);
+            Room(washroom, true);
+            for (int i = 0; i < 3; i++) if (Put("PitLatrine", washroom.ContractedBy(1), wood) != null) hygiene++;
+            for (int i = 0; i < 2; i++) if (Put("WashBucket", washroom.ContractedBy(1), wood) != null) hygiene++;
+            foreach (var at in new[] { (o + new IntVec3(35, 0, 24)), (o + new IntVec3(41, 0, 24)) })
+                if (Spawn(DefDatabase<ThingDef>.GetNamedSilentFail("PrimitiveWell"), at, Rot4.North, wood) != null) hygiene++;
+        }
         // pending: wood floors in both rooms, a storage hall in blueprints
         var floor = DefDatabase<TerrainDef>.GetNamedSilentFail("WoodPlankFloor");
         int floors = 0;
@@ -238,6 +274,7 @@ public static class TestBase
         if (project != null) Find.ResearchManager.SetCurrentProject(project);
 
         notes.Add($"stockpile {stockCells} cells");
+        notes.Add($"{comforts} table/chair/recreation pieces, {hygiene} toilets, wash buckets and wells");
         notes.Add($"{beds} beds, stove {(stove != null ? "yes" : "no")}, butcher table {(butcher != null ? "yes" : "no")}, research bench {(bench != null ? "yes" : "no")}");
         notes.Add($"{armed} hunters armed with {gunDef?.label ?? "nothing"}{(ammoGiven ? " and ammunition" : "")}");
         notes.Add($"pending: {floors} floor blueprints, storage hall blueprints, {zones} growing zones, {trees} trees to cut, {mined} rock cells to mine, {hunted} animals to hunt, {bills} bills, research {project?.defName ?? "none"}");

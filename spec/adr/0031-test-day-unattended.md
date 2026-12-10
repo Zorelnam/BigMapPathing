@@ -68,3 +68,7 @@ magazine. New tests-menu choice "Rebuild the test base only" (state flag buildOn
 TestBase: benches placed with footprint and interaction cell inside the room (all rotations), interaction cells and
 door-inside cells reserved; plants/chunks cleared on built rooms before walls; stockpile cells by the designator's
 rules (not Standable), size reported; materials dropped at the landing spot so they get hauled.
+
+## Amendment v0.99.4 (2026-12-09, player: tantrums: no recreation, toilets or water; holes in walls)
+TestBase adds a dining table and a chess table with chairs in the barracks, two horseshoes pins, and with DBH a built
+washroom (3 PitLatrine, 2 WashBucket) and 2 PrimitiveWell. Holes in walls = tree cells, fixed in v0.99.3.
