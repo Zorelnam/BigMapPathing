@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v1.0.0 (2026-12-10: camera tab + master switch (ADR-0046); fast-lookups plan (spec/plan-fast-lookups.md); release 1.0.0 prepared (ADR-0045), tests menu dev-mode only; next round analysed (ADR-0044), map labels alongside Field Tents; "next round" test (drawing, world pawns, Wildlife LOD A/B, CE battle); OOM fix confirmed in the 10:28 run; OOM cause found, small path buffers (ADR-0043); OOM recorder + memory.csv (ADR-0042), hunting check alongside VMF; code review (camera save clamp); OOM race fix (ADR-0041), camera stand-aside, hunting check vs VEF; hunting check first position (ADR-0040); work-giver totals correction, DA rocks confirmed, base site fix; SBC compat for the work filter (ADR-0039), DA rocks reasons; test base recreation/toilets/wells; test base benches/stockpile/walls fixed; test base hunters armed, rebuild-only test; Dark Ages rocks trim on Auto (ADR-0038); work search pawn filter (ADR-0036), Dark Ages rocks trim (ADR-0037); test colony with a working base (BMP-test-base); CEPP removed (ADR-0035); "where the time goes" test entry; CE-battles-only test entry; CE stage 2 started (ADR-0034: whole-map lighting wipe, suppression set; raider target-choice timers); memory restart option removed; restart option 8/16 MB; test day adds a Freezes session without it; cleanup-after-loading removed; trade-request freeze fix + test-day battle match; unattended test day; map generation call stack of a stuck step; map generation progress report; automated in-game tests (ADR-0030); VMF/VIF reservation fix, multi-level and seven-mod compatibility checks, bill compatibility corrections, game-start and 10 s stand-aside re-checks, final bug check; release v0.94.7 prepared). Rewritten 2026-12-08: the
+_Last updated: v1.0.0 (2026-12-10: check run passed (labels −0.9 ms/frame, no errors); fast lookups measured and not built (ADR-0047); camera tab + master switch (ADR-0046); fast-lookups plan (spec/plan-fast-lookups.md); release 1.0.0 prepared (ADR-0045), tests menu dev-mode only; next round analysed (ADR-0044), map labels alongside Field Tents; "next round" test (drawing, world pawns, Wildlife LOD A/B, CE battle); OOM fix confirmed in the 10:28 run; OOM cause found, small path buffers (ADR-0043); OOM recorder + memory.csv (ADR-0042), hunting check alongside VMF; code review (camera save clamp); OOM race fix (ADR-0041), camera stand-aside, hunting check vs VEF; hunting check first position (ADR-0040); work-giver totals correction, DA rocks confirmed, base site fix; SBC compat for the work filter (ADR-0039), DA rocks reasons; test base recreation/toilets/wells; test base benches/stockpile/walls fixed; test base hunters armed, rebuild-only test; Dark Ages rocks trim on Auto (ADR-0038); work search pawn filter (ADR-0036), Dark Ages rocks trim (ADR-0037); test colony with a working base (BMP-test-base); CEPP removed (ADR-0035); "where the time goes" test entry; CE-battles-only test entry; CE stage 2 started (ADR-0034: whole-map lighting wipe, suppression set; raider target-choice timers); memory restart option removed; restart option 8/16 MB; test day adds a Freezes session without it; cleanup-after-loading removed; trade-request freeze fix + test-day battle match; unattended test day; map generation call stack of a stuck step; map generation progress report; automated in-game tests (ADR-0030); VMF/VIF reservation fix, multi-level and seven-mod compatibility checks, bill compatibility corrections, game-start and 10 s stand-aside re-checks, final bug check; release v0.94.7 prepared). Rewritten 2026-12-08: the
 per-run result history moved to the project docs (claude/stutters-2026-12-08.md, claude/stutters-2026-12-08-part7.md,
 claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps only what is open now._
 
@@ -51,8 +51,7 @@ Covers: v0.94.0 (outfits, all-characters list, JIT rows), the Freezes test secon
 the trade-request quest freeze, food search / refuel monitoring.
 
 ## Decisions waiting on data or on the player
-- **Fast pawn lookups (hediff/gene/skill/need): step 1 built (LookupCounter, profile_lookups.csv + lookup_callers.csv),
-  waiting for a "where the time goes" run.** Build step 2 only if ≥ 0.05 ms/tick (spec/plan-fast-lookups.md).
+- **Fast pawn lookups: closed** (0.0025 ms/tick measured, ADR-0047).
 - **Next round done (ADR-0044).** Open from it: measure "Faster map labels" now running alongside Field Tents
   (expected ~0.8 ms/frame less; summary line "faster map labels"). World pawns, Wildlife LOD, CE shooting positions:
   decided (no change). Next drawing candidates: DrawDynamicThings 1.0 ms/frame, colonist bar 0.52, map components'
@@ -145,8 +144,8 @@ loners if Maximum speed isn't used, the stale Docs/roadmap.md (spec/ replaces it
 
 ## Releases
 - **v1.0.0 prepared (2026-12-10):** BigMapPathing-v1.0.0.zip + release-notes-v1.0.0.md (everything since v0.64.1).
-  Waiting for the player's check run ("where the time goes" on v1.0.0, dev mode on to see the tests menu): summary
-  line "faster map labels: on alongside another mod", no new errors; then the player publishes (tag v1.0.0).
+  Check runs 11:54 and 12:47 passed: "faster map labels: on alongside another mod", 159 TPS (was 138.5), no errors
+  from us. Camera tab switch not confirmed by the player yet. Ready for the player to publish (tag v1.0.0).
 - Published by the player: v0.36.2, v0.46.2, v0.46.6, v0.47.1, v0.48.0, v0.64.1 (and ModChecker v1.0).
 - Prepared, not published: v0.64.2 (superseded), v0.93.4 (superseded), **v0.94.7** (BigMapPathing-v0.94.7.zip +
   release-notes-v0.94.7.md, everything since v0.64.1). The player publishes (tag v0.94.7).

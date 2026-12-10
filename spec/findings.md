@@ -294,3 +294,8 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
 - RimTurbo v1.3.0 reviewed again 2026-12-10 (claude/rimturbo-ideas.md): nothing big left that is exact and
   compatible; only the O(1) hediff/gene/skill/need lookups are worth measuring (unmeasured; Kindred-heavy pawns).
   Fused pawn ticks, parallel pre-tick and the global stat cache stay rejected.
+- 2026-12-10 12:47 "where the time goes" with the lookup counter: pawn lookups (hediff/gene/skill/need) cost an
+  estimated 0.0025 ms/tick (1,210 HasHediff, 464 HasActiveGene, 259 GetFirstHediffOfDef calls/tick; 0.6-2.2 entries
+  walked; 1.10 ns per entry) → not built (ADR-0047). Same day 11:54 check run of the map-labels fix (v0.99.13):
+  159 TPS median vs 138.5 at 10:28, other ms/frame 13.8 vs 14.7 (≈ the 0.9 ms of labels); no errors from us.
+  DoBill "yielded no actual job" (TableButcher) once again in the 12:47 run (3 of 7 runs on the new base).

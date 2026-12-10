@@ -186,6 +186,7 @@ that's fine: `spec/overlaps.md`.
 | "Fast plant cluster lookup" (separate) | v0.59.2 | merged into "fast wild plant spawning checks" |
 
 ## Rejected or deferred ideas (don't rebuild without a new reason)
+- **Fast pawn lookups (hediff/gene/skill/need index tables, RimTurbo idea):** measured 0.0025 ms/tick on the test base; lists are 0-2 entries for most pawns (ADR-0047). The counter (profileLookups) stays to recheck late-game saves.
 | Idea | Source | Decision | Why |
 |---|---|---|---|
 | Memory restart option (`gcRelaunch`, restart at launch with DOTNET_GCgen0size, v0.33-v0.96.3) | ours | removed (v0.96.4, ADR-0033) | same colony on vs off: 263 vs 271 TPS, ~0.12 % vs ~0.11 % paused |
