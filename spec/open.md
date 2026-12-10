@@ -57,6 +57,8 @@ the trade-request quest freeze, food search / refuel monitoring.
   memory numbers (oom.txt) and memory.csv during tests. Next: read oom.txt from the next run that hits it; if the PC's
   commit charge is at its limit, it's memory pressure (pagefile/commit), else look at the failing allocation. Only
   then bisect (one run with profilers off / our path features off) if still unclear.
+  Player (08:54): during the 08:26 run they launched another game on the same PC, which may explain that one
+  (memory pressure); unknown for 21:08, 22:22, 22:35.
 - **Hunting check vs VMF (v0.99.10):** 08:26 run had it standing aside for VMF (HunterHunt 9 scans, 88 ms avg, max
   0.42 s, unchanged). Compatibility entry compatVmfHuntCheck lets it run; check "Hunting check" self-checks and
   HunterHunt in the next run.
