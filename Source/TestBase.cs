@@ -166,6 +166,25 @@ public static class TestBase
                      .OrderBy(p => p.Position.DistanceToSquared(start)).ThenBy(p => p.thingIDNumber).Take(4))
         { dm.AddDesignation(new Designation(a, DesignationDefOf.Hunt)); hunted++; }
 
+        // v0.99.2 hunters get a rifle and ammunition (player: "the hunters in your test have no guns"): the 4 best shooters
+        // who can do violence and hunting; a melee weapon they carry goes into their inventory
+        int armed = 0;
+        var gunDef = DefDatabase<ThingDef>.GetNamedSilentFail("Gun_BoltActionRifle") ?? DefDatabase<ThingDef>.GetNamedSilentFail("Gun_Revolver");
+        if (gunDef == null) Skip("a hunting rifle kind");
+        else
+            foreach (var p in map.mapPawns.FreeColonistsSpawned
+                         .Where(p => p.equipment != null && p.inventory != null && !p.WorkTagIsDisabled(WorkTags.Violent) && !p.WorkTypeIsDisabled(WorkTypeDefOf.Hunting))
+                         .OrderByDescending(p => p.skills?.GetSkill(SkillDefOf.Shooting)?.Level ?? 0).ThenBy(p => p.thingIDNumber).Take(4).ToList())
+            {
+                var have = p.equipment.Primary;
+                if (have != null && have.def.IsRangedWeapon) { GiveAmmo(p, have); armed++; continue; }
+                if (have != null) p.equipment.TryTransferEquipmentToContainer(have, p.inventory.innerContainer);
+                var gun = (ThingWithComps)ThingMaker.MakeThing(gunDef, gunDef.MadeFromStuff ? GenStuff.DefaultStuffFor(gunDef) : null);
+                p.equipment.AddEquipment(gun);
+                GiveAmmo(p, gun);
+                armed++;
+            }
+
         // bills and research
         int bills = 0;
         void AddBill(Thing? table, string recipe, int target)
@@ -185,9 +204,40 @@ public static class TestBase
         if (project != null) Find.ResearchManager.SetCurrentProject(project);
 
         notes.Add($"{beds} beds, stove {(stove != null ? "yes" : "no")}, butcher table {(butcher != null ? "yes" : "no")}, research bench {(bench != null ? "yes" : "no")}");
+        notes.Add($"{armed} hunters armed with {gunDef?.label ?? "nothing"}{(ammoGiven ? " and ammunition" : "")}");
         notes.Add($"pending: {floors} floor blueprints, storage hall blueprints, {zones} growing zones, {trees} trees to cut, {mined} rock cells to mine, {hunted} animals to hunt, {bills} bills, research {project?.defName ?? "none"}");
         if (skipped > 0) notes.Add($"{skipped} pieces couldn't be placed ({string.Join(", ", skippedWhat)})");
         return string.Join("; ", notes);
+    }
+
+    private static bool ammoGiven;
+
+    /// <summary>Combat Extended guns need ammunition: 150 of the gun's first ammo kind into the pawn's inventory and the
+    /// magazine filled (read through reflection, so this works without Combat Extended too).</summary>
+    private static void GiveAmmo(Pawn p, ThingWithComps gun)
+    {
+        try
+        {
+            var comp = gun.AllComps.FirstOrDefault(c => c.GetType().Name == "CompAmmoUser");
+            if (comp == null) return;
+            var ammoSet = HarmonyLib.Traverse.Create(comp.props).Field("ammoSet").GetValue();
+            if (ammoSet == null) return;
+            var types = HarmonyLib.Traverse.Create(ammoSet).Field("ammoTypes").GetValue() as System.Collections.IList;
+            if (types == null || types.Count == 0) return;
+            var ammo = HarmonyLib.Traverse.Create(types[0]).Field("ammo").GetValue() as ThingDef;
+            if (ammo == null) return;
+            for (int left = 150; left > 0;)
+            {
+                Thing t = ThingMaker.MakeThing(ammo);
+                t.stackCount = Math.Min(left, ammo.stackLimit);
+                left -= t.stackCount;
+                p.inventory.innerContainer.TryAdd(t);
+            }
+            var reset = HarmonyLib.AccessTools.Method(comp.GetType(), "ResetAmmoCount");
+            if (reset != null && reset.GetParameters().Length == 1) reset.Invoke(comp, new object[] { ammo });
+            ammoGiven = true;
+        }
+        catch (Exception e) { Log.Warning("[BigMapPathing] Test base: ammunition not given: " + e.Message); }
     }
 
     /// <summary>The nearest 44×44 square (searched outwards from the first colonist in 4-cell steps) whose cells are

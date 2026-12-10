@@ -59,3 +59,7 @@ measurements from v0.98.0 on are not comparable with earlier test-day numbers.
 ## Amendment v0.98.1 (2026-12-09, player: the main menu's buttons ran off the screen)
 One main-menu entry, "Big Map Pathing: tests", opens a float menu with the three test choices. Rule for later: add
 no more main-menu entries; new tests go into this menu.
+
+## Amendment v0.99.2 (2026-12-09, player: "the hunters in your test have no guns")
+TestBase arms the 4 best eligible shooters with a bolt-action rifle and (CE, by reflection) 150 rounds + loaded
+magazine. New tests-menu choice "Rebuild the test base only" (state flag buildOnly: Build, then Done).

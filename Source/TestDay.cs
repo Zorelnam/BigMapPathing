@@ -37,6 +37,7 @@ public static class TestDay
     private const float CountdownSeconds = 10f, StartDelaySeconds = 8f;
 
     private static int step = -1, attempt;
+    private static bool buildOnly; // v0.99.2: "rebuild the test base" only
     private static bool tpsOnly; // v0.97.2: "where the time goes": one 10-min session with the Low TPS profilers
     private static bool ceOnly; // v0.97.0: "CE battle tests only" (player: save testing time)
     private static bool ceppOff, done, actedThisLaunch, buildDone, testStarted, restartPending;
@@ -87,6 +88,7 @@ public static class TestDay
             new FloatMenuOption("Where the time goes (one 10-minute session, ~13-18 min)", ConfirmTps),
             new FloatMenuOption("CE battle tests only (two battles, ~15-20 min)", ConfirmCe),
             new FloatMenuOption("Run all tests (~55 min)", Confirm),
+            new FloatMenuOption("Rebuild the test base only (~5 min; the next tests use the new base)", ConfirmBuild),
         }, "Big Map Pathing tests (unattended)"));
     }
 
@@ -117,6 +119,16 @@ public static class TestDay
             () => Begin(true), destructive: false, title: "CE battle tests"));
     }
 
+    private static void ConfirmBuild()
+    {
+        Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
+            "Big Map Pathing: rebuild the test base (about 5 minutes, unattended).\n\n" +
+            "Builds the fixed test colony and its base again (with the latest base layout) and saves it as \"" + ColonySave + "\", replacing the old one. " +
+            "Results of later tests won't be comparable with tests on the old base.\n\n" +
+            "At the end your Big Map Pathing settings and your mod list are put back exactly as they are now.\n\nStart now?",
+            () => Begin(false, false, true), destructive: false, title: "Rebuild the test base"));
+    }
+
     private static void ConfirmTps()
     {
         bool have = File.Exists(GenFilePaths.FilePathForSavedGame(ColonySave));
@@ -129,7 +141,7 @@ public static class TestDay
             () => Begin(false, true), destructive: false, title: "Where the time goes"));
     }
 
-    private static void Begin(bool onlyCe, bool onlyTps = false)
+    private static void Begin(bool onlyCe, bool onlyTps = false, bool onlyBuild = false)
     {
         try
         {
@@ -137,11 +149,12 @@ public static class TestDay
             File.Copy(SettingsFile(), SettingsBackup, true);
             if (File.Exists(GenFilePaths.ModsConfigFilePath)) File.Copy(GenFilePaths.ModsConfigFilePath, ModsBackup, true);
             File.AppendAllText(ResultsPath, $"\n=== Test day started {DateTime.Now:yyyy-MM-dd HH:mm:ss}, Big Map Pathing v{BigMapPathingMod.ModVersion} ===\n");
-            ceppOff = false; done = false; ceOnly = onlyCe; tpsOnly = onlyTps;
+            ceppOff = false; done = false; ceOnly = onlyCe; tpsOnly = onlyTps; buildOnly = onlyBuild;
+            if (onlyBuild) Result("rebuild the test base only");
             if (onlyCe) Result("CE battle tests only");
             if (onlyTps) Result("where the time goes (Low TPS profilers, 10 min)");
             bool have = File.Exists(GenFilePaths.FilePathForSavedGame(ColonySave));
-            Prepare(!have ? Build : onlyCe ? BattleFirst : onlyTps ? Freezes : Build);
+            Prepare(!have || onlyBuild ? Build : onlyCe ? BattleFirst : onlyTps ? Freezes : Build);
             Restart("starting the test day");
         }
         catch (Exception e)
@@ -163,6 +176,7 @@ public static class TestDay
             ceppOff = kv.TryGetValue("ceppOff", out var c) && c == "1";
             ceOnly = kv.TryGetValue("ceOnly", out var o) && o == "1";
             tpsOnly = kv.TryGetValue("tpsOnly", out var tp) && tp == "1";
+            buildOnly = kv.TryGetValue("buildOnly", out var bo) && bo == "1";
             done = step >= Done;
             return true;
         }
@@ -170,7 +184,7 @@ public static class TestDay
     }
 
     private static void WriteState() =>
-        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\nceOnly={(ceOnly ? 1 : 0)}\ntpsOnly={(tpsOnly ? 1 : 0)}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
+        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\nceOnly={(ceOnly ? 1 : 0)}\ntpsOnly={(tpsOnly ? 1 : 0)}\nbuildOnly={(buildOnly ? 1 : 0)}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
 
     private static void Result(string line)
     {
@@ -183,6 +197,7 @@ public static class TestDay
     {
         if (ceOnly && (next == Freezes || next == Arrivals)) next = BattleFirst; // v0.97.0: battles only
         if (tpsOnly && next > Freezes && next < Done) next = Done;              // v0.97.2: one session only
+        if (buildOnly && next > Build && next < Done) next = Done;              // v0.99.2: the base only
         step = next; attempt = 0;
         if (next < Done)
         {
