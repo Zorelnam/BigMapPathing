@@ -143,9 +143,7 @@ PathHeatmap, RateLog, finished profilers (stat lookups, plants, detailed pawn ti
 loners if Maximum speed isn't used, the stale Docs/roadmap.md (spec/ replaces it).
 
 ## Releases
-- **v1.0.0 prepared (2026-12-10):** BigMapPathing-v1.0.0.zip + release-notes-v1.0.0.md (everything since v0.64.1).
-  Check runs 11:54 and 12:47 passed: "faster map labels: on alongside another mod", 159 TPS (was 138.5), no errors
-  from us. Camera tab switch not confirmed by the player yet. Ready for the player to publish (tag v1.0.0).
-- Published by the player: v0.36.2, v0.46.2, v0.46.6, v0.47.1, v0.48.0, v0.64.1 (and ModChecker v1.0).
-- Prepared, not published: v0.64.2 (superseded), v0.93.4 (superseded), **v0.94.7** (BigMapPathing-v0.94.7.zip +
-  release-notes-v0.94.7.md, everything since v0.64.1). The player publishes (tag v0.94.7).
+- **v1.0.0 final (2026-12-10 13:51, player: "go ahead with the rebuilt release"):** BigMapPathing-v1.0.0.zip
+  (DLL = commit c76f721) + release-notes-v1.0.0.md handed to the player to publish (GitHub release, tag v1.0.0;
+  Workshop). Check runs 11:54/12:47 passed (labels, no errors). The last camera fixes (zoom range put back on standing
+  aside, Left Alt, VMF camera compat) are not tested in game: if the player reports anything, fix as 1.0.1.
