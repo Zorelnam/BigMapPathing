@@ -314,3 +314,11 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   frame from there. Callers of CameraDriver.CurrentZoom during the label pass: Thing/Building_Bed/CompAssignableToPawn/
   CompThingContainer.DrawGUIOverlay only. VGE MaintenanceAndDeterioration and CE DangerTracker/LightingTracker save
   methods hold only their grid (IL), so skipping them is safe.
+- 2026-12-10 15:01 player report "Hughes/Gabriela started 10 jobs in one tick" (Ingest Corpse_Crow / Hunt GuineaPig,
+  jobGiver BreakingNews.JobGiver_BNTribe): not ours (no BMP frame; our reservation fast path stands aside on CanReserve
+  for VMF; hunting check only in WorkGiver_HunterHunt). Breaking News (vel1de.breakingnews, ships its source) gives its
+  factionless tribe a Hunt job without job.ignoreDesignations: 1.7 JobDriver_Hunt fails at once without a Hunt
+  designation (IL: FailOn b__13_0). Its eat job targets a corpse two members share, without a reservation check, and
+  its 600-tick "don't repeat" memory keeps one key, so eat/hunt alternate forever. Same session: "Faction_71 referenced
+  but not deep-saved" on autosave (AutosaveRealTime only starts the game's autosave; source unknown, not BN's tribe,
+  which has no faction).
