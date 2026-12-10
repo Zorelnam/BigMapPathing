@@ -250,3 +250,7 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   first sight, and replaced CurrentZoom, so a camera mod's range and zoom steps (Simple Camera Setting: min/max zoom,
   silhouette distance, display distance / work bar) never applied. v0.99.8 stands aside when the range at first sight
   isn't the game's default, when someone else changes it after we wrote it, or when another mod hooks the camera.
+- Code review 2026-12-10 (v0.97.0-v0.99.8): worker-thread entry points during play in 1.7 are
+  PathFinderMapData.GatherData (Parallel.ForEach over path data sources) and FleckSystemBase.ForceDraw
+  (GenThreading.SliceWorkNoAlloc); everything else found (DefDatabase, XML, save list, tile finder) is loading/UI.
+  Only ReservationIndex sat on the GatherData path (fixed v0.99.8). Fixed: camera save clamp while standing aside.

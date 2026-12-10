@@ -137,7 +137,9 @@ public static class CameraFeatures
     public static void Expose_Prefix(CameraDriver __instance)
     {
         clampedForSave = false;
-        if (Scribe.mode != LoadSaveMode.Saving || desiredSizeRef == null || rootSizeRef == null) return;
+        // only our own wider range is clamped (review 2026-12-10: while standing aside for a camera mod, its zoom must
+        // be saved as it is)
+        if (Scribe.mode != LoadSaveMode.Saving || desiredSizeRef == null || rootSizeRef == null || !Widened(BigMapPathingMod.Settings)) return;
         savedDesired = desiredSizeRef(__instance); savedRoot = rootSizeRef(__instance);
         if (rootPosRef != null) savedPos = rootPosRef(__instance);
         float c = Mathf.Clamp(savedDesired, lastVanilla.min, lastVanilla.max);
@@ -162,7 +164,7 @@ public static class CameraFeatures
     public static void Remembered_Prefix(RememberedCameraPos __instance, out float __state)
     {
         __state = float.NaN;
-        if (Scribe.mode != LoadSaveMode.Saving) return;
+        if (Scribe.mode != LoadSaveMode.Saving || !Widened(BigMapPathingMod.Settings)) return;
         float c = Mathf.Clamp(__instance.rootSize, lastVanilla.min, lastVanilla.max);
         if (c == __instance.rootSize) return;
         __state = __instance.rootSize;
