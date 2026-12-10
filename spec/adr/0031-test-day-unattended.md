@@ -63,3 +63,8 @@ no more main-menu entries; new tests go into this menu.
 ## Amendment v0.99.2 (2026-12-09, player: "the hunters in your test have no guns")
 TestBase arms the 4 best eligible shooters with a bolt-action rifle and (CE, by reflection) 150 rounds + loaded
 magazine. New tests-menu choice "Rebuild the test base only" (state flag buildOnly: Build, then Done).
+
+## Amendment v0.99.3 (2026-12-09, player: benches faced the wall; no stockpile)
+TestBase: benches placed with footprint and interaction cell inside the room (all rotations), interaction cells and
+door-inside cells reserved; plants/chunks cleared on built rooms before walls; stockpile cells by the designator's
+rules (not Standable), size reported; materials dropped at the landing spot so they get hauled.

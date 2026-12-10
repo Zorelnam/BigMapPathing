@@ -58,10 +58,21 @@ public static class TestBase
             if (def is ThingDef td) foreach (var x in GenAdj.OccupiedRect(c, rot, td.size)) placed.Add(x);
         }
 
-        // walls (spawned or as blueprints) around a rectangle, a door in the middle of the south side
+        // walls (spawned or as blueprints) around a rectangle, a door in the middle of the south side; the cell inside
+        // the door is kept free so nothing blocks the way in (v0.99.3)
         void Room(CellRect r, bool built)
         {
             var door = new IntVec3(r.minX + r.Width / 2, 0, r.minZ);
+            placed.Add(door + IntVec3.North);
+            // plants and rock chunks on a built room's cells are cleared first, as a player would have (v0.99.3: walls
+            // on tree cells used to be skipped, leaving gaps)
+            if (built)
+                foreach (var c in r.Cells)
+                {
+                    if (!c.InBounds(map)) continue;
+                    foreach (var t in c.GetThingList(map).ToList())
+                        if (t is Plant || (t.def.category == ThingCategory.Item && t.def.thingCategories?.Contains(ThingCategoryDefOf.Chunks) == true)) t.Destroy(DestroyMode.Vanish);
+                }
             foreach (var c in r.EdgeCells)
             {
                 bool isDoor = c == door;
@@ -84,21 +95,37 @@ public static class TestBase
         // kitchen and workshop: 13×11 outside
         var kitchen = Rect(20, 1, 13, 11);
         Room(kitchen, true);
-        var stove = Spawn(DefDatabase<ThingDef>.GetNamedSilentFail("FueledStove"), new IntVec3(kitchen.minX + 3, 0, kitchen.maxZ - 1), Rot4.South, null);
-        var butcher = Spawn(DefDatabase<ThingDef>.GetNamedSilentFail("TableButcher"), new IntVec3(kitchen.minX + 9, 0, kitchen.maxZ - 1), Rot4.South, wood);
-        // the research bench goes wherever it fits inside the kitchen (it's 3×2 with a work spot in front)
-        Thing? bench = null;
-        var benchDef = DefDatabase<ThingDef>.GetNamedSilentFail("SimpleResearchBench");
-        if (benchDef != null)
-            foreach (var c in kitchen.ContractedBy(2).Cells.OrderBy(c => c.z).ThenBy(c => c.x))
-            {
-                var r = GenAdj.OccupiedRect(c, Rot4.South, benchDef.size);
-                var spot = ThingUtility.InteractionCellWhenAt(benchDef, c, Rot4.South, map);
-                if (!Free(r) || !kitchen.ContractedBy(1).Contains(spot) || placed.Contains(spot) || !r.Cells.All(x => kitchen.ContractedBy(1).Contains(x))) continue;
-                bench = Spawn(benchDef, c, Rot4.South, wood);
-                if (bench != null) break;
-            }
-        if (bench == null) Skip("SimpleResearchBench");
+        // v0.99.3 workbenches (player: they faced the wall, so nobody could use them): each goes where its whole
+        // footprint and its work spot are inside the room, the work spot free and kept free, trying spots along the
+        // walls first and every rotation; the work spot faces into the room
+        var inner = kitchen.ContractedBy(1);
+        Thing? Bench(string defName, ThingDef? stuff)
+        {
+            var def = DefDatabase<ThingDef>.GetNamedSilentFail(defName);
+            if (def == null) { Skip(defName); return null; }
+            foreach (var c in inner.Cells.OrderBy(c => Math.Min(Math.Min(c.x - inner.minX, inner.maxX - c.x), Math.Min(c.z - inner.minZ, inner.maxZ - c.z))).ThenByDescending(c => c.z).ThenBy(c => c.x))
+                foreach (var rot in new[] { Rot4.North, Rot4.East, Rot4.West, Rot4.South })
+                {
+                    var r = GenAdj.OccupiedRect(c, rot, def.size);
+                    if (!r.Cells.All(inner.Contains) || !Free(r)) continue;
+                    if (def.hasInteractionCell)
+                    {
+                        var spot = ThingUtility.InteractionCellWhenAt(def, c, rot, map);
+                        if (!inner.Contains(spot) || r.Contains(spot) || placed.Contains(spot) || !spot.Standable(map)) continue;
+                        var t = Spawn(def, c, rot, stuff);
+                        if (t == null) continue;
+                        placed.Add(spot); // nothing else goes on a work spot
+                        return t;
+                    }
+                    var t2 = Spawn(def, c, rot, stuff);
+                    if (t2 != null) return t2;
+                }
+            Skip(defName);
+            return null;
+        }
+        var stove = Bench("FueledStove", null);
+        var butcher = Bench("TableButcher", wood);
+        var bench = Bench("SimpleResearchBench", wood);
         // pending: wood floors in both rooms, a storage hall in blueprints
         var floor = DefDatabase<TerrainDef>.GetNamedSilentFail("WoodPlankFloor");
         int floors = 0;
@@ -107,12 +134,19 @@ public static class TestBase
                 if (floor != null && GenConstruct.CanPlaceBlueprintAt(floor, c, Rot4.North, map).Accepted) { GenConstruct.PlaceBlueprintForBuild(floor, c, map, Rot4.North, Faction.OfPlayer, null); floors++; }
         Room(Rect(34, 1, 9, 12), false);
 
-        // stockpile with materials, food and medicine
+        // stockpile (v0.99.3: cells allowed by the game's own stockpile rules: in bounds, not fogged, passable terrain,
+        // nothing that can't share a cell with a zone, no other zone); materials, food and medicine are dropped where
+        // the colonists landed, so they haul them in
         var stockRect = Rect(1, 16, 17, 11);
         var stock = new Zone_Stockpile(StorageSettingsPreset.DefaultStockpile, map.zoneManager);
         map.zoneManager.RegisterZone(stock);
-        foreach (var c in stockRect.Cells) if (c.InBounds(map) && c.Standable(map) && !placed.Contains(c)) stock.AddCell(c);
-        IntVec3 drop = stockRect.CenterCell;
+        foreach (var c in stockRect.Cells)
+            if (c.InBounds(map) && !c.Fogged(map) && !c.InNoZoneEdgeArea(map) && !placed.Contains(c) && map.zoneManager.ZoneAt(c) == null
+                && map.terrainGrid.TerrainAt(c).passability != Traversability.Impassable && c.GetThingList(map).All(t => t.def.CanOverlapZones))
+                stock.AddCell(c);
+        int stockCells = stock.Cells.Count;
+        if (stockCells == 0) { stock.Delete(); Skip("stockpile (no allowed cells)"); }
+        IntVec3 drop = start;
         void Give(ThingDef? def, int count)
         {
             if (def == null) { Skip("a missing item kind"); return; }
@@ -203,6 +237,7 @@ public static class TestBase
             .OrderBy(r => r.baseCost).ThenBy(r => r.defName).FirstOrDefault();
         if (project != null) Find.ResearchManager.SetCurrentProject(project);
 
+        notes.Add($"stockpile {stockCells} cells");
         notes.Add($"{beds} beds, stove {(stove != null ? "yes" : "no")}, butcher table {(butcher != null ? "yes" : "no")}, research bench {(bench != null ? "yes" : "no")}");
         notes.Add($"{armed} hunters armed with {gunDef?.label ?? "nothing"}{(ammoGiven ? " and ammunition" : "")}");
         notes.Add($"pending: {floors} floor blueprints, storage hall blueprints, {zones} growing zones, {trees} trees to cut, {mined} rock cells to mine, {hunted} animals to hunt, {bills} bills, research {project?.defName ?? "none"}");
