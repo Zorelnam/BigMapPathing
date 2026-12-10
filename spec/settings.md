@@ -91,6 +91,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `markerZoom` | int | 40 | 40 |     Show markers from zoom level {s.markerZoom} | Camera / Camera |
 | `markerSize` | int | 14 | 14 |     Marker size: {s.markerSize} px | Camera / Camera |
 | `labelHideZoom` | int | 45 | 45 |     Hide labels from zoom level {s.labelHideZoom} | Camera / Camera |
+| `labelShowZoom` | int | 0 | 0 |  | (not in window / computed) |
 | `sectionsPerFrame` | int | 0 | 0 |  | (not in window / computed) |
 | `fastSectionScan` | bool | true | true | Faster changed-map check | Drawing / Drawing (exact) |
 | `fastMapDraw` | bool | true | true | Draw only the map near the view | Drawing / Drawing (exact) |

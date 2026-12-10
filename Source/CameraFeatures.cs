@@ -54,6 +54,10 @@ public static class CameraFeatures
             prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Expose_Prefix)), finalizer: new HarmonyMethod(typeof(CameraFeatures), nameof(Expose_Finalizer)));
         h.Patch(AccessTools.Method(typeof(RememberedCameraPos), nameof(RememberedCameraPos.ExposeData)),
             prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Remembered_Prefix)), finalizer: new HarmonyMethod(typeof(CameraFeatures), nameof(Remembered_Finalizer)));
+        // v1.0.0 label distance: while map labels are drawn, the zoom step reads "Closest" up to the chosen zoom
+        var overlays = AccessTools.Method(typeof(ThingOverlays), nameof(ThingOverlays.ThingOverlaysOnGUI));
+        h.Patch(overlays, prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(LabelPass_Prefix)) { priority = Priority.First + 1 },
+            finalizer: new HarmonyMethod(typeof(CameraFeatures), nameof(LabelPass_Finalizer)));
         VmfCompat.RegisterCamera();
         LongEventHandler.ExecuteWhenFinished(CheckOtherCameraMods);
         if (!lateCheckAdded) { lateCheckAdded = true; LateChecks.Add("camera zoom range", CheckOtherCameraMods); }
@@ -153,10 +157,18 @@ public static class CameraFeatures
         cfg.moveSpeedScale = ms * vanillaShare / wideShare;
     }
 
+    private static bool inLabelPass;
+
+    public static void LabelPass_Prefix() => inLabelPass = BigMapPathingMod.Settings.labelShowZoom > 12 && UnityData.IsInMainThread;
+
+    public static Exception? LabelPass_Finalizer(Exception? __exception) { inLabelPass = false; return __exception; }
+
     // Zoom steps (used for labels, sounds, detail) keep the vanilla thresholds; anything wider is "Furthest" or "Closest".
     public static bool CurrentZoom_Prefix(CameraDriver __instance, ref CameraZoomRange __result, bool __runOriginal)
     {
         if (!__runOriginal) return false;
+        // v1.0.0: inside the map-label pass only, stack counts and bed owners (drawn at "Closest" only) show further out
+        if (inLabelPass && __instance.RootSize < BigMapPathingMod.Settings.labelShowZoom) { __result = CameraZoomRange.Closest; return false; }
         if (!Widened(BigMapPathingMod.Settings)) return true;
         float size = __instance.RootSize, min = lastVanilla.min, max = lastVanilla.max;
         __result = size < min + 1f ? CameraZoomRange.Closest : size < max * 0.23f ? CameraZoomRange.Close : size < max * 0.7f ? CameraZoomRange.Middle

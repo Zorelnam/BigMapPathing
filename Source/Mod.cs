@@ -84,6 +84,7 @@ public class BigMapPathingSettings : ModSettings
     public int zoomOutMax = 80, zoomInMin = 3; // v0.64 camera; defaults 80 / 3 since v0.77.1 (vanilla 60 / 11)
     public bool pawnMarkers = false, markersReplacePawns = true, zoomHideLabels = false;
     public int markerZoom = 40, markerSize = 14, labelHideZoom = 45;
+    public int labelShowZoom = 0; // v1.0.0 stack counts and bed owners up to this zoom (0 = vanilla: closest zoom only)
     public int sectionsPerFrame = 0; // v0.65
     public bool fastSectionScan = true, offscreenFacing = false; // v0.69
     public bool fastMapDraw = true; // v0.70
@@ -269,6 +270,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref markerZoom, "markerZoom", 40);
         Scribe_Values.Look(ref markerSize, "markerSize", 14);
         Scribe_Values.Look(ref labelHideZoom, "labelHideZoom", 45);
+        Scribe_Values.Look(ref labelShowZoom, "labelShowZoom", 0);
         Scribe_Values.Look(ref sectionsPerFrame, "sectionsPerFrame", 0);
         Scribe_Values.Look(ref fastSectionScan, "fastSectionScan", true);
         Scribe_Values.Look(ref fastMapDraw, "fastMapDraw", true);
@@ -967,6 +969,9 @@ public class BigMapPathingMod : Mod
             Check(l, "    Draw markers instead of the pawns themselves", ref s.markersReplacePawns,
                 "While the markers show, the pawns themselves (bodies, clothes, weapons) aren't drawn. Most of the time spent drawing a zoomed-out view of a big map goes to pawns, so this is where the saving is.");
         }
+        s.labelShowZoom = IntSlider(l, s.labelShowZoom <= 12 ? "Stack counts and bed owners: closest zoom only (vanilla)" : $"Stack counts and bed owners: shown up to zoom level {s.labelShowZoom}", s.labelShowZoom <= 12 ? 12 : s.labelShowZoom, 12, 60,
+            "The game draws stack counts, item quality and bed owner names only at its closest zoom step (zoom below 12), so they vanish as soon as you zoom out a little. With this, they're drawn up to the zoom level you pick. Only the labels are affected: everything else that depends on the zoom (sounds, detail, other mods) still sees the game's own zoom step. Labels far out get crowded, so moderate values (20-30) work best.");
+        if (s.labelShowZoom <= 12) s.labelShowZoom = 0;
         Check(l, "Hide map labels when zoomed out", ref s.zoomHideLabels, "Names, stack counts and other map labels are skipped past the zoom level below (they're unreadable that far out anyway).");
         if (s.zoomHideLabels)
             s.labelHideZoom = IntSlider(l, $"    Hide labels from zoom level {s.labelHideZoom}", s.labelHideZoom, 15, 250);
