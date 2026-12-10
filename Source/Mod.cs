@@ -91,6 +91,7 @@ public class BigMapPathingSettings : ModSettings
     public bool fastDeepDrill = true, fastRepairList = true, comfyTempMemo = true, fastFireStart = true, fastQuestPick = true;
     public bool fastItemAccess = true; // v0.96.1
     public bool workScanFilter = true; // v0.99.0
+    public bool fastHuntCheck = true; // v0.99.7
     public bool compatSbcWorkScan = true; // v0.99.5 exact (Compatibility tab, Simple Baby Carry)
     public bool compatDaRocks = true; // v0.99.0 trim; v0.99.1 on by default with Auto (player's choice, ADR-0038)
     public bool fastConnectivity = true; // v0.88
@@ -240,6 +241,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastQuestPick, "fastQuestPick", true);
         Scribe_Values.Look(ref fastItemAccess, "fastItemAccess", true);
         Scribe_Values.Look(ref workScanFilter, "workScanFilter", true);
+        Scribe_Values.Look(ref fastHuntCheck, "fastHuntCheck", true);
         Scribe_Values.Look(ref compatDaRocks, "compatDaRocks", true);
         Scribe_Values.Look(ref compatSbcWorkScan, "compatSbcWorkScan", true);
         Scribe_Values.Look(ref turretIdleScan, "turretIdleScan", false);
@@ -373,7 +375,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.99.6";
+    public const string ModVersion = "0.99.7";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -698,6 +700,8 @@ public class BigMapPathingMod : Mod
             "To pick a random quest the game test-runs every possible quest first (each a dry run of the quest generator that can search the map), then picks one of those that could run. Now one is picked by the same weights first and only it is test-run; if it can't run, another is picked from the rest. Every quest keeps exactly the same chance, but a given save won't roll the same quest as in vanilla. Status: " + QuestPickFast.Status);
         Check(l, "Quests: what the colony has, counted once", ref s.fastItemAccess,
             "Quests that ask for or offer items (a trade request, for example) check, for every item in the game, how many of it the colony has or could get. The game answers each of those from one list of every thing on the map, walking the whole list for every item: on a 1000x1000 map that's around a million entries per item (test day Dec 9: a trade request froze the game for 15 seconds). The same list is now added up into a table once each time the game rebuilds it, and each question is a lookup. Same counts, same answers, same quest. Status: " + ItemAccessFast.Status);
+        Check(l, "Hunting check stops at the first place to shoot from", ref s.fastHuntCheck,
+            "To decide whether a hunter can hunt an animal, the game runs its full \"best place to shoot from\" search and only uses the yes/no. It looks at every cell within the gun's range of the animal and checks the line of sight from each; with Combat Extended (long ranges, expensive line of sight) a hunter's work search took 0.3 s on average and up to 2.3 s (test Dec 9). The answer is yes exactly when one cell passes all the tests, so the hunting check now stops at the first such cell: same cells in the same order up to there, same answer. The hunt itself still picks the best spot. Self-checked against the full search. Status: " + HuntCheckFast.Status);
         Check(l, "Work searches look only at pawns the job can be for", ref s.workScanFilter,
             "Feeding patients, breastfeeding and bottle-feeding babies, and tending list \"every hungry pawn\" or \"every pawn with a health condition\" on the map as candidates, so each colonist's work search asked all ~900 pawns of a 1000x1000 map how hungry they are and then turned down every wild animal one by one (test Dec 9 on a working base: these searches never found a job and cost about 0.4 ms per tick). For exactly these game work types the list now holds only pawns that pass the tests the game's job check applies first (a person or an animal as the job needs, not a baby, should be fed or tended by the colony, a baby that can suckle), in the game's order; the others would be turned down anyway, so it's the same job for the same pawn. Restart to switch off completely. Status: " + WorkScanFilter.Status);
 

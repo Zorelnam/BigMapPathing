@@ -41,7 +41,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `CameraDriver.Update` | CameraFeatures (prefix), UiProfiler (timer) |
 | `CameraFeatures.Draw_Postfix` | MapProfiler (timer) |
 | `CastPositionFinder.CastPositionPreference` | CombatProfiler (timer) |
-| `CastPositionFinder.EvaluateCell` | CombatProfiler (timer) |
+| `CastPositionFinder.EvaluateCell` | CombatProfiler (timer), HuntCheckFast (prefix) |
 | `CastPositionFinder.TryFindCastPosition` | CombatProfiler (timer) |
 | `CellFinder.TryFindRandomReachableCellNearPosition` | NearCellFast (prefix), PawnProfiler (timer) |
 | `ColonistBar.CheckRecacheEntries` | GroupBar (postfix), GroupBar (prefix) |
@@ -370,6 +370,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `WorkGiver_DoBill.ShouldSkip` | BillPrecheck (postfix) |
 | `WorkGiver_DoBill.StartOrResumeBillJob` | BillWake (postfix), BillWake (prefix) |
 | `WorkGiver_DoBill.TryFindBestBillIngredients` | BillProfiler (prefix), BillScan (postfix), BillScan (prefix), PawnProfiler (timer) |
+| `WorkGiver_HunterHunt.CanFindHuntingPosition` | HuntCheckFast (prefix) |
 | `WorldInterface.WorldInterfaceOnGUI` | UiProfiler (timer) |
 | `WorldInterface.WorldInterfaceUpdate` | UiProfiler (timer) |
 | `WorldPawns.AddPawn` | PawnListReuse (postfix) |
@@ -417,6 +418,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **GroupBar**: `ColonistBar.CheckRecacheEntries`, `ColonistBar.ColonistBarOnGUI`, `ColonistBar.ColonistsOrCorpsesInScreenRect`, `ColonistBar.TryGetEntryAt`
 - **HerdLod**: `DesignationManager.AddDesignation`, `MentalStateHandler.TryStartMentalState`, `Pawn.DeSpawn`, `Pawn_JobTracker.JobTrackerTickInterval`, `Pawn_JobTracker.StartJob`, `Selector.Select`, `Thing.TakeDamage`
 - **Hitches**: `TickManager.TickManagerUpdate`
+- **HuntCheckFast**: `CastPositionFinder.EvaluateCell`, `WorkGiver_HunterHunt.CanFindHuntingPosition`
 - **IdeoTrims**: `Ideo.IdeoTick`
 - **ItemAccessFast**: `PlayerItemAccessibilityUtility.Accessible`, `PlayerItemAccessibilityUtility.PossiblyAccessible`
 - **LazyScan**: `<every WorkGiver_Scanner subclass>.PotentialWorkThingsGlobal that filters AllThings by class`

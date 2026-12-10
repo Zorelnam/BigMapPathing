@@ -68,6 +68,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `fastQuestPick` | bool | true | true | Random quests: test-run only the quest that's picked | Colony / Colony (exact) |
 | `fastItemAccess` | bool | true | true | Quests: what the colony has, counted once | Colony / Colony (exact) |
 | `workScanFilter` | bool | true | true | Work searches look only at pawns the job can be for | Colony / Colony (exact) |
+| `fastHuntCheck` | bool | true | true | Hunting check stops at the first place to shoot from | Colony / Colony (exact) |
 | `compatDaRocks` | bool | true | true |  | (not in window / computed) |
 | `compatSbcWorkScan` | bool | true | true |  | (not in window / computed) |
 | `turretIdleScan` | bool | false | false | Idle turrets search less often while all is calm | Colony / Colony work (trim: timing changes) |

@@ -44,6 +44,7 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 | Full storage cells skipped (≤250 ticks) | fastStorageCells | E~ (lags) | on | v0.12 | |
 | Map-wide work search: job check before path check | fastWorkScans | E | on | v0.12/v0.37 | restart needed |
 | Faster all-things work scans | fastLazyScans | E | on | v0.63 | modded firefighting 23 → 0.006 ms |
+| Hunting check stops at the first place to shoot from (ADR-0040) | fastHuntCheck | E | on | v0.99.7 | CE test base: 310 ms avg / 2.26 s max per hunter work search |
 | Work searches look only at pawns the job can be for (FeedPatient, Breastfeed, bottle feeding, TendOther*; ADR-0036) | workScanFilter | E | on | v0.99.0 | test base: these searches ~0.4 ms/tick, never found a job |
 | Faster outfits for new pawns | fastApparelPicks | E~ | on | v0.26 | same chances |
 | New pawns: required clothes narrowed first | fastReqApparel | E | on | v0.94 | WOWGAG idea; per-requirement pair list (TagsMatch+HandlesThing) in allApparelPairs order, rebuilt on list change; same Where output, same RNG; self-check; aside if patched |
