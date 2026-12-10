@@ -120,6 +120,7 @@ active and no conflicting mod is; "Default" below means the Auto result when the
 | Combat Extended | Cover and light lookups without the whole-map wipe (ADR-0034) | ceLightingStamp | E | on (Auto: off while CE Performance Patch is active) | v0.97.0 |
 | Combat Extended | Suppression along a bullet's path without a new set each time (ADR-0034) | ceRayCastSuppression | E | on (Auto: off while CE Performance Patch is active) | v0.97.0 |
 | Combat Extended | Idle CE turrets on a 15-tick beat | ceTurretIdleBeat | T | off (Balanced+) | v0.84 |
+| Simple Baby Carry | Work search pawn filter alongside its breastfeeding and tending patches (ADR-0039) | compatSbcWorkScan | E | on (Auto) | v0.99.5 |
 | Dark Ages: Beasts and Monsters | Ore rocks that may hide a beetle off the tick list while quiet (ADR-0037) | compatDaRocks | T | on (Auto, player's choice, ADR-0038) | v0.99.0 |
 | Dubs Bad Hygiene | Sewage: no throwaway objects for empty cells | compatDbhSewage | E | on | v0.79 |
 | Vanilla Gravship Expanded | Skip default vacuum-barrier roof grid in saves | skipEmptySaveGridsVge | save exception | on | v0.81 |

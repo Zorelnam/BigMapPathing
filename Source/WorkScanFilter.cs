@@ -60,6 +60,7 @@ public static class WorkScanFilter
 
     private static void ApplyNow(Harmony h)
     {
+        SbcCompat.Register();
         var scanner = typeof(WorkGiver_Scanner);
         var hungry = AccessTools.PropertyGetter(typeof(MapPawns), nameof(MapPawns.SpawnedHungryPawns));
         var scanHas = M(scanner, nameof(WorkGiver_Scanner.HasJobOnThing));
@@ -80,7 +81,7 @@ public static class WorkScanFilter
         foreach (var (type, kind, methods) in watch)
         {
             if (methods.Any(m => m == null)) { aside.Add(type.Name + " (game code not found)"); continue; }
-            var others = LateChecks.Others(methods);
+            var others = Foreign(type, methods);
             if (others.Count > 0) { aside.Add(type.Name + " (patched by " + string.Join(", ", others) + ")"); continue; }
             kinds[type] = kind;
         }
@@ -103,7 +104,7 @@ public static class WorkScanFilter
             foreach (var (type, _, methods) in watch)
             {
                 if (!kinds.ContainsKey(type)) continue;
-                var others = LateChecks.Others(methods);
+                var others = Foreign(type, methods);
                 if (others.Count == 0) continue;
                 kinds.Remove(type);
                 late.Add(type.Name + " (patched by " + string.Join(", ", others) + ")");
@@ -113,6 +114,18 @@ public static class WorkScanFilter
             Log.Message("[BigMapPathing] Work search pawn filter stands aside (seen at game start) for: " + string.Join("; ", late));
         });
         Log.Message($"[BigMapPathing] Work search pawn filter: {kinds.Count} work types" + (AsideBy.Length > 0 ? "; standing aside: " + AsideBy : ""));
+    }
+
+    /// <summary>v0.99.5: other mods' patches that a Compatibility-tab entry has checked and found compatible with this
+    /// filter, per work type (each only restricts the job check or adds candidates after our list is built, and the
+    /// self-check still compares with the patched job check). Filled by the compatibility code, never by mod name here.</summary>
+    public static readonly Dictionary<Type, HashSet<string>> ReviewedOwners = new();
+
+    private static List<string> Foreign(Type type, MethodBase?[] methods)
+    {
+        var others = LateChecks.Others(methods);
+        if (ReviewedOwners.TryGetValue(type, out var ok)) others.RemoveAll(ok.Contains);
+        return others;
     }
 
     public static void Work_Prefix() { if (UnityData.IsInMainThread) inWorkSearch++; }

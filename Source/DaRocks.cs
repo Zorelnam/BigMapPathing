@@ -39,8 +39,11 @@ public static class DaRocks
     private static bool wasOn;
 
     public static int ParkedNow => parked.Count;
+    public static int LastSeen;
+    private static bool loggedOnce;
     public static string Status => Aside ? "off: " + AsideBy : !S.compatDaRocks ? $"off in settings ({defs.Count} rock kinds recognised)"
-        : $"on for {defs.Count} rock kinds: {parked.Count:N0} rocks parked now, {ParkedTotal:N0} parked and {Unparked:N0} put back so far";
+        : $"on for {defs.Count} rock kinds: {LastSeen:N0} rocks seen on the map at the last check, {parked.Count:N0} parked now, {ParkedTotal:N0} parked and {Unparked:N0} put back so far"
+          + (NotQuiet.Count > 0 ? "; not parked: " + string.Join(", ", NotQuiet.Select(kv => kv.Value + " " + kv.Key)) : "");
 
     public static void Apply(Harmony h) => LongEventHandler.ExecuteWhenFinished(() =>
     {
@@ -71,7 +74,7 @@ public static class DaRocks
         if (AsideBy.Length > 0) { AsideBy = "another mod patches the rock's tick (" + AsideBy + ")"; return; }
         foreach (var d in DefDatabase<ThingDef>.AllDefsListForReading)
         {
-            if (d.tickerType != TickerType.Normal || d.comps == null || d.comps.Count != 1 || d.comps[0].compClass != compType) continue;
+            if (d.tickerType != TickerType.Normal || d.comps == null || !d.comps.Any(c => c.compClass == compType)) continue;
             if (!typeof(RimWorld.Mineable).IsAssignableFrom(d.thingClass)) continue;
             // the thing class must not tick by itself (Mineable, Building and ThingWithComps only pass the tick to parts)
             bool ownTick = false;
@@ -94,15 +97,42 @@ public static class DaRocks
 
     /// <summary>Nothing in the rock's tick can do anything: not emerging, no countdown, no sound, and the health check
     /// would find nothing (chance already failed, or health at or above the threshold).</summary>
-    private static bool Quiet(Thing t)
+    private static bool Quiet(Thing t) => Why(t) == null;
+
+    // v0.99.5: why a rock isn't parked (the v0.99.2 test parked none; this is counted and shown in the status)
+    public static readonly Dictionary<string, int> NotQuiet = new();
+    private static readonly Dictionary<Type, bool> ticks = new();
+
+    /// <summary>Any other part on the rock must not do anything when ticked (no CompTick/CompTickInterval/Rare/Long of
+    /// its own below ThingComp).</summary>
+    private static bool Ticks(Type t)
     {
-        if (!t.Spawned || t.Destroyed || !defs.Contains(t.def) || t is not ThingWithComps tw || tw.AllComps.Count != 1) return false;
-        var comp = tw.AllComps[0];
-        if (comp.GetType() != compType) return false;
-        if ((int)fEmerging!.GetValue(comp) > 0 || (int)fNatural!.GetValue(comp) > 0 || fSustainer!.GetValue(comp) != null) return false;
-        if (!(bool)fCanEmerge!.GetValue(comp)) return true;
+        if (ticks.TryGetValue(t, out bool v)) return v;
+        v = false;
+        for (var c = t; c != null && c != typeof(ThingComp); c = c.BaseType)
+            foreach (var n in new[] { "CompTick", "CompTickInterval", "CompTickRare", "CompTickLong" })
+                if (AccessTools.DeclaredMethod(c, n) != null) v = true;
+        ticks[t] = v;
+        return v;
+    }
+
+    private static string? Why(Thing t)
+    {
+        if (!t.Spawned || t.Destroyed) return "not spawned";
+        if (!defs.Contains(t.def) || t is not ThingWithComps tw) return "not a recognised rock";
+        ThingComp? comp = null;
+        foreach (var c in tw.AllComps)
+        {
+            if (c.GetType() == compType) { comp = c; continue; }
+            if (Ticks(c.GetType())) return "another part that ticks: " + c.GetType().Name;
+        }
+        if (comp == null) return "no emerging-animal part";
+        if ((int)fEmerging!.GetValue(comp) > 0) return "emerging";
+        if ((int)fNatural!.GetValue(comp) > 0) return "natural emergence countdown";
+        if (fSustainer!.GetValue(comp) != null) return "sound playing";
+        if (!(bool)fCanEmerge!.GetValue(comp)) return null;
         float threshold = (float)fThreshold!.GetValue(comp.props);
-        return !((float)t.HitPoints / t.MaxHitPoints < threshold); // the game's own test, negated
+        return (float)t.HitPoints / t.MaxHitPoints < threshold ? "health below the emerge threshold" : null; // the game's own test
     }
 
     private static void Unpark(Thing t)
@@ -134,12 +164,19 @@ public static class DaRocks
         foreach (var t in parked) if (t.MapHeld == map || !t.Spawned) buf.Add(t);
         foreach (var t in buf) if (!t.Spawned) parked.Remove(t); else if (!Quiet(t)) Unpark(t);
         buf.Clear();
+        NotQuiet.Clear();
+        int seen = 0;
         foreach (var d in defs)
             foreach (var t in map.listerThings.ThingsOfDef(d))
-                if (!parked.Contains(t) && Quiet(t))
-                {
-                    Find.TickManager.DeRegisterAllTickabilityFor(t);
-                    parked.Add(t); ParkedTotal++;
-                }
+            {
+                seen++;
+                if (parked.Contains(t)) continue;
+                string? why = Why(t);
+                if (why != null) { NotQuiet.TryGetValue(why, out int n); NotQuiet[why] = n + 1; continue; }
+                Find.TickManager.DeRegisterAllTickabilityFor(t);
+                parked.Add(t); ParkedTotal++;
+            }
+        LastSeen = seen;
+        if (!loggedOnce) { loggedOnce = true; Log.Message($"[BigMapPathing] Dark Ages rocks, first check: {seen} rocks on the map, {parked.Count} parked" + (NotQuiet.Count > 0 ? "; not parked: " + string.Join(", ", NotQuiet.Select(kv => kv.Value + " " + kv.Key)) : "")); }
     }
 }

@@ -361,6 +361,7 @@ public static class TestRunner
             sb.AppendLine("  Rewrites: " + Rewrites.Status);
             sb.AppendLine("  Reservation checks: " + (ReservationIndex.AsideFor.Length > 0 ? ReservationIndex.AsideFor : "none"));
             sb.AppendLine("  Compatibility tab: " + CompatAuto.Summary());
+            sb.AppendLine("  Dark Ages rocks: " + DaRocks.Status); // v0.99.5
             sb.AppendLine().AppendLine("Active mods (load order):");
             foreach (var mod in ModsConfig.ActiveModsInLoadOrder) sb.AppendLine($"  {mod.PackageIdPlayerFacing} | {mod.Name}");
             File.WriteAllText(path, sb.ToString());

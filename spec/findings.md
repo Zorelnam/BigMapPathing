@@ -214,3 +214,12 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   pawns (27 faction leaders kept awake by hediffs, 17 of them Kindred_SunShroud). Ticking things besides pawns
   0.51 ms/tick: DA_MineableSteelBeetle (Dark Ages: Beasts and Monsters) 539 rocks ticking every tick 0.16 ms/tick,
   doors 249/tick 0.058, IsekaiComponent.CompTickRare 290 µs per call 0.059. Map upkeep unchanged (0.86 ms/tick).
+- After v0.99.2 on the same base (21:09-21:19 vs 20:19-20:29, Low TPS profilers): work search pawn filter ran for
+  FeedPatient only (Breastfeed, BottleFeed and Tend* stood aside: Simple Baby Carry patches them). DoctorFeedHumanlikes
+  0.912 → 0.112 ms per search (−88 %), HandlingFeedPatientAnimals 0.726 → 0.194; 38 self-checks passed. Work searches
+  1.246 → 1.267 ms/tick overall (more searches: 15.5k vs 13.2k; Breastfeed 0.54 → 0.80 ms each, not filtered).
+  TPS 142 → 146, sim 4.18 → 3.94 ms/tick. Dark Ages rocks: still 539 ticking per tick: the patch was on and recognised
+  DA_MineableSteelBeetle but parked none (cause unknown; v0.99.5 counts the reasons). Simple Baby Carry's patches
+  (1.7 DLL): Tend.HasJobOnThing postfix turns false→true only for a baby with ShouldBeTendedNowByPlayer; Breastfeed
+  prefixes/postfix only set null/false; FeedBabyManually PTG postfix prepends carried babies; BottleFeedBaby.JobOnThing
+  postfix may redirect the job (not reviewed further).

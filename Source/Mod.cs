@@ -91,6 +91,7 @@ public class BigMapPathingSettings : ModSettings
     public bool fastDeepDrill = true, fastRepairList = true, comfyTempMemo = true, fastFireStart = true, fastQuestPick = true;
     public bool fastItemAccess = true; // v0.96.1
     public bool workScanFilter = true; // v0.99.0
+    public bool compatSbcWorkScan = true; // v0.99.5 exact (Compatibility tab, Simple Baby Carry)
     public bool compatDaRocks = true; // v0.99.0 trim; v0.99.1 on by default with Auto (player's choice, ADR-0038)
     public bool fastConnectivity = true; // v0.88
     public bool fastStarvingScan = true, starvingScanMemo = false; public int starvingScanMemoTicks = 2500; // v0.89
@@ -240,6 +241,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastItemAccess, "fastItemAccess", true);
         Scribe_Values.Look(ref workScanFilter, "workScanFilter", true);
         Scribe_Values.Look(ref compatDaRocks, "compatDaRocks", true);
+        Scribe_Values.Look(ref compatSbcWorkScan, "compatSbcWorkScan", true);
         Scribe_Values.Look(ref turretIdleScan, "turretIdleScan", false);
         Scribe_Values.Look(ref turretIdleTicks, "turretIdleTicks", 60);
         Scribe_Values.Look(ref lodPrisoners, "lodPrisoners", false);
@@ -371,7 +373,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.99.4";
+    public const string ModVersion = "0.99.5";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -1014,6 +1016,9 @@ public class BigMapPathingMod : Mod
         CompatAuto.Row(l, s, "ceRayCastSuppression", "Only with Combat Extended. For every flying bullet, every tick, CE finds the pawns near the bit of path it just flew (minus those near where it started) and suppresses them, building a new set object each time to do the \"minus\". Here one set is reused. Same pawns, same order, CE's own suppression code. Stands aside while another mod (e.g. the CE Performance Patch) patches it. Status: " + (CeCompat.Loaded ? CeCompat.SuppressionStatus() : "Combat Extended not loaded"));
         Check(l, "Idle CE turrets search on a 15-tick beat (trim)", ref s.ceTurretIdleBeat,
             (CeCompat.Loaded ? "" : "(Combat Extended isn't loaded, so this does nothing.) ") + "Only with Combat Extended; a trim, so it's never switched on automatically. CE turrets with no target search for one every tick (vanilla turrets: every 15 ticks). With this on, a CE turret without a target or forced target searches every 15 ticks. Turrets with a target still decide every tick, so their rate of fire is unchanged; an idle CE turret may react up to 15 ticks (0.25 s) later. Skipped: " + TurretIdle.CeBeatSkips.ToString("N0"));
+
+        Section(l, "Simple Baby Carry" + (Loaded("simplebabycarry") ? "  (loaded)" : "  (not loaded)"));
+        CompatAuto.Row(l, s, "compatSbcWorkScan", "Only with Simple Baby Carry. That mod patches the game's breastfeeding and tending job checks, so \"Work searches look only at pawns the job can be for\" stood aside for them (test Dec 9: breastfeeding searches 0.5-0.8 ms each, never finding a job without babies). Its patches were read: on those two jobs they only turn a candidate down, or accept a baby the colony should tend (the test the filter keeps), so the filter can run with them. Bottle feeding still stands aside (its patch can redirect that job). The filter's self-check still compares with the job check including that mod's patches. Restart after changing. Status: " + WorkScanFilter.Status);
 
         Section(l, "Dark Ages: Beasts and Monsters" + (Loaded("Van.Beasts") ? "  (loaded)" : "  (not loaded)"));
         CompatAuto.Row(l, s, "compatDaRocks", "Only with Dark Ages: Beasts and Monsters. A trim the player chose to have on automatically (ADR-0038). The mod's \"compacted steel\" ore rocks may hide an ironcasket beetle, so every one of them ticks every tick (test Dec 9: 539 rocks, about 0.16 ms per tick). While the beetle isn't emerging and the rock is healthy (or the beetle chance already failed), that tick does nothing, and the rock's health check also runs the moment it's damaged or mined. Such rocks are taken off the tick list and put back as soon as they're damaged into emerging, their health drops below the mod's threshold (checked every 250 ticks), or this is switched off. The difference: an emerging beetle can start a tick later. Nothing is saved. Status: " + DaRocks.Status);

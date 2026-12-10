@@ -534,9 +534,9 @@ features hook the same method (fine when intended; check the order/priority and 
 | UiProfiler.cs:53 | `if (m != null && !m.IsAbstract) Profiler.Add(h, s, 3, $" map component: {t.Name}.MapComponentOnGUI [{t.Assembly.GetName().Name}]", m)` |
 | UiProfiler.cs:92 | `Profiler.Add(h, s, 2, $" alert: {t.Name}.{(name == "get_Active" ? "Active" : name)}{mod}", m)` |
 | UiProfiler.cs:115 | `Profiler.Add(h, s, depth, new string(' ', 2 * (depth - 1)) + $"[patch by {p.owner}] {type.Name}.{method}: {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Nam` |
-| WorkScanFilter.cs:94 | `h.Patch(M(typeof(WorkGiver_FeedPatient), "PotentialWorkThingsGlobal"), prefix: hungryPre)` |
-| WorkScanFilter.cs:95 | `h.Patch(M(typeof(WorkGiver_Breastfeed), "PotentialWorkThingsGlobal"), prefix: hungryPre)` |
-| WorkScanFilter.cs:96 | `h.Patch(M(typeof(WorkGiver_FeedBabyManually), "PotentialWorkThingsGlobal"), prefix: hungryPre)` |
-| WorkScanFilter.cs:98 | `h.Patch(M(typeof(WorkGiver_Tend), "PotentialWorkThingsGlobal"), postfix: tendPost)` |
-| WorkScanFilter.cs:99 | `h.Patch(M(typeof(WorkGiver_TendOther_Humanlike), "PotentialWorkThingsGlobal"), postfix: tendPost)` |
-| WorkScanFilter.cs:100 | `h.Patch(M(typeof(WorkGiver_TendOther_Animal), "PotentialWorkThingsGlobal"), postfix: tendPost)` |
+| WorkScanFilter.cs:95 | `h.Patch(M(typeof(WorkGiver_FeedPatient), "PotentialWorkThingsGlobal"), prefix: hungryPre)` |
+| WorkScanFilter.cs:96 | `h.Patch(M(typeof(WorkGiver_Breastfeed), "PotentialWorkThingsGlobal"), prefix: hungryPre)` |
+| WorkScanFilter.cs:97 | `h.Patch(M(typeof(WorkGiver_FeedBabyManually), "PotentialWorkThingsGlobal"), prefix: hungryPre)` |
+| WorkScanFilter.cs:99 | `h.Patch(M(typeof(WorkGiver_Tend), "PotentialWorkThingsGlobal"), postfix: tendPost)` |
+| WorkScanFilter.cs:100 | `h.Patch(M(typeof(WorkGiver_TendOther_Humanlike), "PotentialWorkThingsGlobal"), postfix: tendPost)` |
+| WorkScanFilter.cs:101 | `h.Patch(M(typeof(WorkGiver_TendOther_Animal), "PotentialWorkThingsGlobal"), postfix: tendPost)` |
