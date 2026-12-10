@@ -284,3 +284,10 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   HunterHunt 7 scans, 22 ms avg, max 86 ms (2 self-checks). "[VehicleMapFramework] Error while apply patching" in the
   log since 08:26: VMF's own prefix on Exosuit.Building_MaintenanceBay.DynamicDrawPhaseAt asks for a field cachePawn
   the Exosuit mod no longer has (not ours).
+- 2026-12-10 11:03-11:38 "next round" (v0.99.12), details in ADR-0044 and claude/next-round-2026-12-10.md:
+  drawing per frame: map 2.86 ms (things 1.01, map mesh 0.49, map components 0.43), interface 2.31 ms (map labels
+  0.89 — OverlayFast stood aside for Field Tents' call swap — colonist bar 0.52, alerts 0.28); ~10 ms of the ~15 ms
+  "other" per frame is outside our timers. World pawns: Kindred_SunShroud on 17 leaders counts down normally from
+  ~90,000 ticks at game start (test artifact of a new game). Wildlife LOD A/B: wild ticks 0.76 → 0.21 ms/tick, TPS 126
+  → 136.5 median (player has it on; Scribe default true). CE battle: TryFindShootingPosition 27× at 12.2 ms (CE line
+  of sight 16k × 0.021 ms), 0.02 ms/tick average.

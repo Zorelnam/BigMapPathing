@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v0.99.12 (2026-12-10: "next round" test (drawing, world pawns, Wildlife LOD A/B, CE battle); OOM fix confirmed in the 10:28 run; OOM cause found, small path buffers (ADR-0043); OOM recorder + memory.csv (ADR-0042), hunting check alongside VMF; code review (camera save clamp); OOM race fix (ADR-0041), camera stand-aside, hunting check vs VEF; hunting check first position (ADR-0040); work-giver totals correction, DA rocks confirmed, base site fix; SBC compat for the work filter (ADR-0039), DA rocks reasons; test base recreation/toilets/wells; test base benches/stockpile/walls fixed; test base hunters armed, rebuild-only test; Dark Ages rocks trim on Auto (ADR-0038); work search pawn filter (ADR-0036), Dark Ages rocks trim (ADR-0037); test colony with a working base (BMP-test-base); CEPP removed (ADR-0035); "where the time goes" test entry; CE-battles-only test entry; CE stage 2 started (ADR-0034: whole-map lighting wipe, suppression set; raider target-choice timers); memory restart option removed; restart option 8/16 MB; test day adds a Freezes session without it; cleanup-after-loading removed; trade-request freeze fix + test-day battle match; unattended test day; map generation call stack of a stuck step; map generation progress report; automated in-game tests (ADR-0030); VMF/VIF reservation fix, multi-level and seven-mod compatibility checks, bill compatibility corrections, game-start and 10 s stand-aside re-checks, final bug check; release v0.94.7 prepared). Rewritten 2026-12-08: the
+_Last updated: v0.99.13 (2026-12-10: next round analysed (ADR-0044), map labels alongside Field Tents; "next round" test (drawing, world pawns, Wildlife LOD A/B, CE battle); OOM fix confirmed in the 10:28 run; OOM cause found, small path buffers (ADR-0043); OOM recorder + memory.csv (ADR-0042), hunting check alongside VMF; code review (camera save clamp); OOM race fix (ADR-0041), camera stand-aside, hunting check vs VEF; hunting check first position (ADR-0040); work-giver totals correction, DA rocks confirmed, base site fix; SBC compat for the work filter (ADR-0039), DA rocks reasons; test base recreation/toilets/wells; test base benches/stockpile/walls fixed; test base hunters armed, rebuild-only test; Dark Ages rocks trim on Auto (ADR-0038); work search pawn filter (ADR-0036), Dark Ages rocks trim (ADR-0037); test colony with a working base (BMP-test-base); CEPP removed (ADR-0035); "where the time goes" test entry; CE-battles-only test entry; CE stage 2 started (ADR-0034: whole-map lighting wipe, suppression set; raider target-choice timers); memory restart option removed; restart option 8/16 MB; test day adds a Freezes session without it; cleanup-after-loading removed; trade-request freeze fix + test-day battle match; unattended test day; map generation call stack of a stuck step; map generation progress report; automated in-game tests (ADR-0030); VMF/VIF reservation fix, multi-level and seven-mod compatibility checks, bill compatibility corrections, game-start and 10 s stand-aside re-checks, final bug check; release v0.94.7 prepared). Rewritten 2026-12-08: the
 per-run result history moved to the project docs (claude/stutters-2026-12-08.md, claude/stutters-2026-12-08-part7.md,
 claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps only what is open now._
 
@@ -51,14 +51,10 @@ Covers: v0.94.0 (outfits, all-characters list, JIT rows), the Freezes test secon
 the trade-request quest freeze, food search / refuel monitoring.
 
 ## Decisions waiting on data or on the player
-- **Next round (v0.99.12, player 2026-12-10 10:48: "1 and 2, and 3 and 4 too"): waiting for the run.** From it:
-  (1) drawing/interface breakdown (profile_frame/profile_ui; 15 ms/frame "other" at Superfast vs ~20 ms sim);
-  (2) world pawns 0.33 ms/tick: 26 faction leaders awake, 17 by Kindred_SunShroud (HediffWithComps, Disappears 5000
-  ticks + Kindred.HediffComp_KindredArrival, given by GameComponent_Kindred.GiveShroud from StartedNewGame (45000
-  ticks), KindredNpc.Setup, quest parts...). Vanilla DoTicks world pawns and their health, so it should wear off;
-  the census now shows age and time left to see whether it's re-given or frozen. Then decide a fix (Compatibility tab);
-  (3) Wildlife LOD A/B (session 1 off, session 2 on; Pawn.Tick [wild animal] ~0.37 ms/tick in the 10:28 run);
-  (4) CE battle: CastPositionFinder / target-choice timers.
+- **Next round done (ADR-0044).** Open from it: measure "Faster map labels" now running alongside Field Tents
+  (expected ~0.8 ms/frame less; summary line "faster map labels"). World pawns, Wildlife LOD, CE shooting positions:
+  decided (no change). Next drawing candidates: DrawDynamicThings 1.0 ms/frame, colonist bar 0.52, map components'
+  per-frame updates 0.43 (by mod), alerts 0.28.
 - **OOM at test start: fixed and confirmed (10:28 run, v0.99.11).** Peak +2.4 GB for ~10 s instead of +9 GB kept;
   23.6 GB at the end instead of 32.7; no OOM; TPS unchanged. Closed.
 - **Hunting check vs VMF: works (09:22 run).** 2 self-checks; HunterHunt 88 → 20 ms avg, max 418 → 94 ms.

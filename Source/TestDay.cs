@@ -226,6 +226,7 @@ public static class TestDay
         if (buildOnly && next > Build && next < Done) next = Done;              // v0.99.2: the base only
         if (round && next == Arrivals) next = BattleFirst;                     // v0.99.12: the round's third session
         if (round && next == BattleRepeat) next = Done;
+        if (round && next == BattleFirst) S.wildlifeLod = BackupWildlifeLod(); // v0.99.13: the battle runs with the player's own setting
         step = next; attempt = 0;
         if (next < Done)
         {
@@ -252,6 +253,20 @@ public static class TestDay
             Result("settings and mod list put back");
         }
         WriteState();
+    }
+
+    /// <summary>The player's Wildlife LOD setting from the settings copy taken at the start (absent = the saved default, on).</summary>
+    private static bool BackupWildlifeLod()
+    {
+        try
+        {
+            if (!File.Exists(SettingsBackup)) return S.wildlifeLod;
+            string x = File.ReadAllText(SettingsBackup);
+            int i = x.IndexOf("<wildlifeLod>", StringComparison.Ordinal);
+            if (i < 0) return true;
+            return x.Substring(i + 13, 4).StartsWith("True", StringComparison.OrdinalIgnoreCase);
+        }
+        catch { return S.wildlifeLod; } // bugcheck: ok R3 best effort, the settings are put back at the end anyway
     }
 
     private static void RestoreFiles()

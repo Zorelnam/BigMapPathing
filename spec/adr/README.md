@@ -48,3 +48,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0041](0041-threads-and-camera-mods.md) | Main-thread-only reservation answers; zoom range yields to camera mods | Accepted (v0.99.8, 2026-12-10) |
 | [0042](0042-oom-recorder-and-vmf-hunting.md) | Out-of-memory recorder (always on); hunting check alongside Vehicle Map Framework (Compatibility tab, exact, Auto) | Accepted (v0.99.10, 2026-12-10) |
 | [0043](0043-small-path-buffers.md) | Path search buffers sized to the path, not the map (exact, on) | Accepted (v0.99.11, 2026-12-10) |
+| [0044](0044-next-round-results.md) | Next round results: map labels alongside a call swap; no world-pawn patch; Wildlife LOD stays; CE shooting positions left alone | Accepted (v0.99.13, 2026-12-10) |

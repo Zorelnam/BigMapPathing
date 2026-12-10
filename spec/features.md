@@ -90,7 +90,7 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 | Draw only the map near the view | fastMapDraw | E | on | v0.70; v0.94.6: other-mod check re-run every 10 s (SmashTools rewrites DrawMapMesh mid-game) |
 | Faster changed-map (section) check | fastSectionScan | E | on | v0.69 |
 | Check only things near the view | fastThingCull | E | on | v0.72; v0.94.6: other-mod check re-run every 10 s (SmashTools rewrites DrawDynamicThings mid-game) |
-| Faster map labels | fastOverlays | E | on | v0.61 |
+| Faster map labels (v0.99.13: runs alongside a rewrite that only swaps the per-thing label call, e.g. Field Tents; ADR-0044) | fastOverlays | E | on | v0.61 |
 | Pawn graphics warm-up | prewarmPawnGraphics | E | on | v0.40 |
 | Map edge shading skipped while no edge on screen | skipEdgeClippers | E | on | v0.16 |
 | Interface text size cache | guiTextCache | E | on | v0.12 |

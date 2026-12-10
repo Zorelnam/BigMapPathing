@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
 using HarmonyLib;
 using UnityEngine;
 using Verse;
@@ -12,6 +15,11 @@ namespace BigMapPathing;
 /// things that could be on screen: every pawn (they move), plus the other things within 12 cells of the view,
 /// found once and found again whenever that list changes (its change counter), the view leaves that margin, or
 /// every 120 frames. The same things are drawn, in the same order, with the same checks.
+/// v0.99.13: another mod's rewrite of ThingOverlaysOnGUI that only replaces the per-thing call (Thing.DrawGUIOverlay)
+/// with its own static method taking the thing (Field Tents does this to hide labels inside closed tents) no longer
+/// makes this stand aside: the rewritten code is compared with the game's instruction by instruction, and if that call
+/// is the only difference, the short list calls the other mod's method instead (same as NearThings, v0.77). Test
+/// 2026-12-10: map labels cost 0.89 ms per frame while standing aside for it.
 /// </summary>
 public static class OverlayFast
 {
@@ -35,10 +43,59 @@ public static class OverlayFast
     private static bool Inside(CellRect inner, CellRect outer) =>
         inner.minX >= outer.minX && inner.minZ >= outer.minZ && inner.maxX <= outer.maxX && inner.maxZ <= outer.maxZ;
 
+    private static Action<Thing>? swapDraw;
+    private static string swapCheckedFor = "";
+    private static bool swapOk;
+    public static string SwapNote = "";
+    public static string Status => !BigMapPathingMod.Settings.fastOverlays ? "off" : !Rewrites.Overlays ? $"on, {Frames:N0} frames"
+        : swapOk ? $"on alongside another mod ({SwapNote}), {Frames:N0} frames" : "standing aside: another mod rewrites the label drawing";
+
+    /// <summary>True when the method has no other mod's rewrite, or one that only swaps the per-thing draw call.</summary>
+    private static bool RewriteOk()
+    {
+        if (!Rewrites.Overlays) { swapDraw = null; return true; }
+        var m = AccessTools.Method(typeof(ThingOverlays), nameof(ThingOverlays.ThingOverlaysOnGUI));
+        var info = Harmony.GetPatchInfo(m);
+        string sig = info == null ? "" : string.Join(",", info.Transpilers.Select(t => t.owner + "/" + t.PatchMethod.Name));
+        if (sig == swapCheckedFor) return swapOk;
+        swapCheckedFor = sig; swapOk = false; swapDraw = null;
+        try
+        {
+            var orig = PatchProcessor.GetOriginalInstructions(m);
+            var cur = PatchProcessor.GetCurrentInstructions(m);
+            if (orig.Count != cur.Count) return false;
+            var draw = AccessTools.Method(typeof(Thing), nameof(Thing.DrawGUIOverlay));
+            MethodInfo? other = null;
+            for (int i = 0; i < orig.Count; i++)
+            {
+                var a = orig[i]; var b = cur[i];
+                if (a.operand is MethodInfo am && am == draw && b.operand is MethodInfo bm && bm != draw)
+                {
+                    var ps = bm.GetParameters();
+                    if (!bm.IsStatic || bm.ReturnType != typeof(void) || ps.Length != 1 || !ps[0].ParameterType.IsAssignableFrom(typeof(Thing))) return false;
+                    if (other != null && other != bm) return false;
+                    other = bm;
+                    continue;
+                }
+                if (a.opcode != b.opcode) return false;
+                if (a.operand is Label || b.operand is Label || a.operand is Label[] || b.operand is Label[]) { if ((a.operand == null) != (b.operand == null)) return false; continue; }
+                if (a.operand is LocalBuilder la && b.operand is LocalBuilder lb) { if (la.LocalIndex != lb.LocalIndex) return false; continue; }
+                if (!Equals(a.operand, b.operand)) return false;
+            }
+            if (other == null) return false;
+            swapDraw = (Action<Thing>)Delegate.CreateDelegate(typeof(Action<Thing>), other);
+            swapOk = true;
+            SwapNote = $"another mod's change only replaces the per-thing label call ({other.DeclaringType?.FullName}.{other.Name}); the short list calls it too";
+            Log.Message("[BigMapPathing] Faster map labels: " + SwapNote + ", so the speed-up stays on.");
+            return true;
+        }
+        catch { swapDraw = null; return false; }
+    }
+
     public static bool Prefix(bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!BigMapPathingMod.Settings.fastOverlays || Rewrites.Overlays || version == null) return true;
+        if (!BigMapPathingMod.Settings.fastOverlays || version == null || !RewriteOk()) return true;
         if (Event.current.type != EventType.Repaint) return false;
         Map? m = Find.CurrentMap;
         if (m == null) return true;
@@ -67,7 +124,7 @@ public static class OverlayFast
             Thing thing = l[i];
             if (view.Contains(thing.Position) && !Find.CurrentMap.fogGrid.IsFogged(thing.Position))
             {
-                try { thing.DrawGUIOverlay(); }
+                try { if (swapDraw != null) swapDraw(thing); else thing.DrawGUIOverlay(); }
                 catch (Exception ex) { Log.Error("Exception drawing ThingOverlay for " + thing?.ToString() + ": " + ex); }
             }
         }
