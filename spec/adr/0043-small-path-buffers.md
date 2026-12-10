@@ -1,6 +1,6 @@
 # ADR-0043: Path search buffers sized to the path, not the map (exact, on)
 
-- **Status:** Accepted (v0.99.11, 2026-12-10)
+- **Status:** Accepted (v0.99.11, 2026-12-10); confirmed in game 2026-12-10 10:28 (see Consequences)
 
 ## Context
 The out-of-memory recorder (ADR-0042) caught the test-start OOM on 2026-12-10 09:22:08:
@@ -26,3 +26,5 @@ aside if another mod patches Initialize before us or the IL isn't the checked sh
 ## Consequences
 Expected: the post-load jump falls from ~9 GB to ~1.8 GB (states only), and that 1.8 GB is freed again within ~250
 ticks. Not done (not exact): capping how many searches start per tick. The test measures it (memory.csv).
+
+Measured 2026-12-10 10:28: +2.4 GB at +10 s, back to +0.4 GB at +20 s, 23.6 GB at the end (32.7 GB before); no OOM; TPS unchanged.

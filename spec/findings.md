@@ -277,3 +277,10 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   Same run: 136 TPS (same as before). Hunting check on alongside VMF (2 self-checks): HunterHunt 8 scans, 20 ms avg,
   max 94 ms, 160 ms total (before: 9 scans, 88 ms avg, max 418 ms, 796 ms total). Work searches 5.6 s total.
   The recorder counted the Harmony rethrow as a second error (fixed: one record per error).
+- 2026-12-10 10:28-10:40 "where the time goes" (v0.99.11): **OOM fixed.** No out-of-memory error (oom.txt untouched).
+  memory.csv: process 23.9 GB at start → 26.3 GB at +10 s (was 32.9) → 24.25 GB at +20 s (spare buffers freed) →
+  23.6 GB at the end (was 32.7). PC commit 40.7-41.3 of 49.1 GB (was 48.7-49.0). ~9 GB less for the whole session.
+  TPS 148.5 mean / 138.5 median (136-138 before), sim 4.13 ms/tick: the growing path lists cost nothing visible.
+  HunterHunt 7 scans, 22 ms avg, max 86 ms (2 self-checks). "[VehicleMapFramework] Error while apply patching" in the
+  log since 08:26: VMF's own prefix on Exosuit.Building_MaintenanceBay.DynamicDrawPhaseAt asks for a field cachePawn
+  the Exosuit mod no longer has (not ours).
