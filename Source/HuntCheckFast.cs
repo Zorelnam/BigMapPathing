@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using RimWorld;
@@ -57,8 +59,12 @@ public static class HuntCheckFast
             var bs = AccessTools.Field(typeof(CastPositionFinder), "bestSpot");
             if (canFind == null || tryFind == null || eval == null || bs == null) { Aside = true; AsideBy = "the game's code wasn't found"; return; }
             bestSpot = AccessTools.StaticFieldRefAccess<IntVec3>(bs);
-            var watched = new MethodBase?[] { canFind, tryFind, eval, pref };
-            var others = LateChecks.Others(watched);
+            // the search itself may have other mods' prefixes that can't skip it (they only change the request, e.g.
+            // Vanilla Expanded Framework widening the range for melee-range weapons): the first-cell stop is exact for
+            // any request (v0.99.8)
+            var watched = new MethodBase?[] { canFind, eval, pref };
+            List<string> Foreign() => LateChecks.Others(watched).Concat(LateChecks.OthersBeyondInputPrefixes(tryFind)).Distinct().ToList();
+            var others = Foreign();
             if (others.Count > 0) { Aside = true; AsideBy = "another mod patches it (" + string.Join(", ", others) + ")"; Log.Message("[BigMapPathing] Hunting check speed-up stands aside: " + AsideBy); return; }
             h.Patch(canFind, prefix: new HarmonyMethod(typeof(HuntCheckFast), nameof(Can_Prefix)) { priority = Priority.First },
                 postfix: new HarmonyMethod(typeof(HuntCheckFast), nameof(Can_Postfix)) { priority = Priority.Last },
@@ -68,7 +74,7 @@ public static class HuntCheckFast
             LateChecks.Add("hunting check", () =>
             {
                 if (Aside) return;
-                var late = LateChecks.Others(watched);
+                var late = Foreign();
                 if (late.Count == 0) return;
                 Aside = true; AsideBy = "another mod patches it (" + string.Join(", ", late) + ")";
                 Log.Message("[BigMapPathing] Hunting check speed-up stands aside (seen at game start): " + AsideBy);

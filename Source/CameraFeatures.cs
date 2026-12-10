@@ -31,6 +31,14 @@ public static class CameraFeatures
     private static bool clampedForSave;
     private static FloatRange lastVanilla = new FloatRange(11f, 60f);
     public static bool MarkersNow;
+    // v0.99.8 (player: conflicts with Simple Camera Setting / Camera+): the zoom range stands aside when another mod
+    // sets the camera's zoom range or hooks the camera, so that mod's zoom range, zoom steps (labels, silhouettes,
+    // work bars) and speeds apply unchanged
+    public static string ZoomAsideBy = "";
+    private static readonly Dictionary<CameraMapConfig, FloatRange> lastWritten = new();
+    private static FloatRange? gameDefault;
+    private static bool ZoomAside => ZoomAsideBy.Length > 0;
+    public static string ZoomStatus => ZoomAside ? "standing aside: " + ZoomAsideBy : "on";
     public static long MarkersDrawn;
 
     public static void Apply(Harmony h)
@@ -45,6 +53,30 @@ public static class CameraFeatures
             prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Expose_Prefix)), finalizer: new HarmonyMethod(typeof(CameraFeatures), nameof(Expose_Finalizer)));
         h.Patch(AccessTools.Method(typeof(RememberedCameraPos), nameof(RememberedCameraPos.ExposeData)),
             prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Remembered_Prefix)), finalizer: new HarmonyMethod(typeof(CameraFeatures), nameof(Remembered_Finalizer)));
+        LongEventHandler.ExecuteWhenFinished(CheckOtherCameraMods);
+        LateChecks.Add("camera zoom range", CheckOtherCameraMods);
+    }
+
+    // another mod hooking the camera's update, zoom step or zoom setter: its zoom handling wins
+    private static void CheckOtherCameraMods()
+    {
+        if (ZoomAside) return;
+        var others = LateChecks.Others(AccessTools.Method(typeof(CameraDriver), nameof(CameraDriver.Update)),
+            AccessTools.PropertyGetter(typeof(CameraDriver), nameof(CameraDriver.CurrentZoom)),
+            AccessTools.PropertyGetter(typeof(CameraDriver), nameof(CameraDriver.RootSize)),
+            AccessTools.PropertySetter(typeof(CameraDriver), nameof(CameraDriver.RootSize)),
+            AccessTools.Method(typeof(CameraDriver), "ApplyPositionToGameObject"));
+        if (others.Count == 0) return;
+        StandAside("another mod hooks the camera (" + string.Join(", ", others) + ")");
+    }
+
+    private static void StandAside(string why)
+    {
+        if (ZoomAside) return;
+        ZoomAsideBy = why;
+        // put back the pan speed we scaled; the zoom range is the other mod's from now on
+        foreach (var kv in vanillaMoveScale) kv.Key.moveSpeedScale = kv.Value;
+        Log.Message("[BigMapPathing] Wider zoom range stands aside: " + why + ". That mod's zoom settings apply.");
     }
 
     // v0.81: hooked in only while switched on (UiHooks); the zoom range above is always hooked (it restores vanilla's range itself)
@@ -59,19 +91,28 @@ public static class CameraFeatures
         h.Patch(AccessTools.Method(typeof(ThingOverlays), nameof(ThingOverlays.ThingOverlaysOnGUI)), prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Labels_Prefix)) { priority = Priority.First });
 
     // ---------------- 1. zoom range ----------------
-    private static bool Widened(BigMapPathingSettings s) => s.zoomOutMax > 60 || s.zoomInMin < 11;
+    private static bool Widened(BigMapPathingSettings s) => !ZoomAside && (s.zoomOutMax > 60 || s.zoomInMin < 11);
 
     public static void Update_Prefix(CameraDriver __instance)
     {
         var cfg = __instance.config;
-        if (cfg is not CameraMapConfig_Normal) return;
+        if (cfg is not CameraMapConfig_Normal || ZoomAside) return;
+        // someone else set the zoom range: at first sight it isn't the game's own default, or later it isn't what we
+        // last wrote
+        gameDefault ??= new CameraMapConfig_Normal().sizeRange;
+        if (lastWritten.TryGetValue(cfg, out var mine) ? cfg.sizeRange != mine : !vanillaRange.ContainsKey(cfg) && cfg.sizeRange != gameDefault.Value)
+        {
+            StandAside($"another mod sets the camera's zoom range ({cfg.sizeRange.min:0.#}-{cfg.sizeRange.max:0.#})");
+            return;
+        }
         if (!vanillaRange.TryGetValue(cfg, out var v)) { v = cfg.sizeRange; vanillaRange[cfg] = v; }
         lastVanilla = v;
         var s = BigMapPathingMod.Settings;
         if (!vanillaMoveScale.TryGetValue(cfg, out float ms)) { ms = cfg.moveSpeedScale; vanillaMoveScale[cfg] = ms; }
-        if (!Widened(s)) { cfg.sizeRange = v; cfg.moveSpeedScale = ms; return; }
+        if (!Widened(s)) { cfg.sizeRange = v; lastWritten[cfg] = v; cfg.moveSpeedScale = ms; return; }
         var w = new FloatRange(Math.Min(v.min, s.zoomInMin), Math.Max(v.max, s.zoomOutMax));
         cfg.sizeRange = w;
+        lastWritten[cfg] = w;
         // The game pans at (size - min) / (max - min) * 0.7 + 0.3 of full speed. With the wider range that share is
         // smaller at the same zoom, so scale the speed back to what the vanilla range would give (and keep growing
         // past the vanilla furthest zoom, as the vanilla formula would).

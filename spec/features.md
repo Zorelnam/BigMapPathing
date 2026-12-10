@@ -97,7 +97,7 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 | Off-screen pawns don't turn to face | offscreenFacing | T | off (Max) | v0.69 |
 | Alert check limit, switched-off alerts | alertCheckMs | U/T | 0 (Balanced 250) | v0.45/v0.52 |
 | Portrait redraw limit | portraitLimit | U/T | off (Balanced 1 s, Max 2 s) | v0.53 |
-| Camera: zoom range, zoom to mouse, pawn markers, hide labels when zoomed out | zoomInMin, zoomOutMax, pawnMarkers, zoomHideLabels | U | 3/80, rest off | v0.64 |
+| Camera: zoom range, zoom to mouse, pawn markers, hide labels when zoomed out | zoomInMin, zoomOutMax, pawnMarkers, zoomHideLabels | U | 3/80, rest off | v0.64; v0.99.8 zoom range stands aside for camera mods (ADR-0041) |
 | Tidy screen, resource list hiding | tidy* | U | off | v0.48 |
 | Colonist bar groups (+ sizes, collapse, outline) | groupedBar, bar* | U | off | v0.46 |
 

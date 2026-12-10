@@ -45,3 +45,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0038](0038-dark-ages-rocks-on-auto.md) | The Dark Ages ore rocks trim is on by default, on Auto (exception to ADR-0001/0026) | Accepted (v0.99.1, 2026-12-09, player's decision) |
 | [0039](0039-simple-baby-carry-work-scan.md) | Work search pawn filter alongside Simple Baby Carry (Compatibility tab, exact, Auto) | Accepted (v0.99.5, 2026-12-09) |
 | [0040](0040-hunting-check-first-position.md) | The hunting job check stops at the first place to shoot from (exact, on) | Accepted (v0.99.7, 2026-12-09, player's request) |
+| [0041](0041-threads-and-camera-mods.md) | Main-thread-only reservation answers; zoom range yields to camera mods | Accepted (v0.99.8, 2026-12-10) |

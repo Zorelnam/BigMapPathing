@@ -375,7 +375,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "0.99.7";
+    public const string ModVersion = "0.99.8";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -926,6 +926,8 @@ public class BigMapPathingMod : Mod
     private static void DrawCamera(Listing_Standard l, BigMapPathingSettings s)
     {
         Section(l, "Camera", "Zoom levels: 11 = vanilla closest, 60 = vanilla furthest. Saves always store a vanilla zoom.");
+        if (CameraFeatures.ZoomAsideBy.Length > 0)
+            l.Label("    Zoom range " + CameraFeatures.ZoomStatus + ". The two sliders below do nothing while that mod sets the zoom; use its settings.");
         s.zoomOutMax = IntSlider(l, s.zoomOutMax <= 60 ? "Zoom out up to: 60 (vanilla)" : $"Zoom out up to: {s.zoomOutMax}", s.zoomOutMax, 60, 250,
             "Lets the camera zoom further out, to see more of a big map at once. Seeing more of the map also means drawing more of it, so frames get slower the further out you are.");
         s.zoomInMin = IntSlider(l, s.zoomInMin >= 11 ? "Zoom in down to: 11 (vanilla)" : $"Zoom in down to: {s.zoomInMin}", s.zoomInMin, 3, 11);

@@ -39,6 +39,22 @@ public static class LateChecks
         methods.Where(m => m != null).Select(m => Harmony.GetPatchInfo(m!)).Where(i => i != null)
             .SelectMany(i => i!.Owners).Where(o => !o.StartsWith("gabri.bigmappathing")).Distinct().ToList();
 
+    /// <summary>v0.99.8: like Others, but a prefix that returns nothing (so it can't skip the method) is not counted:
+    /// it can only change what the method is asked, not how it works. Postfixes, transpilers, finalizers and prefixes
+    /// that can skip still count.</summary>
+    public static List<string> OthersBeyondInputPrefixes(MethodBase? m)
+    {
+        var res = new List<string>();
+        if (m == null) return res;
+        var info = Harmony.GetPatchInfo(m);
+        if (info == null) return res;
+        foreach (var p in info.Prefixes)
+            if (!p.owner.StartsWith("gabri.bigmappathing") && p.PatchMethod.ReturnType != typeof(void)) res.Add(p.owner);
+        foreach (var p in info.Postfixes.Concat(info.Transpilers).Concat(info.Finalizers))
+            if (!p.owner.StartsWith("gabri.bigmappathing")) res.Add(p.owner);
+        return res.Distinct().ToList();
+    }
+
     /// <summary>The compiler-made helpers of a method (its local functions and lambdas), in its type and nested types.</summary>
     public static List<MethodBase> HelpersOf(Type type, string methodName)
     {

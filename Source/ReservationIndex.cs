@@ -151,7 +151,11 @@ public static class ReservationIndex
 
     private static bool Skip(int method, ReservationManager rm, LocalTargetInfo target, bool runOriginal)
     {
-        if (!runOriginal || !On || Verify.Vanilla) return false;
+        // v0.99.8: main thread only. RimWorld 1.7 gathers path-finding data on worker threads in parallel
+        // (PathFinderMapData.GatherData → FactionSource.PathFindCost → IsReservedAndRespected), and the index below is
+        // updated in place: several threads updating it at once corrupted it (the OutOfMemoryException in
+        // PathFinderTick at the start of the 2026-12-09 22:22 and 22:35 tests). Off the main thread the game's own check runs.
+        if (!runOriginal || !UnityData.IsInMainThread || !On || Verify.Vanilla) return false;
         if (unchecked(Environment.TickCount - lastCheckMs) > 10000) CheckOthers(); // other mods may hook later (ADR-0016)
         if (aside[method] || AnyFor(rm, target)) return false;
         if (Verify.Sample()) CheckIndex(rm, target);

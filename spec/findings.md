@@ -234,3 +234,19 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   × CE line-of-sight per cell; the HasJobOnThing only needs whether a position exists). Base: one wall and one well
   not placed (bad cells) → v0.99.6 picks a site where every structure cell is buildable and clears plants first.
   One "WorkGiver_DoBill provided target TableButcher but yielded no actual job" error (watch: bill fail-fast/precheck?).
+- **OutOfMemoryException in PathFinderTick at test start (2026-12-09 22:22 crash, 22:35 again, game survived):**
+  RimWorld 1.7's PathFinderMapData.GatherData runs the path data sources in Parallel.For on worker threads;
+  FactionSource.PathFindCost → ReservationManager.IsReservedAndRespected (→ FirstRespectedReserver). Our
+  ReservationIndex prefix ran there and updated its index (dictionaries, mirror array) in place from several threads
+  at once; at unpause the reservation list had changed, so several threads rebuilt it together. Likely cause of the
+  corruption → OOM (not proven, but it's the code on that stack and a real race). v0.99.8: ReservationIndex answers
+  on the main thread only. Rule: anything patched on methods reachable from GatherData must be thread-safe or
+  main-thread-only (sources: Area, Building, Connectivity, Cost, Darkness, Faction, Fence, Fog, Perceptual,
+  PersistentDanger, Water).
+- Hunting check (v0.99.7) stood aside in the 22:35 run: Vanilla Expanded Framework prefixes TryFindCastPosition (a void
+  prefix widening maxRangeFromTarget for melee-range weapons). v0.99.8 accepts void prefixes on the search (they only
+  change the request). HunterHunt in that run (not filtered): 7 scans, 111 ms avg, max 440 ms.
+- Camera (player, 2026-12-10): our wider zoom range wrote CameraMapConfig.sizeRange every frame from a range cached at
+  first sight, and replaced CurrentZoom, so a camera mod's range and zoom steps (Simple Camera Setting: min/max zoom,
+  silhouette distance, display distance / work bar) never applied. v0.99.8 stands aside when the range at first sight
+  isn't the game's default, when someone else changes it after we wrote it, or when another mod hooks the camera.
