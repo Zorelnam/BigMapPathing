@@ -79,6 +79,7 @@ public static class TestDay
         try
         {
             if (Current.ProgramState != ProgramState.Entry || Active || optList == null) return;
+            if (!Prefs.DevMode) return; // v1.0.0: the test menu is a developer tool (player's choice, ADR-0045)
             string newColony = "NewColony".Translate();
             int i = optList.FindIndex(o => o.label == newColony);
             if (i < 0 || optList.Any(o => o.label.StartsWith("Big Map Pathing:"))) return;

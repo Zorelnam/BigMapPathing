@@ -46,3 +46,5 @@ rule names where it came from. If a rule seems to conflict with a request, ask.
   outside the simulation went from 10-15 to ~30 ms and TPS fell from 300-390 to 100-160; the player traced it to the
   Vanilla Expanded mods. Remind the player of this whenever adding mods or suggesting one comes up. Note: Vanilla
   Expanded Framework itself is a library many non-Oskar mods require (RimDark, VGE...); it may have to stay.
+- **Tests menu** (2026-12-09/10): new tests go into the single "Big Map Pathing: tests" float menu; no more main-menu
+  entries. Since v1.0.0 the entry only shows in dev mode (player's choice, ADR-0045).

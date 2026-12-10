@@ -49,3 +49,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0042](0042-oom-recorder-and-vmf-hunting.md) | Out-of-memory recorder (always on); hunting check alongside Vehicle Map Framework (Compatibility tab, exact, Auto) | Accepted (v0.99.10, 2026-12-10) |
 | [0043](0043-small-path-buffers.md) | Path search buffers sized to the path, not the map (exact, on) | Accepted (v0.99.11, 2026-12-10) |
 | [0044](0044-next-round-results.md) | Next round results: map labels alongside a call swap; no world-pawn patch; Wildlife LOD stays; CE shooting positions left alone | Accepted (v0.99.13, 2026-12-10) |
+| [0045](0045-release-1-0-0.md) | Release 1.0.0; the tests menu shows in dev mode only | Accepted (v1.0.0, 2026-12-10, player's choices) |
