@@ -291,3 +291,6 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   ~90,000 ticks at game start (test artifact of a new game). Wildlife LOD A/B: wild ticks 0.76 → 0.21 ms/tick, TPS 126
   → 136.5 median (player has it on; Scribe default true). CE battle: TryFindShootingPosition 27× at 12.2 ms (CE line
   of sight 16k × 0.021 ms), 0.02 ms/tick average.
+- RimTurbo v1.3.0 reviewed again 2026-12-10 (claude/rimturbo-ideas.md): nothing big left that is exact and
+  compatible; only the O(1) hediff/gene/skill/need lookups are worth measuring (unmeasured; Kindred-heavy pawns).
+  Fused pawn ticks, parallel pre-tick and the global stat cache stay rejected.
