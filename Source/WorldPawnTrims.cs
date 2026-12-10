@@ -185,6 +185,10 @@ public static class WorldPawnTrims
             int moth = mothballedRef(wp).Count, dead = deadRef(wp).Count;
             var why = new Dictionary<string, int>();
             var blockers = new Dictionary<string, int>();
+            var ages = new Dictionary<string, (int lo, int hi)>();
+            var lefts = new Dictionary<string, (int lo, int hi)>();
+            static void Widen(Dictionary<string, (int lo, int hi)> d, string k, int v) =>
+                d[k] = d.TryGetValue(k, out var r) ? (Math.Min(r.lo, v), Math.Max(r.hi, v)) : (v, v);
             int wouldAggressive = 0;
             foreach (var p in alive)
             {
@@ -198,13 +202,31 @@ public static class WorldPawnTrims
                     HediffDef? def = null;
                     try { def = preventing?.Invoke(wp, p); } catch { }
                     reason = def != null ? "hediff" : "not yet checked (mothball runs every 15000 ticks)";
-                    if (def != null) blockers[def.defName] = blockers.TryGetValue(def.defName, out int c) ? c + 1 : 1;
+                    if (def != null)
+                    {
+                        blockers[def.defName] = blockers.TryGetValue(def.defName, out int c) ? c + 1 : 1;
+                        // v0.99.12: is the blocking condition ticking down (its age grows, its time left shrinks) or kept
+                        // fresh by something? Range over the pawns it keeps awake.
+                        try
+                        {
+                            var hd = p.health.hediffSet.GetFirstHediffOfDef(def);
+                            if (hd != null)
+                            {
+                                var dis = (hd as HediffWithComps)?.TryGetComp<HediffComp_Disappears>();
+                                Widen(ages, def.defName, hd.ageTicks);
+                                if (dis != null) Widen(lefts, def.defName, dis.ticksToDisappear);
+                            }
+                        }
+                        catch { } // bugcheck: ok R3 diagnostics only
+                    }
                 }
                 why[reason] = why.TryGetValue(reason, out int c2) ? c2 + 1 : 1;
                 if (prot == null) wouldAggressive++;
                 else if (reason == "hediff") why["  hediff + protected: " + prot] = why.TryGetValue("  hediff + protected: " + prot, out int c3) ? c3 + 1 : 1;
             }
             string Top(Dictionary<string, int> d) => string.Join("; ", d.OrderByDescending(kv => kv.Value).Take(12).Select(kv => $"{kv.Key} x{kv.Value}"));
+            string Blockers() => string.Join("; ", blockers.OrderByDescending(kv => kv.Value).Take(12).Select(kv =>
+                $"{kv.Key} x{kv.Value}" + (ages.TryGetValue(kv.Key, out var a) ? $" (age {a.lo}-{a.hi} ticks" + (lefts.TryGetValue(kv.Key, out var l) ? $", gone in {l.lo}-{l.hi}" : "") + ")" : "")));
             var sb = new StringBuilder();
             if (!censusHeader)
             {
@@ -212,7 +234,7 @@ public static class WorldPawnTrims
                 if (!File.Exists(CensusPath)) sb.Append("time,gameTicks,alive,mothballed,dead,aliveAllowedForAggressive,extraMothballedSoFar,whyAlive,topHediffsKeepingAwake\n");
             }
             sb.Append(string.Format(CultureInfo.InvariantCulture, "{0:yyyy-MM-dd HH:mm:ss},{1},{2},{3},{4},{5},{6},\"{7}\",\"{8}\"\n",
-                DateTime.Now, gameTick, alive.Count, moth, dead, wouldAggressive, ExtraMothballed, Top(why), Top(blockers)));
+                DateTime.Now, gameTick, alive.Count, moth, dead, wouldAggressive, ExtraMothballed, Top(why), Blockers()));
             Stats.CreateDir();
             File.AppendAllText(CensusPath, sb.ToString());
         }

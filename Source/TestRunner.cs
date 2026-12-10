@@ -348,6 +348,7 @@ public static class TestRunner
             sb.AppendLine($"Big Map Pathing v{BigMapPathingMod.ModVersion}: {Title(k)}, ended {DateTime.Now:yyyy-MM-dd HH:mm:ss} ({why})");
             sb.AppendLine($"Profiler preset: {ProfilerPresets.Current(S)}");
             if (notes.Length > 0) sb.AppendLine().Append(notes);
+            sb.AppendLine($"Wildlife LOD: {(S.wildlifeLod ? $"on (every {S.lodInterval} ticks)" : "off")}; herd simulation: {(S.herdLod ? "on" : "off")}; small path buffers: {PathBuffers.Status}"); // v0.99.12
             sb.AppendLine("Memory at the end: " + MemoryWatch.Line() + $"; out-of-memory errors recorded this session: {MemoryWatch.Recorded} (oom.txt)"); // v0.99.10
             if (map != null && !map.Disposed)
             {

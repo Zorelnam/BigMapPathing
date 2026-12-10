@@ -33,13 +33,20 @@ public static class TestDay
     private const int Build = 0, Freezes = 1, Arrivals = 2, BattleFirst = 3, BattleRepeat = 4, Done = 5, Steps = 5;
     private static readonly string[] StepNames = { "build the test colony", "Freezes test", "Arrivals test", "Battle test (first run)", "Battle test (repeat, without the CE Performance Patch: Big Map Pathing's own CE speed-ups instead)", "done" };
     private static readonly int[] StepPreset = { 4, 8, 10, 9, 9 }; // ProfilerPresets.Names: New maps, Freezes test, Stutter test, CE battle test x2
-    private static string StepName(int i) => tpsOnly && i == Freezes ? "where the time goes (10 min at Superfast, Low TPS profilers)" : StepNames[i];
+    private static string StepName(int i) =>
+        round && i == Freezes ? (roundPass == 0 ? "round, session 1: where the time goes + drawing (Wildlife LOD off)" : "round, session 2: the same with Wildlife LOD on")
+        : round && i == BattleFirst ? "round, session 3: CE battle"
+        : tpsOnly && i == Freezes ? "where the time goes (10 min at Superfast, Low TPS profilers)" : StepNames[i];
     private const float CountdownSeconds = 10f, StartDelaySeconds = 8f;
 
     private static int step = -1, attempt;
     private static bool buildOnly; // v0.99.2: "rebuild the test base" only
     private static bool tpsOnly; // v0.97.2: "where the time goes": one 10-min session with the Low TPS profilers
     private static bool ceOnly; // v0.97.0: "CE battle tests only" (player: save testing time)
+    // v0.99.12 "next round" (player 2026-12-10: drawing, world pawns, wildlife, CE battles): where the time goes with the
+    // frame and interface profilers too, the same with Wildlife LOD on, then one CE battle
+    private static bool round;
+    private static int roundPass;
     private static bool ceppOff, done, actedThisLaunch, buildDone, testStarted, restartPending;
     private static float firstMenuFrame = -1f, readyAt = -1f, nextWindowSweep;
     private static string lastNote = "";
@@ -85,6 +92,7 @@ public static class TestDay
     {
         Find.WindowStack.Add(new FloatMenu(new List<FloatMenuOption>
         {
+            new FloatMenuOption("Next round: drawing, world pawns, wildlife, CE battle (three sessions, ~40 min)", ConfirmRound),
             new FloatMenuOption("Where the time goes (one 10-minute session, ~13-18 min)", ConfirmTps),
             new FloatMenuOption("CE battle tests only (two battles, ~15-20 min)", ConfirmCe),
             new FloatMenuOption("Run all tests (~55 min)", Confirm),
@@ -129,6 +137,21 @@ public static class TestDay
             () => Begin(false, false, true), destructive: false, title: "Rebuild the test base"));
     }
 
+    private static void ConfirmRound()
+    {
+        bool have = File.Exists(GenFilePaths.FilePathForSavedGame(ColonySave));
+        Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
+            "Big Map Pathing: next round (" + (have ? "about 40" : "about 45") + " minutes, unattended).\n\n" +
+            "The game will restart itself between the sessions:\n" +
+            (have ? "" : "- build the fixed test colony first (there's no \"" + ColonySave + "\" save yet);\n") +
+            "1. where the time goes, 10 min at Superfast from \"" + ColonySave + "\", with the drawing and interface profilers too (Wildlife LOD off);\n" +
+            "2. the same 10 minutes with Wildlife LOD on (the only change);\n" +
+            "3. one CE battle (5 min, saves \"" + BattleSave + "\").\n\n" +
+            "At the end your Big Map Pathing settings and your mod list are put back exactly as they are now.\n" +
+            "Every start shows a 10 second countdown with a Cancel button.\n\nStart now?",
+            () => Begin(false, false, false, true), destructive: false, title: "Next round"));
+    }
+
     private static void ConfirmTps()
     {
         bool have = File.Exists(GenFilePaths.FilePathForSavedGame(ColonySave));
@@ -141,7 +164,7 @@ public static class TestDay
             () => Begin(false, true), destructive: false, title: "Where the time goes"));
     }
 
-    private static void Begin(bool onlyCe, bool onlyTps = false, bool onlyBuild = false)
+    private static void Begin(bool onlyCe, bool onlyTps = false, bool onlyBuild = false, bool nextRound = false)
     {
         try
         {
@@ -149,12 +172,13 @@ public static class TestDay
             File.Copy(SettingsFile(), SettingsBackup, true);
             if (File.Exists(GenFilePaths.ModsConfigFilePath)) File.Copy(GenFilePaths.ModsConfigFilePath, ModsBackup, true);
             File.AppendAllText(ResultsPath, $"\n=== Test day started {DateTime.Now:yyyy-MM-dd HH:mm:ss}, Big Map Pathing v{BigMapPathingMod.ModVersion} ===\n");
-            ceppOff = false; done = false; ceOnly = onlyCe; tpsOnly = onlyTps; buildOnly = onlyBuild;
+            ceppOff = false; done = false; ceOnly = onlyCe; tpsOnly = onlyTps; buildOnly = onlyBuild; round = nextRound; roundPass = 0;
+            if (nextRound) Result("next round: drawing + world pawns, Wildlife LOD off/on, CE battle");
             if (onlyBuild) Result("rebuild the test base only");
             if (onlyCe) Result("CE battle tests only");
             if (onlyTps) Result("where the time goes (Low TPS profilers, 10 min)");
             bool have = File.Exists(GenFilePaths.FilePathForSavedGame(ColonySave));
-            Prepare(!have || onlyBuild ? Build : onlyCe ? BattleFirst : onlyTps ? Freezes : Build);
+            Prepare(!have || onlyBuild ? Build : onlyCe ? BattleFirst : onlyTps || nextRound ? Freezes : Build);
             Restart("starting the test day");
         }
         catch (Exception e)
@@ -177,6 +201,8 @@ public static class TestDay
             ceOnly = kv.TryGetValue("ceOnly", out var o) && o == "1";
             tpsOnly = kv.TryGetValue("tpsOnly", out var tp) && tp == "1";
             buildOnly = kv.TryGetValue("buildOnly", out var bo) && bo == "1";
+            round = kv.TryGetValue("round", out var rd) && rd == "1";
+            roundPass = kv.TryGetValue("roundPass", out var rp) && int.TryParse(rp, out int rpi) ? rpi : 0;
             done = step >= Done;
             return true;
         }
@@ -184,7 +210,7 @@ public static class TestDay
     }
 
     private static void WriteState() =>
-        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\nceOnly={(ceOnly ? 1 : 0)}\ntpsOnly={(tpsOnly ? 1 : 0)}\nbuildOnly={(buildOnly ? 1 : 0)}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
+        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\nceOnly={(ceOnly ? 1 : 0)}\ntpsOnly={(tpsOnly ? 1 : 0)}\nbuildOnly={(buildOnly ? 1 : 0)}\nround={(round ? 1 : 0)}\nroundPass={roundPass}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
 
     private static void Result(string line)
     {
@@ -198,10 +224,20 @@ public static class TestDay
         if (ceOnly && (next == Freezes || next == Arrivals)) next = BattleFirst; // v0.97.0: battles only
         if (tpsOnly && next > Freezes && next < Done) next = Done;              // v0.97.2: one session only
         if (buildOnly && next > Build && next < Done) next = Done;              // v0.99.2: the base only
+        if (round && next == Arrivals) next = BattleFirst;                     // v0.99.12: the round's third session
+        if (round && next == BattleRepeat) next = Done;
         step = next; attempt = 0;
         if (next < Done)
         {
-            ProfilerPresets.Apply(S, tpsOnly && next == Freezes ? 3 : StepPreset[next]); // 3 = Low TPS
+            ProfilerPresets.Apply(S, (tpsOnly || round) && next == Freezes ? 3 : StepPreset[next]); // 3 = Low TPS
+            if (round && next == Freezes)
+            {
+                // v0.99.12: drawing and interface timers on top of the tick breakdown; Wildlife LOD the only difference
+                S.profileFrame = S.profileUi = true;
+                S.wildlifeLod = roundPass == 1;
+                S.Write();
+                Result($"round session {roundPass + 1}: Low TPS + frame and interface profilers, Wildlife LOD {(S.wildlifeLod ? "on" : "off")}");
+            }
             if (next == BattleRepeat && ModsConfig.IsActive(CeppId))
             {
                 ModsConfig.SetActive(CeppId, false);
@@ -453,6 +489,7 @@ public static class TestDay
     public static void TestFinished(TestRunner.Kind k, string why, string summary)
     {
         Result($"step {step + 1} ({StepName(step)}) ended: {why}; summary {summary}");
+        if (round && step == Freezes && roundPass == 0) { roundPass = 1; Prepare(Freezes); restartPending = true; return; } // v0.99.12
         Prepare(step + 1);
         restartPending = true;
     }

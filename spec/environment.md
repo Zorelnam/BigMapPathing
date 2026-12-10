@@ -48,3 +48,11 @@
 - JIT can inline tiny methods (field-read getters) into callers, so a Harmony patch on such a getter is not a
   reliable hook (ADR-0015).
 - Scribe_Values doesn't write a value equal to its default (ADR-0010).
+- **Memory (2026-12-10, ADR-0043):** the player's PC has 32 GB RAM and a commit limit of ~49 GB (RAM + page file).
+  The game on the 1000×1000 test base uses ~24 GB (managed heap ~10 GB, the rest native: textures, map grids, path
+  data). Native allocations (NativeArray/NativeList via Waylith's NativeAllocationRuntime, locked, thread-safe) count
+  against commit like everything else; an OutOfMemoryException with "Insufficient memory to continue..." means the
+  PC's commit limit was hit, not a bug in the throwing line. Vanilla 1.7 sized every path search's buffers to the whole
+  map and pooled them forever (~9 GB after loading on 1M cells) — fixed by `smallPathBuffers`. Anything per path search
+  or per pawn that is sized to the map multiplies by hundreds on big maps: check sizes before pooling. Tools:
+  MemoryWatch (oom.txt with the throw point, memory.csv during tests, ADR-0042).

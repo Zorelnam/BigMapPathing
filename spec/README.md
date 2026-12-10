@@ -15,6 +15,11 @@ Read in this order at the start of every session (CLAUDE.md says the same):
 | [environment.md](environment.md) | Paths, tools, build and release procedure, runtime facts | paths or procedure change |
 | [findings.md](findings.md) | Short list of measurements and game-code facts; index of the long project docs | new measurements |
 
+**Things worth remembering** (one line each, details in the ADR):
+- 2026-12-10: the "unknown hard error" / out-of-memory at test start was vanilla 1.7 pathfinding keeping ~9 GB of
+  map-sized path buffers after loading a 1000×1000 map; fixed by "Path search buffers sized to the path, not the map"
+  (ADR-0043, v0.99.11, confirmed in game: 32.7 → 23.6 GB). Found with the out-of-memory recorder (ADR-0042).
+
 Long write-ups (profiling sessions, reviews, other mods' ideas) live in the claude.ai project "Rimworld modding
 project" as `claude/*.md`; findings.md lists them. CHANGELOG.md has every version's details.
 
