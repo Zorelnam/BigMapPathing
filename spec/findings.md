@@ -173,7 +173,7 @@
 Project docs index: pathfinding-findings, plant-profiling, pawn-profiling, gc-and-allocations, gc-test-2026-12-08, mapgen-2026-12-06,
 bills-2026-12-06, ui-profile-2026-12-06, findings-2026-12-07-v061-test, freezes-2026-12-07, code-review /
 final-review / second-review (2026-12-07), review-2026-12-08, other-performance-mods, rimturbo-ideas, hrwo-ideas, missilegirl-ideas,
-ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-08 (+ part7), review-2026-12-08-fourth, review-2026-12-08-fifth, review-2026-12-08-sixth, review-2026-12-10, review-2026-12-10-full, wowgag-ideas-2026-12-08, fasterraidloading-ideas-2026-12-08, experiment-plan-2026-12-08.
+ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-08 (+ part7), review-2026-12-08-fourth, review-2026-12-08-fifth, review-2026-12-08-sixth, review-2026-12-10, review-2026-12-10-full, review-2026-12-11-full, wowgag-ideas-2026-12-08, fasterraidloading-ideas-2026-12-08, experiment-plan-2026-12-08.
 - Test day 2026-12-09 (v0.96.0, fresh 1000×1000 colony; long version claude/testday-2026-12-09.md): TradeRequest quest
   froze 15.3 s in QuestNode_TradeRequest_GetRequestedThing: PlayerItemAccessibilityUtility.PossiblyAccessible scans the
   per-frame list of every thing on the map (~1M+) once per candidate item def → O(defs × things), grows with map area.
@@ -322,3 +322,11 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   its 600-tick "don't repeat" memory keeps one key, so eat/hunt alternate forever. Same session: "Faction_71 referenced
   but not deep-saved" on autosave (AutosaveRealTime only starts the game's autosave; source unknown, not BN's tribe,
   which has no faction).
+- 2026-12-11 review of every file (v1.0.3; claude/review-2026-12-11-full.md). Statics that held the old map after
+  MemoryUtility.ClearAllMapsAndWorld: NearThings.current, FastGas.lastGrid/lastState, DrawFast.reachFor, GroupBar.boxes,
+  PathHeatmap.queue, SectionSpread.waiting. bugcheck R8 now also covers GasGrid, MapDrawer, DynamicDrawManager, Section
+  and this mod's own small classes that hold game objects. Re-compared with the 1.7 IL: Thing.set_Position (ColonyFast),
+  SituationalThoughtHandler.UpdateAllMoodThoughts, GasGrid.Tick, CompDeepDrill.CanDrillNow + DeepDrillUtility.GetBaseResource,
+  MapDrawer.MapMeshDrawerUpdate_First + DrawMapMesh (loop order x outer, z inner), SteadyEnvironmentEffects
+  FinalDeteriorationRate (0 when !CanEverDeteriorate) and TryDoDeteriorate; WildPlantSpawner.EnoughLowerOrderPlantsNearby
+  is only called from CalculatePlantsWhichCanGrowAt.

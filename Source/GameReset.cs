@@ -50,6 +50,10 @@ public static class GameReset
         (typeof(ColonyFast), "oldRegions"), (typeof(ColonyFast), "newRegions"), (typeof(ColonyFast), "checkTouch"), (typeof(ColonyFast), "checkNear"), (typeof(ColonyFast), "countedThings"),
         (typeof(NearCellFast), "candidates"), (typeof(NearCellFast), "seen"),
         (typeof(SlowPathLog), "requests"),
+        // 2026-12-11 review: these kept the old map (or its things and pawns) alive until the next game used them, so
+        // the old 1000x1000 map stayed in memory while the next save loaded
+        (typeof(NearThings), "current"), (typeof(FastGas), "lastGrid"), (typeof(FastGas), "lastState"), (typeof(DrawFast), "reachFor"),
+        (typeof(GroupBar), "boxes"), (typeof(PathHeatmap), "queue"), (typeof(SectionSpread), "waiting"),
     };
 
     private static readonly List<FieldInfo> resolved = new();

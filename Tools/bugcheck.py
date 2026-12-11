@@ -32,7 +32,8 @@ RULES = {
     "R8": "Static field holding a game object (Game, Map, World, TickManager, Pawn, Thing...) or a static collection "
           "of them, not listed in GameReset.Fields: it keeps parts of the previous game in memory after the player "
           "loads another save. Add it to GameReset.Fields (reassignable fields are nulled, readonly collections "
-          "emptied), or mark it ok with the reason (ThreadStatic and cleared after each call, weak table...).",
+          "emptied), or mark it ok with the reason (ThreadStatic and cleared after each call, weak table...). Also "
+          "covers GasGrid / MapDrawer / DynamicDrawManager and this mod's own small classes that hold game objects.",
 }
 
 SUPPRESS = re.compile(r"//\s*bugcheck:\s*ok\s+(R\d+)")
@@ -112,7 +113,17 @@ def check_file(path):
     cls = os.path.splitext(os.path.basename(path))[0]
     gr = os.path.join(os.path.dirname(path), "GameReset.cs")
     reset = open(gr, encoding="utf-8").read() if os.path.exists(gr) else ""
-    game_types = r"(Game|Map|World|TickManager|Pawn|Thing|Building|Plant|Region|Bill|Area|Faction|Lord|Quest)"
+    base_types = r"Game|Map|World|TickManager|Pawn|Thing|Building|Plant|Region|Bill|Area|Faction|Lord|Quest|GasGrid|MapDrawer|DynamicDrawManager|Section"
+    # 2026-12-11 review: our own small classes that hold game objects (NearThings.State, GroupBar.Box) count too
+    holders = []
+    for hm in re.finditer(r"class\s+(\w+)\s*\{([^}]*)\}", text):
+        if re.search(r"\b(?:" + base_types + r")\b\??\s+\w+\s*[;=]|<(?:[^<>]*\b(?:" + base_types + r")\b[^<>]*)>\s+\w+\s*[;=]", hm.group(2)):
+            holders.append(hm.group(1))
+    for hm in re.finditer(r"class\s+(\w+)\s*\n\s*\{", text):  # multi-line classes: look at their field lines
+        body = text[hm.end():hm.end() + 2000].split("\n    }")[0]
+        if re.search(r"public\s+(?:readonly\s+)?(?:" + base_types + r")\??\s+\w+\s*[;=]|public\s+(?:readonly\s+)?[\w.]*(?:List|Dictionary|HashSet)<[^;=]*\b(?:" + base_types + r")\b", body):
+            holders.append(hm.group(1))
+    game_types = "(" + base_types + "".join("|" + h for h in sorted(set(holders))) + ")"
     for i, line in enumerate(lines):
         code = line.split("//")[0]
         if "static" not in code or "const " in code or "(" in code.split("=")[0]:

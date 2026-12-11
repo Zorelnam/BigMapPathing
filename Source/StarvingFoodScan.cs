@@ -238,7 +238,9 @@ public static class StarvingFoodScan
                     return orig(t);
                 };
         }
-        if (priorityGetter != null || lookInHaulSources || validator == null || !(searchSet is IList<Thing> list)) return true;
+        // 2026-12-11 review: the nearest-first search keeps its candidates in shared arrays; a second one started from
+        // inside its food check (only possible through another mod's hook) uses the game's search instead
+        if (priorityGetter != null || lookInHaulSources || validator == null || inNearest || !(searchSet is IList<Thing> list)) return true;
         var v = validator;
 
         // 2. trim: a herd-mate found food a moment ago: look near that spot first (v0.91)
@@ -287,6 +289,7 @@ public static class StarvingFoodScan
         if (cand.Length < n) { cand = new Thing[n * 5 / 4 + 16]; candD2 = new int[cand.Length]; }
         float maxSq = maxDistance * maxDistance;
         int m = 0;
+        inNearest = true;
         try
         {
             for (int i = 0; i < n; i++)
@@ -303,8 +306,9 @@ public static class StarvingFoodScan
             int idx = NearestOrder.First(candD2, m, i => v(arr[i]));
             return idx < 0 ? null : cand[idx];
         }
-        finally { Array.Clear(cand, 0, m); }
+        finally { Array.Clear(cand, 0, m); inNearest = false; }
     }
+    private static bool inNearest;
 
     // herd-mates: where food was found (cell, tick), by animal
     private static readonly Dictionary<int, (IntVec3 cell, int tick)> foundNear = new(); // bugcheck: ok R1 cleared on game change
