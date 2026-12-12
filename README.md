@@ -1,5 +1,7 @@
 # Big Map Pathing
 
+DISABLE ALL YOUR OTHER PERFORMANCE MODS, THIS MOD IS ONLY COMPATIBLE WITH RIMWORLD LOADING OPTIMIZER (RLO) 
+
 RimWorld 1.7 mod (`gabri.bigmappathing`) that raises TPS and FPS on huge maps (built and tested on 1000×1000 with ~100 mods, on the Waylith / .NET 10 build). Requires Harmony; load right after it.
 
 Exact optimizations (same results as vanilla) are on by default; options that trim the simulation are labeled in the settings. Every feature has its own toggle. **Self-checks** (Overview tab, on by default) make speed-ups that skip work compare themselves with the game's own code now and then and turn off on the first difference; the Overview tab lists each one's status. **Paranoid mode** (Tools tab) checks much more often, for bug hunting.
