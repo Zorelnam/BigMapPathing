@@ -28,6 +28,10 @@ namespace BigMapPathing;
 /// v1.0.6: a mod class with its own CanStackWith (9 in the player's list: fridges, conveyors, nuclear fuel...) no longer
 /// makes the whole speed-up stand aside: a storage holding a partial stack of such a class, or a stack of such a class
 /// looking for a target, is left to the game's walk.
+/// v1.0.8: those rules are read (their IL) and recognised by shape, never by mod: "never stacks" (returns false: such a
+/// thing is no merge target at all), "the base rule and more" (calls a known CanStackWith first and returns false when
+/// it does: same def and stuff still required), "same def first" (returns false unless both things have the same def:
+/// counted by def alone, stuff ignored). Only a rule of another shape still sends its storage to the game's walk.
 /// </summary>
 public static class MergeFast
 {
@@ -42,7 +46,7 @@ public static class MergeFast
     {
         var g = Guard.Add("Stack merging: partial-stack list first");
         g.StatusText = () => !S.fastMerge ? "off in settings" : Aside ? "off: " + AsideWhy
-            : !g.Active ? "turned itself off: " + g.Tripped : S.selfChecks ? $"on, {g.Checks} self-checks passed, {Skipped:N0} of {Asked:N0} storage walks skipped" : "on (self-checks off)";
+            : !g.Active ? "turned itself off: " + g.Tripped : (S.selfChecks ? $"on, {g.Checks} self-checks passed, {Skipped:N0} of {Asked:N0} storage walks skipped" : "on (self-checks off)") + (RulesNote.Length > 0 ? "; " + RulesNote : "");
         return g;
     }
 
@@ -55,6 +59,9 @@ public static class MergeFast
         public readonly HashSet<ISlotGroup> custom = new(); // storages holding a partial stack whose class has its own stacking rule
     }
     private static readonly HashSet<Type> customTypes = new(); // bugcheck: ok R1 types only, filled once at startup
+    private enum Rule { Base, Never, Restricts, SameDef, Unknown }
+    private static readonly Dictionary<Type, Rule> rules = new(); // bugcheck: ok R1 types only, filled once at startup
+    public static string RulesNote = "";
     private static readonly ConditionalWeakTable<ListerMergeables, Counts> counts = new();
     private static AccessTools.FieldRef<ListerMergeables, List<Thing>>? listOf;
     private static AccessTools.FieldRef<List<Thing>, int>? versionOf;
@@ -83,6 +90,10 @@ public static class MergeFast
             methods.Add(m);
             if (t.Assembly != typeof(Thing).Assembly) customTypes.Add(t);
         }
+        rules.Clear();
+        var counts = new Dictionary<Rule, int>();
+        foreach (var ct in customTypes) { var r = RuleOf(ct); counts.TryGetValue(r, out int n); counts[r] = n + 1; }
+        RulesNote = customTypes.Count == 0 ? "" : $"{customTypes.Count} mod stacking rules read: " + string.Join(", ", counts.Select(kv => $"{kv.Value} {Describe(kv.Key)}"));
         var others = LateChecks.Others(methods.ToArray());
         if (others.Count > 0) why.Add("patched by " + string.Join(", ", others));
         if (why.Count > 0 && !Aside)
@@ -146,16 +157,20 @@ public static class MergeFast
                     if (x == null || x.def == null) continue;
                     var g = GroupOf(x);
                     if (g == null) continue;
-                    if (customTypes.Count > 0 && IsCustom(x.GetType())) c.custom.Add(g);
-                    var key = (x.def, x.Stuff, g);
+                    var rule = customTypes.Count > 0 ? RuleOf(x.GetType()) : Rule.Base;
+                    if (rule == Rule.Never) continue; // never a merge target
+                    if (rule == Rule.Unknown) c.custom.Add(g);
+                    var key = (x.def, rule == Rule.SameDef ? null : x.Stuff, g);
                     c.byKey.TryGetValue(key, out int n);
                     c.byKey[key] = n + 1;
                     c.members.Add(x);
                 }
             }
             Asked++;
-            if (c.custom.Contains(group) || (customTypes.Count > 0 && IsCustom(t.GetType()))) return true; // a mod's own stacking rule: the game's walk
-            c.byKey.TryGetValue((t.def, t.Stuff, group), out int count);
+            var trule = customTypes.Count > 0 ? RuleOf(t.GetType()) : Rule.Base;
+            if (c.custom.Contains(group) || trule == Rule.Unknown) return true; // a mod's stacking rule we can't read: the game's walk
+            // same def means same thing class, so candidates for t follow t's class rule
+            c.byKey.TryGetValue((t.def, trule == Rule.SameDef ? null : t.Stuff, group), out int count);
             if (c.members.Contains(t) && ReferenceEquals(GroupOf(t), group)) count--;
             if (count > 0) return true;
             if (Guard.Due()) { pendingCheck = t; return true; } // the game's walk runs and must find nothing
@@ -165,11 +180,72 @@ public static class MergeFast
         catch (Exception e) { Guard.Trip("error: " + e.Message); return true; }
     }
 
-    private static bool IsCustom(Type type)
+    private static string Describe(Rule r) => r switch
     {
+        Rule.Never => "never stack", Rule.Restricts => "add conditions to the game's rule", Rule.SameDef => "need the same item first",
+        Rule.Unknown => "left to the game", _ => "use the game's rule",
+    };
+
+    /// <summary>The stacking rule of a thing class: the nearest CanStackWith it inherits, classified by its IL.</summary>
+    private static Rule RuleOf(Type type)
+    {
+        if (rules.TryGetValue(type, out var r)) return r;
+        r = Rule.Base;
         for (var x = type; x != null && x != typeof(Thing); x = x.BaseType)
-            if (customTypes.Contains(x)) return true;
-        return false;
+            if (customTypes.Contains(x)) { r = Classify(x); break; }
+        rules[type] = r;
+        return r;
+    }
+
+    private static Rule Classify(Type type)
+    {
+        try
+        {
+            var m = type.GetMethod(nameof(Thing.CanStackWith), BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+            if (m == null) return Rule.Unknown;
+            var code = PatchProcessor.GetOriginalInstructions(m).Where(c => c.opcode != OpCodes.Nop).ToList();
+            if (code.Count == 2 && IsLdcZero(code[0]) && code[1].opcode == OpCodes.Ret) return Rule.Never;
+            if (code.Count >= 4 && code[0].opcode == OpCodes.Ldarg_0 && code[1].opcode == OpCodes.Ldarg_1
+                && code[2].operand is MethodInfo bm && bm.Name == nameof(Thing.CanStackWith) && (code[2].opcode == OpCodes.Call || code[2].opcode == OpCodes.Callvirt)
+                && bm.DeclaringType != null && type.IsSubclassOf(bm.DeclaringType) && IsFalseBranch(code, 3))
+            {
+                // the base rule first: known when it is the game's own, or another readable rule that keeps same def and stuff
+                if (bm.DeclaringType.Assembly == typeof(Thing).Assembly) return Rule.Restricts;
+                var br = RuleOf(bm.DeclaringType);
+                return br == Rule.Base || br == Rule.Restricts ? Rule.Restricts : br == Rule.Never ? Rule.Never : Rule.Unknown;
+            }
+            if (code.Count >= 5 && IsDefLoad(code[0], code[1]) && IsDefLoad(code[2], code[3])
+                && code[0].opcode != code[2].opcode && (code[4].opcode == OpCodes.Bne_Un || code[4].opcode == OpCodes.Bne_Un_S)
+                && (BranchToFalse(code, 4) || BranchToBaseRule(code, 4, type)))
+                return Rule.SameDef;
+        }
+        catch (Exception e) { Log.Warning($"[BigMapPathing] Stack merging: {type.Name}'s stacking rule not readable ({e.Message}); left to the game"); }
+        return Rule.Unknown;
+    }
+
+    private static bool IsLdcZero(CodeInstruction c) => c.opcode == OpCodes.Ldc_I4_0 || (c.opcode == OpCodes.Ldc_I4_S && Convert.ToInt32(c.operand) == 0) || (c.opcode == OpCodes.Ldc_I4 && Convert.ToInt32(c.operand) == 0);
+    private static bool IsDefLoad(CodeInstruction a, CodeInstruction b) =>
+        (a.opcode == OpCodes.Ldarg_0 || a.opcode == OpCodes.Ldarg_1) && b.opcode == OpCodes.Ldfld && b.operand is FieldInfo f && f.Name == "def" && f.DeclaringType == typeof(Thing);
+    // `brfalse` right after the base call, jumping to code that loads 0 (the result: false)
+    private static bool IsFalseBranch(List<CodeInstruction> code, int i) =>
+        (code[i].opcode == OpCodes.Brfalse || code[i].opcode == OpCodes.Brfalse_S) && BranchToFalse(code, i);
+    // a jump to `return base.CanStackWith(other)` with a readable base rule: that rule needs the same def too
+    private static bool BranchToBaseRule(List<CodeInstruction> code, int i, Type type)
+    {
+        if (code[i].operand is not System.Reflection.Emit.Label l) return false;
+        int k = code.FindIndex(c => c.labels.Contains(l));
+        if (k < 0 || k + 3 >= code.Count || code[k].opcode != OpCodes.Ldarg_0 || code[k + 1].opcode != OpCodes.Ldarg_1 || code[k + 3].opcode != OpCodes.Ret) return false;
+        if (code[k + 2].operand is not MethodInfo bm || bm.Name != nameof(Thing.CanStackWith) || bm.DeclaringType == null || !type.IsSubclassOf(bm.DeclaringType)) return false;
+        if (bm.DeclaringType.Assembly == typeof(Thing).Assembly) return true;
+        var br = RuleOf(bm.DeclaringType);
+        return br == Rule.Base || br == Rule.Restricts || br == Rule.Never || br == Rule.SameDef;
+    }
+
+    private static bool BranchToFalse(List<CodeInstruction> code, int i)
+    {
+        if (code[i].operand is not System.Reflection.Emit.Label l) return false;
+        int k = code.FindIndex(c => c.labels.Contains(l));
+        return k >= 0 && IsLdcZero(code[k]) && k + 1 < code.Count && (code[k + 1].opcode == OpCodes.Ret || code[k + 1].IsStloc());
     }
 
     public static void Postfix(Thing t, Job __result)
