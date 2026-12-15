@@ -44,6 +44,8 @@ public static class CompatAuto
         new Entry { Id = "ceRayCastSuppression", Mod = "Combat Extended", Label = "Suppression along a bullet's path without a new set each time", Needs = new[] { "ceteam.combatextended" },
             Conflicts = new[] { ("wowgag.ceperformancepatch", "CE Performance Patch") },
             Get = s => s.ceRayCastSuppression, Set = (s, v) => s.ceRayCastSuppression = v },
+        new Entry { Id = "compatCeLoadoutReuse", Mod = "Combat Extended", Label = "Loadout check once per job choice", Needs = new[] { "ceteam.combatextended" },
+            Get = s => s.compatCeLoadoutReuse, Set = (s, v) => s.compatCeLoadoutReuse = v },
         new Entry { Id = "compatDbhSewage", Mod = "Dubs Bad Hygiene", Label = "Sewage: no throwaway objects for empty cells", Needs = new[] { "dubwise.dubsbadhygiene" },
             Get = s => s.compatDbhSewage, Set = (s, v) => s.compatDbhSewage = v },
         new Entry { Id = "skipEmptySaveGridsVge", Mod = "Vanilla Gravship Expanded", Label = "Faster saves: skip the empty vacuum-barrier roof grid", Needs = new[] { "vanillaexpanded.gravship" },

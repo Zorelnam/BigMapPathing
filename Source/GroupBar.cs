@@ -497,10 +497,24 @@ public static class GroupBar
     }
 
     // Mood color: red = close to a mental break, yellow = in between, green = fine.
+    // v1.0.7: the break threshold is a stat worked out from traits, health conditions, genes and more (the end-game
+    // colony run spent ~1.8 ms per frame in the colonist bar); it is read once a second per pawn instead of every frame.
+    // Only the color of the small mood bar can lag by up to a second; nothing in the game reads it.
+    private static readonly Dictionary<int, (int frame, float minor)> thresholds = new(); // bugcheck: ok R1 emptied by GameReset, capped at 512 entries
+    private static float MinorThreshold(Pawn p)
+    {
+        int f = Time.frameCount;
+        if (thresholds.TryGetValue(p.thingIDNumber, out var c) && f - c.frame < 60 && f >= c.frame) return c.minor; // bugcheck: ok R2 frames, not game ticks // bugcheck: ok R1 see the field
+        float minor = p.mindState?.mentalBreaker?.BreakThresholdMinor ?? 0.35f;
+        if (thresholds.Count > 512) thresholds.Clear();
+        thresholds[p.thingIDNumber] = (f, minor); // bugcheck: ok R1 see the field
+        return minor;
+    }
+
     private static Color MoodColor(Pawn p)
     {
         float mood = p.needs.mood.CurLevel;
-        float minor = p.mindState?.mentalBreaker?.BreakThresholdMinor ?? 0.35f;
+        float minor = MinorThreshold(p);
         if (mood < minor) return new Color(0.9f, 0.15f, 0.15f);
         if (mood < minor + 0.2f) return new Color(0.95f, 0.8f, 0.15f);
         return new Color(0.25f, 0.8f, 0.25f);

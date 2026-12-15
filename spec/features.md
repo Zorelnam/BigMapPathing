@@ -107,7 +107,7 @@ Code: DrawFast, NearThings, OverlayFast, PawnPrewarm, MapTrims (edge shading), T
 | Portrait redraw limit | portraitLimit | U/T | off (Balanced 1 s, Max 2 s) | v0.53 |
 | Camera (own tab since v1.0.0, master switch `cameraFeatures` unhooks everything live, ADR-0046): zoom range, zoom to mouse, pawn markers, hide labels when zoomed out (v1.0.0), stack counts and bed owners up to a chosen zoom (v1.0.1) | cameraFeatures, zoomInMin, zoomOutMax, pawnMarkers, zoomHideLabels, labelShowZoom | U | on; 3/80, rest off | v0.64; v0.99.8 zoom range stands aside for camera mods (ADR-0041) |
 | Tidy screen, resource list hiding | tidy* | U | off | v0.48 |
-| Colonist bar groups (+ sizes, collapse, outline) | groupedBar, bar* | U | off | v0.46 |
+| Colonist bar groups (+ sizes, collapse, outline; v1.0.7: mood-color break threshold read once a second per pawn, not every frame) | groupedBar, bar* | U | off | v0.46 |
 
 ## Game speed and frame rate (Speed tab)
 Code: SpeedTrims, FrameCap, AutosaveRealTime, SpeedReadout.
@@ -142,6 +142,7 @@ active and no conflicting mod is; "Default" below means the Auto result when the
 | Dubs Bad Hygiene | Sewage: no throwaway objects for empty cells | compatDbhSewage | E | on | v0.79 |
 | Vanilla Gravship Expanded | Skip default vacuum-barrier roof grid in saves | skipEmptySaveGridsVge | save exception | on | v0.81 |
 | True Levels | Bills: early give-up counts ingredients regardless of the search radius; list search (trim) leaves radius-limited bills to the game | compatBillsIgnoreRadius | correction (keeps billFastFail exact) | on | v0.94.5 |
+| Combat Extended | Loadout check once per job choice (player's request) | compatCeLoadoutReuse | E (assumes CE's score can't change within one choice; self-checked) | on (Auto) | v1.0.7 |
 | Vehicle Map Framework | Bills: early give-up counts ingredients on every map; list search (trim) leaves bills to the game while there are 2+ maps | compatBillsAllMaps | correction (keeps billFastFail exact) | on | v0.94.5 |
 
 ## Safety and tools (Overview/Tools tabs)

@@ -28,6 +28,7 @@ public static class CeCompat
     {
         CeFast.Apply(h);
         try { CeLighting.Apply(h); } catch (System.Exception e) { CeLighting.Aside = true; CeLighting.AsideBy = "setup failed"; Log.Warning("[BigMapPathing] CE cover/light lookups speed-up off: " + e.Message); }
+        try { CeLoadoutReuse.Apply(h); } catch (System.Exception e) { CeLoadoutReuse.Aside = true; CeLoadoutReuse.AsideBy = "setup failed"; Log.Warning("[BigMapPathing] CE loadout check reuse off: " + e.Message); }
         try { CeSuppression.Apply(h); } catch (System.Exception e) { CeSuppression.Aside = true; CeSuppression.AsideBy = "setup failed"; Log.Warning("[BigMapPathing] CE suppression speed-up off: " + e.Message); }
     }
 

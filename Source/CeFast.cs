@@ -105,3 +105,101 @@ public static class CeFast
         if (__result != __state.mine) AmmoGuard.Trip($"{__instance.parent}: CE {__result?.defName ?? "null"}, ours {__state.mine?.defName ?? "null"}");
     }
 }
+
+/// <summary>
+/// v1.0.7 Combat Extended loadout check, once per job choice (Compatibility tab, Auto; player's request 2026-12-15).
+///
+/// End-game colony run (detail timers): CE's JobGiver_UpdateLoadout.GetPriority took ~1.8 ms per call (it looks for
+/// loadout items to pick up across the map) and ran ~2.3 times per job choice. The game's ThinkNode_PrioritySorter
+/// scores every remaining option, tries the best, and when that one gives no job scores all the remaining options again
+/// (1.7 IL: GetPriority inside the retry loop). Within one choice, CE's score is reused for the same pawn and node
+/// instead of being worked out again. Its inputs are the pawn's inventory, loadout, timetable, CE's own throttle (only
+/// written when this option itself is tried, after which the sorter drops it) and the items on the map; the options
+/// tried in between gave no job, so they changed none of those. No random numbers are drawn there (CE IL). Self-check:
+/// now and then the score is worked out again anyway and must match. Stands aside if another mod patches the CE check.
+/// </summary>
+public static class CeLoadoutReuse
+{
+    private static BigMapPathingSettings S => BigMapPathingMod.Settings;
+    public static readonly Guard Guard = Guard.Add("CE: loadout check once per job choice");
+    public static bool Aside;
+    public static string AsideBy = "";
+    public static long Reused, Worked;
+    private static int depth;
+    private static long pick, nextPick;
+    private static readonly Stack<long> picks = new();
+    private static readonly Dictionary<(JobGiver_UpdateLoadout, Pawn, long), float> scores = new(); // bugcheck: ok R8 emptied when the outermost job choice ends (finalizer), so nothing outlives a choice; not in GameReset because that would load this CE-typed class without CE
+
+    public static void Apply(Harmony h)
+    {
+        Guard.StatusText = () => !S.compatCeLoadoutReuse ? "off in settings" : Aside ? "off: another mod patches it (" + AsideBy + ")"
+            : !Guard.Active ? "turned itself off: " + Guard.Tripped : S.selfChecks ? $"on, {Guard.Checks} self-checks passed, {Reused:N0} reused of {Reused + Worked:N0}" : "on (self-checks off)";
+        var gp = AccessTools.Method(typeof(JobGiver_UpdateLoadout), nameof(JobGiver_UpdateLoadout.GetPriority));
+        var sorter = AccessTools.Method(typeof(Verse.AI.ThinkNode_PrioritySorter), nameof(Verse.AI.ThinkNode_PrioritySorter.TryIssueJobPackage));
+        if (gp == null || sorter == null) { Aside = true; AsideBy = "CE code not found"; return; }
+        h.Patch(sorter, prefix: new HarmonyMethod(typeof(CeLoadoutReuse), nameof(Sorter_Prefix)) { priority = Priority.First },
+            finalizer: new HarmonyMethod(typeof(CeLoadoutReuse), nameof(Sorter_Finalizer)) { priority = Priority.Last });
+        h.Patch(gp, prefix: new HarmonyMethod(typeof(CeLoadoutReuse), nameof(Prefix)) { priority = Priority.Last },
+            postfix: new HarmonyMethod(typeof(CeLoadoutReuse), nameof(Postfix)) { priority = Priority.First });
+        void Check()
+        {
+            var o = LateChecks.Others(gp);
+            if (o.Count > 0 && !Aside) { Aside = true; AsideBy = string.Join(", ", o); Log.Message("[BigMapPathing] CE loadout check once per job choice: stands aside, patched by " + AsideBy); }
+        }
+        Check();
+        LateChecks.Add("CE loadout check once per job choice", Check);
+    }
+
+    private static bool Ready => S.compatCeLoadoutReuse && !Aside && Guard.Active;
+
+    public static void Sorter_Prefix(out bool __state)
+    {
+        __state = UnityData.IsInMainThread;
+        if (!__state) return;
+        picks.Push(pick);
+        pick = ++nextPick;
+        depth++;
+    }
+
+    public static Exception? Sorter_Finalizer(bool __state, Exception? __exception)
+    {
+        if (__state)
+        {
+            depth--;
+            pick = picks.Count > 0 ? picks.Pop() : 0;
+            if (depth <= 0) { depth = 0; scores.Clear(); }
+        }
+        return __exception;
+    }
+
+    public struct St { public bool store, check; public float had; }
+
+    public static bool Prefix(JobGiver_UpdateLoadout __instance, Pawn pawn, ref float __result, out St __state, bool __runOriginal)
+    {
+        __state = default;
+        if (!__runOriginal) return false;
+        if (depth <= 0 || pawn == null || !Ready || !UnityData.IsInMainThread) return true;
+        if (scores.TryGetValue((__instance, pawn, pick), out float v))
+        {
+            if (Guard.Due()) { __state.check = true; __state.had = v; return true; }
+            Reused++;
+            __result = v;
+            return false;
+        }
+        __state.store = true;
+        return true;
+    }
+
+    public static void Postfix(JobGiver_UpdateLoadout __instance, Pawn pawn, float __result, St __state)
+    {
+        if (__state.check)
+        {
+            if (BitConverter.SingleToInt32Bits(__result) != BitConverter.SingleToInt32Bits(__state.had))
+                Guard.Trip($"CE's loadout score changed within one job choice ({__state.had} then {__result}) for {pawn}");
+            return;
+        }
+        if (!__state.store) return;
+        Worked++;
+        scores[(__instance, pawn, pick)] = __result;
+    }
+}
