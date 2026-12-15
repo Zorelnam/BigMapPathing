@@ -65,6 +65,15 @@ public static class WorldPawnTrims
         Profiler.AddAll(h, s, 1, typeof(FactionManager), nameof(FactionManager.FactionManagerTick), "FactionManager.FactionManagerTick");
         // v1.0.5: the faction manager cost 0.13 ms/tick in the end-game colony run; its parts (1.7 IL)
         Profiler.AddAll(h, s, 2, "GoodwillSituationManager", "GoodwillManagerTick", "  GoodwillSituationManager.GoodwillManagerTick");
+        // v1.0.6: GoodwillManagerTick recalculates every faction every 1000 ticks (~105 ms each time on the end-game
+        // colony, 78 factions): which goodwill situation worker costs it
+        Profiler.AddAll(h, s, 3, "GoodwillSituationManager", "CheckHostilityChanged", "    GoodwillSituationManager.CheckHostilityChanged");
+        foreach (Type t in typeof(GoodwillSituationWorker).AllSubclassesNonAbstract().Concat(new[] { typeof(GoodwillSituationWorker) }).OrderBy(t => t.FullName))
+            foreach (var mn in new[] { "GetNaturalGoodwillOffset", "GetMaxGoodwill" })
+            {
+                var m = t.GetMethod(mn, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly);
+                if (m != null && !m.IsAbstract) Profiler.Add(h, s, 3, $"    {t.Name}.{mn} [{t.Assembly.GetName().Name}]", m);
+            }
         Profiler.AddAll(h, s, 2, "SettlementProximityGoodwillUtility", "CheckSettlementProximityGoodwillChange", "  SettlementProximityGoodwillUtility.CheckSettlementProximityGoodwillChange");
         Profiler.AddAll(h, s, 2, typeof(Faction), nameof(Faction.FactionTick), "  Faction.FactionTick (all factions)");
         Profiler.AddAll(h, s, 3, typeof(Faction), "CheckReachNaturalGoodwill", "    Faction.CheckReachNaturalGoodwill");

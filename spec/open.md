@@ -17,8 +17,15 @@ claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps onl
   4. Stack merging (MergeFast).
   5. Timers: faction manager parts, job choice scoring, mood total, colonist detail and frame/UI in session 2 of the
      end-game test.
-  2 and 3 (idle ticks, job scoring, mood dedups) wait for session 2's breakdown: the IL showed the hediff loop isn't n²
-  and empty comp calls cost a few ns, so their gain isn't known yet.
+  Session 2 (2026-12-15 18:16): the idle-tick parts are small (not built). Built in v1.0.6:
+  - MergeFast now runs alongside mod stacking rules.
+  - Mood total dedup.
+  - Goodwill worker timers.
+  Open, waiting for the player:
+  - The goodwill recalculation spike (~105 ms every 1000 ticks): the next run names the worker.
+  - Job choice: CE UpdateLoadout.GetPriority ~1.8 ms, re-scored ~2.3× per pick. Possible fixes: a Compatibility-tab
+    entry that reuses it within one pick, or the generic priority reuse (exactness to prove).
+  - Colonist bar ~1.8 ms per frame (our grouped bar).
 - **Performance ideas:** the Docs "Big Map Pathing: performance ideas from other mods (Dec 2026)" and
   claude/perf-ideas-ranking-2026-12-15.md. Next to build per the player: still to choose (proposed: the "idle ticks"
   release first).

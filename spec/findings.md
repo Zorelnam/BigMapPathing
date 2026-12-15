@@ -371,3 +371,20 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
     overrides Thing/ThingWithComps/MinifiedThing need the same def+stuff, Book never stacks). Built: MergeFast (v1.0.5).
   - ApparelRequirementTagsMatch's alternate tag choices roll Rand.Value against each choice's chance: the test is random,
     which explains ReqApparelFast's self-check trip.
+- 2026-12-15 end-game colony, v1.0.5, two sessions (18:04 Low TPS; 18:16 + colonist detail, frame, UI;
+  claude/endgame-run-2026-12-15.md):
+  - Session 1 isn't the same game state as the first run (66 vs 35 pawns at the end; the start tick differs by 15),
+    so compare per call, not totals. MergeFast stood aside: 9 mod classes override CanStackWith; fixed in v1.0.6.
+  - Faction manager (session 1): GoodwillSituationManager.GoodwillManagerTick 0.105 ms/tick = RecalculateAll every 1000
+    ticks over 78 factions, ~105 ms each time; Faction.FactionTick 78 calls/tick, 0.041 ms/tick.
+  - Colonists (session 2, detail timers on, values inflated):
+    - TickInterval 0.68 ms/tick; JobTrackerTickInterval 0.39; DetermineNextJob 0.37 (0.03/tick, ~12 ms each).
+    - ThinkNode_PrioritySorter 0.32, of which CE JobGiver_UpdateLoadout.GetPriority 0.12 (0.07 calls/tick, ~1.8 ms
+      each, ~2.3 per pick: the sorter re-scores); work search 0.17.
+    - Need_Mood.NeedInterval 0.17; ThoughtHandler.TotalMoodOffset 0.108 (0.08/tick, ~1.35 ms each).
+  - Colonists' Tick 0.52 ms/tick:
+    - Big parts: JobTrackerTick/DriverTick 0.12, PatherTick 0.06, comps 0.044.
+    - Small parts: HealthTick 0.023 (~1.6 µs each), verbs 0.018, equipment 0.015, abilities 0.014, genes 0.012,
+      effecters 0.006. The "idle ticks" parts are small, as the IL suggested.
+  - Drawing per frame: Map.MapUpdate ~4.7 ms (DrawDynamicThings 2.8, pawn rendering ~1.7 for ~76 pawns), interface
+    ~3.6 ms (two OnGUI passes; colonist bar ~0.9 per pass ≈ 1.8 ms per frame, grouped bar on).

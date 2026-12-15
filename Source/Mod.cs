@@ -97,6 +97,7 @@ public class BigMapPathingSettings : ModSettings
     public bool workScanFilter = true; // v0.99.0
     public bool fastHuntCheck = true; // v0.99.7
     public bool fastMerge = true; // v1.0.5 stack merging: partial-stack list first (exact)
+    public bool fastMoodTotal = true; // v1.0.6 mood total: each thought worked out once (exact)
     public bool compatSbcWorkScan = true; // v0.99.5 exact (Compatibility tab, Simple Baby Carry)
     public bool compatVmfHuntCheck = true; // v0.99.10 exact (Compatibility tab, Vehicle Map Framework)
     public bool compatVmfCamera = true; // v1.0.0 (Compatibility tab, Vehicle Map Framework): wider zoom alongside its camera patch
@@ -252,6 +253,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref workScanFilter, "workScanFilter", true);
         Scribe_Values.Look(ref fastHuntCheck, "fastHuntCheck", true);
         Scribe_Values.Look(ref fastMerge, "fastMerge", true);
+        Scribe_Values.Look(ref fastMoodTotal, "fastMoodTotal", true);
         Scribe_Values.Look(ref compatDaRocks, "compatDaRocks", true);
         Scribe_Values.Look(ref compatSbcWorkScan, "compatSbcWorkScan", true);
         Scribe_Values.Look(ref compatVmfHuntCheck, "compatVmfHuntCheck", true);
@@ -389,7 +391,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.5";
+    public const string ModVersion = "1.0.6";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -723,6 +725,8 @@ public class BigMapPathingMod : Mod
             "To decide whether a hunter can hunt an animal, the game runs its full \"best place to shoot from\" search and only uses the yes/no. It looks at every cell within the gun's range of the animal and checks the line of sight from each; with Combat Extended (long ranges, expensive line of sight) a hunter's work search took 0.3 s on average and up to 2.3 s (test Dec 9). The answer is yes exactly when one cell passes all the tests, so the hunting check now stops at the first such cell: same cells in the same order up to there, same answer. The hunt itself still picks the best spot. Self-checked against the full search. Status: " + HuntCheckFast.Status);
         Check(l, "Stack merging: look in the list of partial stacks first", ref s.fastMerge,
             "To find a stack to merge a partial stack into, the game walks everything in that storage. The game also keeps a list of every partial stack in storage; when it has no other stack of the same item in the same storage, there is nothing to merge into and the walk is skipped. Same results. Checks itself now and then.");
+        Check(l, "Mood total: each thought worked out once", ref s.fastMoodTotal,
+            "To add up a pawn's mood, the game collects all its thoughts again for every group of thoughts and works out each memory's mood effect each time (with many thoughts, more than a millisecond per pawn). Now they are collected and worked out once, and the same sums are made in the same order: the same mood, to the last bit. Checks itself now and then.");
         Check(l, "Work searches look only at pawns the job can be for", ref s.workScanFilter,
             "Feeding patients, breastfeeding and bottle-feeding babies, and tending list \"every hungry pawn\" or \"every pawn with a health condition\" on the map as candidates, so each colonist's work search asked all ~900 pawns of a 1000x1000 map how hungry they are and then turned down every wild animal one by one (test Dec 9 on a working base: these searches never found a job and cost about 0.4 ms per tick). For exactly these game work types the list now holds only pawns that pass the tests the game's job check applies first (a person or an animal as the job needs, not a baby, should be fed or tended by the colony, a baby that can suckle), in the game's order; the others would be turned down anyway, so it's the same job for the same pawn. Restart to switch off completely. Status: " + WorkScanFilter.Status);
 

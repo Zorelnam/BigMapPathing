@@ -133,6 +133,7 @@ public static class Patches
         Try("Work search pawn filter", () => WorkScanFilter.Apply(harmony));
         Try("Hunting check", () => HuntCheckFast.Apply(harmony));
         Try("Stack merging", () => MergeFast.Apply(harmony));
+        Try("Mood total", () => MoodTotalFast.Apply(harmony));
         Try("Out-of-memory recorder", MemoryWatch.Start); // v0.99.10
         Try("Small path buffers", () => PathBuffers.Apply(harmony)); // v0.99.11
         Try("Dark Ages rocks", () => DaRocks.Apply(harmony));

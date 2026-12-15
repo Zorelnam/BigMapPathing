@@ -333,7 +333,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `ThingWithComps.Tick` | PawnProfiler (timer) |
 | `ThingWithComps.TickInterval` | PawnProfiler (timer) |
 | `ThinkNode_PrioritySorter.TryIssueJobPackage` | PawnProfiler (timer) |
-| `ThoughtHandler.TotalMoodOffset` | PawnProfiler (timer) |
+| `ThoughtHandler.TotalMoodOffset` | MoodTotalFast (prefix), PawnProfiler (timer) |
 | `TickList.Tick` | TickPhases (prefix) |
 | `TickManager.DoSingleTick` | SpeedTrims (prefix) |
 | `TickManager.get_TickRateMultiplier` | SpeedTrims (postfix) |
@@ -431,6 +431,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **MapTrims**: `Filth.ThinFilth`, `FireUtility.ChanceToStartFireIn`, `FishShadowComponent.MapComponentTick`, `FreezeManager.DoCellSteadyEffects`, `GameConditionManager.DoSteadyEffects`, `GasUtility.DoSteadyEffects`, `ListerHaulables.ListerHaulablesTick`, `Map.MapUpdate`, `MapEdgeClipDrawer.DrawClippers`, `SandGrid.AddDepth`, `SnowGrid.AddDepth`, `SteadyEnvironmentEffects.SteadyEnvironmentEffectsTick`, `SteadyEnvironmentEffects.TryDoDeteriorate`, `WindManager.WindManagerTick`
 - **MergeFast**: `WorkGiver_Merge.JobOnThing`
 - **ModCost**: `UIRoot_Play.UIRootOnGUI`
+- **MoodTotalFast**: `ThoughtHandler.TotalMoodOffset`
 - **NearCellFast**: `CellFinder.TryFindRandomReachableCellNearPosition`
 - **NearThings**: `DynamicDrawManager.DeRegisterDrawable`, `DynamicDrawManager.DrawDynamicThings`, `DynamicDrawManager.RegisterDrawable`, `Thing.set_Position`
 - **OverlayFast**: `ThingOverlays.ThingOverlaysOnGUI`

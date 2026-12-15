@@ -24,8 +24,10 @@ namespace BigMapPathing;
 /// the list has no other thing of t's def and stuff in t's storage, the walk can't find one: the method gives the same
 /// "no merge target" result without it. Otherwise the game's walk runs unchanged (same target, same job).
 /// The list is counted once per tick (and again whenever it changes). Self-check: now and then the walk runs anyway and
-/// must find nothing. Stands aside if another mod patches the merge check, CanStackWith or the partial-stack list, or a
-/// mod class overrides CanStackWith.
+/// must find nothing. Stands aside if another mod patches the merge check, CanStackWith or the partial-stack list.
+/// v1.0.6: a mod class with its own CanStackWith (9 in the player's list: fridges, conveyors, nuclear fuel...) no longer
+/// makes the whole speed-up stand aside: a storage holding a partial stack of such a class, or a stack of such a class
+/// looking for a target, is left to the game's walk.
 /// </summary>
 public static class MergeFast
 {
@@ -50,7 +52,9 @@ public static class MergeFast
         public List<Thing>? list;
         public readonly Dictionary<(ThingDef, ThingDef?, ISlotGroup), int> byKey = new();
         public readonly HashSet<Thing> members = new();
+        public readonly HashSet<ISlotGroup> custom = new(); // storages holding a partial stack whose class has its own stacking rule
     }
+    private static readonly HashSet<Type> customTypes = new(); // bugcheck: ok R1 types only, filled once at startup
     private static readonly ConditionalWeakTable<ListerMergeables, Counts> counts = new();
     private static AccessTools.FieldRef<ListerMergeables, List<Thing>>? listOf;
     private static AccessTools.FieldRef<List<Thing>, int>? versionOf;
@@ -77,7 +81,7 @@ public static class MergeFast
             var m = t.GetMethod(nameof(Thing.CanStackWith), BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
             if (m == null) continue;
             methods.Add(m);
-            if (t.Assembly != typeof(Thing).Assembly) why.Add($"{t.Name} ({t.Assembly.GetName().Name}) has its own stacking rule");
+            if (t.Assembly != typeof(Thing).Assembly) customTypes.Add(t);
         }
         var others = LateChecks.Others(methods.ToArray());
         if (others.Count > 0) why.Add("patched by " + string.Join(", ", others));
@@ -134,7 +138,7 @@ public static class MergeFast
             int tick = Find.TickManager.TicksGame, ver = versionOf!(list);
             if (c.tick != tick || c.version != ver || !ReferenceEquals(c.list, list))
             {
-                c.byKey.Clear(); c.members.Clear();
+                c.byKey.Clear(); c.members.Clear(); c.custom.Clear();
                 c.tick = tick; c.version = ver; c.list = list;
                 for (int i = 0; i < list.Count; i++)
                 {
@@ -142,6 +146,7 @@ public static class MergeFast
                     if (x == null || x.def == null) continue;
                     var g = GroupOf(x);
                     if (g == null) continue;
+                    if (customTypes.Count > 0 && IsCustom(x.GetType())) c.custom.Add(g);
                     var key = (x.def, x.Stuff, g);
                     c.byKey.TryGetValue(key, out int n);
                     c.byKey[key] = n + 1;
@@ -149,6 +154,7 @@ public static class MergeFast
                 }
             }
             Asked++;
+            if (c.custom.Contains(group) || (customTypes.Count > 0 && IsCustom(t.GetType()))) return true; // a mod's own stacking rule: the game's walk
             c.byKey.TryGetValue((t.def, t.Stuff, group), out int count);
             if (c.members.Contains(t) && ReferenceEquals(GroupOf(t), group)) count--;
             if (count > 0) return true;
@@ -157,6 +163,13 @@ public static class MergeFast
             return false;
         }
         catch (Exception e) { Guard.Trip("error: " + e.Message); return true; }
+    }
+
+    private static bool IsCustom(Type type)
+    {
+        for (var x = type; x != null && x != typeof(Thing); x = x.BaseType)
+            if (customTypes.Contains(x)) return true;
+        return false;
     }
 
     public static void Postfix(Thing t, Job __result)
