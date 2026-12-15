@@ -330,3 +330,14 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   MapDrawer.MapMeshDrawerUpdate_First + DrawMapMesh (loop order x outer, z inner), SteadyEnvironmentEffects
   FinalDeteriorationRate (0 when !CanEverDeteriorate) and TryDoDeteriorate; WildPlantSpawner.EnoughLowerOrderPlantsNearby
   is only called from CalculatePlantsWhichCanGrowAt.
+- 2026-12-15 new performance mods read (claude/new-perf-mods-2026-12-15.md), none switched on yet, nothing tested in
+  play. Portable Performance (Local.PortablePerformance, needs PurePatcher): installs in its Mod constructor, stands aside
+  per method when another Harmony owner exists (postfix-only tolerated); we load earlier, so overlaps resolve to us.
+  PurePatcher body rewrites (HealthTick, GetStatValue, ComfortableTemperatureRange, DefDatabase.GetNamed/GetByShortHash,
+  ListerBuildings queries, GenGrid.InBounds) are invisible to Harmony checks; none of them is a method we compare IL
+  for. ComfortableTemperatureRange then runs our memo in front of theirs (both claim exact; same invalidation list).
+  Its "inbounds" feature (on by default) is a Harmony prefix on GenGrid.InBounds when PurePatcher isn't used; its own
+  note says the prefix may cost more than the method. Nana's Performance: NoStorageBlockersIn prefix (our prefix checks
+  __runOriginal, our postfix records whichever result: fine); ThingOverlaysOnGUI transpiler only swaps
+  Thing.DrawGUIOverlay for a static void(Thing) method, the case OverlayFast accepts. Colony QoL Pack sliced raids
+  throw an abort exception out of PawnGenerator.GeneratePawn; PawnListReuse's finalizer passes it on and resets.
