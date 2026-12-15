@@ -341,3 +341,12 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   __runOriginal, our postfix records whichever result: fine); ThingOverlaysOnGUI transpiler only swaps
   Thing.DrawGUIOverlay for a static void(Thing) method, the case OverlayFast accepts. Colony QoL Pack sliced raids
   throw an abort exception out of PawnGenerator.GeneratePawn; PawnListReuse's finalizer passes it on and resets.
+- 2026-12-15 game-code facts read for the idea ranking (claude/perf-ideas-ranking-2026-12-15.md, Docs "Big Map
+  Pathing: performance ideas from other mods"): ThingWithComps.Tick calls CompTick on every comp with no check;
+  HealthTick copies the hediff list and runs List.Contains per entry (n²) before Tick/PostTick; Gene.Tick is empty and
+  GeneTrackerTick calls Gene.Active + Tick per gene every tick; Pawn.Tick calls IsHiddenFromPlayer (hediff walk for
+  HediffComp_Invisibility, non-player pawns) before Selector.IsSelected, and IsWorldPawn twice; PatherTick starts with
+  WillCollideWithPawnAt(own cell); ThinkNode_PrioritySorter calls GetPriority inside its retry loop; StatWorker.GetValue
+  has a same-tick temporaryStatCache that GetStatValue never uses (cacheStaleAfterTicks -1); Faction.RelationWith is a
+  linear loop over relations; PowerNet.CurrentEnergyGainRate sums every power comp every tick; ResourceCounter recounts
+  all stored things every 204 ticks.
