@@ -4,6 +4,32 @@ _Last updated: v1.0.3 (2026-12-11: review of every file; old map kept in memory 
 per-run result history moved to the project docs (claude/stutters-2026-12-08.md, claude/stutters-2026-12-08-part7.md,
 claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps only what is open now._
 
+## Waiting for the player (2026-12-15)
+- **Lean clean-up of existing code** (ADR-0050, rule 6). Proposed steps; each needs the player's go and is a separate
+  release. The first two change nothing in play.
+  1. **Shared stand-aside helper:**
+     - Replaces the copies in about 16 files: Aside/AsideWhy flags, the "other mods' owners" check, the log line.
+     - One status format on the Overview tab.
+     - About 200-300 lines.
+  2. **Settings declared once:**
+     - One table entry per setting (key, fresh value, old-file default, label, tip, tab) instead of a field, a Scribe
+       line and a checkbox each.
+     - Mod.cs 1,237 lines shrinks to roughly 700. Keys stay the same, so settings files are unaffected.
+     - gen_settings.py reads the table.
+  3. **Retire finished diagnostics:**
+     - Candidates: GatherProbe (287 lines), PathHeatmap (153), AllocBias (96), RateLog (114), LookupCounter (224,
+       ADR-0047 kept it for late-game rechecks), and the map-generation stack dump in MapGenProfiler.
+     - About 500-900 lines.
+     - The player picks which ones go.
+  4. **Join small files that share state:**
+     - Pawn generation (ApparelFast + ReqApparelFast + PawnListReuse).
+     - CE (CeFast + CeLighting + CeSuppression + CEDefer behind CeCompat).
+     - Bills (BillWake into BillScan).
+     - Less repeated setup; same toggles.
+- **Performance ideas:** the Docs "Big Map Pathing: performance ideas from other mods (Dec 2026)" and
+  claude/perf-ideas-ranking-2026-12-15.md. Next to build per the player: still to choose (proposed: the "idle ticks"
+  release first).
+
 ## Where things stand (v0.93.2 run, 2026-12-08 19:09-19:19, winter, Stutter test, refuelWake on)
 - Superfast 390 TPS on the test save (134 at 13:45 the same day). 23 hitches ≥150 ms in ~10 min.
 - Path-cost upkeep: quiet since v0.88 (ConnectivityFast).

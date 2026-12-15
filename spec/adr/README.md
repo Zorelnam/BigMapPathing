@@ -54,3 +54,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0047](0047-no-fast-pawn-lookups.md) | Fast pawn lookups (hediff/gene/skill/need tables) not built: 0.0025 ms/tick measured | Accepted (2026-12-10) |
 | [0048](0048-vmf-camera.md) | Wider zoom range alongside Vehicle Map Framework's camera patch (Compatibility tab, Auto) | Accepted (v1.0.0, 2026-12-10) |
 | [0049](0049-no-breaking-news-compat.md) | No Compatibility patch for Breaking News' tribe eat/hunt job loop (their bug; player: the mod is in a good spot) | Accepted (2026-12-10) |
+| [0050](0050-lean-code.md) | Keep the code lean: reuse shared parts, no copied boilerplate, profilers only for open questions (rule 6) | Accepted (2026-12-15) |

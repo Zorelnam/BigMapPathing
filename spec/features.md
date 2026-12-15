@@ -6,6 +6,7 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 `spec/findings.md` and the project docs.
 
 ## Pathfinding (Speed tab)
+Code: FastSearch, PathBuffers, NearCellFast, ConnectivityFast, StarvingFoodScan + NearestOrder, FuelSearchFast, SlowPathLog, PathHeatmap.
 | Feature | Key | Type | Default | Since | Notes |
 |---|---|---|---|---|---|
 | Fast path search reset (lazy reset instead of full-map wipe) | fastReset | E | on | v0.1 | 83 → 116 TPS. FastSearch is a line-for-line copy of PathFinderJob.Execute (1.7.5021); stands aside if transpiled |
@@ -25,6 +26,7 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 | Slow path log / heat maps | slowPathMs, pathHeatmaps | P | off | v0.9, v0.23 | heat maps suggested for removal (second review) |
 
 ## Map and world bookkeeping (Speed tab, exact)
+Code: FastListRemove, FastSpawnedRemove, FastGas + GasScan, FastIce, FastMembership, GroundFast, ReservationIndex, ColonyFast (region moves).
 | Feature | Key | Type | Default | Since | Notes |
 |---|---|---|---|---|---|
 | Fast thing-list removal (position index) | fastListRemove | E | on | v0.3 | |
@@ -38,6 +40,7 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 | Fast region moves | fastRegionMoves | E | on | v0.12 | stands aside: CE rewrites the Position setter |
 
 ## Colony (exact) and colony work (trims)
+Code: ColonyFast (mood, beauty, storage cells, GenClosest), LazyScan, HuntCheckFast, WorkScanFilter, ApparelFast, ReqApparelFast, PawnListReuse, BillScan, BillPrecheck, BillWake, SmallFast, QuestPickFast, ItemAccessFast, IdeoTrims, WorkSkip, RefuelWake, TurretIdle, WildlifeLod (prisoners).
 | Feature | Key | Type | Default | Since | Notes |
 |---|---|---|---|---|---|
 | Fast mood thought update | fastMood | E | on | v0.12 | |
@@ -69,6 +72,7 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 | Idle prisoners: light updates | lodPrisoners | T | off (Balanced+) | v0.84 | uses the Wildlife LOD light tick |
 
 ## Nature (trims unless noted)
+Code: WildlifeLod, Adaptive, HerdLod, WanderJump, PlantBatch, MapTrims, WinterTrims, WorldTrims, WorldPawnTrims, ClusterIndex + PlantBfs.
 | Feature | Key | Default | Since | Notes |
 |---|---|---|---|---|
 | Wildlife LOD (light ticks for off-screen calm wild animals) | wildlifeLod, lodInterval, lodMoving | off (Balanced+) | v0.6 | job tracker always ticks; TickInterval never touched |
@@ -85,6 +89,7 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 | Fast wild plant spawning checks (map generation) | fastPlantClusters | E, on | v0.58-v0.64 | ClusterIndex + PlantBfs; v0.94.4: PlantBfs's replayed region walk stands aside when another mod patches RegionTraverser (True Levels' stair links) |
 
 ## Drawing and interface
+Code: DrawFast, NearThings, OverlayFast, PawnPrewarm, MapTrims (edge shading), TextCache, SectionSpread, UiTrims, CameraFeatures, ScreenTidy, GroupBar.
 | Feature | Key | Type | Default | Since |
 |---|---|---|---|---|
 | Draw only the map near the view | fastMapDraw | E | on | v0.70; v0.94.6: other-mod check re-run every 10 s (SmashTools rewrites DrawMapMesh mid-game) |
@@ -98,16 +103,18 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 | Off-screen pawns don't turn to face | offscreenFacing | T | off (Max) | v0.69 |
 | Alert check limit, switched-off alerts | alertCheckMs | U/T | 0 (Balanced 250) | v0.45/v0.52 |
 | Portrait redraw limit | portraitLimit | U/T | off (Balanced 1 s, Max 2 s) | v0.53 |
-| Camera (own tab since v1.0.0, master switch `cameraFeatures` unhooks everything live, ADR-0046): zoom range, zoom to mouse, pawn markers, hide labels when zoomed out, label distance (v1.0.0) | cameraFeatures, zoomInMin, zoomOutMax, pawnMarkers, zoomHideLabels, labelShowZoom | U | on; 3/80, rest off | v0.64; v0.99.8 zoom range stands aside for camera mods (ADR-0041) |
+| Camera (own tab since v1.0.0, master switch `cameraFeatures` unhooks everything live, ADR-0046): zoom range, zoom to mouse, pawn markers, hide labels when zoomed out (v1.0.0), stack counts and bed owners up to a chosen zoom (v1.0.1) | cameraFeatures, zoomInMin, zoomOutMax, pawnMarkers, zoomHideLabels, labelShowZoom | U | on; 3/80, rest off | v0.64; v0.99.8 zoom range stands aside for camera mods (ADR-0041) |
 | Tidy screen, resource list hiding | tidy* | U | off | v0.48 |
 | Colonist bar groups (+ sizes, collapse, outline) | groupedBar, bar* | U | off | v0.46 |
 
 ## Game speed and frame rate (Speed tab)
+Code: SpeedTrims, FrameCap, AutosaveRealTime, SpeedReadout.
 Adjustable top speeds (`superfastMultiplier` 6, `ultrafastMultiplier` 15 = vanilla), never slow down for events,
 steady frame rate (`steadyFps`, 30/60, off; Max on at 30), smooth camera (off; Balanced+), autosave by real time
 (`autosaveRealMinutes`), speed readout (off).
 
 ## Memory
+Code: GcTuner, MemoryWatch, PathBuffers (see Pathfinding), GameReset.
 - GC config button (GcTuner, writes runtimeconfig; ~1/3 fewer small cleanups measured on Dec 2). See ADR-0009. The
   restart-at-launch option was removed in v0.96.4 (ADR-0033).
 - Out-of-memory recorder (MemoryWatch, v0.99.10, ADR-0042, always on, no setting): first 5 OutOfMemoryExceptions per
@@ -115,6 +122,7 @@ steady frame rate (`steadyFps`, 30/60, off; Max on at 30), smooth camera (off; B
   automated tests memory.csv every 10 s and memory at start/end in the summary.
 
 ## Compatibility tab (specific mods)
+Code: CompatAuto (the Auto list), CEDefer, CeFast, CeLighting, CeSuppression, TurretIdle (CE beat), SaveTrims, SbcCompat, VmfCompat (+ HuntCheckFast, CameraFeatures), DaRocks, DbhCompat, BillScan (bill corrections).
 Since v0.87 the exact patches here are **Auto / On / Off** (`compatModes`, ADR-0026): Auto = on when the mod is
 active and no conflicting mod is; "Default" below means the Auto result when the mod is active.
 | Mod | Feature | Key | Type | Default | Since |
@@ -135,6 +143,7 @@ active and no conflicting mod is; "Default" below means the Auto result when the
 | Vehicle Map Framework | Bills: early give-up counts ingredients on every map; list search (trim) leaves bills to the game while there are 2+ maps | compatBillsAllMaps | correction (keeps billFastFail exact) | on | v0.94.5 |
 
 ## Safety and tools (Overview/Tools tabs)
+Code: Guard, Verify, Rewrites, LateChecks, GameWatch, GameReset, Presets; profilers in spec/architecture.md (Profilers and logs); tests TestBase, TestRunner, TestDay.
 Self-checks (`selfChecks`, on), watched mode (`watchUnknownHooks`, on), paranoid mode (`verifyMode`, off),
 game-update watcher (`watchGameUpdates`, off), bug finder, profiler presets, cost per mod (slows the game while on).
 Game reset (v0.89.1, always on, no setting): right after the game's own clean-up when a game is left
@@ -153,7 +162,7 @@ game log next to Player.log; pauses and says "done" at the end. Settings: testDe
 testBattleSeconds 300.
 Profilers (all off): stats, speed, plants, pawns (+ detail), pawn lookups (v1.0.0, LookupCounter, profile_lookups.csv), map, stats lookups, world, things, spikes/saves,
 frame, interface, map generation (v0.95.1: a progress line every 30 s while a map generates, also mapgen_progress.txt), work givers + bills, combat (+ CE battle timers v0.84), storyteller (v0.83),
-hitch catcher (hitchMs), tick phases, events, diagnostics (hitch catcher names slow game/map/world components since v0.86; + gc_events.csv since v0.85: reason/kind/pause of every bigger GC, GC.Collect callers), rate log. The storyteller profiler times inside arrivals since v0.85 (pawn generation, spawning, other mods' hooks).
+hitch catcher (hitchMs; with it at startup GatherProbe also times path-cost upkeep and region rebuilds), tick phases, events, diagnostics (hitch catcher names slow game/map/world components since v0.86; + gc_events.csv since v0.85: reason/kind/pause of every bigger GC, GC.Collect callers), rate log. The storyteller profiler times inside arrivals since v0.85 (pawn generation, spawning, other mods' hooks).
 
 ## Settings that belong to the features above (sub-options)
 - Game speed: `neverSlowDown` (never slow down for events), `steadyFpsTarget` (30/60), `smoothCamera`.

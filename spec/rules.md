@@ -13,6 +13,10 @@ rule names where it came from. If a rule seems to conflict with a request, ask.
 4. **Nothing may touch saves** (what is written or read). Only exception, the player's call: "skip empty mod grids"
    for Combat Extended and Vanilla Gravship Expanded, on by default (ADR-0002).
 5. **Profilers and logs are off by default** and not installed while off (ADR-0005).
+6. **Keep the code lean** (player, 2026-12-15, ADR-0050): a new feature reuses the shared parts (Guard self-checks,
+   stand-aside, the profiler engine, settings declarations) instead of copying them; it goes into the existing file
+   of the feature it extends when they hook the same code; a new profiler or log is added only for an open question
+   and is offered for removal once the question is answered.
 
 ## Defaults (ADR-0001, ADR-0010)
 - **On:** exact speed-ups, drawing speed-ups, self-checks, watched mode, Compatibility-tab patches (their exact ones).
