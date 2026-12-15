@@ -71,6 +71,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `fastItemAccess` | bool | true | true | Quests: what the colony has, counted once | Colony / Colony (exact) |
 | `workScanFilter` | bool | true | true | Work searches look only at pawns the job can be for | Colony / Colony (exact) |
 | `fastHuntCheck` | bool | true | true | Hunting check stops at the first place to shoot from | Colony / Colony (exact) |
+| `fastMerge` | bool | true | true | Stack merging: look in the list of partial stacks first | Colony / Colony (exact) |
 | `compatDaRocks` | bool | true | true |  | (not in window / computed) |
 | `compatSbcWorkScan` | bool | true | true |  | (not in window / computed) |
 | `compatVmfHuntCheck` | bool | true | true |  | (not in window / computed) |

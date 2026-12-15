@@ -63,6 +63,14 @@ public static class WorldPawnTrims
         Profiler.AddAll(h, s, 1, typeof(WorldPawns), nameof(WorldPawns.WorldPawnsTick), "WorldPawns.WorldPawnsTick");
         Profiler.AddAll(h, s, 2, typeof(WorldPawnGC), nameof(WorldPawnGC.WorldPawnGCTick), "  WorldPawnGC.WorldPawnGCTick");
         Profiler.AddAll(h, s, 1, typeof(FactionManager), nameof(FactionManager.FactionManagerTick), "FactionManager.FactionManagerTick");
+        // v1.0.5: the faction manager cost 0.13 ms/tick in the end-game colony run; its parts (1.7 IL)
+        Profiler.AddAll(h, s, 2, "GoodwillSituationManager", "GoodwillManagerTick", "  GoodwillSituationManager.GoodwillManagerTick");
+        Profiler.AddAll(h, s, 2, "SettlementProximityGoodwillUtility", "CheckSettlementProximityGoodwillChange", "  SettlementProximityGoodwillUtility.CheckSettlementProximityGoodwillChange");
+        Profiler.AddAll(h, s, 2, typeof(Faction), nameof(Faction.FactionTick), "  Faction.FactionTick (all factions)");
+        Profiler.AddAll(h, s, 3, typeof(Faction), "CheckReachNaturalGoodwill", "    Faction.CheckReachNaturalGoodwill");
+        Profiler.AddAll(h, s, 3, "KidnappedPawnsTracker", "KidnappedPawnsTrackerTick", "    KidnappedPawnsTracker.KidnappedPawnsTrackerTick");
+        Profiler.AddAll(h, s, 3, "NamePlayerFactionAndSettlementUtility", "CanNameFactionNow", "    NamePlayerFactionAndSettlementUtility.CanNameFactionNow");
+        Profiler.AddAll(h, s, 3, "NamePlayerFactionAndSettlementUtility", "CanNameFactionSoon", "    NamePlayerFactionAndSettlementUtility.CanNameFactionSoon");
         Profiler.AddAll(h, s, 1, typeof(WorldObjectsHolder), nameof(WorldObjectsHolder.WorldObjectsHolderTick), "WorldObjectsHolder.WorldObjectsHolderTick");
         Profiler.AddAll(h, s, 1, typeof(WorldPathGrid), nameof(WorldPathGrid.WorldPathGridTick), "WorldPathGrid.WorldPathGridTick");
         Profiler.AddAll(h, s, 1, typeof(IdeoManager), nameof(IdeoManager.IdeoManagerTick), "IdeoManager.IdeoManagerTick");

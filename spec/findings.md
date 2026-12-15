@@ -343,7 +343,9 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   throw an abort exception out of PawnGenerator.GeneratePawn; PawnListReuse's finalizer passes it on and resets.
 - 2026-12-15 game-code facts read for the idea ranking (claude/perf-ideas-ranking-2026-12-15.md, Docs "Big Map
   Pathing: performance ideas from other mods"): ThingWithComps.Tick calls CompTick on every comp with no check;
-  HealthTick copies the hediff list and runs List.Contains per entry (n²) before Tick/PostTick; Gene.Tick is empty and
+  HealthTick copies the hediff list and, per entry, checks tmpRemovedHediffs (hediffs removed this tick, normally empty;
+  corrected 2026-12-15: not a check against the live list, so not n²) before Tick/PostTick, then walks the list again
+  for ShouldRemove; Hediff.Tick/PostTick are empty in the base class, HediffWithComps.PostTick loops its comps; Gene.Tick is empty and
   GeneTrackerTick calls Gene.Active + Tick per gene every tick; Pawn.Tick calls IsHiddenFromPlayer (hediff walk for
   HediffComp_Invisibility, non-player pawns) before Selector.IsSelected, and IsWorldPawn twice; PatherTick starts with
   WillCollideWithPawnAt(own cell); ThinkNode_PrioritySorter calls GetPriority inside its retry loop; StatWorker.GetValue
@@ -360,3 +362,12 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   - Lists up to 122 hediffs and 56 genes; lookups still ~0.01 ms/tick (ADR-0047 holds).
   - ReqApparelFast self-check tripped (cached 0 pairs, fresh 1, for a requirement with no RequiredTag/ApparelDef): its
     cache assumed apparel defs and requirements never change at runtime.
+- 2026-12-15 checks before building the "idle ticks" release (1.7 IL):
+  - ThingWithComps.Tick/TickInterval/TickRare/TickLong call the comp method on every comp, and the ThingComp base
+    methods are empty. Skipping them saves one empty virtual call per comp (a few ns), about what a per-thing lookup
+    costs, so it was not built.
+  - WorkGiver_Merge.JobOnThing walks slotGroup.HeldThings. Every target it accepts is in ListerMergeables for a player
+    pawn (ShouldBeMergeable: unforbidden for the player, in a slot group, stackCount != stackLimit; CanStackWith
+    overrides Thing/ThingWithComps/MinifiedThing need the same def+stuff, Book never stacks). Built: MergeFast (v1.0.5).
+  - ApparelRequirementTagsMatch's alternate tag choices roll Rand.Value against each choice's chance: the test is random,
+    which explains ReqApparelFast's self-check trip.

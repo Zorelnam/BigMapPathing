@@ -12,7 +12,13 @@ claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps onl
   3. Job choice scoring and the mood dedups.
   4. Stack merging and corpse hauling.
   5. Measure the faction manager tick and drawing (frame/UI profilers).
-  Waiting for the player's go.
+  v1.0.5 built:
+  1. ReqApparelFast fixed (random alternate-tag requirements left to the game).
+  4. Stack merging (MergeFast).
+  5. Timers: faction manager parts, job choice scoring, mood total, colonist detail and frame/UI in session 2 of the
+     end-game test.
+  2 and 3 (idle ticks, job scoring, mood dedups) wait for session 2's breakdown: the IL showed the hediff loop isn't n²
+  and empty comp calls cost a few ns, so their gain isn't known yet.
 - **Performance ideas:** the Docs "Big Map Pathing: performance ideas from other mods (Dec 2026)" and
   claude/perf-ideas-ranking-2026-12-15.md. Next to build per the player: still to choose (proposed: the "idle ticks"
   release first).

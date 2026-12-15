@@ -20,12 +20,15 @@ namespace BigMapPathing;
 /// ApparelRequirementHandlesThing). Here the list handed to Where is, per requirement, only the pairs passing those
 /// two tests, in the same order, so Where yields exactly the same pairs and the weighted pick draws exactly the same
 /// random numbers: same outfit, bit for bit. The narrowed lists are rebuilt when the pair list changes.
+/// v1.0.5 fix: a requirement with alternate tag choices is left to the game. For those, ApparelRequirementTagsMatch
+/// rolls Rand.Value against each choice's chance (IL: the TagChance lambda), so the test is random: narrowing cached one
+/// roll and changed the random numbers drawn. Found by the self-check in the 2026-12-15 end-game run (0 vs 1 pairs).
 /// Stands aside if another mod patches that method, its check or the two tests; checks itself now and then.
 /// </summary>
 public static class ReqApparelFast
 {
     private static BigMapPathingSettings S => BigMapPathingMod.Settings;
-    public static long Narrowed, Built;
+    public static long Narrowed, Built, LeftToGame;
     public static bool Aside;
     public static string AsideWhy = "";
     public static readonly Guard Guard = MakeGuard();
@@ -117,6 +120,7 @@ public static class ReqApparelFast
             int i = iOf!(state);
             if (att == null || i < 0 || i >= att.Count || att[i] == null) return full;
             var req = att[i];
+            if (!req.AlternateTagChoices.NullOrEmpty()) { LeftToGame++; return full; } // random test: the game's full list
             int ver = versionOf != null ? versionOf(full) : 0;
             if (!ReferenceEquals(full, cacheFor) || full.Count != cacheCount || ver != cacheVersion)
             {
@@ -129,7 +133,12 @@ public static class ReqApparelFast
                 bool same = fresh.Count == narrow.Count;
                 for (int k = 0; same && k < fresh.Count; k++)
                     same = fresh[k].thing == narrow[k].thing && fresh[k].stuff == narrow[k].stuff;
-                if (!same) { Guard.Trip($"narrowed list for a {req.RequiredTag ?? req.ApparelDef?.defName ?? "requirement"} changed without the pair list changing ({narrow.Count} vs {fresh.Count})"); return full; }
+                if (!same)
+                {
+                    var a = fresh.Select(p => p.thing?.defName).ToList(); var b = narrow.Select(p => p.thing?.defName).ToList();
+                    Guard.Trip($"narrowed list for a {req.RequiredTag ?? req.ApparelDef?.defName ?? "requirement"} changed without the pair list changing ({narrow.Count} vs {fresh.Count}; apparel {string.Join(", ", a.Except(b).Concat(b.Except(a)).Distinct().Take(5))})");
+                    return full;
+                }
             }
             Narrowed++;
             return narrow;

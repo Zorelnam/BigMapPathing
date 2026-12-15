@@ -188,6 +188,11 @@ public static class PawnProfiler
         }
         Overrides(typeof(RimWorld.WorkGiver_Scanner), 3, "PotentialWorkThingsGlobal", "PotentialWorkCellsGlobal", "HasJobOnThing", "HasJobOnCell", "ShouldSkip");
         Overrides(typeof(Verse.AI.ThinkNode_JobGiver), 3, "TryGiveJob");
+        // v1.0.5: job choice scoring (WOWGAG idea: the priority sorter re-scores every candidate after each failure) and
+        // the mood total, to size those ideas on the end-game colony
+        All(2, "ThinkNode_PrioritySorter", "TryIssueJobPackage", "ThinkNode_PrioritySorter.TryIssueJobPackage (job choice)");
+        Overrides(typeof(Verse.AI.ThinkNode), 3, "GetPriority");
+        All(2, "ThoughtHandler", "TotalMoodOffset", "ThoughtHandler.TotalMoodOffset (mood total)");
         Overrides(typeof(RimWorld.Need), 2, "NeedInterval");
         Overrides(typeof(RimWorld.ThoughtWorker), 3, "CurrentStateInternal", "CurrentSocialStateInternal");
         All(2, "GenClosest", "ClosestThingReachable");

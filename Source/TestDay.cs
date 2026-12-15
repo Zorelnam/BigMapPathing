@@ -38,7 +38,7 @@ public static class TestDay
     private static string StepName(int i) =>
         round && i == Freezes ? (roundPass == 0 ? "round, session 1: where the time goes + drawing (Wildlife LOD off)" : "round, session 2: the same with Wildlife LOD on")
         : round && i == BattleFirst ? "round, session 3: CE battle"
-        : endgame && i == Freezes ? "where the time goes on your own colony (\"" + EndgameSave + "\", 10 min at Superfast, Low TPS profilers)"
+        : endgame && i == Freezes ? (roundPass == 0 ? "your colony, session 1: where the time goes (Low TPS profilers)" : "your colony, session 2: colonist tick parts, drawing and interface")
         : tpsOnly && i == Freezes ? "where the time goes (10 min at Superfast, Low TPS profilers)" : StepNames[i];
     private const float CountdownSeconds = 10f, StartDelaySeconds = 8f;
 
@@ -100,7 +100,7 @@ public static class TestDay
         {
             new FloatMenuOption("Next round: drawing, world pawns, wildlife, CE battle (three sessions, ~40 min)", ConfirmRound),
             new FloatMenuOption("Where the time goes (one 10-minute session, ~13-18 min)", ConfirmTps),
-            new FloatMenuOption("Where the time goes on your own colony (copy \"" + EndgameSave + "\", ~13 min)", ConfirmEndgame),
+            new FloatMenuOption("Where the time goes on your own colony (copy \"" + EndgameSave + "\", two sessions, ~26 min)", ConfirmEndgame),
             new FloatMenuOption("Choose the colony to copy as \"" + EndgameSave + "\"", ChooseEndgameSave),
             new FloatMenuOption("CE battle tests only (two battles, ~15-20 min)", ConfirmCe),
             new FloatMenuOption("Run all tests (~55 min)", Confirm),
@@ -203,8 +203,9 @@ public static class TestDay
     {
         if (!File.Exists(GenFilePaths.FilePathForSavedGame(EndgameSave))) { ChooseEndgameSave(); return; }
         Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
-            "Big Map Pathing: where the time goes on your own colony (about 13 minutes, unattended).\n\n" +
-            "Loads \"" + EndgameSave + "\" (the copy, never your own save) and plays 10 minutes at Superfast with the profilers that break down each game tick. " +
+            "Big Map Pathing: where the time goes on your own colony (two sessions, about 26 minutes, unattended).\n\n" +
+            "Loads \"" + EndgameSave + "\" (the copy, never your own save) twice and plays 10 minutes at Superfast each time: first with the profilers that break down each game tick, " +
+            "then with timers inside the colonists' ticks and on drawing and the interface. " +
             "Autosaves are held; the save timing is taken by saving once as \"" + EndgameSaveTest + "\".\n\n" +
             "At the end your Big Map Pathing settings and your mod list are put back exactly as they are now.\n" +
             "Every start shows a 10 second countdown with a Cancel button.\n\nStart now?",
@@ -291,6 +292,14 @@ public static class TestDay
         if (next < Done)
         {
             ProfilerPresets.Apply(S, (tpsOnly || round) && next == Freezes ? 3 : StepPreset[next]); // 3 = Low TPS
+            if (endgame && next == Freezes && roundPass == 1)
+            {
+                // v1.0.5: session 2 on the colony copy: what the colonists' ticks are made of (detail timers on
+                // colonists; they slow those pawns, so session 1 stays the comparable one) plus drawing and interface
+                S.profileDetail = true; S.detailTarget = 0; S.profileFrame = S.profileUi = true;
+                S.Write();
+                Result("your colony, session 2: Low TPS + colonist detail + frame and interface profilers");
+            }
             if (round && next == Freezes)
             {
                 // v0.99.12: drawing and interface timers on top of the tick breakdown; Wildlife LOD the only difference
@@ -564,7 +573,7 @@ public static class TestDay
     public static void TestFinished(TestRunner.Kind k, string why, string summary)
     {
         Result($"step {step + 1} ({StepName(step)}) ended: {why}; summary {summary}");
-        if (round && step == Freezes && roundPass == 0) { roundPass = 1; Prepare(Freezes); restartPending = true; return; } // v0.99.12
+        if ((round || endgame) && step == Freezes && roundPass == 0) { roundPass = 1; Prepare(Freezes); restartPending = true; return; } // v0.99.12, v1.0.5
         Prepare(step + 1);
         restartPending = true;
     }
