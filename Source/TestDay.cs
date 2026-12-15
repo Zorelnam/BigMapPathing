@@ -73,6 +73,9 @@ public static class TestDay
             if (!ReadState()) return;
             h.Patch(AccessTools.Method(typeof(UIRoot_Entry), nameof(UIRoot_Entry.UIRootOnGUI)), postfix: new HarmonyMethod(typeof(TestDay), nameof(EntryOnGUI_Postfix)));
             h.Patch(AccessTools.Method(typeof(UIRoot_Play), nameof(UIRoot_Play.UIRootOnGUI)), postfix: new HarmonyMethod(typeof(TestDay), nameof(PlayOnGUI_Postfix)));
+            // v1.0.7: pause the moment a loaded game is ready, before the first frame: in the 2026-12-15 colony runs the
+            // game ran 0-15 ticks before the first-frame pause, so two sessions from the same save diverged
+            h.Patch(AccessTools.Method(typeof(Game), nameof(Game.FinalizeInit)), postfix: new HarmonyMethod(typeof(TestDay), nameof(FinalizeInit_Postfix)));
             Log.Message($"[BigMapPathing] Test day: next step {step + 1} of {Steps} ({StepName(Math.Min(step, Done))}), try {attempt + 1}.");
         }
         catch (Exception e) { Log.Warning($"[BigMapPathing] Test day: {e.Message}"); }
@@ -494,6 +497,12 @@ public static class TestDay
             }
         why = "no plain temperate-forest tile; a random starting tile";
         return TileFinder.RandomStartingTile();
+    }
+
+    public static void FinalizeInit_Postfix()
+    {
+        try { if (Active && !done && step >= Freezes && Find.TickManager != null) Find.TickManager.CurTimeSpeed = TimeSpeed.Paused; }
+        catch { } // bugcheck: ok R3 best effort; the first-frame pause still follows
     }
 
     // ---------------- in a game: build, or start the test ----------------

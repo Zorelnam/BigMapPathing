@@ -69,6 +69,7 @@ public static class MoodTotalFast
     {
         if (!__runOriginal) return false;
         if (inCheck || depth > 0 || !S.fastMoodTotal || Aside || !Guard.Active || !UnityData.IsInMainThread) return true;
+        if (memoriesOf!(__instance)?.Memories == null || situationalOf!(__instance) == null) return true; // odd pawn: the game's code (and its own error, if any)
         try
         {
             float v;

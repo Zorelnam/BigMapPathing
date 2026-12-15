@@ -89,7 +89,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `ForbidUtility.IsForbidden` | PawnProfiler (timer) |
 | ⚠ `ForbidUtility.SetForbidden` | RefuelWake (patch), WorkSkip (patch) |
 | `FreezeManager.DoCellSteadyEffects` | MapTrims (prefix) |
-| `Game.FinalizeInit` | BigMapPathingMod (postfix) |
+| ⚠ `Game.FinalizeInit` | BigMapPathingMod (postfix), TestDay (postfix) |
 | ⚠ `GameConditionManager.DoSteadyEffects` | GroundFast (prefix), MapProfiler (timer), MapTrims (prefix), RateLog (postfix) |
 | `GasGrid.SetDirect (int-index overloads)` | FastGas (postfix) |
 | `GasGrid.Tick` | FastGas (prefix) |
@@ -462,7 +462,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **SpikeProfiler**: `IncidentWorker.TryExecute`, `MapFileCompressor.BuildCompressedString`, `MapFileCompressor.ExposeData`, `PawnGenerator.GeneratePawn`, `ScribeSaver.FinalizeSaving`
 - **StarvingFoodScan**: `FoodUtility.BestFoodSourceOnMap`, `GenClosest.ClosestThing_Global`
 - **StorytellerProfiler**: `Storyteller.StorytellerTick`
-- **TestDay**: `OptionListingUtility.DrawOptionListing`, `UIRoot_Entry.UIRootOnGUI`, `UIRoot_Play.UIRootOnGUI`
+- **TestDay**: `Game.FinalizeInit`, `OptionListingUtility.DrawOptionListing`, `UIRoot_Entry.UIRootOnGUI`, `UIRoot_Play.UIRootOnGUI`
 - **TestRunner**: `Autosaver.AutosaverTick`, `UIRoot_Play.UIRootOnGUI`
 - **TextCache**: `Text.CalcHeight`, `Text.CalcSize`
 - **ThingProfiler**: `CalibThing.RunThing`, `Thing.DoTick`
