@@ -350,3 +350,13 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   has a same-tick temporaryStatCache that GetStatValue never uses (cacheStaleAfterTicks -1); Faction.RelationWith is a
   linear loop over relations; PowerNet.CurrentEnergyGainRate sums every power comp every tick; ResourceCounter recounts
   all stored things every 204 ticks.
+- 2026-12-15 first end-game colony run (v1.0.4, copy of "Eastern Isuay" as BMP-endgame, 325×325, 14 colonists, 35
+  pawns, 10 min Superfast; claude/endgame-run-2026-12-15.md):
+  - Overall: 190 TPS, 3.4 ms sim/tick, 28 FPS, ~14 ms/frame outside the sim.
+  - Colonists ~1.14 ms/tick: Tick 0.41 (~30 µs each vs 16-18 on the test base), TickInterval 0.58 (~0.28 ms per call;
+    work search 0.15, mood 0.07), TickRare 0.15. Mechs and PRF drones 0.32. Other ticking things ~0.85 (mostly mods).
+  - Map 0.44 (mod map components 0.25). World 0.31 (FactionManagerTick 0.13, world pawns 0.10).
+  - Work search 0.17 ms/tick (HaulMerge 1.4 ms per scan, 99% empty; HaulCorpses 191 corpses never a job).
+  - Lists up to 122 hediffs and 56 genes; lookups still ~0.01 ms/tick (ADR-0047 holds).
+  - ReqApparelFast self-check tripped (cached 0 pairs, fresh 1, for a requirement with no RequiredTag/ApparelDef): its
+    cache assumed apparel defs and requirements never change at runtime.

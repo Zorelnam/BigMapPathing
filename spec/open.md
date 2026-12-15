@@ -5,8 +5,14 @@ per-run result history moved to the project docs (claude/stutters-2026-12-08.md,
 claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps only what is open now._
 
 ## Waiting for the player (2026-12-15)
-- **End-game colony test (v1.0.4, ADR-0052):** the player copies "Eastern Isuay" as "BMP-endgame" (tests menu, dev
-  mode) and runs "Where the time goes on your own colony"; then "data ready". Re-rank the ideas from that run.
+- **End-game colony test (v1.0.4, ADR-0052):** first run done 2026-12-15 17:22 (findings.md). New order is in the
+  Docs ideas doc ("End-game colony results and the new order"):
+  1. Fix ReqApparelFast (self-check trip).
+  2. Idle ticks release.
+  3. Job choice scoring and the mood dedups.
+  4. Stack merging and corpse hauling.
+  5. Measure the faction manager tick and drawing (frame/UI profilers).
+  Waiting for the player's go.
 - **Performance ideas:** the Docs "Big Map Pathing: performance ideas from other mods (Dec 2026)" and
   claude/perf-ideas-ranking-2026-12-15.md. Next to build per the player: still to choose (proposed: the "idle ticks"
   release first).
