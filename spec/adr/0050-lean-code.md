@@ -1,6 +1,6 @@
 # ADR-0050: Keep the code lean; future features as slim as possible
 
-Status: Accepted (2026-12-15). Rule 6 in spec/rules.md. The clean-up plan itself waits for the player's go (spec/open.md).
+Status: Accepted (2026-12-15). Rule 6 in spec/rules.md. The clean-up of existing code proposed here was declined (ADR-0051).
 
 ## Context
 At v1.0.3 the mod has 111 source files and 22,420 lines (spec/architecture.md, "Source files by area"):
