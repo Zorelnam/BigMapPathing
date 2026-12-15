@@ -27,6 +27,8 @@ namespace BigMapPathing;
 public static class TestDay
 {
     public const string ColonySave = "BMP-test-base", BattleSave = "BMP-battle", CeppId = "wowgag.ceperformancepatch";
+    // v1.0.4 (ADR-0052): "where the time goes" on a frozen copy of the player's own colony; the original is never touched
+    public const string EndgameSave = "BMP-endgame", EndgameSaveTest = "BMP-endgame-savetest";
     private const string WorldSeed = "bmp-test-day";
     private const int ColonySeed = 20261210, ExtraColonists = 12, Meals = 150;
     // v0.96.4: the memory restart option is gone, and with it the second Freezes session that compared it (v0.96.3)
@@ -36,12 +38,15 @@ public static class TestDay
     private static string StepName(int i) =>
         round && i == Freezes ? (roundPass == 0 ? "round, session 1: where the time goes + drawing (Wildlife LOD off)" : "round, session 2: the same with Wildlife LOD on")
         : round && i == BattleFirst ? "round, session 3: CE battle"
+        : endgame && i == Freezes ? "where the time goes on your own colony (\"" + EndgameSave + "\", 10 min at Superfast, Low TPS profilers)"
         : tpsOnly && i == Freezes ? "where the time goes (10 min at Superfast, Low TPS profilers)" : StepNames[i];
     private const float CountdownSeconds = 10f, StartDelaySeconds = 8f;
 
     private static int step = -1, attempt;
     private static bool buildOnly; // v0.99.2: "rebuild the test base" only
     private static bool tpsOnly; // v0.97.2: "where the time goes": one 10-min session with the Low TPS profilers
+    private static bool endgame; // v1.0.4: that session from the player's colony copy (EndgameSave), autosaves held
+    public static bool Endgame => Active && endgame;
     private static bool ceOnly; // v0.97.0: "CE battle tests only" (player: save testing time)
     // v0.99.12 "next round" (player 2026-12-10: drawing, world pawns, wildlife, CE battles): where the time goes with the
     // frame and interface profilers too, the same with Wildlife LOD on, then one CE battle
@@ -95,6 +100,8 @@ public static class TestDay
         {
             new FloatMenuOption("Next round: drawing, world pawns, wildlife, CE battle (three sessions, ~40 min)", ConfirmRound),
             new FloatMenuOption("Where the time goes (one 10-minute session, ~13-18 min)", ConfirmTps),
+            new FloatMenuOption("Where the time goes on your own colony (copy \"" + EndgameSave + "\", ~13 min)", ConfirmEndgame),
+            new FloatMenuOption("Choose the colony to copy as \"" + EndgameSave + "\"", ChooseEndgameSave),
             new FloatMenuOption("CE battle tests only (two battles, ~15-20 min)", ConfirmCe),
             new FloatMenuOption("Run all tests (~55 min)", Confirm),
             new FloatMenuOption("Rebuild the test base only (~5 min; the next tests use the new base)", ConfirmBuild),
@@ -153,6 +160,57 @@ public static class TestDay
             () => Begin(false, false, false, true), destructive: false, title: "Next round"));
     }
 
+    /// <summary>v1.0.4: copies one of the player's saves to EndgameSave. The end-game tests always start from that copy, so
+    /// before/after runs compare, and the player's own save and autosaves are never loaded into a test or written.</summary>
+    private static void ChooseEndgameSave()
+    {
+        var opts = new List<FloatMenuOption>();
+        try
+        {
+            foreach (var f in GenFilePaths.AllSavedGameFiles.Where(f => !Path.GetFileNameWithoutExtension(f.Name).StartsWith("BMP-")).OrderByDescending(f => f.LastWriteTime).Take(20))
+            {
+                var file = f;
+                string name = Path.GetFileNameWithoutExtension(file.Name);
+                opts.Add(new FloatMenuOption($"{name} ({file.LastWriteTime:yyyy-MM-dd HH:mm}, {file.Length / 1048576} MB)", () =>
+                    Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
+                        $"Copy \"{name}\" as \"{EndgameSave}\"?\n\nYour save is not changed. The end-game tests always load the copy, so results stay comparable while you keep playing. " +
+                        "Choose again later to replace the copy with a newer state of your colony.",
+                        () => CopyEndgame(file.FullName, name), destructive: false, title: "Test copy of your colony"))));
+            }
+        }
+        catch (Exception e) { Log.Warning($"[BigMapPathing] Test copy: saves not listed ({e.Message})"); }
+        if (opts.Count == 0) opts.Add(new FloatMenuOption("No saves found", null));
+        Find.WindowStack.Add(new FloatMenu(opts, "Copy which colony as \"" + EndgameSave + "\"?"));
+    }
+
+    private static void CopyEndgame(string from, string name)
+    {
+        try
+        {
+            File.Copy(from, GenFilePaths.FilePathForSavedGame(EndgameSave), true);
+            Directory.CreateDirectory(Dir);
+            File.AppendAllText(ResultsPath, $"\n{DateTime.Now:yyyy-MM-dd HH:mm:ss} \"{name}\" copied as \"{EndgameSave}\"\n");
+            Messages.Message($"Big Map Pathing: \"{name}\" copied as \"{EndgameSave}\".", MessageTypeDefOf.TaskCompletion, false);
+        }
+        catch (Exception e)
+        {
+            Log.Warning($"[BigMapPathing] Test copy failed: {e.Message}");
+            Messages.Message("Big Map Pathing: the copy failed: " + e.Message, MessageTypeDefOf.RejectInput, false);
+        }
+    }
+
+    private static void ConfirmEndgame()
+    {
+        if (!File.Exists(GenFilePaths.FilePathForSavedGame(EndgameSave))) { ChooseEndgameSave(); return; }
+        Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
+            "Big Map Pathing: where the time goes on your own colony (about 13 minutes, unattended).\n\n" +
+            "Loads \"" + EndgameSave + "\" (the copy, never your own save) and plays 10 minutes at Superfast with the profilers that break down each game tick. " +
+            "Autosaves are held; the save timing is taken by saving once as \"" + EndgameSaveTest + "\".\n\n" +
+            "At the end your Big Map Pathing settings and your mod list are put back exactly as they are now.\n" +
+            "Every start shows a 10 second countdown with a Cancel button.\n\nStart now?",
+            () => Begin(false, true, endgameRun: true), destructive: false, title: "Where the time goes: your colony"));
+    }
+
     private static void ConfirmTps()
     {
         bool have = File.Exists(GenFilePaths.FilePathForSavedGame(ColonySave));
@@ -165,7 +223,7 @@ public static class TestDay
             () => Begin(false, true), destructive: false, title: "Where the time goes"));
     }
 
-    private static void Begin(bool onlyCe, bool onlyTps = false, bool onlyBuild = false, bool nextRound = false)
+    private static void Begin(bool onlyCe, bool onlyTps = false, bool onlyBuild = false, bool nextRound = false, bool endgameRun = false)
     {
         try
         {
@@ -173,13 +231,13 @@ public static class TestDay
             File.Copy(SettingsFile(), SettingsBackup, true);
             if (File.Exists(GenFilePaths.ModsConfigFilePath)) File.Copy(GenFilePaths.ModsConfigFilePath, ModsBackup, true);
             File.AppendAllText(ResultsPath, $"\n=== Test day started {DateTime.Now:yyyy-MM-dd HH:mm:ss}, Big Map Pathing v{BigMapPathingMod.ModVersion} ===\n");
-            ceppOff = false; done = false; ceOnly = onlyCe; tpsOnly = onlyTps; buildOnly = onlyBuild; round = nextRound; roundPass = 0;
+            ceppOff = false; done = false; ceOnly = onlyCe; tpsOnly = onlyTps; buildOnly = onlyBuild; round = nextRound; roundPass = 0; endgame = endgameRun;
             if (nextRound) Result("next round: drawing + world pawns, Wildlife LOD off/on, CE battle");
             if (onlyBuild) Result("rebuild the test base only");
             if (onlyCe) Result("CE battle tests only");
-            if (onlyTps) Result("where the time goes (Low TPS profilers, 10 min)");
+            if (onlyTps) Result(endgameRun ? $"where the time goes on \"{EndgameSave}\" (Low TPS profilers, 10 min)" : "where the time goes (Low TPS profilers, 10 min)");
             bool have = File.Exists(GenFilePaths.FilePathForSavedGame(ColonySave));
-            Prepare(!have || onlyBuild ? Build : onlyCe ? BattleFirst : onlyTps || nextRound ? Freezes : Build);
+            Prepare(endgameRun ? Freezes : !have || onlyBuild ? Build : onlyCe ? BattleFirst : onlyTps || nextRound ? Freezes : Build);
             Restart("starting the test day");
         }
         catch (Exception e)
@@ -204,6 +262,7 @@ public static class TestDay
             buildOnly = kv.TryGetValue("buildOnly", out var bo) && bo == "1";
             round = kv.TryGetValue("round", out var rd) && rd == "1";
             roundPass = kv.TryGetValue("roundPass", out var rp) && int.TryParse(rp, out int rpi) ? rpi : 0;
+            endgame = kv.TryGetValue("endgame", out var eg) && eg == "1";
             done = step >= Done;
             return true;
         }
@@ -211,7 +270,7 @@ public static class TestDay
     }
 
     private static void WriteState() =>
-        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\nceOnly={(ceOnly ? 1 : 0)}\ntpsOnly={(tpsOnly ? 1 : 0)}\nbuildOnly={(buildOnly ? 1 : 0)}\nround={(round ? 1 : 0)}\nroundPass={roundPass}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
+        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\nceOnly={(ceOnly ? 1 : 0)}\ntpsOnly={(tpsOnly ? 1 : 0)}\nbuildOnly={(buildOnly ? 1 : 0)}\nround={(round ? 1 : 0)}\nroundPass={roundPass}\nendgame={(endgame ? 1 : 0)}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
 
     private static void Result(string line)
     {
@@ -378,7 +437,7 @@ public static class TestDay
             LongEventHandler.QueueLongEvent(() => { SetupTestGame(size); PageUtility.InitGameStart(); }, "GeneratingMap", true, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
             return;
         }
-        string save = step == BattleRepeat ? BattleSave : ColonySave;
+        string save = endgame ? EndgameSave : step == BattleRepeat ? BattleSave : ColonySave;
         if (!File.Exists(GenFilePaths.FilePathForSavedGame(save)))
         {
             Result($"step {step + 1} ({StepName(step)}): save \"{save}\" is missing; skipped");

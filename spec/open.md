@@ -5,6 +5,8 @@ per-run result history moved to the project docs (claude/stutters-2026-12-08.md,
 claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps only what is open now._
 
 ## Waiting for the player (2026-12-15)
+- **End-game colony test (v1.0.4, ADR-0052):** the player copies "Eastern Isuay" as "BMP-endgame" (tests menu, dev
+  mode) and runs "Where the time goes on your own colony"; then "data ready". Re-rank the ideas from that run.
 - **Performance ideas:** the Docs "Big Map Pathing: performance ideas from other mods (Dec 2026)" and
   claude/perf-ideas-ranking-2026-12-15.md. Next to build per the player: still to choose (proposed: the "idle ticks"
   release first).

@@ -4,7 +4,8 @@ These come from the player (Gabriel) over many sessions. They override any defau
 rule names where it came from. If a rule seems to conflict with a request, ask.
 
 ## Scope and code
-1. **Goal:** maximum TPS (and FPS) on a 1000×1000 map with ~100 mods, RimWorld 1.7 on Waylith / .NET 10. Simulation
+1. **Goal:** maximum TPS (and FPS) on a 1000×1000 map with ~100 mods, RimWorld 1.7 on Waylith / .NET 10; since
+   2026-12-15 the focus is end-game colonies on smaller maps, tested on a copy of the player's colony (ADR-0052). Simulation
    detail may be trimmed where it doesn't matter for gameplay, but trims are labelled and off by default (ADR-0001).
 2. **Ideas from other mods, never their code.** Reading another mod's DLL/source to learn the idea is fine; copying
    code is not (ADR-0003). Reading the *target* mod's code (e.g. Combat Extended's source) to patch it is fine.

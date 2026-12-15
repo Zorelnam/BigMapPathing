@@ -102,7 +102,14 @@ public static class TestRunner
             case Kind.Freezes:
                 speed = TimeSpeed.Superfast;
                 endAfter = 600f;
-                Add(300f, "autosave", () => LongEventHandler.QueueLongEvent(() => Find.Autosaver.DoAutosave(), "Autosaving", false, null));
+                if (TestDay.Endgame)
+                {
+                    // v1.0.4 (ADR-0052): the player's colony copy: no autosave may overwrite their Autosave-N files, so the
+                    // save timing comes from one ordinary save under a test name instead
+                    holdAutosave = true;
+                    Add(300f, "save as " + TestDay.EndgameSaveTest, () => LongEventHandler.QueueLongEvent(() => { GameDataSaveLoader.SaveGame(TestDay.EndgameSaveTest); Mark("saved", TestDay.EndgameSaveTest); }, "Saving", false, null));
+                }
+                else Add(300f, "autosave", () => LongEventHandler.QueueLongEvent(() => Find.Autosaver.DoAutosave(), "Autosaving", false, null));
                 break;
             case Kind.BattleFirst:
             case Kind.BattleRepeat:
