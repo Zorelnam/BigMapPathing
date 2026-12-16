@@ -1,13 +1,18 @@
 # Open items (update every release)
 
-_Last updated: v1.0.14 (2026-12-16). End-game colony focus (ADR-0052); v1.0.4-1.0.14 measured and built from five
-colony runs: required clothes fix, stack merging (walk skip, mod stacking rules, work list filter), mood total, CE
-loadout reuse, colony bar threshold, goodwill and pawns-in-containers cache (ADR-0054), stat reuse not built
-(ADR-0053), 15/20 FPS steady choices (ADR-0055), one-class work list fix. Long write-ups: claude/endgame-run-2026-12-15.md,
+_Last updated: v1.0.17 (2026-12-16, published). End-game colony focus (ADR-0052); v1.0.4-1.0.17 measured and built
+from six colony runs: required clothes fix, stack merging (walk skip, mod stacking rules, work list filter), mood total,
+CE loadout reuse, colony bar threshold, pawns-in-containers cache (ADR-0054; trade ships counted since v1.0.17), stat
+reuse not built (ADR-0053), 15/20 FPS steady choices (ADR-0055), measured-and-dropped list (ADR-0056), one-class work
+lists removed (ADR-0057), damage-flash portrait redraw limit (v1.0.16). Long write-ups: claude/endgame-run-2026-12-15.md,
 claude/endgame-run-2026-12-16.md, claude/endgame-run-2026-12-16-v1013.md. Older history in earlier project docs._
 
 ## Waiting for the player (2026-12-16)
-- **Next:** the player runs "Where the time goes on your own colony" with v1.0.14 (one-class list check, BulletCE.Impact
+- **Now (after v1.0.17):** nothing pending. v1.0.17 published; check run clean; the player reports the game "runs
+  faster" in normal play. Next work: the player's call. Known leftovers: the PRF caretaker drone in the colony copy
+  still fails to path home from (160,146) to a rebuilt station at (264,169) (~2,000-2,500 warnings a session; the
+  player can remove the rubble or the station); the wealth recount (35-53 ms every ~25 s, item valuation, no exact fix).
+- (done) **Next:** the player runs "Where the time goes on your own colony" with v1.0.14 (one-class list check, BulletCE.Impact
   and Thing.MarketValue timers). Candidates after it: the wealth recount items step, our grouped bar's DrawMini
   (0.26 ms/frame), MapGizmoUtility.MapUIOnGUI (0.46 ms/frame). A PRF drone fails to path home 600-1400 times per
   session (player can fix it in game).
@@ -137,7 +142,7 @@ Vanilla Expanded mods" item and the gravship-arrival freeze notes are in finding
 - Coventech power-armor work givers 10-17 ms per scan, never find a job.
 - New maps ~89-97 s for 1000×1000 (plants 48 s, rock chunks 17 s).
 - ~0.9 ms/tick untimed non-pawn ticking things.
-- Size: 113 files, ~23.5k lines, 198 settings (v1.0.14). The player once paused new features for bloat (ADR-0017);
+- Size: 113 files, ~23.4k lines, 199 settings (v1.0.17). The player once paused new features for bloat (ADR-0017);
   rule 6 (ADR-0050) keeps new code lean; a clean-up was declined (ADR-0051).
 
 ## Suggested removals (the player's call, from the second review)
@@ -146,8 +151,9 @@ loners if Maximum speed isn't used, the stale Docs/roadmap.md (spec/ replaces it
 
 ## Releases
 - **Published by the player since:** v1.0.2 (2026-12-10 17:28 UTC). **v1.0.17 published 2026-12-16** (v1.0.16 prepared first, replaced after the review; check run 14:03/14:15 clean) (player: "shall we
-  make a new release"): BigMapPathing-v1.0.17.zip + Docs/release-notes-v1.0.17.md (everything since 1.0.2). The player
-  publishes (tag v1.0.17 on main; sessions can't push tags).
+  make a new release"): BigMapPathing-v1.0.17.zip + Docs/release-notes-v1.0.17.md (everything since 1.0.2). Published
+  by the player 17:42 UTC (tag v1.0.17 at 3106368, zip 410,287 bytes attached, notes match). v1.0.3-v1.0.16 were never
+  released separately; 1.0.17's notes cover them.
 - **v1.0.0 published by the player** (GitHub release, tag at 739c8ac, before the Camera tab and the label fixes).
 - **v1.0.1 prepared (2026-12-10 14:02, player: "make a release pls"):** main at 78dbd77 pushed; the tag push was
   refused (HTTP 403, tag pushes are blocked from sessions; not routed around). The player creates the GitHub release
