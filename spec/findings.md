@@ -456,3 +456,11 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   (CaretakerDroneStation2469141) at the same spot: the drone still goes for the rubble at (160,146).
 - 2026-12-16 v1.0.17 published on GitHub (zip checked: 410,287 bytes). The player, back to normal play on his own
   colony: "it runs faster" (no numbers; the test sessions above are the measured figures).
+- 2026-12-16 game update 1.7.5028 rev893 -> 1.7.5041 rev1065 (Assembly-CSharp 1.7.9833 -> 1.7.9846). Method-by-method IL
+  diff (names resolved; copies kept in the session at ~/game-5028 and ~/game-5041, tool ~/game-5041/ildiff.py): 38 of
+  ~91,700 methods changed, none hooked or copied by us. Changes: Steam Deck / Steam Frame controller glyphs (SteamDeck),
+  UI scale safety (ResolutionUtility, Dialog_Options, PrefsData), hotkey tips on map/world controls (PlaySettings,
+  TimeControls, Command.GizmoOnGUIInt), paint designator, mod XML files read in sorted order (DirectXmlLoader.SortFiles),
+  texture atlas page caching, three alert texts (deathrest, mech charger, creepjoiner). BMP v1.0.17 loaded on it with
+  "all 78 patches OK". The update also put back the stock RimWorld.runtimeconfig.json (the GC size setting has to be
+  applied again if it was in use) and replaced steam_api64.dll.
