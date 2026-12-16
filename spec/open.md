@@ -37,51 +37,10 @@ claude/endgame-run-2026-12-16.md, claude/endgame-run-2026-12-16-v1013.md. Older 
   claude/perf-ideas-ranking-2026-12-15.md. Next to build per the player: still to choose (proposed: the "idle ticks"
   release first).
 
-## Where things stand (v0.93.2 run, 2026-12-08 19:09-19:19, winter, Stutter test, refuelWake on)
-- Superfast 390 TPS on the test save (134 at 13:45 the same day). 23 hitches ≥150 ms in ~10 min.
-- Path-cost upkeep: quiet since v0.88 (ConnectivityFast).
-- Colonist work-search storm (refuel, 9 Camping Tent ModernTents taking wood or chemfuel): gone after the first ~20 s
-  with FuelSearchFast (exact) + RefuelWake (trim).
-- Starving wild animals' whole-map food search (vanilla LeaveIfStarving, forceScanWholeMap): 71-82 ms per search,
-  ~16 stalls of 150-440 ms in 10 min (some inside Wildlife LOD light ticks). Diet check 16-18%, quick plant tests
-  82-84%, ~25 food sources per search reach the walk check. What's left is going through ~260k food sources.
-- Arrivals: TravelerGroup 1190 ms (outfits 986 ms for 5 pawns), TraderCaravan 964 ms (outfits 568 ms for 24): the
-  game's own PawnApparelGenerator. v0.93.3 times each part of it.
-
-## Closed 2026-12-09 15:26: low TPS was the player's new Vanilla Expanded mods (removed; see rules.md)
-speed.csv at Superfast: 2026-12-08 other 10-15 ms/frame, sim busy 60-76%, 300-390 TPS; 2026-12-09 (all maps, from
-13:44 on) other ~30 ms/frame, sim busy ~22%, 5 ticks/frame, 100-160 TPS, while sim cost per tick is fine (0.6-1.9 ms).
-steadyFps is on (30 FPS target), so the sim only gets what drawing/interface leave. Changed since yesterday: 49 mods
-added (incl. Beyond the Border [captures ~334k plants/rocks beyond the edge to draw], Ocean Overhaul x4 + Reefkin
-[sea textures], Vehicle Map Framework, VE Plants/Flowers/Animals...). Asked: frame + interface profilers on (map
-generation timer and storyteller profiler off), 2 min Superfast; or A/B Beyond the Border off watching "other ms".
-**Reopened 14:31 (v0.95.1 caught it): gravship arrival at an asteroid tile freezes.** GravshipUtility.ArriveNewMap →
-GetOrGenerateMap (synchronous, main thread). 200 ore-lump lines, then GenStep_MutatorPostTerrain (tile mutator workers'
-GeneratePostTerrain) for 4+ min: first 30 s spawned ~55k things (4M walkability notices, 1M path-cost updates); then a
-steady loop every 30 s: SetRegionDirty ~11k, RegionLinkDatabase.LinkFrom ~4.2k, District.TouchesMapEdge ~2.4k,
-TryGenerateRegionFrom ~1.4k, District.AddRegion ~1.4k; sampled inside TryRebuildDirtyRegionsAndRooms > CreateOrUpdateRooms
-> NotifyAffectedDistrictsAndRoomsAndUpdateTemperatureVacuum each time. Reading: ~47 small top-level rebuilds per second,
-each one dirtying cells, making 1 region and re-notifying a huge room (vacuum broadcast to its things, cell counts):
-cost per rebuild grows with map size, so per-cell changes × room size. Which mutator/mod drives it: unknown → v0.95.2
-writes the generating thread's call stack after 60 s. Callers of the updater in staged mod DLLs: VGE 1/2, VEF, Fortified
-(Map.regionAndRoomUpdater refs), Vehicles (own region maker), ASB2/TrueLevels/others not active. BMP's hooks there:
-ColonyFast.Rooms_Prefix (cache bump only), FastMembership (District/Room lists). Not ruled out until the stack is seen.
-14:45 (v0.95.2 loaded): gravship arrival at another tile generated fine in 87 s (MutatorPostTerrain 0.4 s). So the
-freeze depends on the destination tile's mutators. Game mutators whose GeneratePostTerrain spawns or destroys things:
-Caves family (CaveLakes, IceCaves [+ RemoveBulkCollapsingRoofs], LavaCaves: Thing.Destroy), Crevasse (Spawn + SetRoof),
-IceDunes, Iceberg (Spawn), River and Headwater (Thing.Destroy on rock under the river + RemoveBulkCollapsingRoofs + SetRoof). Asked the player for the frozen tile's features; the 13:50 new-game freeze (silent right
-after rocks, i.e. Terrain/MutatorPostTerrain) may be the same cause.
-Earlier note: **"stuck on Generating map" (13:50) was thought not BMP** Player: the scenario/start setup was wrong (a planet
-start offered where a space start was intended, VGE gravship start flow); with that sorted the game runs fine. The
-14:15 retry generated 1000×1000 in 100 s (normal). The v0.95.1 progress report stays in the map generation timer.
-**v0.95.0: the sessions are automated** (Tools tab → Run a test now; ADR-0030). Test day 2026-12-09: session 1 (Freezes) run
-by hand before the runner existed; sessions 2-4 with the Run buttons (see the experiment plan doc).
-**All pending tests are combined in one plan: project doc `claude/experiment-plan-2026-12-08.md`** (4 sessions:
-Freezes test; Stutter test with dev-triggered traveler group / trader caravan / raid / TradeRequest quest; CE battle
-with CEPP; the same battle without CEPP). v0.94.1 "timers A" built (spawn died-thought cleanup, game-over check,
-names, relations, generation attempts; arrivals outside the storyteller get a row; Stutter test rows from 50 ms).
-Covers: v0.94.0 (outfits, all-characters list, JIT rows), the Freezes test second run, the CE battle test (stage 2),
-the trade-request quest freeze, food search / refuel monitoring.
+## Older state (1000×1000 test base, 2026-12-08/09)
+Moved out of this file (it keeps only what is open): the v0.93.2 stutter-test state, the closed "low TPS was the
+Vanilla Expanded mods" item and the gravship-arrival freeze notes are in findings.md and the project docs
+(claude/stutters-2026-12-08-part7.md, claude/testday-2026-12-09.md, claude/experiment-plan-2026-12-08.md).
 
 ## Decisions waiting on data or on the player
 - **Fast pawn lookups: closed** (0.0025 ms/tick measured, ADR-0047).
@@ -173,13 +132,16 @@ the trade-request quest freeze, food search / refuel monitoring.
 - Coventech power-armor work givers 10-17 ms per scan, never find a job.
 - New maps ~89-97 s for 1000×1000 (plants 48 s, rock chunks 17 s).
 - ~0.9 ms/tick untimed non-pawn ticking things.
-- Consolidation: ~94 files, ~18.5k lines, ~177 settings. The player once paused new features for bloat (ADR-0017).
+- Size: 113 files, ~23.5k lines, 198 settings (v1.0.14). The player once paused new features for bloat (ADR-0017);
+  rule 6 (ADR-0050) keeps new code lean; a clean-up was declined (ADR-0051).
 
 ## Suggested removals (the player's call, from the second review)
 PathHeatmap, RateLog, finished profilers (stat lookups, plants, detailed pawn timers), herds / wander jumps / resting
 loners if Maximum speed isn't used, the stale Docs/roadmap.md (spec/ replaces it).
 
 ## Releases
+- **Published by the player since:** v1.0.2 (2026-12-10 17:28 UTC). v1.0.3-v1.0.14 are on main, not released; the
+  player publishes (sessions can't push tags).
 - **v1.0.0 published by the player** (GitHub release, tag at 739c8ac, before the Camera tab and the label fixes).
 - **v1.0.1 prepared (2026-12-10 14:02, player: "make a release pls"):** main at 78dbd77 pushed; the tag push was
   refused (HTTP 403, tag pushes are blocked from sessions; not routed around). The player creates the GitHub release
