@@ -86,6 +86,10 @@ public static class CombatProfiler
         All("CombatExtended.ProjectileCE", "CheckForCollisionBetween", "ProjectileCE.CheckForCollisionBetween");
         All("CombatExtended.ProjectileCE", "RayCastSuppression", "ProjectileCE.RayCastSuppression");
         All("CombatExtended.ProjectileCE", "TryCollideWith", "ProjectileCE.TryCollideWith");
+        // v1.0.11: on the end-game colony each CE bullet in flight cost ~0.2 ms per tick, ~160 us of it in TryCollideWith
+        // (not Impact): time the mod methods it calls, two levels down
+        var collide = AccessTools.Method("CombatExtended.ProjectileCE:TryCollideWith");
+        if (collide != null) WorldPawnTrims.Callees(h, s, collide, 2, new System.Collections.Generic.HashSet<System.Reflection.MethodBase>(), 3);
         All("CombatExtended.SuppressionUtility", "GetCoverPositionFrom", "SuppressionUtility.GetCoverPositionFrom");
         // v0.97: what a raider's TryGiveJob spends its 3-4 ms on (test day 2026-12-09: BestAttackTarget was ~1.1 ms of it)
         All("RimWorld.JobGiver_AIFightEnemy", "UpdateEnemyTarget", "JobGiver_AIFightEnemy.UpdateEnemyTarget (choose target)");

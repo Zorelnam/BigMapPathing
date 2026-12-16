@@ -72,6 +72,20 @@ public static class PawnProfiler
         All(1, "StoreUtility", "TryFindBestBetterStoreCellFor", "[idea] StoreUtility.TryFindBestBetterStoreCellFor (hauling)");
         // v1.0.10: "pawns held in containers" walks every container on the map (~2 ms on the end-game colony); who asks how often
         All(1, "MapPawns", "get_AllPawnsUnspawned", "[idea] MapPawns.AllPawnsUnspawned (walks every container on the map)");
+        // v1.0.11, from the end-game colony and the ideas doc: faction relation lookups walk the faction's relation list
+        // (78 factions there), the wealth recount, and the two costliest mod ticks found (a leveling component ~0.3 ms per
+        // rare tick, a drone station ~0.26 ms per tick) with the mod methods they call
+        All(1, "Faction", "RelationWith", "[idea] Faction.RelationWith (walks the relation list)");
+        All(1, "WealthWatcher", "ForceRecount", "[idea] WealthWatcher.ForceRecount (wealth recount)");
+        var inside = new System.Collections.Generic.HashSet<MethodBase>();
+        foreach (var (typeName, method) in new[] { ("IsekaiComponent", "CompTickRare"), ("Building_DroneStationSpecialGraphics", "Tick") })
+        {
+            var type = GenTypes.AllTypes.FirstOrDefault(t => t.Name == typeName);
+            var m = type == null ? null : AccessTools.Method(type, method);
+            if (m == null || m.IsAbstract) continue;
+            Profiler.Add(h, s, 1, $"[idea] {m.DeclaringType?.Name}.{method} [{m.DeclaringType?.Assembly.GetName().Name}]", m);
+            WorldPawnTrims.Callees(h, s, m, 2, inside, 3);
+        }
         All(1, "SituationalThoughtHandler", "UpdateAllMoodThoughts", "[idea] SituationalThoughtHandler.UpdateAllMoodThoughts");
         All(1, "RCellFinder", "TryFindBestExitSpot", "[idea] RCellFinder.TryFindBestExitSpot (pawns leaving)");
         All(1, "PawnUtility", "EnemiesAreNearby", "[idea] PawnUtility.EnemiesAreNearby (100-tick enemy scan)");

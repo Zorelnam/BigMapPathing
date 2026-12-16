@@ -264,7 +264,7 @@ public static class WorldPawnTrims
 
     // v1.0.9: timers on the mod methods m calls, and on what those call (two levels), skipping the game's, the
     // runtime's, Unity's, generic and body-less methods. Used for slow goodwill rules; labels carry the assembly name.
-    private static void Callees(Harmony h, Profiler.Scope s, System.Reflection.MethodBase m, int depth, HashSet<System.Reflection.MethodBase> timed)
+    internal static void Callees(Harmony h, Profiler.Scope s, System.Reflection.MethodBase m, int depth, HashSet<System.Reflection.MethodBase> timed, int maxDepth = 5)
     {
         List<CodeInstruction> code;
         try { code = PatchProcessor.GetOriginalInstructions(m); } catch { return; }
@@ -277,7 +277,7 @@ public static class WorldPawnTrims
             // the mod's own code only: the game's small getters are called everywhere and a timer on them would cost
             if (ns.StartsWith("System") || ns.StartsWith("Unity") || dt.Assembly == typeof(object).Assembly || dt.Assembly == typeof(Thing).Assembly || !timed.Add(callee)) continue;
             Profiler.Add(h, s, depth, $"{new string(' ', 2 * (depth - 1))}{dt.Name}.{callee.Name} [{dt.Assembly.GetName().Name}]", callee);
-            if (depth < 5) Callees(h, s, callee, depth + 1, timed);
+            if (depth < maxDepth) Callees(h, s, callee, depth + 1, timed, maxDepth);
         }
     }
 }
