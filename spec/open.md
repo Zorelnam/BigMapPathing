@@ -150,7 +150,7 @@ PathHeatmap, RateLog, finished profilers (stat lookups, plants, detailed pawn ti
 loners if Maximum speed isn't used, the stale Docs/roadmap.md (spec/ replaces it).
 
 ## Releases
-- **Published by the player since:** v1.0.2 (2026-12-10 17:28 UTC). **v1.0.17 published 2026-12-16** (v1.0.16 prepared first, replaced after the review; check run 14:03/14:15 clean) (player: "shall we
+- **Latest published: v1.0.17** (before it v1.0.2, 2026-12-10 17:28 UTC). **v1.0.17 published 2026-12-16** (v1.0.16 prepared first, replaced after the review; check run 14:03/14:15 clean) (player: "shall we
   make a new release"): BigMapPathing-v1.0.17.zip + Docs/release-notes-v1.0.17.md (everything since 1.0.2). Published
   by the player 17:42 UTC (tag v1.0.17 at 3106368, zip 410,287 bytes attached, notes match). v1.0.3-v1.0.16 were never
   released separately; 1.0.17's notes cover them.
