@@ -81,6 +81,8 @@ public static class LazyScan
         versionOf = AccessTools.FieldRefAccess<List<Thing>, int>("_version");
         var post = new HarmonyMethod(typeof(LazyScan), nameof(ClassPostfix)) { priority = Priority.Last };
         var patched = new HashSet<MethodInfo>();
+        var why = new Dictionary<string, int>(); // v1.0.13: why kinds of work weren't recognised (v1.0.9-1.0.12 recognised none)
+        void No(string reason) { why.TryGetValue(reason, out int n); why[reason] = n + 1; }
         foreach (var t in GenTypes.AllSubclassesNonAbstract(typeof(WorkGiver_Scanner)))
         {
             try
@@ -89,22 +91,26 @@ public static class LazyScan
                 var job = t.GetMethod(nameof(WorkGiver_Scanner.JobOnThing), new[] { typeof(Pawn), typeof(Thing), typeof(bool) });
                 var has = t.GetMethod(nameof(WorkGiver_Scanner.HasJobOnThing), new[] { typeof(Pawn), typeof(Thing), typeof(bool) });
                 var list = t.GetMethod(nameof(WorkGiver_Scanner.PotentialWorkThingsGlobal), new[] { typeof(Pawn) });
-                if (job == null || job.DeclaringType != t || has == null || has.DeclaringType != typeof(WorkGiver_Scanner) || list == null) continue; // compare declaring types: MethodInfo equality also compares the type it was read from (v1.0.9 bug)
-                if (list.DeclaringType == typeof(WorkGiver_Scanner) || classOf.ContainsKey(t)) continue;
-                var cls = FirstTestClass(job);
-                if (cls == null || cls == typeof(Thing) || !typeof(Thing).IsAssignableFrom(cls)) continue;
+                if (job == null || job.DeclaringType != t) { No("job check not its own"); continue; }
+                if (has == null || has.DeclaringType != typeof(WorkGiver_Scanner)) { No("own has-job check"); continue; } // compare declaring types: MethodInfo equality also compares the type it was read from (v1.0.9 bug)
+                if (list == null || list.DeclaringType == typeof(WorkGiver_Scanner)) { No("no list"); continue; }
+                if (classOf.ContainsKey(t)) { No("all-things list"); continue; }
+                var cls = FirstTestClass(job, out string shape);
+                if (cls == null || cls == typeof(Thing) || !typeof(Thing).IsAssignableFrom(cls)) { No(shape.StartsWith("ldarg.2 isinst") ? $"{t.Name}: starts {shape}" : "job check starts otherwise"); continue; }
                 onlyClass[t] = cls;
                 if (patched.Add(list)) h.Patch(list, postfix: post);
             }
-            catch { onlyClass.Remove(t); }
+            catch (Exception e) { onlyClass.Remove(t); No("error " + e.GetType().Name + ": " + e.Message); }
         }
+        Log.Message("[BigMapPathing] Work lists trimmed to one class, not recognised: " + string.Join("; ", why.OrderByDescending(kv => kv.Value).Take(20).Select(kv => $"{kv.Value}× {kv.Key}")));
         if (onlyClass.Count > 0) Log.Message($"[BigMapPathing] Work lists trimmed to one class: {string.Join(", ", onlyClass.Select(kv => kv.Key.Name + " (" + kv.Value.Name + ")"))}.");
     }
 
     // JobOnThing must open with: ldarg.2; isinst C; brtrue L; ldnull; ret.
-    private static Type? FirstTestClass(MethodInfo m)
+    private static Type? FirstTestClass(MethodInfo m, out string shape)
     {
         var c = PatchProcessor.GetOriginalInstructions(m).Where(x => x.opcode != OpCodes.Nop).ToList();
+        shape = string.Join(" ", c.Take(5).Select(x => x.opcode.Name));
         if (c.Count < 5 || c[0].opcode != OpCodes.Ldarg_2 || c[1].opcode != OpCodes.Isinst || c[1].operand is not Type cls) return null;
         if ((c[2].opcode != OpCodes.Brtrue && c[2].opcode != OpCodes.Brtrue_S) || c[3].opcode != OpCodes.Ldnull || c[4].opcode != OpCodes.Ret) return null;
         return cls;

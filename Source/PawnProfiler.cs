@@ -75,13 +75,19 @@ public static class PawnProfiler
         // v1.0.11, from the end-game colony and the ideas doc: faction relation lookups walk the faction's relation list
         // (78 factions there), the wealth recount, and the two costliest mod ticks found (a leveling component ~0.3 ms per
         // rare tick, a drone station ~0.26 ms per tick) with the mod methods they call
-        All(1, "Faction", "RelationWith", "[idea] Faction.RelationWith (walks the relation list)");
         All(1, "WealthWatcher", "ForceRecount", "[idea] WealthWatcher.ForceRecount (wealth recount)");
+        // v1.0.13: the recount took ~40 ms on the end-game colony: which part
+        All(2, "WealthWatcher", "CalculateWealthItems");
+        All(2, "WealthWatcher", "CalculateWealthFloors");
+        All(2, "WealthWatcher", "GetEquipmentApparelAndInventoryWealth");
+        All(3, "StatWorker_MarketValue", "GetValueUnfinalized");
+        All(3, "StatWorker_MarketValue", "CalculableRecipe");
         var inside = new System.Collections.Generic.HashSet<MethodBase>();
         foreach (var (typeName, method) in new[] { ("IsekaiComponent", "CompTickRare"), ("Building_DroneStationSpecialGraphics", "Tick") })
         {
             var type = GenTypes.AllTypes.FirstOrDefault(t => t.Name == typeName);
             var m = type == null ? null : AccessTools.Method(type, method);
+            if (m?.DeclaringType != null && m.DeclaringType != m.ReflectedType) m = AccessTools.DeclaredMethod(m.DeclaringType, method, Type.EmptyTypes) ?? m; // patch the class that has the body (v1.0.13)
             if (m == null || m.IsAbstract) continue;
             Profiler.Add(h, s, 1, $"[idea] {m.DeclaringType?.Name}.{method} [{m.DeclaringType?.Assembly.GetName().Name}]", m);
             WorldPawnTrims.Callees(h, s, m, 2, inside, 3);

@@ -98,7 +98,7 @@ public class BigMapPathingSettings : ModSettings
     public bool fastHuntCheck = true; // v0.99.7
     public bool fastMerge = true; // v1.0.5 stack merging: partial-stack list first (exact)
     public bool fastMoodTotal = true; // v1.0.6 mood total: each thought worked out once (exact)
-    public bool fastGoodwillPawns = true; // v1.0.10 goodwill recalculation: map pawn lists walked once (exact)
+    public bool fastHeldPawns = true; // v1.0.13 pawns held in containers walked again only after a change (exact; replaces v1.0.10 fastGoodwillPawns)
     public bool compatCeLoadoutReuse = true; // v1.0.7 Compatibility (Combat Extended): loadout check once per job choice
     public bool compatSbcWorkScan = true; // v0.99.5 exact (Compatibility tab, Simple Baby Carry)
     public bool compatVmfHuntCheck = true; // v0.99.10 exact (Compatibility tab, Vehicle Map Framework)
@@ -256,7 +256,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastHuntCheck, "fastHuntCheck", true);
         Scribe_Values.Look(ref fastMerge, "fastMerge", true);
         Scribe_Values.Look(ref fastMoodTotal, "fastMoodTotal", true);
-        Scribe_Values.Look(ref fastGoodwillPawns, "fastGoodwillPawns", true);
+        Scribe_Values.Look(ref fastHeldPawns, "fastHeldPawns", true);
         Scribe_Values.Look(ref compatCeLoadoutReuse, "compatCeLoadoutReuse", true);
         Scribe_Values.Look(ref compatDaRocks, "compatDaRocks", true);
         Scribe_Values.Look(ref compatSbcWorkScan, "compatSbcWorkScan", true);
@@ -395,7 +395,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.12";
+    public const string ModVersion = "1.0.13";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -731,8 +731,8 @@ public class BigMapPathingMod : Mod
             "To find a stack to merge a partial stack into, the game walks everything in that storage. The game also keeps a list of every partial stack in storage; when it has no other stack of the same item in the same storage, there is nothing to merge into and the walk is skipped. Same results. Checks itself now and then.");
         Check(l, "Mood total: each thought worked out once", ref s.fastMoodTotal,
             "To add up a pawn's mood, the game collects all its thoughts again for every group of thoughts and works out each memory's mood effect each time (with many thoughts, more than a millisecond per pawn). Now they are collected and worked out once, and the same sums are made in the same order: the same mood, to the last bit. Checks itself now and then.");
-        Check(l, "Goodwill recalculation: map pawn lists walked once", ref s.fastGoodwillPawns,
-            "Every 1000 ticks the game works out every faction's goodwill situations. A goodwill rule (from a mod, on your colony) that asks for every free colonist made the game walk every container on every map to find the pawns held in them, once per faction (~2 ms each, ~100 ms in all: a stutter every 1000 ticks). Working out the situations only reads the game, so during it, in the same tick, the first walk's list is handed back. Same answers. Checks itself now and then.");
+        Check(l, "Pawns held in containers: walked again only after a change", ref s.fastHeldPawns,
+            "Asking a map for all its pawns includes the pawns held in containers (carried, in pods and caskets, in mod buildings), and the game finds them by walking every container on the map, every time: ~2.9 ms on a big end-game colony, asked by mods for every colonist on a regular basis (~0.28 ms per tick measured). That list only changes when a pawn or container goes into or out of a container, a container is built, placed or removed, or a pawn dies or comes back; until then the last walk's list is handed back. Same answers. Checks itself against a fresh walk now and then.");
         Check(l, "Work searches look only at pawns the job can be for", ref s.workScanFilter,
             "Feeding patients, breastfeeding and bottle-feeding babies, and tending list \"every hungry pawn\" or \"every pawn with a health condition\" on the map as candidates, so each colonist's work search asked all ~900 pawns of a 1000x1000 map how hungry they are and then turned down every wild animal one by one (test Dec 9 on a working base: these searches never found a job and cost about 0.4 ms per tick). For exactly these game work types the list now holds only pawns that pass the tests the game's job check applies first (a person or an animal as the job needs, not a baby, should be fed or tended by the colony, a baby that can suckle), in the game's order; the others would be turned down anyway, so it's the same job for the same pawn. Restart to switch off completely. Status: " + WorkScanFilter.Status);
 

@@ -283,72 +283,87 @@ public static class WorldPawnTrims
 }
 
 /// <summary>
-/// v1.0.10 goodwill recalculation: map pawn lists walked once (exact). Every 1000 ticks the game works out each
-/// faction's goodwill situations, asking every goodwill rule (game and mods). On the end-game colony one mod's rule asks
-/// for every free colonist on every map, once per faction; each time the game rebuilds "pawns held in containers on
-/// the map" by walking every container (~2 ms), so the recalculation took ~100 ms. Working out the situations only reads
-/// the game, so while it runs (and in the same tick, with no faction relation changed) the list from the first walk is
-/// handed back. Checks itself against a fresh walk now and then; stands aside if another mod patches that list.
+/// v1.0.13 pawns held in containers: walked again only after a change (exact by design, self-checked). Asking a map for
+/// "all its pawns" includes the pawns held in containers (carried, in pods and caskets, in mod buildings), and the game
+/// finds those by walking every container on the map, every time (~2.9 ms on the end-game colony; a leveling mod asks
+/// it for every colonist on every rare tick, a goodwill rule once per faction: ~0.28 ms per tick in all). That list only
+/// changes when a pawn or a container goes into or out of a container, a container is spawned or despawned, or a pawn
+/// dies or comes back; each of those counts as a change, and until the next one the last walk's list is handed back.
+/// Checks itself against a fresh walk now and then; stands aside if another mod patches the list.
+/// Replaces v1.0.10's goodwill-only reuse (same getter; that was the special case of "nothing changes meanwhile").
 /// </summary>
-public static class GoodwillPawnReuse
+public static class HeldPawnsCache
 {
     private static BigMapPathingSettings S => BigMapPathingMod.Settings;
     public static readonly Guard Guard = MakeGuard();
     public static bool Aside;
     public static string AsideWhy = "";
-    public static long Reused, Walks;
-    private static int depth, checkDepth;
-    private sealed class Entry { public int tick; public readonly List<Pawn> snap = new(); }
+    public static long Reused, Walks, Changes;
+    private static int version;
+    private static bool checking;
+    private sealed class Entry { public int version = -1; public readonly List<Pawn> snap = new(); }
     private static readonly Dictionary<MapPawns, Entry> walked = new(); // bugcheck: ok R1 keyed by map pawn trackers; GameReset empties it
     private static AccessTools.FieldRef<MapPawns, List<Pawn>>? resultOf;
 
     private static Guard MakeGuard()
     {
-        var g = Guard.Add("Goodwill recalculation: map pawn lists walked once");
-        g.StatusText = () => !S.fastGoodwillPawns ? "off in settings" : Aside ? "off: " + AsideWhy
-            : !g.Active ? "turned itself off: " + g.Tripped : (S.selfChecks ? $"on, {g.Checks} self-checks passed" : "on (self-checks off)") + $", {Reused:N0} walks saved of {Reused + Walks:N0}";
+        var g = Guard.Add("Pawns held in containers: walked again only after a change");
+        g.StatusText = () => !S.fastHeldPawns ? "off in settings" : Aside ? "off: " + AsideWhy
+            : !g.Active ? "turned itself off: " + g.Tripped : (S.selfChecks ? $"on, {g.Checks} self-checks passed" : "on (self-checks off)") + $", {Reused:N0} walks saved of {Reused + Walks:N0} ({Changes:N0} changes seen)";
         return g;
     }
 
     public static void Apply(Harmony h)
     {
-        var inner = typeof(GoodwillSituationManager).GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)
-            .FirstOrDefault(m => m.Name == "Recalculate" && m.GetParameters().Length == 2 && m.GetParameters()[1].Name == "outSituations");
         var getter = AccessTools.PropertyGetter(typeof(MapPawns), "AllPawnsUnspawned");
-        var relation = AccessTools.Method(typeof(Faction), "Notify_RelationKindChanged");
         resultOf = AccessTools.FieldRefAccess<MapPawns, List<Pawn>>("allPawnsUnspawnedResult");
-        if (inner == null || getter == null || relation == null) { Aside = true; AsideWhy = "the game's code looks different"; return; }
-        h.Patch(inner, prefix: new HarmonyMethod(typeof(GoodwillPawnReuse), nameof(Enter)) { priority = Priority.First }, finalizer: new HarmonyMethod(typeof(GoodwillPawnReuse), nameof(Leave)) { priority = Priority.Last });
-        h.Patch(getter, prefix: new HarmonyMethod(typeof(GoodwillPawnReuse), nameof(Get_Prefix)) { priority = Priority.Last }, postfix: new HarmonyMethod(typeof(GoodwillPawnReuse), nameof(Get_Postfix)) { priority = Priority.First });
-        h.Patch(relation, prefix: new HarmonyMethod(typeof(GoodwillPawnReuse), nameof(Forget)));
+        var added = AccessTools.Method(typeof(ThingOwner), "NotifyAdded");
+        var removed = AccessTools.Method(typeof(ThingOwner), "NotifyRemoved");
+        var spawn = AccessTools.Method(typeof(Thing), nameof(Thing.SpawnSetup));
+        var despawn = AccessTools.Method(typeof(Thing), nameof(Thing.DeSpawn));
+        var dead = AccessTools.Method(typeof(Pawn_HealthTracker), "SetDead");
+        var back = AccessTools.Method(typeof(Pawn_HealthTracker), "Notify_Resurrected");
+        if (getter == null || added == null || removed == null || spawn == null || despawn == null || dead == null || back == null) { Aside = true; AsideWhy = "the game's code looks different"; return; }
+        h.Patch(getter, prefix: new HarmonyMethod(typeof(HeldPawnsCache), nameof(Get_Prefix)) { priority = Priority.Last }, postfix: new HarmonyMethod(typeof(HeldPawnsCache), nameof(Get_Postfix)) { priority = Priority.First });
+        var item = new HarmonyMethod(typeof(HeldPawnsCache), nameof(Item_Prefix));
+        h.Patch(added, prefix: item);
+        h.Patch(removed, prefix: item);
+        var holder = new HarmonyMethod(typeof(HeldPawnsCache), nameof(Holder_Prefix));
+        h.Patch(spawn, prefix: holder);
+        h.Patch(despawn, prefix: holder);
+        var any = new HarmonyMethod(typeof(HeldPawnsCache), nameof(Changed));
+        h.Patch(dead, prefix: any);
+        h.Patch(back, prefix: any);
         void Check()
         {
-            var others = LateChecks.Others(getter, inner);
+            var others = LateChecks.Others(getter);
             if (others.Count > 0 && !Aside)
             {
                 Aside = true; AsideWhy = "another mod patches it (" + string.Join(", ", others) + ")";
-                Log.Message("[BigMapPathing] Goodwill recalculation, map pawn lists walked once: stands aside, " + AsideWhy);
+                Log.Message("[BigMapPathing] Pawns held in containers, walked again only after a change: stands aside, " + AsideWhy);
             }
         }
         LongEventHandler.ExecuteWhenFinished(Check);
-        LateChecks.Add("goodwill pawn lists", Check);
+        LateChecks.Add("pawns held in containers", Check);
     }
 
-    public static void Enter() => depth++;
-    public static Exception? Leave(Exception? __exception) { if (depth > 0) depth--; return __exception; }
-    public static void Forget() => walked.Clear(); // a relation changed: pawns may act on it, walk again
+    public static void Changed() { version++; Changes++; }
+    public static void Item_Prefix(Thing item) { if (item is Pawn || item is IThingHolder) Changed(); }
+    public static void Holder_Prefix(Thing __instance) { if (__instance is IThingHolder) Changed(); }
 
-    private static bool Applies => depth > 0 && S.fastGoodwillPawns && !Aside && Guard.Active && UnityData.IsInMainThread;
+    private static bool Applies => S.fastHeldPawns && !Aside && Guard.Active && UnityData.IsInMainThread;
 
     public static bool Get_Prefix(MapPawns __instance, ref List<Pawn> __result, bool __runOriginal)
     {
+        checking = false;
         if (!__runOriginal || !Applies) return true;
         try
         {
-            if (!walked.TryGetValue(__instance, out var e) || e.tick != Find.TickManager.TicksGame) return true;
+            if (!walked.TryGetValue(__instance, out var e) || e.version != version) return true;
+            if (Guard.Due()) { checking = true; return true; } // walk and compare in the postfix
             var list = resultOf!(__instance);
-            if (list == null || list.Count != e.snap.Count) return true; // something else rebuilt it: walk again
-            if (Guard.Due()) { checkDepth = depth; return true; } // walk and compare in the postfix
+            if (list == null) return true;
+            if (!list.SequenceEqual(e.snap)) { list.Clear(); list.AddRange(e.snap); } // a caller changed the shared list
             __result = list;
             Reused++;
             return false;
@@ -358,18 +373,18 @@ public static class GoodwillPawnReuse
 
     public static void Get_Postfix(MapPawns __instance, List<Pawn> __result, bool __runOriginal)
     {
-        if (!__runOriginal || !Applies || __result == null) { checkDepth = 0; return; }
+        bool check = checking; checking = false;
+        if (!__runOriginal || !Applies || __result == null) return;
         try
         {
-            bool checking = checkDepth > 0; checkDepth = 0;
             if (!walked.TryGetValue(__instance, out var e)) walked[__instance] = e = new Entry();
-            if (checking && e.tick == Find.TickManager.TicksGame && !e.snap.SequenceEqual(__result))
+            if (check && e.version == version && !e.snap.SequenceEqual(__result))
             {
-                Guard.Trip($"the pawns held in containers changed during the goodwill recalculation ({e.snap.Count} → {__result.Count})");
+                Guard.Trip($"the pawns held in containers changed without a container change being seen ({e.snap.Count} → {__result.Count})");
                 return;
             }
             Walks++;
-            e.tick = Find.TickManager.TicksGame;
+            e.version = version;
             e.snap.Clear(); e.snap.AddRange(__result);
         }
         catch (Exception ex) { Guard.Trip("error: " + ex.Message); }

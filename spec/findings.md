@@ -418,3 +418,8 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   ThingOwnerUtility.GetAllThingsRecursively over every container on the map (rebuilt on every call). Corpse hauling:
   1 ms per scan but ~0.024 scans/tick; WorkGiver_HaulCorpses.JobOnThing 0.007 calls/tick, 0.4 us. C# note:
   MethodInfo == compares ReflectedType too, so t.GetMethod(...) on a subclass never equals the base's MethodInfo.
+- 2026-12-16 v1.0.12 colony run: goodwill (KindredSide) 0.104 → 0.010 ms/tick. Stats top-level 0.375 ms/tick, repeats
+  0.058 ms/tick, 0 changed repeats (stat reuse not built). MapPawns.AllPawnsUnspawned 2.9 ms per call, 0.1 calls/tick
+  (0.28-0.43 ms/tick); Isekai PassiveTreeTracker.UpdateColonistCountCache (from IsekaiComponent.CompTickRare) is ~3 ms
+  per call. WealthWatcher.ForceRecount ~40 ms. Faction.RelationWith 8.5 calls/tick, 0.3 us. CE ProjectileCE.TryCollideWith
+  ~132 us/call, its CE callees ~15 us. PRF drone station Tick has no body of its own (base class has it).

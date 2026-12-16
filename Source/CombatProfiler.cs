@@ -90,6 +90,13 @@ public static class CombatProfiler
         // (not Impact): time the mod methods it calls, two levels down
         var collide = AccessTools.Method("CombatExtended.ProjectileCE:TryCollideWith");
         if (collide != null) WorldPawnTrims.Callees(h, s, collide, 2, new System.Collections.Generic.HashSet<System.Reflection.MethodBase>(), 3);
+        // v1.0.13: its CE helpers were cheap (~15 of ~130 us): name other mods' hooks on it, which count in its time
+        if (collide != null) LongEventHandler.ExecuteWhenFinished(() =>
+        {
+            var info = Harmony.GetPatchInfo(collide);
+            var owners = info == null ? new string[0] : info.Prefixes.Concat(info.Postfixes).Concat(info.Transpilers).Concat(info.Finalizers).Select(p => p.owner).Where(o => o != h.Id).Distinct().ToArray();
+            Log.Message("[BigMapPathing] Combat profiler: other hooks on ProjectileCE.TryCollideWith: " + (owners.Length == 0 ? "none" : string.Join(", ", owners)));
+        });
         All("CombatExtended.SuppressionUtility", "GetCoverPositionFrom", "SuppressionUtility.GetCoverPositionFrom");
         // v0.97: what a raider's TryGiveJob spends its 3-4 ms on (test day 2026-12-09: BestAttackTarget was ~1.1 ms of it)
         All("RimWorld.JobGiver_AIFightEnemy", "UpdateEnemyTarget", "JobGiver_AIFightEnemy.UpdateEnemyTarget (choose target)");
