@@ -388,3 +388,20 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
       effecters 0.006. The "idle ticks" parts are small, as the IL suggested.
   - Drawing per frame: Map.MapUpdate ~4.7 ms (DrawDynamicThings 2.8, pawn rendering ~1.7 for ~76 pawns), interface
     ~3.6 ms (two OnGUI passes; colonist bar ~0.9 per pass ≈ 1.8 ms per frame, grouped bar on).
+- 2026-12-15 end-game colony, v1.0.8, two sessions (19:02 Low TPS, 19:15 detail). Both started at tick 21515386, so the
+  pause-on-load fix works. Pawns at the end: 32 and 43.
+  - Session 1 vs run 1 (17:22): 206 vs 190 TPS; sim 3.30 vs 3.40 ms/tick; ~12.8 vs ~14 ms per frame outside the sim.
+    Colonist TickInterval 0.41 vs 0.58 ms/tick.
+  - Detail vs 18:16:
+    - CE UpdateLoadout.GetPriority 0.016 vs 0.124 ms/tick; 8,227 of 10,345 scores reused, 96 self-checks passed.
+    - TotalMoodOffset 0.025 vs 0.108 (~0.31 vs ~1.35 ms per call); 126 + 98 self-checks passed.
+    - Priority sorter 0.15 vs 0.32.
+  - MergeFast: 99.8% of storage walks skipped (1,242,506 of 1,245,124; 2,480 self-checks passed). The 9 mod rules were
+    read as 5 never, 3 restrict, 1 same-def. But HaulMerge still costs ~1.25 ms per scan: the cost is the scan over
+    ~390 mergeables (pre-checks, reachability), not the walk. Next: filter hopeless mergeables out of
+    PotentialWorkThingsGlobal.
+  - Goodwill: Kindred's GoodwillSituationWorker_KindredSide.GetNaturalGoodwillOffset is 0.10 of the 0.114 ms/tick
+    (~2 ms per call, ~50 calls per 1000-tick recalculation, ~100 ms stutter). Its body calls Kindred allegiance helpers
+    (game component lookups, side/patron/opposed checks); which one is slow is not timed yet.
+  - Grouped colonist bar: ColonistBarOnGUI ~0.66 vs ~0.9 ms per call. Our postfix is 0.2 of it; the rest is the game's
+    and other mods' code, plus portrait re-renders.
