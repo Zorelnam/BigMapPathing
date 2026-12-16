@@ -26,7 +26,8 @@ public static class FrameCap
     private static AccessTools.FieldRef<TickManager, Stopwatch>? clockRef;
 
     private static bool On => BigMapPathingMod.Settings.steadyFps && Current.ProgramState == ProgramState.Playing;
-    private static int Fps => BigMapPathingMod.Settings.steadyFpsTarget >= 60 ? 60 : 30;
+    // v1.0.14: 15 and 20 FPS too (player: drawing took ~16 ms of each 33 ms frame at 30 FPS)
+    private static int Fps => BigMapPathingMod.Settings.steadyFpsTarget switch { >= 60 => 60, >= 30 => 30, >= 20 => 20, _ => 15 };
 
     public static void Apply(Harmony h)
     {

@@ -90,6 +90,9 @@ public static class CombatProfiler
         // (not Impact): time the mod methods it calls, two levels down
         var collide = AccessTools.Method("CombatExtended.ProjectileCE:TryCollideWith");
         if (collide != null) WorldPawnTrims.Callees(h, s, collide, 2, new System.Collections.Generic.HashSet<System.Reflection.MethodBase>(), 3);
+        // v1.0.14: no other mod hooks it; the log's stack traces show bullet hits running BulletCE.Impact (damage, deaths)
+        // through it, an override the base-class timer above doesn't see
+        All("CombatExtended.BulletCE", "Impact", "BulletCE.Impact (a bullet hits: damage, injuries, deaths)");
         // v1.0.13: its CE helpers were cheap (~15 of ~130 us): name other mods' hooks on it, which count in its time
         if (collide != null) LongEventHandler.ExecuteWhenFinished(() =>
         {

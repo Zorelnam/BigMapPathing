@@ -113,7 +113,7 @@ Code: DrawFast, NearThings, OverlayFast, PawnPrewarm, MapTrims (edge shading), T
 ## Game speed and frame rate (Speed tab)
 Code: SpeedTrims, FrameCap, AutosaveRealTime, SpeedReadout.
 Adjustable top speeds (`superfastMultiplier` 6, `ultrafastMultiplier` 15 = vanilla), never slow down for events,
-steady frame rate (`steadyFps`, 30/60, off; Max on at 30), smooth camera (off; Balanced+), autosave by real time
+steady frame rate (`steadyFps`, 15/20/30/60 since v1.0.14, off; Max on at 30), smooth camera (off; Balanced+), autosave by real time
 (`autosaveRealMinutes`), speed readout (off).
 
 ## Memory

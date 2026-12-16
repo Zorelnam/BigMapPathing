@@ -98,10 +98,28 @@ public static class LazyScan
                 var cls = FirstTestClass(job, out string shape);
                 if (cls == null || cls == typeof(Thing) || !typeof(Thing).IsAssignableFrom(cls)) { No(shape.StartsWith("ldarg.2 isinst") ? $"{t.Name}: starts {shape}" : "job check starts otherwise"); continue; }
                 onlyClass[t] = cls;
-                if (patched.Add(list)) h.Patch(list, postfix: post);
+                // Harmony patches only the class that has the body: a method read through a subclass must be read again
+                // from its declaring class (v1.0.9-1.0.13 bug: "You can only patch implemented methods")
+                var body = AccessTools.DeclaredMethod(list.DeclaringType!, list.Name, new[] { typeof(Pawn) }) ?? list;
+                if (patched.Add(body)) h.Patch(body, postfix: post);
             }
             catch (Exception e) { onlyClass.Remove(t); No("error " + e.GetType().Name + ": " + e.Message); }
         }
+        // the list is cut from the job check's original code: a kind of work whose job check another mod hooks goes back to
+        // the full list (that hook may accept other things)
+        void Check()
+        {
+            foreach (var t in onlyClass.Keys.ToList())
+            {
+                var others = LateChecks.Others(t.GetMethod(nameof(WorkGiver_Scanner.JobOnThing), new[] { typeof(Pawn), typeof(Thing), typeof(bool) }),
+                    AccessTools.DeclaredMethod(typeof(WorkGiver_Scanner), nameof(WorkGiver_Scanner.HasJobOnThing)));
+                if (others.Count == 0) continue;
+                onlyClass.Remove(t);
+                Log.Message($"[BigMapPathing] Work lists trimmed to one class: {t.Name} keeps its full list (its job check is hooked by {string.Join(", ", others)}).");
+            }
+        }
+        LateChecks.Add("one-class work lists", Check);
+        Check();
         Log.Message("[BigMapPathing] Work lists trimmed to one class, not recognised: " + string.Join("; ", why.OrderByDescending(kv => kv.Value).Take(20).Select(kv => $"{kv.Value}× {kv.Key}")));
         if (onlyClass.Count > 0) Log.Message($"[BigMapPathing] Work lists trimmed to one class: {string.Join(", ", onlyClass.Select(kv => kv.Key.Name + " (" + kv.Value.Name + ")"))}.");
     }

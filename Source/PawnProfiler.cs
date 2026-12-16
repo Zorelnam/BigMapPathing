@@ -82,6 +82,8 @@ public static class PawnProfiler
         All(2, "WealthWatcher", "GetEquipmentApparelAndInventoryWealth");
         All(3, "StatWorker_MarketValue", "GetValueUnfinalized");
         All(3, "StatWorker_MarketValue", "CalculableRecipe");
+        // v1.0.14: items were ~26 of the recount's ~35-50 ms: valuing them vs finding them (the rest of CalculateWealthItems)
+        All(3, "Thing", "get_MarketValue", "Thing.MarketValue (one item valued)");
         var inside = new System.Collections.Generic.HashSet<MethodBase>();
         foreach (var (typeName, method) in new[] { ("IsekaiComponent", "CompTickRare"), ("Building_DroneStationSpecialGraphics", "Tick") })
         {
