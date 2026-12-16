@@ -215,7 +215,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `Pawn_InteractionsTracker.InteractionsTrackerTickInterval` | PawnProfiler (timer) |
 | `Pawn_InventoryTracker.InventoryTrackerTick` | PawnProfiler (timer) |
 | `Pawn_JobTracker.CheckForJobOverride` | PawnProfiler (timer) |
-| `Pawn_JobTracker.DetermineNextJob` | PawnProfiler (timer) |
+| `Pawn_JobTracker.DetermineNextJob` | PawnProfiler (timer), StatProfiler (finalizer), StatProfiler (prefix) |
 | `Pawn_JobTracker.JobTrackerTick` | PawnProfiler (timer) |
 | `Pawn_JobTracker.JobTrackerTickInterval` | HerdLod (prefix), PawnProfiler (timer) |
 | `Pawn_JobTracker.StartJob` | HerdLod (postfix) |
@@ -345,7 +345,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `ThinkNode_PrioritySorter.TryIssueJobPackage` | CeLoadoutReuse (prefix), PawnProfiler (timer) |
 | `ThoughtHandler.TotalMoodOffset` | MoodTotalFast (prefix), PawnProfiler (timer) |
 | `TickList.Tick` | TickPhases (prefix) |
-| `TickManager.DoSingleTick` | SpeedTrims (prefix) |
+| `TickManager.DoSingleTick` | SpeedTrims (prefix), StatProfiler (finalizer), StatProfiler (prefix) |
 | `TickManager.get_TickRateMultiplier` | SpeedTrims (postfix) |
 | ⚠ `TickManager.TickManagerUpdate` | FrameCap (postfix), FrameCap (transpiler), Hitches (prefix), SpeedTrims (postfix) |
 | `TimeSlower.get_ForcedNormalSpeed` | SpeedTrims (postfix) |
@@ -472,6 +472,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **SpeedTrims**: `TickManager.DoSingleTick`, `TickManager.get_TickRateMultiplier`, `TickManager.TickManagerUpdate`, `TimeSlower.get_ForcedNormalSpeed`
 - **SpikeProfiler**: `IncidentWorker.TryExecute`, `MapFileCompressor.BuildCompressedString`, `MapFileCompressor.ExposeData`, `PawnGenerator.GeneratePawn`, `ScribeSaver.FinalizeSaving`
 - **StarvingFoodScan**: `FoodUtility.BestFoodSourceOnMap`, `GenClosest.ClosestThing_Global`
+- **StatProfiler**: `Pawn_JobTracker.DetermineNextJob`, `TickManager.DoSingleTick`
 - **StorytellerProfiler**: `Storyteller.StorytellerTick`
 - **TestDay**: `Game.FinalizeInit`, `OptionListingUtility.DrawOptionListing`, `UIRoot_Entry.UIRootOnGUI`, `UIRoot_Play.UIRootOnGUI`
 - **TestRunner**: `Autosaver.AutosaverTick`, `UIRoot_Play.UIRootOnGUI`
@@ -541,7 +542,8 @@ features hook the same method (fine when intended; check the order/priority and 
 | SpikeProfiler.cs:44 | `Profiler.AddAll(h, s, 1, typeof(Game), "ExposeData", " Game.ExposeData (everything saved)")` |
 | SpikeProfiler.cs:46 | `Profiler.AddAll(h, s, 2, typeof(World), "ExposeData", " World.ExposeData")` |
 | SpikeProfiler.cs:47 | `Profiler.AddAll(h, s, 2, typeof(Map), "ExposeData", " Map.ExposeData")` |
-| StatProfiler.cs:46 | `h.Patch(m, prefix: pre, finalizer: fin)` |
+| StatProfiler.cs:54 | `h.Patch(m, prefix: pre, finalizer: fin)` |
+| StatProfiler.cs:62 | `h.Patch(m, postfix: new HarmonyMethod(typeof(StatProfiler), nameof(Repeat_Postfix))` |
 | StorytellerProfiler.cs:71 | `harmony!.Patch(m, prefix: new HarmonyMethod(t, pre)` |
 | StorytellerProfiler.cs:106 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre)` |
 | StorytellerProfiler.cs:110 | `IEnumerable<MethodBase> All(Type type, string name) => type.GetMethods(BindingFlags.Public / BindingFlags.NonPublic / BindingFlags.Static / BindingFlags.Instanc` |

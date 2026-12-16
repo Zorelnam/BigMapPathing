@@ -299,9 +299,10 @@ public static class TestDay
             {
                 // v1.0.5: session 2 on the colony copy: what the colonists' ticks are made of (detail timers on
                 // colonists; they slow those pawns, so session 1 stays the comparable one) plus drawing and interface
-                S.profileDetail = true; S.detailTarget = 0; S.profileFrame = S.profileUi = true;
+                // v1.0.11: plus the stat profiler with its repeat counters (same-tick stat reuse: worth it? exact where?)
+                S.profileDetail = true; S.detailTarget = 0; S.profileFrame = S.profileUi = S.profileStats = true;
                 S.Write();
-                Result("your colony, session 2: Low TPS + colonist detail + frame and interface profilers");
+                Result("your colony, session 2: Low TPS + colonist detail + frame, interface and stat profilers");
             }
             if (round && next == Freezes)
             {

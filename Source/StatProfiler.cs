@@ -17,10 +17,18 @@ namespace BigMapPathing;
 /// GetStatValueForPawn per StatDef: calls, inclusive time, and "top-level" time
 /// (calls not nested inside another stat lookup, so they can be summed without
 /// double counting). Used to decide which stats are worth caching.
+/// v1.0.11 repeat counters (main thread, GetStatValue only): a lookup is a repeat when the same thing, stat and
+/// post-process flag were already asked in the same tick (or, outside ticks, the same frame). Per stat: repeats,
+/// their top-level time (what reuse could save), repeats whose value differed from the earlier answer (what would make
+/// plain per-tick reuse wrong), and repeats inside one job choice or outside ticks (drawing and interface), where the
+/// exact "read-only stretch" reuse would apply.
 /// </summary>
 public static class StatProfiler
 {
-    private sealed class Slot { public long Calls, Ticks, TopCalls, TopTicks; }
+    private sealed class Slot { public long Calls, Ticks, TopCalls, TopTicks, Repeats, RepeatTopTicks, Changed, InJob, InFrame; }
+    private sealed class Seen { public float value; public int scope; }
+    private static readonly Dictionary<(Thing, StatDef, bool), Seen> seen = new(); // bugcheck: ok R1 emptied every tick and frame, and in Reset
+    private static int seenStamp = int.MinValue, jobDepth, jobScope, tickDepth;
 
     private static Slot?[] slots = new Slot?[512];
     private static readonly object growLock = new();
@@ -47,6 +55,17 @@ public static class StatProfiler
                 catch (Exception e) { Log.Warning($"[BigMapPathing] StatProfiler: could not patch {name}: {e.Message}"); }
             }
         }
+        foreach (var m in typeof(StatExtension).GetMethods().Where(x => x.Name == nameof(StatExtension.GetStatValue)))
+        {
+            var ps = m.GetParameters();
+            if (ps.Length < 3 || !typeof(Thing).IsAssignableFrom(ps[0].ParameterType) || ps[1].ParameterType != typeof(StatDef) || ps[2].ParameterType != typeof(bool) || m.ReturnType != typeof(float)) continue;
+            try { h.Patch(m, postfix: new HarmonyMethod(typeof(StatProfiler), nameof(Repeat_Postfix)) { priority = Priority.Last }); }
+            catch (Exception e) { Log.Warning($"[BigMapPathing] StatProfiler: repeat counter off: {e.Message}"); }
+        }
+        var job = AccessTools.Method(typeof(Verse.AI.Pawn_JobTracker), "DetermineNextJob");
+        if (job != null) h.Patch(job, prefix: new HarmonyMethod(typeof(StatProfiler), nameof(Job_Prefix)), finalizer: new HarmonyMethod(typeof(StatProfiler), nameof(Job_Finalizer)));
+        var tick = AccessTools.Method(typeof(TickManager), nameof(TickManager.DoSingleTick));
+        if (tick != null) h.Patch(tick, prefix: new HarmonyMethod(typeof(StatProfiler), nameof(Tick_Prefix)), finalizer: new HarmonyMethod(typeof(StatProfiler), nameof(Tick_Finalizer)));
         Status = ok > 0 ? $"{ok} stat entry points timed" : "FAILED (no entry points)";
         Log.Message($"[BigMapPathing] StatProfiler: {Status}. Output: {FilePath}");
     }
@@ -74,11 +93,37 @@ public static class StatProfiler
         return s;
     }
 
+    public static void Job_Prefix() { if (jobDepth++ == 0) jobScope++; }
+    public static Exception? Job_Finalizer(Exception? __exception) { if (jobDepth > 0) jobDepth--; return __exception; }
+    public static void Tick_Prefix() => tickDepth++;
+    public static Exception? Tick_Finalizer(Exception? __exception) { if (tickDepth > 0) tickDepth--; return __exception; }
+
+    // Harmony runs postfixes before finalizers: this call's start is on the prefix's stack, at depth - 1.
+    [ThreadStatic] private static long[]? starts;
+    public static void Repeat_Postfix(Thing __0, StatDef __1, bool __2, float __result)
+    {
+        if (!BigMapPathingMod.Settings.profileStats || __0 == null || __1 == null || !UnityData.IsInMainThread) return;
+        int stamp = tickDepth > 0 ? Find.TickManager.TicksGame : -UnityEngine.Time.frameCount;
+        if (stamp != seenStamp) { seen.Clear(); seenStamp = stamp; }
+        int scope = jobDepth > 0 ? jobScope : 0;
+        var key = (__0, __1, __2);
+        if (!seen.TryGetValue(key, out var e)) { seen[key] = new Seen { value = __result, scope = scope }; return; }
+        var s = Get(__1);
+        s.Repeats++;
+        if (depth == 1 && starts != null) s.RepeatTopTicks += Stopwatch.GetTimestamp() - starts[0];
+        if (BitConverter.SingleToInt32Bits(e.value) != BitConverter.SingleToInt32Bits(__result)) s.Changed++;
+        if (scope != 0 && e.scope == scope) s.InJob++;
+        if (tickDepth == 0) s.InFrame++;
+        e.value = __result; e.scope = scope;
+    }
+
     public static void Prefix(out long __state)
     {
         if (!BigMapPathingMod.Settings.profileStats) { __state = 0; return; }
-        depth++;
         __state = Stopwatch.GetTimestamp();
+        starts ??= new long[64];
+        if (depth < 64) starts[depth] = __state;
+        depth++;
     }
 
     // Parameter name must match the original methods' StatDef parameter: "stat".
@@ -112,7 +157,7 @@ public static class StatProfiler
 
         var inv = CultureInfo.InvariantCulture;
         string now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", inv);
-        var rows = new List<(string name, long calls, long t, long topCalls, long topT)>();
+        var rows = new List<(string name, long calls, long t, long topCalls, long topT, long rep, long repT, long chg, long inJob, long inFrame)>();
         var arr = slots;
         double totalTopMs = 0;
         for (int i = 0; i < arr.Length; i++)
@@ -121,18 +166,23 @@ public static class StatProfiler
             if (s == null) continue;
             long c = Interlocked.Exchange(ref s.Calls, 0), t = Interlocked.Exchange(ref s.Ticks, 0);
             long tc = Interlocked.Exchange(ref s.TopCalls, 0), tt = Interlocked.Exchange(ref s.TopTicks, 0);
+            long rp = Interlocked.Exchange(ref s.Repeats, 0), rpt = Interlocked.Exchange(ref s.RepeatTopTicks, 0), ch = Interlocked.Exchange(ref s.Changed, 0);
+            long ij = Interlocked.Exchange(ref s.InJob, 0), inf = Interlocked.Exchange(ref s.InFrame, 0);
             if (c == 0) continue;
             string name = i < DefDatabase<StatDef>.AllDefsListForReading.Count ? DefDatabase<StatDef>.AllDefsListForReading.FirstOrDefault(d => d.index == i)?.defName ?? ("#" + i) : ("#" + i);
-            rows.Add((name, c, t, tc, tt));
+            rows.Add((name, c, t, tc, tt, rp, rpt, ch, ij, inf));
             totalTopMs += tt * 1000.0 / Stopwatch.Frequency;
         }
         var sb = new StringBuilder();
-        sb.Append(string.Format(inv, "{0},{1},\"(all stats, top-level)\",{2:F1},,{3:F4},{3:F4}\n", now, ticks, rows.Sum(r => r.topCalls) / (double)ticks, totalTopMs / ticks));
+        double F(long t) => t * 1000.0 / Stopwatch.Frequency / ticks;
+        sb.Append(string.Format(inv, "{0},{1},\"(all stats, top-level)\",{2:F1},,{3:F4},{3:F4},{4:F1},{5:F4},{6:F2},{7:F1},{8:F1}\n", now, ticks, rows.Sum(r => r.topCalls) / (double)ticks, totalTopMs / ticks,
+            rows.Sum(r => r.rep) / (double)ticks, F(rows.Sum(r => r.repT)), rows.Sum(r => r.chg) / (double)ticks, rows.Sum(r => r.inJob) / (double)ticks, rows.Sum(r => r.inFrame) / (double)ticks));
         foreach (var r in rows.OrderByDescending(r => r.t).Take(60))
         {
             double ms = r.t * 1000.0 / Stopwatch.Frequency, tms = r.topT * 1000.0 / Stopwatch.Frequency;
-            sb.Append(string.Format(inv, "{0},{1},\"{2}\",{3:F2},{4:F2},{5:F4},{6:F4}\n",
-                now, ticks, r.name, r.calls / (double)ticks, ms * 1000.0 / r.calls, ms / ticks, tms / ticks));
+            sb.Append(string.Format(inv, "{0},{1},\"{2}\",{3:F2},{4:F2},{5:F4},{6:F4},{7:F2},{8:F4},{9:F3},{10:F2},{11:F2}\n",
+                now, ticks, r.name, r.calls / (double)ticks, ms * 1000.0 / r.calls, ms / ticks, tms / ticks,
+                r.rep / (double)ticks, F(r.repT), r.chg / (double)ticks, r.inJob / (double)ticks, r.inFrame / (double)ticks));
         }
         try
         {
@@ -140,7 +190,10 @@ public static class StatProfiler
             if (!headerWritten)
             {
                 headerWritten = true;
-                if (!File.Exists(FilePath)) File.AppendAllText(FilePath, "time,gameTicks,stat,callsPerTick,avgUs,msPerTick,topLevelMsPerTick\n");
+                // v1.0.11: an older file has fewer columns: keep it under another name
+                if (File.Exists(FilePath) && !(File.ReadLines(FilePath).FirstOrDefault() ?? "").Contains("repeatsPerTick"))
+                    File.Move(FilePath, Path.Combine(Path.GetDirectoryName(FilePath)!, $"profile_stats_old-{DateTime.Now:yyyyMMdd-HHmmss}.csv"));
+                if (!File.Exists(FilePath)) File.AppendAllText(FilePath, "time,gameTicks,stat,callsPerTick,avgUs,msPerTick,topLevelMsPerTick,repeatsPerTick,repeatTopMsPerTick,changedRepeatsPerTick,repeatsInJobChoicePerTick,repeatsOutsideTicksPerTick\n");
                 File.AppendAllText(FilePath, $"# session start {now}\n");
             }
             File.AppendAllText(FilePath, sb.ToString());
@@ -150,6 +203,7 @@ public static class StatProfiler
 
     private static void Reset()
     {
-        foreach (var s in slots) if (s != null) { s.Calls = 0; s.Ticks = 0; s.TopCalls = 0; s.TopTicks = 0; }
+        foreach (var s in slots) if (s != null) { s.Calls = 0; s.Ticks = 0; s.TopCalls = 0; s.TopTicks = 0; s.Repeats = s.RepeatTopTicks = s.Changed = s.InJob = s.InFrame = 0; }
+        seen.Clear();
     }
 }
