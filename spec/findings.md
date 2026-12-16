@@ -464,3 +464,7 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   texture atlas page caching, three alert texts (deathrest, mech charger, creepjoiner). BMP v1.0.17 loaded on it with
   "all 78 patches OK". The update also put back the stock RimWorld.runtimeconfig.json (the GC size setting has to be
   applied again if it was in use) and replaced steam_api64.dll.
+- 2026-12-16 "pawns don't haul onto existing stacks" (player): not ours. Same with fastMerge and fastStorageCells off;
+  no self-check trip in the 16:28/19:20 sessions. Cause: the stacks were on separate shelves. WorkGiver_Merge only looks
+  for a target inside the thing's own storage group (slotGroup.StorageGroup ?? slotGroup), and haulers pick the
+  closest free cell, not a matching stack. Linking the shelves into one storage group fixed it (player confirmed).
