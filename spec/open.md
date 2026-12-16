@@ -1,10 +1,18 @@
 # Open items (update every release)
 
-_Last updated: v1.0.3 (2026-12-11: review of every file; old map kept in memory after leaving a game fixed (6 fields added to GameReset); bugcheck R8 widened). v1.0.2 published on GitHub by the player (2026-12-10 17:28 UTC). 2026-12-10: full code review, likely cause of the DoBill "yielded no actual job" error fixed (storage-first wait within the same tick), tidy Alt with hidden icons, OOM recorder re-entry; 1.0.0 was already published by the player from 739c8ac; later changes released as 1.0.1; check run passed (labels −0.9 ms/frame, no errors); fast lookups measured and not built (ADR-0047); camera tab + master switch (ADR-0046); fast-lookups plan (spec/plan-fast-lookups.md); release 1.0.0 prepared (ADR-0045), tests menu dev-mode only; next round analysed (ADR-0044), map labels alongside Field Tents; "next round" test (drawing, world pawns, Wildlife LOD A/B, CE battle); OOM fix confirmed in the 10:28 run; OOM cause found, small path buffers (ADR-0043); OOM recorder + memory.csv (ADR-0042), hunting check alongside VMF; code review (camera save clamp); OOM race fix (ADR-0041), camera stand-aside, hunting check vs VEF; hunting check first position (ADR-0040); work-giver totals correction, DA rocks confirmed, base site fix; SBC compat for the work filter (ADR-0039), DA rocks reasons; test base recreation/toilets/wells; test base benches/stockpile/walls fixed; test base hunters armed, rebuild-only test; Dark Ages rocks trim on Auto (ADR-0038); work search pawn filter (ADR-0036), Dark Ages rocks trim (ADR-0037); test colony with a working base (BMP-test-base); CEPP removed (ADR-0035); "where the time goes" test entry; CE-battles-only test entry; CE stage 2 started (ADR-0034: whole-map lighting wipe, suppression set; raider target-choice timers); memory restart option removed; restart option 8/16 MB; test day adds a Freezes session without it; cleanup-after-loading removed; trade-request freeze fix + test-day battle match; unattended test day; map generation call stack of a stuck step; map generation progress report; automated in-game tests (ADR-0030); VMF/VIF reservation fix, multi-level and seven-mod compatibility checks, bill compatibility corrections, game-start and 10 s stand-aside re-checks, final bug check; release v0.94.7 prepared). Rewritten 2026-12-08: the
-per-run result history moved to the project docs (claude/stutters-2026-12-08.md, claude/stutters-2026-12-08-part7.md,
-claude/freezes-2026-12-07.md, claude/gc-test-2026-12-08.md); this file keeps only what is open now._
+_Last updated: v1.0.14 (2026-12-16). End-game colony focus (ADR-0052); v1.0.4-1.0.14 measured and built from five
+colony runs: required clothes fix, stack merging (walk skip, mod stacking rules, work list filter), mood total, CE
+loadout reuse, colony bar threshold, goodwill and pawns-in-containers cache (ADR-0054), stat reuse not built
+(ADR-0053), 15/20 FPS steady choices (ADR-0055), one-class work list fix. Long write-ups: claude/endgame-run-2026-12-15.md,
+claude/endgame-run-2026-12-16.md, claude/endgame-run-2026-12-16-v1013.md. Older history in earlier project docs._
 
-## Waiting for the player (2026-12-15)
+## Waiting for the player (2026-12-16)
+- **Next:** the player runs "Where the time goes on your own colony" with v1.0.14 (one-class list check, BulletCE.Impact
+  and Thing.MarketValue timers). Candidates after it: the wealth recount items step, our grouped bar's DrawMini
+  (0.26 ms/frame), MapGizmoUtility.MapUIOnGUI (0.46 ms/frame). A PRF drone fails to path home 600-1400 times per
+  session (player can fix it in game).
+
+### History of this round (2026-12-15/16)
 - **End-game colony test (v1.0.4, ADR-0052):** first run done 2026-12-15 17:22 (findings.md). New order is in the
   Docs ideas doc ("End-game colony results and the new order"):
   1. Fix ReqApparelFast (self-check trip).

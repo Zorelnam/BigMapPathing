@@ -423,3 +423,13 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   (0.28-0.43 ms/tick); Isekai PassiveTreeTracker.UpdateColonistCountCache (from IsekaiComponent.CompTickRare) is ~3 ms
   per call. WealthWatcher.ForceRecount ~40 ms. Faction.RelationWith 8.5 calls/tick, 0.3 us. CE ProjectileCE.TryCollideWith
   ~132 us/call, its CE callees ~15 us. PRF drone station Tick has no body of its own (base class has it).
+- Long write-ups of the end-game colony round: claude/endgame-run-2026-12-15.md (runs 1-3, v1.0.4-1.0.8),
+  claude/endgame-run-2026-12-16.md (v1.0.9 and v1.0.12 runs: goodwill chain, stat repeats, container walk),
+  claude/endgame-run-2026-12-16-v1013.md (v1.0.13 run: cache results, wealth recount, CE hits, interface per frame).
+- 2026-12-16 v1.0.13 colony run: AllPawnsUnspawned 0.28-0.43 → ~0.01 ms/tick; Isekai comp → ~0.01; session 2 247 TPS
+  (other 11.6 ms/frame, sim 3.02 ms/tick). Wealth recount 35-50 ms every ~25 s real (items ~26 ms, floors 0.2 ms;
+  CalculableRecipe 3.8 us, not worth a memo). CE TryCollideWith has no other hooks; bullet hits (BulletCE.Impact →
+  TakeDamage → injuries/deaths) run inside it. Interface: MapInterface 2.2 ms/frame (colonist bar 0.9 of it, our
+  grouped bar postfix 0.5, MapUIOnGUI 0.46, ThingOverlays 0.35). Harmony fact: a MethodInfo read through a subclass
+  (t.GetMethod on a type that only inherits it) can't be patched ("only implemented methods"): read it from
+  DeclaringType.

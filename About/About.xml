@@ -18,7 +18,7 @@
   <loadAfter>
     <li>brrainz.harmony</li>
   </loadAfter>
-  <description>Raises TPS and FPS on very large maps (built and tested on 1000x1000 with ~100 mods, RimWorld 1.7).
+  <description>Raises TPS and FPS on very large maps and big end-game colonies (built and tested on 1000x1000 with ~100 mods and on a 325x325 end-game colony with ~164 mods, RimWorld 1.7).
 
 Exact speed-ups (same results as the game, only faster; on by default):
 - Path searches reset only the cells they touch; thing lists, spawned-thing removal, district and room bookkeeping, reservations, gas, ice, mood and region moves use indexes instead of scanning everything.
@@ -29,7 +29,8 @@ Exact speed-ups (same results as the game, only faster; on by default):
 - Starving wild animals' last whole-map food search: food the species never eats and plants that can't be eaten now (under snow, leafless, too young) are turned down before the walk check, and food is checked nearest first.
 - Work searches for feeding patients and babies and for tending look only at pawns the job can be for, instead of every pawn on the map; the hunting check stops at the first place to shoot from.
 - Small checks: deep drills, the repair list, comfortable temperature and fire starts on burning cells skip repeated work; random quests test-run only the picked quest (same odds for every quest); quests that ask what the colony has count each item once instead of walking every thing on the map per item (a 15-second trade-request freeze).
-- Combat Extended: ammo-to-projectile lookups without garbage; cover and light lookups without wiping a whole-map table every tick; bullet suppression without a new set per bullet.
+- End-game colonies: stack merging only looks where a merge is possible (including items with mods' own stacking rules); a colonist's mood total works out each thought once; the list of pawns held in containers (carried, in pods, in mod buildings) is walked again only after a change (it was rebuilt by mods for every colonist and every faction); the mood bar colors in the grouped colonist bar don't recompute a stat every frame.
+- Combat Extended: the loadout check is scored once per job choice; ammo-to-projectile lookups without garbage; cover and light lookups without wiping a whole-map table every tick; bullet suppression without a new set per bullet.
 - Memory: the game's path searches kept buffers sized to the whole map for every search started at once (about 9 GB after loading a 1000x1000 map, enough to run a 32 GB PC out of memory); they are now sized to the path and spare ones are freed. Same paths.
 
 Self-checks (on by default): speed-ups that skip work compare themselves with the game's own code now and then; on the first difference only that speed-up turns itself off, with the reason on the Overview tab and in the log. Speed-ups that replace a game method stand aside when another mod rewrites it.
@@ -38,7 +39,7 @@ Compatibility tab (switches itself on when the other mod is in your list): Comba
 
 Trims (labelled in the settings, presets: Vanilla-safe / Balanced / Maximum speed): lighter updates for off-screen calm wildlife, far hostiles and idle prisoners, calmer turret searches while no enemy is around, buildings wait for fuel to appear before colonists search for it again, starving animals don't repeat an empty whole-map food search (and herd-mates share it), wind and ground weather in coarser steps, work search memory, path estimates that account for speed and terrain, optional herds, plant batching and more.
 
-Also: higher game speed caps, steady frame rate, autosave by real time, camera zoom range and pawn markers, colonist bar groups, tidy screen, and profilers (all off) that write CSV files for finding what is slow.
+Also: higher game speed caps, steady frame rate (15, 20, 30 or 60 FPS, the rest of each second goes to ticks), autosave by real time, camera zoom range and pawn markers, colonist bar groups, tidy screen, and profilers (all off) that write CSV files for finding what is slow.
 
 The mod keeps no data of its own in your save; the only change to what gets written is that empty grids from Combat Extended and Vanilla Gravship Expanded are left out of it (those mods rebuild the same empty grid on load; each can be turned off on the Compatibility tab, under that mod).
 

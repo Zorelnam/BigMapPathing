@@ -45,26 +45,26 @@
 - `CeCompat.cs` is the gate (`Loaded`, NoInlining calls). `CeFast.cs` is compiled against CombatExtended.dll and only
   touched when CE is loaded. Older CE code (`CEDefer.cs`, `SaveTrims.cs`, `CombatProfiler.cs`) uses reflection.
 
-## Source files by area (v1.0.3, 2026-12-15: 111 files, 22,420 lines)
+## Source files by area (v1.0.14, 2026-12-16: 113 files, 23,475 lines)
 Line counts from `wc -l`; regenerate the numbers when files move.
 
 | Area | Lines | Files (lines) |
 |---|---|---|
-| Startup and settings | 1,811 | Mod (1237: settings fields, Scribe, window), Patches (321), Presets (176), UiHooks (77) |
-| Safety frameworks | 1,031 | Guard (134), Verify (152), Rewrites (113), LateChecks (70), CompatAuto (136), GameReset (95), GameWatch (195), MemoryWatch (136) |
+| Startup and settings | 1,832 | Mod (1255: settings fields, Scribe, window), Patches (324), Presets (176), UiHooks (77) |
+| Safety frameworks | 1,033 | Guard (134), Verify (152), Rewrites (113), LateChecks (70), CompatAuto (138), GameReset (95), GameWatch (195), MemoryWatch (136) |
 | Pathfinding | 996 | FastSearch (318), PathBuffers (137), NearCellFast (110), ConnectivityFast (143), SlowPathLog (135), PathHeatmap (153) |
 | Map bookkeeping | 2,054 | FastListRemove (126), FastSpawnedRemove (108), FastMembership (128), ReservationIndex (284), ColonyFast (449: region moves, beauty, storage cells, mood, GenClosest), FastGas (181) + GasScan (77), FastIce (229), GroundFast (101), MapTrims (295), WinterTrims (76) |
 | Plants | 543 | ClusterIndex (281), PlantBfs (187), PlantBatch (75) |
-| Wildlife and pawns | 2,895 | WildlifeLod (320: light ticks, hostiles, downed, prisoners), HerdLod (636), WanderJump (257), Adaptive (63), StarvingFoodScan (451) + NearestOrder (57), PawnPrewarm (66), ApparelFast (136), ReqApparelFast (147), PawnListReuse (122), WorldPawnTrims (243), WorldTrims (340), IdeoTrims (57) |
-| Colony work | 2,309 | WorkSkip (149), WorkScanFilter (236), LazyScan (114), HuntCheckFast (151), FuelSearchFast (152), RefuelWake (172), BillScan (538), BillWake (140), BillPrecheck (215), SmallFast (277: deep drill, repair list, comfortable temperature, fire start), ItemAccessFast (165) |
+| Wildlife and pawns | 3,201 | WildlifeLod (320: light ticks, hostiles, downed, prisoners), HerdLod (636), WanderJump (257), Adaptive (63), StarvingFoodScan (451) + NearestOrder (57), PawnPrewarm (66), ApparelFast (136), ReqApparelFast (156), PawnListReuse (122), WorldPawnTrims (392: world pawn trims, world/goodwill timers, HeldPawnsCache), MoodTotalFast (148), WorldTrims (340), IdeoTrims (57) |
+| Colony work | 2,726 | WorkSkip (149), WorkScanFilter (236), LazyScan (222: all-things scans, one-class work lists), HuntCheckFast (151), FuelSearchFast (152), RefuelWake (172), BillScan (538), BillWake (140), BillPrecheck (215), SmallFast (277: deep drill, repair list, comfortable temperature, fire start), ItemAccessFast (165), MergeFast (309: stack merging, partial-stack counts and the work list filter) |
 | Storyteller | 129 | QuestPickFast (129) |
-| Combat | 669 | TurretIdle (88), CeCompat (46: the CE gate), CeFast (107), CEDefer (83), CeLighting (203), CeSuppression (142) |
+| Combat | 768 | TurretIdle (88), CeCompat (47: the CE gate), CeFast (205: ammo lookups, CeLoadoutReuse), CEDefer (83), CeLighting (203), CeSuppression (142) |
 | Drawing | 1,254 | DrawFast (465), NearThings (484), OverlayFast (133), SectionSpread (68), TextCache (104) |
-| Interface options | 1,688 | UiTrims (237: alerts, portraits), ScreenTidy (205), CameraFeatures (323), GroupBar (695), SpeedReadout (228) |
-| Game speed, saves, memory | 695 | FrameCap (146), SpeedTrims (115), AutosaveRealTime (64), SaveTrims (160), GcTuner (210) |
+| Interface options | 1,702 | UiTrims (237: alerts, portraits), ScreenTidy (205), CameraFeatures (323), GroupBar (709), SpeedReadout (228) |
+| Game speed, saves, memory | 696 | FrameCap (147), SpeedTrims (115), AutosaveRealTime (64), SaveTrims (160), GcTuner (210) |
 | Compatibility tab (mod-specific) | 340 | SbcCompat (33), VmfCompat (41), DaRocks (182), DbhCompat (84); CE entries live under Combat, the bill corrections in BillScan |
-| Profilers and logs | 4,734 | Profiler (375) + Stubs (79) + AllocBias (96) + Stats (179) = the engine; MapProfiler (209), PawnProfiler (234), ThingProfiler (204), StatProfiler (155), UiProfiler (119), MapGenProfiler (403), WorkGiverProfiler (142), BillProfiler (118), CombatProfiler (109), SpikeProfiler (54), SaveProfiler (197), StorytellerProfiler (371), PlantProfiler (56), TickPhases (161), Hitches (136), Events (96), Diagnostics (263), RateLog (114), ModCost (222), LookupCounter (224), GatherProbe (287: path-cost upkeep and region timers, only with the hitch catcher), GcEvents (131) |
-| Automated tests (dev mode menu) | 1,272 | TestBase (368: the test colony and base), TestRunner (392: profiler sessions), TestDay (512: the unattended chain with restarts) |
+| Profilers and logs | 4,844 | Profiler (375) + Stubs (79) + AllocBias (96) + Stats (179) = the engine; MapProfiler (209), PawnProfiler (268), ThingProfiler (204), StatProfiler (209), UiProfiler (127), MapGenProfiler (403), WorkGiverProfiler (142), BillProfiler (118), CombatProfiler (123), SpikeProfiler (54), SaveProfiler (197), StorytellerProfiler (371), PlantProfiler (56), TickPhases (161), Hitches (136), Events (96), Diagnostics (263), RateLog (114), ModCost (222), LookupCounter (224), GatherProbe (287: path-cost upkeep and region timers, only with the hitch catcher), GcEvents (131) |
+| Automated tests (dev mode menu) | 1,357 | TestBase (368: the test colony and base), TestRunner (399: profiler sessions), TestDay (590: the unattended chain with restarts) |
 
 Frameworks added after this file was first written:
 - **CompatAuto.cs** (ADR-0026): the Compatibility tab's Auto/On/Off entries: packageId needed, mods that already do the job.

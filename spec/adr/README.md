@@ -57,3 +57,6 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0050](0050-lean-code.md) | Keep the code lean: reuse shared parts, no copied boilerplate, profilers only for open questions (rule 6) | Accepted (2026-12-15) |
 | [0051](0051-no-code-cleanup.md) | No clean-up of existing code for now (~10-15% smaller wasn't worth it; player) | Accepted (2026-12-15) |
 | [0052](0052-endgame-colony-focus.md) | Focus on end-game colonies on smaller maps; tests on a frozen copy of the player's colony ("BMP-endgame") | Accepted (v1.0.4, 2026-12-15) |
+| [0053](0053-stat-reuse-not-built.md) | Same-tick stat reuse measured on the end-game colony (repeats 0.058 ms/tick, none changed) and not built | Accepted (v1.0.13, 2026-12-16) |
+| [0054](0054-held-pawns-cache.md) | Pawns held in containers walked again only after a change (generic; replaces v1.0.10's goodwill-only reuse) | Accepted (v1.0.13, 2026-12-16) |
+| [0055](0055-steady-fps-15-20.md) | Steady frame rate also offers 15 and 20 FPS (player's request) | Accepted (v1.0.14, 2026-12-16) |

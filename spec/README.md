@@ -20,6 +20,9 @@ Read in this order at the start of every session (CLAUDE.md says the same):
 - 2026-12-10: the "unknown hard error" / out-of-memory at test start was vanilla 1.7 pathfinding keeping ~9 GB of
   map-sized path buffers after loading a 1000×1000 map; fixed by "Path search buffers sized to the path, not the map"
   (ADR-0043, v0.99.11, confirmed in game: 32.7 → 23.6 GB). Found with the out-of-memory recorder (ADR-0042).
+- 2026-12-16: on the end-game colony the biggest hidden cost was the game rebuilding "pawns held in containers" by
+  walking every container on the map for every request (~2.9 ms each; Isekai and Kindred ask it constantly). The
+  container cache (ADR-0054) took it to ~0.01 ms/tick. Stat reuse was measured and isn't worth it (ADR-0053).
 
 Long write-ups (profiling sessions, reviews, other mods' ideas) live in the claude.ai project "Rimworld modding
 project" as `claude/*.md`; findings.md lists them. CHANGELOG.md has every version's details.
