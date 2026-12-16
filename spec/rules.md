@@ -29,7 +29,9 @@ rule names where it came from. If a rule seems to conflict with a request, ask.
 - **Ask the player to close the game** if the DLL is locked when deploying.
 - **Don't route around blocked hosts** (e.g. nuget was blocked: accepted; use our own IL tools instead).
 - **Releases and tag pushes are blocked from sessions:** prepare the zip and release notes; the player publishes.
-- **Tell the player when a fresh decompile is needed** after a game update (the game-update watcher helps).
+- **After a game update, ask the player to decompile the new version** (player, 2026-12-16, ADR-0058): it is faster
+  than diffing the DLL in the session. Ask first, then work from the fresh decompile in `D:\Rimworld Mod claude
+  project Decompiled files 1.7`.
 - **Backups:** git bundle only to `D:\Rimworld Mod claude project Decompiled files 1.7\BigMapPathing-backup\`, never in
   the mod folder.
 - **Quota is not a concern** (2026-12-07; replaces the older "quota is tight" note in the roadmap).
