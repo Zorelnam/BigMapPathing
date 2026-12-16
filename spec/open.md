@@ -11,6 +11,10 @@ claude/endgame-run-2026-12-16.md, claude/endgame-run-2026-12-16-v1013.md. Older 
   and Thing.MarketValue timers). Candidates after it: the wealth recount items step, our grouped bar's DrawMini
   (0.26 ms/frame), MapGizmoUtility.MapUIOnGUI (0.46 ms/frame). A PRF drone fails to path home 600-1400 times per
   session (player can fix it in game).
+- **v1.0.14 run done (11:22/11:34):** corpse list stands aside (another mod hooks the job check), wealth recount cost is
+  item valuation (no exact cheap fix), CE collision = bullet hits (closed). Player deleted the drone station in the
+  live game; the test copy still has it (re-copy to see it). Open: whether to remove the one-class list code (does
+  nothing on this mod list), drawing candidates next.
 
 ### History of this round (2026-12-15/16)
 - **End-game colony test (v1.0.4, ADR-0052):** first run done 2026-12-15 17:22 (findings.md). New order is in the

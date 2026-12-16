@@ -433,3 +433,10 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   grouped bar postfix 0.5, MapUIOnGUI 0.46, ThingOverlays 0.35). Harmony fact: a MethodInfo read through a subclass
   (t.GetMethod on a type that only inherits it) can't be patched ("only implemented methods"): read it from
   DeclaringType.
+- 2026-12-16 v1.0.14 colony run (11:22/11:34): TPS s1 233 (28 pawns, sim 2.72), s2 249 (sim 3.11). Corpse one-class
+  list now recognised, but stands aside: bambaryla.bor.redux.settingswindow hooks the job check (corpse hauling is
+  ~0.024 ms/tick anyway). Wealth recount: items ~27 ms of 37-53 ms; it is the valuing (Thing.MarketValue ~5-7 us per
+  item, thousands of items), not the finding; no exact cheap fix (an item's value depends on HP, quality, stuff, comps
+  and mod stat parts). CE: BulletCE.Impact is 0.067 of TryCollideWith's 0.070 ms/tick (bullet hits, closed). Drone
+  warnings still 2058/839 per session: the test runs on the frozen BMP-endgame copy, so the player's in-game fix shows
+  only after re-copying the colony.
