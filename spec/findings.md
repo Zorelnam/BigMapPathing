@@ -448,3 +448,9 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
 - 2026-12-16 review (v1.0.17, three passes over everything since v1.0.3): Map.GetChildHolders includes passing ships and
   IThingHolder map components besides ThingHolder-group things; a departing trade ship (PassingShipManager.RemoveShip)
   takes its contents without ThingOwner notifications, so HeldPawnsCache now counts ship add/remove as a change.
+- 2026-12-16 v1.0.17 check run (14:03/14:15, new colony copy at tick 22005491, 15-16 colonists): no self-check trips
+  (stack merging 530+506, mood total 224+190, containers 523+466, CE loadout 100+94, required clothes 21+1); no error
+  from our code. TPS 262 (s1) and 200 (s2, 92 pawns spawned). "Williams started 10 jobs in one tick" x5 in a fight:
+  a Kindred multi-hit strike (KindredEffects.Strike) applies many hits in one tick and each hit's clamor ends the
+  target's job (HearClamor -> EndCurrentJob); no frame of ours. The PRF drone loop is back with a new station
+  (CaretakerDroneStation2469141) at the same spot: the drone still goes for the rubble at (160,146).
