@@ -45,7 +45,7 @@
 - `CeCompat.cs` is the gate (`Loaded`, NoInlining calls). `CeFast.cs` is compiled against CombatExtended.dll and only
   touched when CE is loaded. Older CE code (`CEDefer.cs`, `SaveTrims.cs`, `CombatProfiler.cs`) uses reflection.
 
-## Source files by area (v1.0.14, 2026-12-16: 113 files, 23,475 lines)
+## Source files by area (v1.0.17, 2026-12-16: 113 files, 23,429 lines)
 Line counts from `wc -l`; regenerate the numbers when files move.
 
 | Area | Lines | Files (lines) |
@@ -55,12 +55,12 @@ Line counts from `wc -l`; regenerate the numbers when files move.
 | Pathfinding | 996 | FastSearch (318), PathBuffers (137), NearCellFast (110), ConnectivityFast (143), SlowPathLog (135), PathHeatmap (153) |
 | Map bookkeeping | 2,054 | FastListRemove (126), FastSpawnedRemove (108), FastMembership (128), ReservationIndex (284), ColonyFast (449: region moves, beauty, storage cells, mood, GenClosest), FastGas (181) + GasScan (77), FastIce (229), GroundFast (101), MapTrims (295), WinterTrims (76) |
 | Plants | 543 | ClusterIndex (281), PlantBfs (187), PlantBatch (75) |
-| Wildlife and pawns | 3,201 | WildlifeLod (320: light ticks, hostiles, downed, prisoners), HerdLod (636), WanderJump (257), Adaptive (63), StarvingFoodScan (451) + NearestOrder (57), PawnPrewarm (66), ApparelFast (136), ReqApparelFast (156), PawnListReuse (122), WorldPawnTrims (392: world pawn trims, world/goodwill timers, HeldPawnsCache), MoodTotalFast (148), WorldTrims (340), IdeoTrims (57) |
-| Colony work | 2,726 | WorkSkip (149), WorkScanFilter (236), LazyScan (114: all-things scans), HuntCheckFast (151), FuelSearchFast (152), RefuelWake (172), BillScan (538), BillWake (140), BillPrecheck (215), SmallFast (277: deep drill, repair list, comfortable temperature, fire start), ItemAccessFast (165), MergeFast (309: stack merging, partial-stack counts and the work list filter) |
+| Wildlife and pawns | 3,210 | WildlifeLod (320: light ticks, hostiles, downed, prisoners), HerdLod (636), WanderJump (257), Adaptive (63), StarvingFoodScan (451) + NearestOrder (57), PawnPrewarm (66), ApparelFast (136), ReqApparelFast (156), PawnListReuse (122), WorldPawnTrims (401: world pawn trims, world/goodwill timers, HeldPawnsCache), MoodTotalFast (148), WorldTrims (340), IdeoTrims (57) |
+| Colony work | 2,618 | WorkSkip (149), WorkScanFilter (236), LazyScan (114: all-things scans), HuntCheckFast (151), FuelSearchFast (152), RefuelWake (172), BillScan (538), BillWake (140), BillPrecheck (215), SmallFast (277: deep drill, repair list, comfortable temperature, fire start), ItemAccessFast (165), MergeFast (309: stack merging, partial-stack counts and the work list filter) |
 | Storyteller | 129 | QuestPickFast (129) |
 | Combat | 768 | TurretIdle (88), CeCompat (47: the CE gate), CeFast (205: ammo lookups, CeLoadoutReuse), CEDefer (83), CeLighting (203), CeSuppression (142) |
 | Drawing | 1,254 | DrawFast (465), NearThings (484), OverlayFast (133), SectionSpread (68), TextCache (104) |
-| Interface options | 1,702 | UiTrims (237: alerts, portraits), ScreenTidy (205), CameraFeatures (323), GroupBar (709), SpeedReadout (228) |
+| Interface options | 1,755 | UiTrims (290: alerts, portraits), ScreenTidy (205), CameraFeatures (323), GroupBar (709), SpeedReadout (228) |
 | Game speed, saves, memory | 696 | FrameCap (147), SpeedTrims (115), AutosaveRealTime (64), SaveTrims (160), GcTuner (210) |
 | Compatibility tab (mod-specific) | 340 | SbcCompat (33), VmfCompat (41), DaRocks (182), DbhCompat (84); CE entries live under Combat, the bill corrections in BillScan |
 | Profilers and logs | 4,844 | Profiler (375) + Stubs (79) + AllocBias (96) + Stats (179) = the engine; MapProfiler (209), PawnProfiler (268), ThingProfiler (204), StatProfiler (209), UiProfiler (127), MapGenProfiler (403), WorkGiverProfiler (142), BillProfiler (118), CombatProfiler (123), SpikeProfiler (54), SaveProfiler (197), StorytellerProfiler (371), PlantProfiler (56), TickPhases (161), Hitches (136), Events (96), Diagnostics (263), RateLog (114), ModCost (222), LookupCounter (224), GatherProbe (287: path-cost upkeep and region timers, only with the hitch catcher), GcEvents (131) |

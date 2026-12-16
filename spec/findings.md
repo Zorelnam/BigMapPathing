@@ -454,3 +454,5 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   a Kindred multi-hit strike (KindredEffects.Strike) applies many hits in one tick and each hit's clamor ends the
   target's job (HearClamor -> EndCurrentJob); no frame of ours. The PRF drone loop is back with a new station
   (CaretakerDroneStation2469141) at the same spot: the drone still goes for the rubble at (160,146).
+- 2026-12-16 v1.0.17 published on GitHub (zip checked: 410,287 bytes). The player, back to normal play on his own
+  colony: "it runs faster" (no numbers; the test sessions above are the measured figures).
