@@ -79,7 +79,6 @@ public static class LazyScan
     private static void ApplyClassLists(Harmony h)
     {
         versionOf = AccessTools.FieldRefAccess<List<Thing>, int>("_version");
-        var hasJob = AccessTools.Method(typeof(WorkGiver_Scanner), nameof(WorkGiver_Scanner.HasJobOnThing));
         var post = new HarmonyMethod(typeof(LazyScan), nameof(ClassPostfix)) { priority = Priority.Last };
         var patched = new HashSet<MethodInfo>();
         foreach (var t in GenTypes.AllSubclassesNonAbstract(typeof(WorkGiver_Scanner)))
@@ -90,7 +89,7 @@ public static class LazyScan
                 var job = t.GetMethod(nameof(WorkGiver_Scanner.JobOnThing), new[] { typeof(Pawn), typeof(Thing), typeof(bool) });
                 var has = t.GetMethod(nameof(WorkGiver_Scanner.HasJobOnThing), new[] { typeof(Pawn), typeof(Thing), typeof(bool) });
                 var list = t.GetMethod(nameof(WorkGiver_Scanner.PotentialWorkThingsGlobal), new[] { typeof(Pawn) });
-                if (job == null || job.DeclaringType != t || has?.GetBaseDefinition() != hasJob || has.DeclaringType != typeof(WorkGiver_Scanner) || list == null) continue;
+                if (job == null || job.DeclaringType != t || has == null || has.DeclaringType != typeof(WorkGiver_Scanner) || list == null) continue; // compare declaring types: MethodInfo equality also compares the type it was read from (v1.0.9 bug)
                 if (list.DeclaringType == typeof(WorkGiver_Scanner) || classOf.ContainsKey(t)) continue;
                 var cls = FirstTestClass(job);
                 if (cls == null || cls == typeof(Thing) || !typeof(Thing).IsAssignableFrom(cls)) continue;

@@ -411,3 +411,10 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   PawnCanAutomaticallyHaul, group = GetSlotGroup().StorageGroup ?? group, CanReserve, then the held-things walk.
   In the v1.0.8 sessions TryFindBestBetterStorageFor ran only ~0.05 times per tick, so the corpse cost is not the
   storage search; HaulGeneral scans the same haulables list for 0.16 ms, HaulCorpses 1.02 ms.
+- 2026-12-16 v1.0.9 colony run: HaulMerge 1.46 → 0.13-0.15 ms per scan (filter left out 927,583 of 928,135 listed
+  stacks). Goodwill spike: GoodwillSituationWorker_KindredSide → KindredAllegiance.SideOffset → KindredNoBanner99.Offset
+  ~2.24 ms per call; it calls KindredNpc.PlayerHasVampire → PlayerBestVampire → PawnsFinder.AllMapsCaravansAndTravelling
+  Transporters_Alive_FreeColonists → PawnsFinder.AllMaps → MapPawns.AllPawns → AllPawnsUnspawned =
+  ThingOwnerUtility.GetAllThingsRecursively over every container on the map (rebuilt on every call). Corpse hauling:
+  1 ms per scan but ~0.024 scans/tick; WorkGiver_HaulCorpses.JobOnThing 0.007 calls/tick, 0.4 us. C# note:
+  MethodInfo == compares ReflectedType too, so t.GetMethod(...) on a subclass never equals the base's MethodInfo.

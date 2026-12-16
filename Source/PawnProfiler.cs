@@ -70,6 +70,8 @@ public static class PawnProfiler
         All(1, "JobGiver_Work", "TryIssueJobPackage", "[idea] JobGiver_Work.TryIssueJobPackage (work search)");
         All(1, "Need_Beauty", "CurrentInstantBeauty", "[idea] Need_Beauty.CurrentInstantBeauty");
         All(1, "StoreUtility", "TryFindBestBetterStoreCellFor", "[idea] StoreUtility.TryFindBestBetterStoreCellFor (hauling)");
+        // v1.0.10: "pawns held in containers" walks every container on the map (~2 ms on the end-game colony); who asks how often
+        All(1, "MapPawns", "get_AllPawnsUnspawned", "[idea] MapPawns.AllPawnsUnspawned (walks every container on the map)");
         All(1, "SituationalThoughtHandler", "UpdateAllMoodThoughts", "[idea] SituationalThoughtHandler.UpdateAllMoodThoughts");
         All(1, "RCellFinder", "TryFindBestExitSpot", "[idea] RCellFinder.TryFindBestExitSpot (pawns leaving)");
         All(1, "PawnUtility", "EnemiesAreNearby", "[idea] PawnUtility.EnemiesAreNearby (100-tick enemy scan)");

@@ -53,3 +53,5 @@ different method. Reviewed 2026-12-08 (v0.84.1).
 3. Check spec/features.md "Rejected" and the ADRs.
 
 - `WorkGiver_Haul.PotentialWorkThingsGlobal` (LazyScan one-class postfix, v1.0.9) and `WorkGiver_Merge.PotentialWorkThingsGlobal` (MergeFast postfix, v1.0.9): both only replace the game's own list with a filtered copy in the same order; LazyScan's postfix sits on the base method shared by general hauling and corpse hauling and acts only for work-giver types it recognised (corpse hauling), leaving general hauling's list untouched. The pawn profiler's timers on these methods only measure. A mod that hands back its own list is filtered the same way (LazyScan; exact since the job check refuses other classes) or left alone (MergeFast checks it is the game's list).
+
+- `MapPawns.get_AllPawnsUnspawned` (GoodwillPawnReuse prefix/postfix, v1.0.10; PawnProfiler timer): the prefix only skips the walk while a goodwill situation recalculation runs, in the same tick, when its first walk's list is still in place; the timer measures the call as it runs (near zero when skipped). Another mod patching the getter makes the reuse stand aside.
