@@ -10,7 +10,6 @@ features hook the same method (fine when intended; check the order/priority and 
 | method | features (kind) |
 |---|---|
 | `<every WorkGiver_Scanner subclass>.PotentialWorkThingsGlobal that filters AllThings by class` | LazyScan (postfix) |
-| `<PotentialWorkThingsGlobal of work givers whose job check starts 'not class C: no job'> (e.g. WorkGiver_Haul.PotentialWorkThingsGlobal, for corpse hauling)` | LazyScan (postfix) |
 | `AlertsReadout.AlertsReadoutOnGUI` | UiProfiler (timer) |
 | `AlertsReadout.AlertsReadoutUpdate` | UiProfiler (timer), UiTrims (prefix) |
 | `AlertsReadout.CheckAddOrRemoveAlert` | AlertToggle (prefix) |
@@ -451,7 +450,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **HuntCheckFast**: `CastPositionFinder.EvaluateCell`, `WorkGiver_HunterHunt.CanFindHuntingPosition`
 - **IdeoTrims**: `Ideo.IdeoTick`
 - **ItemAccessFast**: `PlayerItemAccessibilityUtility.Accessible`, `PlayerItemAccessibilityUtility.PossiblyAccessible`
-- **LazyScan**: `<every WorkGiver_Scanner subclass>.PotentialWorkThingsGlobal that filters AllThings by class`, `<PotentialWorkThingsGlobal of work givers whose job check starts 'not class C: no job'> (e.g. WorkGiver_Haul.PotentialWorkThingsGlobal, for corpse hauling)`
+- **LazyScan**: `<every WorkGiver_Scanner subclass>.PotentialWorkThingsGlobal that filters AllThings by class`
 - **LowerOrderMemo**: `WildPlantSpawner.CalculatePlantsWhichCanGrowAt`, `WildPlantSpawner.EnoughLowerOrderPlantsNearby`
 - **MapGenProfiler**: `MapGenerator.GenerateMap`
 - **MapProfiler**: `CameraFeatures.Draw_Postfix`, `DynamicDrawManager.ComputeCulledThings`, `DynamicDrawManager.DrawSilhouettes`, `DynamicDrawManager.PreDrawVisibleThings`, `GameConditionManager.DoSteadyEffects`, `GasUtility.DoSteadyEffects`, `GlobalRendererUtility.UpdateGlobalShadersParams`, `HerdLod.MapTick`, `Map.MapPostTick`, `Map.MapPreTick`, `Map.MapUpdate`, `MapComponentUtility.MapComponentTick`, `MapComponentUtility.MapComponentUpdate`, `MapDrawer.RegenerateEverythingNow`, `MapEdgeClipDrawer.DrawClippers`, `PawnRenderer.EnsureGraphicsInitialized`, `PawnRenderer.RenderCache`, `PawnRenderer.RenderPawnAt`, `PawnRenderTree.EnsureInitialized`, `PawnRenderTree.SetupDynamicNodes`, `PlantFallColors.SetFallShaderGlobals`, `Section.RegenerateDirtyLayers`, `SteadyEnvironmentEffects.AddFallenSnowAt`, `SteadyEnvironmentEffects.DoCellSteadyEffects`, `SteadyEnvironmentEffects.TryDoDeteriorate`, `WanderJump.MapTick`, `WeatherBuildupUtility.AddSnowRadial`, `WorldTrims.CorpseTick`, `WorldTrims.MapPostTick_Postfix`, `WorldTrims.ThinTick`

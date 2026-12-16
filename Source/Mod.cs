@@ -395,7 +395,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.14";
+    public const string ModVersion = "1.0.15";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -693,7 +693,7 @@ public class BigMapPathingMod : Mod
         Check(l, "Fast mood thought update", ref s.fastMood,
             "Situational mood thoughts were matched by rescanning the pawn's thought list for every possible thought. A set lookup is used instead. Identical result.");
         Check(l, "Faster work scans that check every thing on the map", ref s.fastLazyScans,
-            "Some kinds of work (from mods) look for their targets by checking every thing on the map (~1.4 million on 1000x1000) for one kind of object, such as a special fire. With none of those on the map, every colonist work search still walked the whole map to find nothing (23 ms each time, measured). Such kinds of work are recognised from their code at startup; while nothing of the kind they look for exists, they get an empty list straight away. Same result. Also (v1.0.9): work whose job check refuses everything but one class of thing (corpse hauling takes the whole hauling list but only hauls corpses) gets only things of that class. Recognised: " + LazyScan.Recognised + ", walks skipped: " + LazyScan.Skipped.ToString("N0") + "; things left out of one-class lists: " + LazyScan.ClassDropped.ToString("N0"));
+            "Some kinds of work (from mods) look for their targets by checking every thing on the map (~1.4 million on 1000x1000) for one kind of object, such as a special fire. With none of those on the map, every colonist work search still walked the whole map to find nothing (23 ms each time, measured). Such kinds of work are recognised from their code at startup; while nothing of the kind they look for exists, they get an empty list straight away. Same result. Recognised: " + LazyScan.Recognised + ", walks skipped: " + LazyScan.Skipped.ToString("N0"));
         Check(l, "Map-wide work search: job check before path check", ref s.fastWorkScans,
             "When a nearby search for work finds nothing, vanilla scans the whole map and checks whether each candidate is reachable before whether it's even a valid job. Valid-job is checked first, so only real candidates pay for the reachability check, and each candidate's job check runs once. Same result. Restart needed to switch the map-wide part on or off.");
         Check(l, "Beauty cell cache (at most 500 ticks old)", ref s.fastBeauty,

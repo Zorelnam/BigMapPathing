@@ -61,3 +61,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0054](0054-held-pawns-cache.md) | Pawns held in containers walked again only after a change (generic; replaces v1.0.10's goodwill-only reuse) | Accepted (v1.0.13, 2026-12-16) |
 | [0055](0055-steady-fps-15-20.md) | Steady frame rate also offers 15 and 20 FPS (player's request) | Accepted (v1.0.14, 2026-12-16) |
 | [0056](0056-measured-and-dropped.md) | Ideas measured on the end-game colony and dropped: power nets, faction relations, resource counter, recipe scan memo, more corpse hauling, CE collision | Accepted (2026-12-16, player's request to record) |
+| [0057](0057-remove-one-class-lists.md) | Remove the one-class work lists (corpse hauling; always stood aside on the player's mods, ~0.024 ms/tick) | Accepted (v1.0.15, 2026-12-16, player's decision) |

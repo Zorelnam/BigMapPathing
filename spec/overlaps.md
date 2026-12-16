@@ -52,7 +52,7 @@ different method. Reviewed 2026-12-08 (v0.84.1).
 2. If something of ours is there, read it and add a row here explaining the combination (or don't build it).
 3. Check spec/features.md "Rejected" and the ADRs.
 
-- `WorkGiver_Haul.PotentialWorkThingsGlobal` (LazyScan one-class postfix, v1.0.9) and `WorkGiver_Merge.PotentialWorkThingsGlobal` (MergeFast postfix, v1.0.9): both only replace the game's own list with a filtered copy in the same order; LazyScan's postfix sits on the base method shared by general hauling and corpse hauling and acts only for work-giver types it recognised (corpse hauling), leaving general hauling's list untouched. The pawn profiler's timers on these methods only measure. A mod that hands back its own list is filtered the same way (LazyScan; exact since the job check refuses other classes) or left alone (MergeFast checks it is the game's list).
+- `WorkGiver_Merge.PotentialWorkThingsGlobal` (MergeFast postfix, v1.0.9): only replaces the game's own list with a filtered copy in the same order (a mod that hands back its own list is left alone). The pawn profiler's timers only measure. (LazyScan's one-class postfix on `WorkGiver_Haul.PotentialWorkThingsGlobal` was removed in v1.0.15.)
 
 - `MapPawns.get_AllPawnsUnspawned` (HeldPawnsCache prefix/postfix, v1.0.13, replaces v1.0.10's GoodwillPawnReuse; PawnProfiler timer): the prefix skips the walk only while no container change has been seen since the last walk for that map; the timer measures the call as it runs (near zero when skipped). Another mod patching the getter makes the cache stand aside. Its change hooks (ThingOwner.NotifyAdded/NotifyRemoved, Thing.SpawnSetup/DeSpawn, Pawn_HealthTracker.SetDead/Notify_Resurrected) are prefixes that only count changes, never skip.
 
