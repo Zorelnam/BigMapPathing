@@ -51,3 +51,5 @@ different method. Reviewed 2026-12-08 (v0.84.1).
    they call or that feed the same data.
 2. If something of ours is there, read it and add a row here explaining the combination (or don't build it).
 3. Check spec/features.md "Rejected" and the ADRs.
+
+- `WorkGiver_Haul.PotentialWorkThingsGlobal` (LazyScan one-class postfix, v1.0.9) and `WorkGiver_Merge.PotentialWorkThingsGlobal` (MergeFast postfix, v1.0.9): both only replace the game's own list with a filtered copy in the same order; LazyScan's postfix sits on the base method shared by general hauling and corpse hauling and acts only for work-giver types it recognised (corpse hauling), leaving general hauling's list untouched. The pawn profiler's timers on these methods only measure. A mod that hands back its own list is filtered the same way (LazyScan; exact since the job check refuses other classes) or left alone (MergeFast checks it is the game's list).

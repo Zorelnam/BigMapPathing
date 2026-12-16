@@ -68,11 +68,15 @@ public static class WorldPawnTrims
         // v1.0.6: GoodwillManagerTick recalculates every faction every 1000 ticks (~105 ms each time on the end-game
         // colony, 78 factions): which goodwill situation worker costs it
         Profiler.AddAll(h, s, 3, "GoodwillSituationManager", "CheckHostilityChanged", "    GoodwillSituationManager.CheckHostilityChanged");
+        var timed = new HashSet<System.Reflection.MethodBase>();
         foreach (Type t in typeof(GoodwillSituationWorker).AllSubclassesNonAbstract().Concat(new[] { typeof(GoodwillSituationWorker) }).OrderBy(t => t.FullName))
             foreach (var mn in new[] { "GetNaturalGoodwillOffset", "GetMaxGoodwill" })
             {
                 var m = t.GetMethod(mn, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly);
-                if (m != null && !m.IsAbstract) Profiler.Add(h, s, 3, $"    {t.Name}.{mn} [{t.Assembly.GetName().Name}]", m);
+                if (m == null || m.IsAbstract) continue;
+                Profiler.Add(h, s, 3, $"    {t.Name}.{mn} [{t.Assembly.GetName().Name}]", m);
+                // v1.0.9: a mod's goodwill rule costs ~2 ms a call on the end-game colony: time what it calls, two levels down
+                if (t.Assembly != typeof(GoodwillSituationWorker).Assembly) Callees(h, s, m, 4, timed);
             }
         Profiler.AddAll(h, s, 2, "SettlementProximityGoodwillUtility", "CheckSettlementProximityGoodwillChange", "  SettlementProximityGoodwillUtility.CheckSettlementProximityGoodwillChange");
         Profiler.AddAll(h, s, 2, typeof(Faction), nameof(Faction.FactionTick), "  Faction.FactionTick (all factions)");
@@ -256,5 +260,24 @@ public static class WorldPawnTrims
             File.AppendAllText(CensusPath, sb.ToString());
         }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] world pawn census failed: {e.Message}", 77140403); }
+    }
+
+    // v1.0.9: timers on the mod methods m calls, and on what those call (two levels), skipping the game's, the
+    // runtime's, Unity's, generic and body-less methods. Used for slow goodwill rules; labels carry the assembly name.
+    private static void Callees(Harmony h, Profiler.Scope s, System.Reflection.MethodBase m, int depth, HashSet<System.Reflection.MethodBase> timed)
+    {
+        List<CodeInstruction> code;
+        try { code = PatchProcessor.GetOriginalInstructions(m); } catch { return; }
+        foreach (var c in code)
+        {
+            if ((c.opcode != System.Reflection.Emit.OpCodes.Call && c.opcode != System.Reflection.Emit.OpCodes.Callvirt) || c.operand is not System.Reflection.MethodInfo callee) continue;
+            var dt = callee.DeclaringType;
+            if (dt == null || callee.IsAbstract || callee.ContainsGenericParameters || callee.IsGenericMethod || dt.ContainsGenericParameters || callee.GetMethodBody() == null) continue;
+            var ns = dt.Namespace ?? "";
+            // the mod's own code only: the game's small getters are called everywhere and a timer on them would cost
+            if (ns.StartsWith("System") || ns.StartsWith("Unity") || dt.Assembly == typeof(object).Assembly || dt.Assembly == typeof(Thing).Assembly || !timed.Add(callee)) continue;
+            Profiler.Add(h, s, depth, $"{new string(' ', 2 * (depth - 1))}{dt.Name}.{callee.Name} [{dt.Assembly.GetName().Name}]", callee);
+            if (depth < 5) Callees(h, s, callee, depth + 1, timed);
+        }
     }
 }

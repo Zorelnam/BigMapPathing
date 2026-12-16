@@ -52,6 +52,91 @@ public static class LazyScan
             catch { }
         }
         if (Recognised > 0) Log.Message($"[BigMapPathing] Faster all-things work scans: {Recognised} kind(s) of work recognised.");
+        ApplyClassLists(h);
+    }
+
+    // ---- v1.0.9 work lists trimmed to the one class the work accepts (exact) ----
+    // Some kinds of work take a shared list (e.g. everything waiting to be hauled) but their job check starts with
+    // "if (t is not C) return null" (corpse hauling: only corpses). Those are recognised from their code; during a
+    // player colonist's work search they get the list with only things of class C, in the same order. The rest could
+    // never give a job, so the search's answer is the same.
+    private static readonly Dictionary<Type, Type> onlyClass = new();     // work giver type -> the class its job check needs
+    private static readonly Dictionary<Type, Cached> classLists = new(); // bugcheck: ok R1 keyed by type; GameReset empties it
+    private sealed class Cached { public List<Thing>? src, list; public int tick = -1, version = -1; }
+    private static AccessTools.FieldRef<List<Thing>, int>? versionOf;
+    public static long ClassListed, ClassDropped;
+    public static readonly Guard ClassGuard = MakeClassGuard();
+
+    private static Guard MakeClassGuard()
+    {
+        var g = Guard.Add("Work lists: only things of the class the work accepts");
+        g.StatusText = () => !BigMapPathingMod.Settings.fastLazyScans ? "off in settings" : onlyClass.Count == 0 ? "no kind of work recognised"
+            : !g.Active ? "turned itself off: " + g.Tripped
+            : $"on for {string.Join(", ", onlyClass.Keys.Select(t => t.Name))}; {ClassDropped:N0} of {ClassListed:N0} listed things left out" + (BigMapPathingMod.Settings.selfChecks ? $", {g.Checks} self-checks passed" : "");
+        return g;
+    }
+
+    private static void ApplyClassLists(Harmony h)
+    {
+        versionOf = AccessTools.FieldRefAccess<List<Thing>, int>("_version");
+        var hasJob = AccessTools.Method(typeof(WorkGiver_Scanner), nameof(WorkGiver_Scanner.HasJobOnThing));
+        var post = new HarmonyMethod(typeof(LazyScan), nameof(ClassPostfix)) { priority = Priority.Last };
+        var patched = new HashSet<MethodInfo>();
+        foreach (var t in GenTypes.AllSubclassesNonAbstract(typeof(WorkGiver_Scanner)))
+        {
+            try
+            {
+                if (t.ContainsGenericParameters) continue;
+                var job = t.GetMethod(nameof(WorkGiver_Scanner.JobOnThing), new[] { typeof(Pawn), typeof(Thing), typeof(bool) });
+                var has = t.GetMethod(nameof(WorkGiver_Scanner.HasJobOnThing), new[] { typeof(Pawn), typeof(Thing), typeof(bool) });
+                var list = t.GetMethod(nameof(WorkGiver_Scanner.PotentialWorkThingsGlobal), new[] { typeof(Pawn) });
+                if (job == null || job.DeclaringType != t || has?.GetBaseDefinition() != hasJob || has.DeclaringType != typeof(WorkGiver_Scanner) || list == null) continue;
+                if (list.DeclaringType == typeof(WorkGiver_Scanner) || classOf.ContainsKey(t)) continue;
+                var cls = FirstTestClass(job);
+                if (cls == null || cls == typeof(Thing) || !typeof(Thing).IsAssignableFrom(cls)) continue;
+                onlyClass[t] = cls;
+                if (patched.Add(list)) h.Patch(list, postfix: post);
+            }
+            catch { onlyClass.Remove(t); }
+        }
+        if (onlyClass.Count > 0) Log.Message($"[BigMapPathing] Work lists trimmed to one class: {string.Join(", ", onlyClass.Select(kv => kv.Key.Name + " (" + kv.Value.Name + ")"))}.");
+    }
+
+    // JobOnThing must open with: ldarg.2; isinst C; brtrue L; ldnull; ret.
+    private static Type? FirstTestClass(MethodInfo m)
+    {
+        var c = PatchProcessor.GetOriginalInstructions(m).Where(x => x.opcode != OpCodes.Nop).ToList();
+        if (c.Count < 5 || c[0].opcode != OpCodes.Ldarg_2 || c[1].opcode != OpCodes.Isinst || c[1].operand is not Type cls) return null;
+        if ((c[2].opcode != OpCodes.Brtrue && c[2].opcode != OpCodes.Brtrue_S) || c[3].opcode != OpCodes.Ldnull || c[4].opcode != OpCodes.Ret) return null;
+        return cls;
+    }
+
+    public static void ClassPostfix(WorkGiver_Scanner __instance, Pawn __0, ref IEnumerable<Thing> __result)
+    {
+        if (!BigMapPathingMod.Settings.fastLazyScans || !ClassGuard.Active || __result is not List<Thing> src || __0?.Map == null) return;
+        if (!onlyClass.TryGetValue(__instance.GetType(), out var cls)) return;
+        if (__0.Faction == null || __0.Faction != Faction.OfPlayerSilentFail || !UnityData.IsInMainThread) return;
+        try
+        {
+            if (!classLists.TryGetValue(cls, out var c)) classLists[cls] = c = new Cached();
+            int tick = Find.TickManager.TicksGame, ver = versionOf!(src);
+            if (c.tick != tick || c.version != ver || !ReferenceEquals(c.src, src) || c.list == null)
+            {
+                c.tick = tick; c.version = ver; c.src = src;
+                c.list = new List<Thing>(); // a fresh list: the previous one may still be in a caller's hands
+                for (int i = 0; i < src.Count; i++) if (cls.IsInstanceOfType(src[i])) c.list.Add(src[i]);
+            }
+            ClassListed += src.Count; ClassDropped += src.Count - c.list.Count;
+            if (ClassGuard.Due())
+                foreach (var t in src)
+                    if (t != null && !cls.IsInstanceOfType(t))
+                    {
+                        if (__instance.JobOnThing(__0, t, false) != null) { ClassGuard.Trip($"{__instance.GetType().Name} gave a job on {t}, which isn't a {cls.Name}"); return; }
+                        break;
+                    }
+            __result = c.list;
+        }
+        catch (Exception e) { ClassGuard.Trip("error: " + e.Message); }
     }
 
     // The method must be exactly: map.listerThings.AllThings.Where(<lambda>) and nothing else that matters; the

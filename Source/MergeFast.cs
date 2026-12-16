@@ -39,14 +39,15 @@ public static class MergeFast
     public static readonly Guard Guard = MakeGuard();
     public static bool Aside;
     public static string AsideWhy = "";
-    public static long Asked, Skipped;
+    public static long Asked, Skipped, Listed, Dropped;
+    private static int fullEvery;
     private static Thing? pendingCheck; // bugcheck: ok R8 set and cleared within one JobOnThing call (also in GameReset)
 
     private static Guard MakeGuard()
     {
         var g = Guard.Add("Stack merging: partial-stack list first");
         g.StatusText = () => !S.fastMerge ? "off in settings" : Aside ? "off: " + AsideWhy
-            : !g.Active ? "turned itself off: " + g.Tripped : (S.selfChecks ? $"on, {g.Checks} self-checks passed, {Skipped:N0} of {Asked:N0} storage walks skipped" : "on (self-checks off)") + (RulesNote.Length > 0 ? "; " + RulesNote : "");
+            : !g.Active ? "turned itself off: " + g.Tripped : (S.selfChecks ? $"on, {g.Checks} self-checks passed, {Skipped:N0} of {Asked:N0} storage walks skipped, {Dropped:N0} of {Listed:N0} listed things left out of work searches" : "on (self-checks off)") + (RulesNote.Length > 0 ? "; " + RulesNote : "");
         return g;
     }
 
@@ -57,6 +58,7 @@ public static class MergeFast
         public readonly Dictionary<(ThingDef, ThingDef?, ISlotGroup), int> byKey = new();
         public readonly HashSet<Thing> members = new();
         public readonly HashSet<ISlotGroup> custom = new(); // storages holding a partial stack whose class has its own stacking rule
+        public List<Thing>? filtered; // the work search's list without things that have nowhere to merge (v1.0.9)
     }
     private static readonly HashSet<Type> customTypes = new(); // bugcheck: ok R1 types only, filled once at startup
     private enum Rule { Base, Never, Restricts, SameDef, Unknown }
@@ -75,13 +77,15 @@ public static class MergeFast
         if (target == null) { Aside = true; AsideWhy = "the game's code looks different"; return; }
         h.Patch(target, transpiler: new HarmonyMethod(typeof(MergeFast), nameof(Transpiler)),
             postfix: new HarmonyMethod(typeof(MergeFast), nameof(Postfix)) { priority = Priority.Last });
+        var potential = AccessTools.Method(typeof(WorkGiver_Merge), nameof(WorkGiver_Merge.PotentialWorkThingsGlobal));
+        if (potential != null) h.Patch(potential, postfix: new HarmonyMethod(typeof(MergeFast), nameof(Potential_Postfix)) { priority = Priority.Last });
         LongEventHandler.ExecuteWhenFinished(CheckOthers);
         LateChecks.Add("stack merging", CheckOthers);
     }
 
     private static void CheckOthers()
     {
-        var methods = new List<MethodBase?> { target, AccessTools.Method(typeof(ListerMergeables), "ShouldBeMergeable"), AccessTools.Method(typeof(ListerMergeables), "Check") };
+        var methods = new List<MethodBase?> { target, AccessTools.Method(typeof(ListerMergeables), "ShouldBeMergeable"), AccessTools.Method(typeof(ListerMergeables), "Check") }; // a mod changing the work list is fine: only the game's own list is filtered
         var why = new List<string>();
         foreach (var t in new[] { typeof(Thing) }.Concat(GenTypes.AllSubclasses(typeof(Thing))))
         {
@@ -133,51 +137,97 @@ public static class MergeFast
         return g == null ? null : g.StorageGroup ?? g;
     }
 
+    // The per-tick partial-stack counts of one map's mergeable list (rebuilt when the tick or the list changes).
+    private static Counts? CountsFor(ListerMergeables lister)
+    {
+        var list = listOf!(lister);
+        if (list == null) return null;
+        var c = counts.GetOrCreateValue(lister);
+        int tick = Find.TickManager.TicksGame, ver = versionOf!(list);
+        if (c.tick != tick || c.version != ver || !ReferenceEquals(c.list, list))
+        {
+            c.byKey.Clear(); c.members.Clear(); c.custom.Clear(); c.filtered = null;
+            c.tick = tick; c.version = ver; c.list = list;
+            for (int i = 0; i < list.Count; i++)
+            {
+                var x = list[i];
+                if (x == null || x.def == null) continue;
+                var g = GroupOf(x);
+                if (g == null) continue;
+                var rule = customTypes.Count > 0 ? RuleOf(x.GetType()) : Rule.Base;
+                if (rule == Rule.Never) continue; // never a merge target
+                if (rule == Rule.Unknown) c.custom.Add(g);
+                var key = (x.def, rule == Rule.SameDef ? null : x.Stuff, g);
+                c.byKey.TryGetValue(key, out int n);
+                c.byKey[key] = n + 1;
+                c.members.Add(x);
+            }
+        }
+        return c;
+    }
+
+    // True unless the counts prove no thing t could merge into exists in its storage group.
+    private static bool HasCandidate(Counts c, Thing t, ISlotGroup group)
+    {
+        var trule = customTypes.Count > 0 ? RuleOf(t.GetType()) : Rule.Base;
+        if (c.custom.Contains(group) || trule == Rule.Unknown) return true; // a mod's stacking rule we can't read: the game's walk
+        // same def means same thing class, so candidates for t follow t's class rule
+        c.byKey.TryGetValue((t.def, trule == Rule.SameDef ? null : t.Stuff, group), out int count);
+        if (c.members.Contains(t) && ReferenceEquals(GroupOf(t), group)) count--;
+        return count > 0;
+    }
+
+    private static bool Applies(Pawn pawn, Map? map) =>
+        S.fastMerge && !Aside && Guard.Active && UnityData.IsInMainThread && map != null
+        && pawn.Faction != null && pawn.Faction == Faction.OfPlayerSilentFail; // the list is kept for the player's faction
+
     /// <summary>False only when no thing t could merge into exists in its storage (then the game's walk finds none).</summary>
     public static bool AnyTarget(Thing t, ISlotGroup group, Pawn pawn)
     {
         pendingCheck = null;
-        if (!S.fastMerge || Aside || !Guard.Active || t == null || group == null || pawn == null || !UnityData.IsInMainThread) return true;
+        if (t == null || group == null || pawn == null) return true;
         try
         {
             var map = t.MapHeld;
-            if (map == null || pawn.Faction == null || pawn.Faction != Faction.OfPlayerSilentFail) return true; // the list is kept for the player's faction
-            var lister = map.listerMergeables;
-            var list = listOf!(lister);
-            if (list == null) return true;
-            var c = counts.GetOrCreateValue(lister);
-            int tick = Find.TickManager.TicksGame, ver = versionOf!(list);
-            if (c.tick != tick || c.version != ver || !ReferenceEquals(c.list, list))
-            {
-                c.byKey.Clear(); c.members.Clear(); c.custom.Clear();
-                c.tick = tick; c.version = ver; c.list = list;
-                for (int i = 0; i < list.Count; i++)
-                {
-                    var x = list[i];
-                    if (x == null || x.def == null) continue;
-                    var g = GroupOf(x);
-                    if (g == null) continue;
-                    var rule = customTypes.Count > 0 ? RuleOf(x.GetType()) : Rule.Base;
-                    if (rule == Rule.Never) continue; // never a merge target
-                    if (rule == Rule.Unknown) c.custom.Add(g);
-                    var key = (x.def, rule == Rule.SameDef ? null : x.Stuff, g);
-                    c.byKey.TryGetValue(key, out int n);
-                    c.byKey[key] = n + 1;
-                    c.members.Add(x);
-                }
-            }
+            if (!Applies(pawn, map)) return true;
+            var c = CountsFor(map!.listerMergeables);
+            if (c == null) return true;
             Asked++;
-            var trule = customTypes.Count > 0 ? RuleOf(t.GetType()) : Rule.Base;
-            if (c.custom.Contains(group) || trule == Rule.Unknown) return true; // a mod's stacking rule we can't read: the game's walk
-            // same def means same thing class, so candidates for t follow t's class rule
-            c.byKey.TryGetValue((t.def, trule == Rule.SameDef ? null : t.Stuff, group), out int count);
-            if (c.members.Contains(t) && ReferenceEquals(GroupOf(t), group)) count--;
-            if (count > 0) return true;
+            if (HasCandidate(c, t, group)) return true;
             if (Guard.Due()) { pendingCheck = t; return true; } // the game's walk runs and must find nothing
             Skipped++;
             return false;
         }
         catch (Exception e) { Guard.Trip("error: " + e.Message); return true; }
+    }
+
+    /// <summary>v1.0.9: the work search's list of things to merge, without those AnyTarget proves have nowhere to go
+    /// (their merge check returns no job, so the search's answer is the same). Every 32nd search gets the full list,
+    /// so the storage-walk self-checks above keep running.</summary>
+    public static void Potential_Postfix(Pawn pawn, ref IEnumerable<Thing> __result)
+    {
+        if (pawn == null || __result is not List<Thing> list) return;
+        try
+        {
+            var map = pawn.Map;
+            if (!Applies(pawn, map) || !ReferenceEquals(list, listOf!(map!.listerMergeables))) return;
+            if (S.selfChecks && ++fullEvery >= 32) { fullEvery = 0; return; }
+            var c = CountsFor(map.listerMergeables);
+            if (c == null) return;
+            if (c.filtered == null)
+            {
+                c.filtered = new List<Thing>(list.Count);
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var t = list[i];
+                    var g = t == null || t.def == null || t.stackCount == t.def.stackLimit ? null : GroupOf(t);
+                    if (g == null || HasCandidate(c, t!, g)) c.filtered.Add(t!); // full stacks and odd cases: the game decides
+                }
+            }
+            Listed += list.Count; Dropped += list.Count - c.filtered.Count;
+            __result = c.filtered;
+        }
+        catch (Exception e) { Guard.Trip("error: " + e.Message); }
     }
 
     private static string Describe(Rule r) => r switch

@@ -29,7 +29,8 @@ PROFADD = re.compile(r'(?:Profiler\.)?(AddAll|AddRoot|Add|All|Root|F|A|Named|Tim
 # file -> (patch class, kind, [targets]). Keep this in sync when those Apply methods change.
 KNOWN = {
     "FastMembership.cs": ("FastMembership", "transpiler", ["District.AddRegion", "District.RemoveRegion", "Room.AddDistrict", "Room.RemoveDistrict"]),
-    "LazyScan.cs": ("LazyScan", "postfix", ["<every WorkGiver_Scanner subclass>.PotentialWorkThingsGlobal that filters AllThings by class"]),
+    "LazyScan.cs": ("LazyScan", "postfix", ["<every WorkGiver_Scanner subclass>.PotentialWorkThingsGlobal that filters AllThings by class",
+                    "<PotentialWorkThingsGlobal of work givers whose job check starts 'not class C: no job'> (e.g. WorkGiver_Haul.PotentialWorkThingsGlobal, for corpse hauling)"]),
     "Patches.cs": ("FastGas", "postfix", ["GasGrid.SetDirect (int-index overloads)"]),
     "ScreenTidy.cs": ("ScreenTidy", "prefix", []),  # targets come from its Pre(typeof(...)) helper calls, read above
     "SmallFast.cs": ("SmallFast", "prefix (forget memo)", ["Pawn_ApparelTracker.Notify_ApparelChanged", "HediffSet.DirtyCache", "Pawn_GeneTracker.Notify_GenesChanged",

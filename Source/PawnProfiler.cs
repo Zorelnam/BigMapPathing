@@ -199,6 +199,11 @@ public static class PawnProfiler
         All(2, "GenClosest", "ClosestThing_Global_Reachable");
         All(2, "Reachability", "CanReach");
         All(2, "StoreUtility", "TryFindBestBetterStorageFor");
+        // v1.0.9: corpse hauling costs ~1 ms per scan with 191 corpses that never get a job: which step refuses them
+        All(2, "WorkGiver_HaulCorpses", "JobOnThing", "WorkGiver_HaulCorpses.JobOnThing (corpse hauling check)");
+        All(3, "PhysicalInteractionReservationManager", "FirstReserverOf");
+        All(3, "HaulAIUtility", "PawnCanAutomaticallyHaulFast");
+        All(3, "HaulAIUtility", "HaulToStorageJob");
         All(2, "ForbidUtility", "IsForbidden");
         All(2, "PawnUtility", "PawnBlockingPathAt");
         All(2, "JobUtility", "TryStartErrorRecoverJob");

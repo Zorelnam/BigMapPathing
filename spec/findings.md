@@ -405,3 +405,9 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
     (game component lookups, side/patron/opposed checks); which one is slow is not timed yet.
   - Grouped colonist bar: ColonistBarOnGUI ~0.66 vs ~0.9 ms per call. Our postfix is 0.2 of it; the rest is the game's
     and other mods' code, plus portrait re-renders.
+- 2026-12-15 (IL, 1.7): WorkGiver_HaulCorpses only overrides JobOnThing (`isinst Corpse` → null; animal-of-other-faction
+  reserver → null; then WorkGiver_Haul.JobOnThing = PawnCanAutomaticallyHaulFast + HaulToStorageJob); its list and
+  ShouldSkip are WorkGiver_Haul's (all of listerHaulables). WorkGiver_Merge.JobOnThing: full stack → null,
+  PawnCanAutomaticallyHaul, group = GetSlotGroup().StorageGroup ?? group, CanReserve, then the held-things walk.
+  In the v1.0.8 sessions TryFindBestBetterStorageFor ran only ~0.05 times per tick, so the corpse cost is not the
+  storage search; HaulGeneral scans the same haulables list for 0.16 ms, HaulCorpses 1.02 ms.

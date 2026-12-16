@@ -53,7 +53,7 @@ public static class GameReset
         // 2026-12-11 review: these kept the old map (or its things and pawns) alive until the next game used them, so
         // the old 1000x1000 map stayed in memory while the next save loaded
         (typeof(NearThings), "current"), (typeof(FastGas), "lastGrid"), (typeof(FastGas), "lastState"), (typeof(DrawFast), "reachFor"),
-        (typeof(GroupBar), "boxes"), (typeof(PathHeatmap), "queue"), (typeof(SectionSpread), "waiting"), (typeof(MergeFast), "pendingCheck"), (typeof(GroupBar), "thresholds"),
+        (typeof(GroupBar), "boxes"), (typeof(PathHeatmap), "queue"), (typeof(SectionSpread), "waiting"), (typeof(MergeFast), "pendingCheck"), (typeof(GroupBar), "thresholds"), (typeof(LazyScan), "classLists"),
     };
 
     private static readonly List<FieldInfo> resolved = new();
