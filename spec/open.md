@@ -145,8 +145,9 @@ PathHeatmap, RateLog, finished profilers (stat lookups, plants, detailed pawn ti
 loners if Maximum speed isn't used, the stale Docs/roadmap.md (spec/ replaces it).
 
 ## Releases
-- **Published by the player since:** v1.0.2 (2026-12-10 17:28 UTC). v1.0.3-v1.0.14 are on main, not released; the
-  player publishes (sessions can't push tags).
+- **Published by the player since:** v1.0.2 (2026-12-10 17:28 UTC). **v1.0.16 prepared 2026-12-16** (player: "shall we
+  make a new release"): BigMapPathing-v1.0.16.zip + Docs/release-notes-v1.0.16.md (everything since 1.0.2). The player
+  publishes (tag v1.0.16 on main; sessions can't push tags).
 - **v1.0.0 published by the player** (GitHub release, tag at 739c8ac, before the Camera tab and the label fixes).
 - **v1.0.1 prepared (2026-12-10 14:02, player: "make a release pls"):** main at 78dbd77 pushed; the tag push was
   refused (HTTP 403, tag pushes are blocked from sessions; not routed around). The player creates the GitHub release
