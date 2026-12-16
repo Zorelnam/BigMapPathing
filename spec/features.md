@@ -202,6 +202,21 @@ that's fine: `spec/overlaps.md`.
 
 ## Rejected or deferred ideas (don't rebuild without a new reason)
 - **Same-tick stat reuse (WG/PP idea; exact read-only-stretch version and per-tick trim):** measured on the end-game colony 2026-12-16 with the v1.0.12 repeat counters: all stats 0.375 ms/tick top-level, repeats 58/tick costing 0.058 ms/tick at most, 0.00 repeats per tick with a different value, 4/tick inside job choice and 7/tick outside ticks. At most ~1.5% of the tick: not built. The counters stay in the stat profiler to recheck.
+- **Measured on the end-game colony and dropped (2026-12-16, ADR-0056):** each one costs too little to be worth a hook,
+  or is real game work.
+  - *Power nets: skip re-adding every building's output when nothing changed* (our idea from the game code):
+    powerNetManager.PowerNetsTick is 0.022-0.025 ms/tick (~0.5% of the tick). Solar and wind outputs change
+    constantly, and an exact skip would need the same addition order, so the risk outweighs the gain.
+  - *Faction relations looked up directly* (PP idea; 78 factions in the player's game): Faction.RelationWith is
+    8.5 calls/tick at 0.3 us, 0.002 ms/tick.
+  - *Resource counter "nothing changed" skip* (our idea; not exact anyway): ResourceCounterTick averages ~2.5 us per
+    tick (~0.5 ms every 204 ticks).
+  - *Market value recipe scan remembered per item type* (PP/WG idea): StatWorker_MarketValue.CalculableRecipe is
+    3.8 us per call, 2.5 calls/tick (~0.01 ms/tick). The wealth recount's cost is elsewhere (items, being split).
+  - *Corpse hauling beyond the one-class list*: ~1 ms per search, but only ~0.024 searches per tick (~0.024 ms/tick);
+    the corpse job check itself is 0.4 us.
+  - *CE bullet collision check*: ~130 us per call, but no other mod hooks it and its time is bullets hitting things
+    (BulletCE.Impact: damage, injuries, deaths), which is real game work.
 - **Fast pawn lookups (hediff/gene/skill/need index tables, RimTurbo idea):** measured 0.0025 ms/tick on the test base; lists are 0-2 entries for most pawns (ADR-0047). The counter (profileLookups) stays to recheck late-game saves.
 | Idea | Source | Decision | Why |
 |---|---|---|---|

@@ -60,3 +60,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0053](0053-stat-reuse-not-built.md) | Same-tick stat reuse measured on the end-game colony (repeats 0.058 ms/tick, none changed) and not built | Accepted (v1.0.13, 2026-12-16) |
 | [0054](0054-held-pawns-cache.md) | Pawns held in containers walked again only after a change (generic; replaces v1.0.10's goodwill-only reuse) | Accepted (v1.0.13, 2026-12-16) |
 | [0055](0055-steady-fps-15-20.md) | Steady frame rate also offers 15 and 20 FPS (player's request) | Accepted (v1.0.14, 2026-12-16) |
+| [0056](0056-measured-and-dropped.md) | Ideas measured on the end-game colony and dropped: power nets, faction relations, resource counter, recipe scan memo, more corpse hauling, CE collision | Accepted (2026-12-16, player's request to record) |
