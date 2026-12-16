@@ -445,3 +445,6 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   PortraitsCache.SetAnimatedPortraitsDirty: IsAnimated = the pawn's DamageFlasher FlashingNowOrRecently (after a hit),
   redrawn every frame while flashing. Our bar already draws on Repaint only. MapGizmoUtility.MapUIOnGUI 0.39 ms/frame
   = GizmoGridDrawer.DrawGizmoGridFor, which already caches the selection's gizmos per frame (cacheFrame).
+- 2026-12-16 review (v1.0.17, three passes over everything since v1.0.3): Map.GetChildHolders includes passing ships and
+  IThingHolder map components besides ThingHolder-group things; a departing trade ship (PassingShipManager.RemoveShip)
+  takes its contents without ThingOwner notifications, so HeldPawnsCache now counts ship add/remove as a change.

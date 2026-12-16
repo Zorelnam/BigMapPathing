@@ -288,7 +288,8 @@ public static class WorldPawnTrims
 /// finds those by walking every container on the map, every time (~2.9 ms on the end-game colony; a leveling mod asks
 /// it for every colonist on every rare tick, a goodwill rule once per faction: ~0.28 ms per tick in all). That list only
 /// changes when a pawn or a container goes into or out of a container, a container is spawned or despawned, or a pawn
-/// dies or comes back; each of those counts as a change, and until the next one the last walk's list is handed back.
+/// dies or comes back, or a trade ship arrives or leaves; each of those counts as a change, and until the next one the
+/// last walk's list is handed back.
 /// Checks itself against a fresh walk now and then; stands aside if another mod patches the list.
 /// Replaces v1.0.10's goodwill-only reuse (same getter; that was the special case of "nothing changes meanwhile").
 /// </summary>
@@ -334,6 +335,14 @@ public static class HeldPawnsCache
         var any = new HarmonyMethod(typeof(HeldPawnsCache), nameof(Changed));
         h.Patch(dead, prefix: any);
         h.Patch(back, prefix: any);
+        // review 2026-12-16: trade ships are containers of the map too (slaves for sale are pawns in them); a ship that
+        // leaves takes its contents along without removing them one by one
+        var shipAdd = AccessTools.Method(typeof(PassingShipManager), nameof(PassingShipManager.AddShip));
+        var shipRemove = AccessTools.Method(typeof(PassingShipManager), nameof(PassingShipManager.RemoveShip));
+        var shipsGone = AccessTools.Method(typeof(PassingShipManager), nameof(PassingShipManager.RemoveAllShipsOfFaction));
+        if (shipAdd != null) h.Patch(shipAdd, prefix: any);
+        if (shipRemove != null) h.Patch(shipRemove, prefix: any);
+        if (shipsGone != null) h.Patch(shipsGone, prefix: any);
         void Check()
         {
             var others = LateChecks.Others(getter);
@@ -347,7 +356,7 @@ public static class HeldPawnsCache
         LateChecks.Add("pawns held in containers", Check);
     }
 
-    public static void Changed() { version++; Changes++; }
+    public static void Changed() { System.Threading.Interlocked.Increment(ref version); Changes++; }
     public static void Item_Prefix(Thing item) { if (item is Pawn || item is IThingHolder) Changed(); }
     public static void Holder_Prefix(Thing __instance) { if (__instance is IThingHolder) Changed(); }
 

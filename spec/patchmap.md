@@ -174,6 +174,9 @@ features hook the same method (fine when intended; check the order/priority and 
 | `OverlayDrawer.RenderNeedsPowerOverlay` | ScreenTidy (prefix) |
 | `OverlayDrawer.RenderOutOfFuelOverlay` | ScreenTidy (prefix) |
 | `OverlayDrawer.RenderPowerOffOverlay` | ScreenTidy (prefix) |
+| `PassingShipManager.AddShip` | HeldPawnsCache (prefix) |
+| `PassingShipManager.RemoveAllShipsOfFaction` | HeldPawnsCache (prefix) |
+| `PassingShipManager.RemoveShip` | HeldPawnsCache (prefix) |
 | `PathFinder.PathFinderTick` | Patches (postfix), Patches (prefix) |
 | `PathFinder.ScheduleBatchedPathJobs` | Patches (prefix) |
 | `PathFinder.ScheduleGridJob` | Patches (prefix) |
@@ -445,7 +448,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **GameReset**: `MemoryUtility.ClearAllMapsAndWorld`
 - **GroundFast**: `GameConditionManager.DoSteadyEffects`, `SteadyEnvironmentEffects.TryDoDeteriorate`
 - **GroupBar**: `ColonistBar.CheckRecacheEntries`, `ColonistBar.ColonistBarOnGUI`, `ColonistBar.ColonistsOrCorpsesInScreenRect`, `ColonistBar.TryGetEntryAt`
-- **HeldPawnsCache**: `MapPawns.get_AllPawnsUnspawned`, `Pawn_HealthTracker.Notify_Resurrected`, `Pawn_HealthTracker.SetDead`, `Thing.DeSpawn`, `Thing.SpawnSetup`, `ThingOwner.NotifyAdded`, `ThingOwner.NotifyRemoved`
+- **HeldPawnsCache**: `MapPawns.get_AllPawnsUnspawned`, `PassingShipManager.AddShip`, `PassingShipManager.RemoveAllShipsOfFaction`, `PassingShipManager.RemoveShip`, `Pawn_HealthTracker.Notify_Resurrected`, `Pawn_HealthTracker.SetDead`, `Thing.DeSpawn`, `Thing.SpawnSetup`, `ThingOwner.NotifyAdded`, `ThingOwner.NotifyRemoved`
 - **HerdLod**: `DesignationManager.AddDesignation`, `MentalStateHandler.TryStartMentalState`, `Pawn.DeSpawn`, `Pawn_JobTracker.JobTrackerTickInterval`, `Pawn_JobTracker.StartJob`, `Selector.Select`, `Thing.TakeDamage`
 - **Hitches**: `TickManager.TickManagerUpdate`
 - **HuntCheckFast**: `CastPositionFinder.EvaluateCell`, `WorkGiver_HunterHunt.CanFindHuntingPosition`
