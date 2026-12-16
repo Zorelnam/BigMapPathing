@@ -148,6 +148,9 @@ public static class AlertToggle
 /// graphics, posture or downed state marks its portrait dirty, and many mods change conditions all the time.
 /// With this on, a pawn's portrait is marked dirty at most once per second; later requests within that second are
 /// held and applied when it is up, so the newest look always shows, at most a second late.
+/// v1.0.16: also the red damage flash. While a pawn flashes after being hit, the game redraws its portrait on every
+/// frame (in fights ~0.3 ms per frame on the end-game colony). With this on, flashing portraits are redrawn at most
+/// 4 times a second, and once more when the flash is over, so no red tint stays.
 /// </summary>
 public static class PortraitThrottle
 {
@@ -165,6 +168,56 @@ public static class PortraitThrottle
             prefix: new HarmonyMethod(typeof(PortraitThrottle), nameof(SetDirty_Prefix)) { priority = Priority.First });
         h.Patch(AccessTools.Method(typeof(PortraitsCache), nameof(PortraitsCache.PortraitsCacheUpdate)),
             postfix: new HarmonyMethod(typeof(PortraitThrottle), nameof(Update_Postfix)));
+        var animated = AccessTools.Method(typeof(PortraitsCache), "SetAnimatedPortraitsDirty");
+        var isAnim = AccessTools.Method(typeof(PortraitsCache), "IsAnimated", new[] { typeof(Pawn) });
+        cacheField = AccessTools.Field(typeof(PortraitsCache), "cachedPortraits");
+        if (animated != null && isAnim != null && cacheField != null)
+        {
+            isAnimated = AccessTools.MethodDelegate<System.Func<Pawn, bool>>(isAnim);
+            h.Patch(animated, prefix: new HarmonyMethod(typeof(PortraitThrottle), nameof(Flash_Prefix)),
+                postfix: new HarmonyMethod(typeof(PortraitThrottle), nameof(Flash_Postfix)));
+        }
+    }
+
+    // ---- v1.0.16: damage-flash redraws at most 4 times a second ----
+    private static System.Reflection.FieldInfo? cacheField;
+    private static System.Func<Pawn, bool>? isAnimated;
+    private static readonly System.Collections.Generic.HashSet<Pawn> flashing = new();
+    private static float lastFlash = -1f;
+    public static long FlashSkipped;
+
+    public static bool Flash_Prefix(bool __runOriginal)
+    {
+        if (!__runOriginal) return false;
+        if (!BigMapPathingMod.Settings.portraitLimit || isAnimated == null) return true;
+        ForgetOldGame();
+        float now = Time.realtimeSinceStartup;
+        if (now >= lastFlash && now - lastFlash < 0.25f) { FlashSkipped++; return false; } // bugcheck: ok R2 real-time seconds; now < last handled
+        lastFlash = now;
+        // pawns that flashed at the last redraw and have stopped: one more redraw now, so no red tint stays
+        if (flashing.Count == 0) return true;
+        buf.Clear();
+        foreach (Pawn p in flashing) if (p.Destroyed || !isAnimated(p)) buf.Add(p);
+        releasing = true;
+        try { foreach (Pawn p in buf) { flashing.Remove(p); if (!p.Destroyed) PortraitsCache.SetDirty(p); } }
+        catch (System.Exception e) { Log.ErrorOnce($"[BigMapPathing] Portrait redraw limit (flash): {e.Message}", 0x9077A3); }
+        finally { releasing = false; buf.Clear(); }
+        return true;
+    }
+
+    // after a redraw that ran: remember which cached portraits are flashing
+    public static void Flash_Postfix(bool __runOriginal)
+    {
+        if (!__runOriginal || !BigMapPathingMod.Settings.portraitLimit || isAnimated == null || cacheField == null) return;
+        try
+        {
+            if (cacheField.GetValue(null) is not System.Collections.IDictionary outer) return;
+            foreach (System.Collections.DictionaryEntry e in outer)
+                if (e.Value is System.Collections.IDictionary inner)
+                    foreach (object k in inner.Keys)
+                        if (k is Pawn p && !p.Destroyed && isAnimated(p)) flashing.Add(p);
+        }
+        catch (System.Exception e) { Log.ErrorOnce($"[BigMapPathing] Portrait redraw limit (flash): {e.Message}", 0x9077A4); }
     }
 
     private static Game? game;
@@ -174,7 +227,7 @@ public static class PortraitThrottle
     {
         if (ReferenceEquals(game, Current.Game)) return;
         game = Current.Game;
-        last.Clear(); counts.Clear(); pending.Clear(); // bugcheck: ok R6 only when a different game is loaded
+        last.Clear(); counts.Clear(); pending.Clear(); flashing.Clear(); // bugcheck: ok R6 only when a different game is loaded
     }
 
     public static bool SetDirty_Prefix(Pawn __0, bool __runOriginal)

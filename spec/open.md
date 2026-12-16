@@ -14,7 +14,8 @@ claude/endgame-run-2026-12-16.md, claude/endgame-run-2026-12-16-v1013.md. Older 
 - **v1.0.14 run done (11:22/11:34):** corpse list stands aside (another mod hooks the job check), wealth recount cost is
   item valuation (no exact cheap fix), CE collision = bullet hits (closed). Player deleted the drone station in the
   live game; the test copy still has it (re-copy to see it). One-class list code removed in v1.0.15 (ADR-0057). Next:
-  drawing candidates (grouped bar DrawMini, MapUIOnGUI), waiting for the player's go.
+  drawing: v1.0.16 throttles damage-flash portrait redraws (DrawMini's cost was RenderPortrait while flashing);
+  MapUIOnGUI not built (game caches per frame; only while selected). Next: the player's call.
 
 ### History of this round (2026-12-15/16)
 - **End-game colony test (v1.0.4, ADR-0052):** first run done 2026-12-15 17:22 (findings.md). New order is in the

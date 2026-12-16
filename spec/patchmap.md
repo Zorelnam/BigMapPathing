@@ -271,6 +271,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `PollutionUtility.PawnPollutionTickInterval` | PawnProfiler (timer) |
 | `PortraitsCache.Get` | UiProfiler (timer) |
 | `PortraitsCache.PortraitsCacheUpdate` | PortraitThrottle (postfix) |
+| `PortraitsCache.SetAnimatedPortraitsDirty` | PortraitThrottle (postfix), PortraitThrottle (prefix) |
 | `PortraitsCache.SetDirty` | PortraitThrottle (prefix) |
 | `PostTickVisuals.ProcessPostTickVisuals` | DrawFast (prefix) |
 | `ProjectileCE.CheckForCollisionBetween` | CombatProfiler (timer) |
@@ -468,7 +469,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **PlantBatch**: `Plant.get_CurrentDyingDamagePerTick`, `Plant.get_GrowthPerTick`, `Plant.TickLong`
 - **PlantBfs**: `WildPlantSpawner.?`, `WildPlantSpawner.CheckSpawnWildPlantAt`
 - **PlantProfiler**: `Plant.TickLong`
-- **PortraitThrottle**: `PortraitsCache.PortraitsCacheUpdate`, `PortraitsCache.SetDirty`
+- **PortraitThrottle**: `PortraitsCache.PortraitsCacheUpdate`, `PortraitsCache.SetAnimatedPortraitsDirty`, `PortraitsCache.SetDirty`
 - **QuestPickFast**: `NaturalRandomQuestChooser.ChooseNaturalRandomQuest`
 - **RateLog**: `CompEggLayer.ProduceEgg`, `Filth.ThinFilth`, `FireUtility.TryStartFireIn`, `GameConditionManager.DoSteadyEffects`, `MutantUtility.ResurrectAsShambler`, `SnowGrid.AddDepth`, `SteadyEnvironmentEffects.DoCellSteadyEffects`, `SteadyEnvironmentEffects.SteadyEnvironmentEffectsTick`, `WildPlantSpawner.CheckSpawnWildPlantAt`
 - **RefuelWake**: `Area.set_Item`, `ForbidUtility.SetForbidden`, `ListerThings.Add`, `Pawn_PlayerSettings.set_AreaRestrictionInPawnCurrentMap`, `RefuelWorkGiverUtility.CanRefuel`, `RefuelWorkGiverUtility.FindAllFuel`, `RefuelWorkGiverUtility.FindBestFuel`, `Selector.Select`, `Thing.TryAbsorbStack`, `Zone.AddCell`, `Zone.RemoveCell`

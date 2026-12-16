@@ -29,7 +29,7 @@ public static class GameReset
         (typeof(HerdLod), "assigned"), (typeof(HerdLod), "leaderBuf"),
         (typeof(IdeoTrims), "builtFor"),
         (typeof(SectionSpread), "game"),
-        (typeof(PortraitThrottle), "game"), (typeof(PortraitThrottle), "last"), (typeof(PortraitThrottle), "counts"), (typeof(PortraitThrottle), "pending"), (typeof(PortraitThrottle), "buf"),
+        (typeof(PortraitThrottle), "game"), (typeof(PortraitThrottle), "last"), (typeof(PortraitThrottle), "counts"), (typeof(PortraitThrottle), "pending"), (typeof(PortraitThrottle), "buf"), (typeof(PortraitThrottle), "flashing"),
         (typeof(ApparelFast), "pawn"), (typeof(BillPrecheck), "checkPawn"), (typeof(BillScan), "lastOutside"), (typeof(BillScan), "existsYes"),
         (typeof(BillWake), "pending"), (typeof(BillWake), "buf"), (typeof(GroupBar), "dragPawn"), (typeof(HerdLod), "buckets"), (typeof(HerdLod), "bucketPool"),
         (typeof(PawnPrewarm), "failed"), (typeof(WorkSkip), "searchingPawn"), (typeof(WorldPawnTrims), "mothballedAt"),

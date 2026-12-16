@@ -440,3 +440,8 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   and mod stat parts). CE: BulletCE.Impact is 0.067 of TryCollideWith's 0.070 ms/tick (bullet hits, closed). Drone
   warnings still 2058/839 per session: the test runs on the frozen BMP-endgame copy, so the player's in-game fix shows
   only after re-copying the colony.
+- 2026-12-16 drawing (v1.0.14 run, session 2, per frame): grouped bar DrawMini 0.30 ms for ~17 small portraits; nearly
+  all of it is PortraitsCache.RenderPortrait (~0.29 renders/frame, ~1 ms each). Renders come from
+  PortraitsCache.SetAnimatedPortraitsDirty: IsAnimated = the pawn's DamageFlasher FlashingNowOrRecently (after a hit),
+  redrawn every frame while flashing. Our bar already draws on Repaint only. MapGizmoUtility.MapUIOnGUI 0.39 ms/frame
+  = GizmoGridDrawer.DrawGizmoGridFor, which already caches the selection's gizmos per frame (cacheFrame).

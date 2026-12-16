@@ -105,7 +105,7 @@ Code: DrawFast, NearThings, OverlayFast, PawnPrewarm, MapTrims (edge shading), T
 | Spread map redraws over frames | sectionsPerFrame | T | 0 (Balanced 8, Max 4) | v0.65 |
 | Off-screen pawns don't turn to face | offscreenFacing | T | off (Max) | v0.69 |
 | Alert check limit, switched-off alerts | alertCheckMs | U/T | 0 (Balanced 250) | v0.45/v0.52 |
-| Portrait redraw limit | portraitLimit | U/T | off (Balanced 1 s, Max 2 s) | v0.53 |
+| Portrait redraw limit | portraitLimit | U/T | off (Balanced 1 s, Max 2 s) | v0.53; v1.0.16: damage-flash redraws (PortraitsCache.SetAnimatedPortraitsDirty) at most 4 per second, plus one when the flash ends |
 | Camera (own tab since v1.0.0, master switch `cameraFeatures` unhooks everything live, ADR-0046): zoom range, zoom to mouse, pawn markers, hide labels when zoomed out (v1.0.0), stack counts and bed owners up to a chosen zoom (v1.0.1) | cameraFeatures, zoomInMin, zoomOutMax, pawnMarkers, zoomHideLabels, labelShowZoom | U | on; 3/80, rest off | v0.64; v0.99.8 zoom range stands aside for camera mods (ADR-0041) |
 | Tidy screen, resource list hiding | tidy* | U | off | v0.48 |
 | Colonist bar groups (+ sizes, collapse, outline; v1.0.7: mood-color break threshold read once a second per pawn, not every frame) | groupedBar, bar* | U | off | v0.46 |
@@ -218,6 +218,9 @@ that's fine: `spec/overlaps.md`.
     the corpse job check itself is 0.4 us.
   - *CE bullet collision check*: ~130 us per call, but no other mod hooks it and its time is bullets hitting things
     (BulletCE.Impact: damage, injuries, deaths), which is real game work.
+- **Map command-button grid (MapGizmoUtility.MapUIOnGUI, 2026-12-16):** 0.39 ms/frame on the end-game colony, but only
+  while something is selected, and the game already reuses the selection's buttons within a frame (GizmoGridDrawer
+  cacheFrame); what's left is drawing the buttons. Not built.
 - **Fast pawn lookups (hediff/gene/skill/need index tables, RimTurbo idea):** measured 0.0025 ms/tick on the test base; lists are 0-2 entries for most pawns (ADR-0047). The counter (profileLookups) stays to recheck late-game saves.
 | Idea | Source | Decision | Why |
 |---|---|---|---|

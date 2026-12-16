@@ -395,7 +395,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.15";
+    public const string ModVersion = "1.0.16";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -894,7 +894,7 @@ public class BigMapPathingMod : Mod
 
         Section(l, "Portraits (trim)");
         Check(l, "Limit how often each colonist's portrait is redrawn", ref s.portraitLimit,
-            "Every change to a pawn's health conditions, clothes, posture or graphics makes the game redraw its portrait (~1 ms each), and many mods change conditions constantly: in testing portraits were redrawn ~14 times a second, ~40% of all interface time. With this on, each pawn's portrait is redrawn at most once per second; changes in between are kept and shown when the second is up, so the newest look always appears, at most a second late.");
+            "Every change to a pawn's health conditions, clothes, posture or graphics makes the game redraw its portrait (~1 ms each), and many mods change conditions constantly: in testing portraits were redrawn ~14 times a second, ~40% of all interface time. With this on, each pawn's portrait is redrawn at most once per second; changes in between are kept and shown when the second is up, so the newest look always appears, at most a second late. Also (v1.0.16): while a pawn flashes red after being hit, the game redraws its portrait every frame; with this on, at most 4 times a second, plus once when the flash is over.");
         if (s.portraitLimit)
             s.portraitLimitSeconds = IntSlider(l, $"    At most once every {s.portraitLimitSeconds} s per pawn", s.portraitLimitSeconds, 1, 10,
                 "Longer = fewer redraws; a change (new clothes, an injury) can take up to this long to show on the portrait.");
