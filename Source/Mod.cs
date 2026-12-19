@@ -399,7 +399,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.20";
+    public const string ModVersion = "1.0.21";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -900,7 +900,7 @@ public class BigMapPathingMod : Mod
 
         Section(l, "Right-click menu (trim)");
         s.floatMenuRefreshMs = IntSlider(l, s.floatMenuRefreshMs == 0 ? "Open right-click menu: options rebuilt every 4th frame (vanilla)" : $"Open right-click menu: options rebuilt at most every {s.floatMenuRefreshMs} ms", s.floatMenuRefreshMs, 0, 1000,
-            "While a right-click menu is open, the game rebuilds every option the selected pawns could have every 4th frame (with many mods, every option provider and menu patch runs each time) just to grey out options that stopped being possible. With a limit, it rebuilds at most this often. An option can look clickable a little longer after it stopped being possible; clicking it is still checked by the game first, so nothing invalid happens. 0 = vanilla. Idea from Float Menu Performance Optimizer (our own code).");
+            "While a right-click menu is open, the game rebuilds every option the selected pawns could have every 4th frame (with many mods, every option provider and menu patch runs each time) just to grey out options that stopped being possible. With a limit, it rebuilds at most this often. An option can look clickable a little longer after it stopped being possible; clicking it is still checked by the game first, so nothing invalid happens. 0 = vanilla; the Maximum speed preset sets 500 ms. Idea from Float Menu Performance Optimizer (our own code). Measured on an end-game colony with ~164 mods: the game rebuilt the menu 207 times in 15 s at 5 ms each (70 ms of every second); with 500 ms, 30 times (10 ms per second).");
         Note(l, "Right-click menu: " + FloatMenuLimit.Status());
 
         Section(l, "Portraits (trim)");

@@ -33,6 +33,7 @@ public static class Presets
         s.haulRecheckInterval = bal ? 4 : 1;
         s.longTripColonist = bal;
         s.alertCheckMs = bal ? 250 : 0;
+        s.floatMenuRefreshMs = max ? 500 : 0; // v1.0.21 right-click menu limit (player: in Maximum speed)
         s.plantBatch = max ? 8 : bal ? 4 : 1;
         s.herdLod = s.herdMixedSpecies = s.lonerLod = s.wanderJump = max;
         s.billStorageFirst = s.billListSearch = s.billWake = s.deepOthers = s.deepColonyAnimals = s.aggressiveMothball = max;
@@ -65,7 +66,7 @@ public static class Presets
         for (int level = 0; level < 3; level++)
         {
             bool bal = level >= 1, max = level >= 2;
-            if (s.wildlifeLod == bal && s.alertCheckMs == (bal ? 250 : 0) && s.plantBatch == (max ? 8 : bal ? 4 : 1)
+            if (s.wildlifeLod == bal && s.alertCheckMs == (bal ? 250 : 0) && s.floatMenuRefreshMs == (max ? 500 : 0) && s.plantBatch == (max ? 8 : bal ? 4 : 1)
                 && s.deepWildInterval == (bal ? 60 : 15) && s.windInterval == (bal ? 10 : 1) && s.groundWeatherFactor == (bal ? 4 : 1)
                 && s.workSkipTicks == (bal ? 600 : 0) && s.haulRecheckInterval == (bal ? 4 : 1) && s.longTripColonist == bal
                 && s.herdLod == max && s.billWake == max && s.lonerLod == max && s.wanderJump == max && s.billStorageFirst == max && s.billListSearch == max

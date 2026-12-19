@@ -106,7 +106,7 @@ Code: DrawFast, NearThings, OverlayFast, PawnPrewarm, MapTrims (edge shading), T
 | Spread map redraws over frames | sectionsPerFrame | T | 0 (Balanced 8, Max 4) | v0.65 |
 | Off-screen pawns don't turn to face | offscreenFacing | T | off (Max) | v0.69 |
 | Alert check limit, switched-off alerts | alertCheckMs | U/T | 0 (Balanced 250) | v0.45/v0.52 |
-| Right-click menu refresh limit (open menu rebuilds its options at most every N ms instead of every 4th frame; clicks still checked by the game; Float Menu Performance Optimizer idea, our code) | floatMenuRefreshMs | U/T | 0 (not in presets) | v1.0.18 |
+| Right-click menu refresh limit (open menu rebuilds its options at most every N ms instead of every 4th frame; clicks still checked by the game; Float Menu Performance Optimizer idea, our code) | floatMenuRefreshMs | U/T | 0 (Maximum 500) | v1.0.18 (preset v1.0.21) |
 | Portrait redraw limit | portraitLimit | U/T | off (Balanced 1 s, Max 2 s) | v0.53; v1.0.16: damage-flash redraws (PortraitsCache.SetAnimatedPortraitsDirty) at most 4 per second, plus one when the flash ends |
 | Camera (own tab since v1.0.0, master switch `cameraFeatures` unhooks everything live, ADR-0046): zoom range, zoom to mouse, pawn markers, hide labels when zoomed out (v1.0.0), stack counts and bed owners up to a chosen zoom (v1.0.1) | cameraFeatures, zoomInMin, zoomOutMax, pawnMarkers, zoomHideLabels, labelShowZoom | U | on; 3/80, rest off | v0.64; v0.99.8 zoom range stands aside for camera mods (ADR-0041) |
 | Tidy screen, resource list hiding | tidy* | U | off | v0.48 |
