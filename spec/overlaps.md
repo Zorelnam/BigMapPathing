@@ -57,3 +57,17 @@ different method. Reviewed 2026-12-08 (v0.84.1).
 - `MapPawns.get_AllPawnsUnspawned` (HeldPawnsCache prefix/postfix, v1.0.13, replaces v1.0.10's GoodwillPawnReuse; PawnProfiler timer): the prefix skips the walk only while no container change has been seen since the last walk for that map; the timer measures the call as it runs (near zero when skipped). Another mod patching the getter makes the cache stand aside. Its change hooks (ThingOwner.NotifyAdded/NotifyRemoved, Thing.SpawnSetup/DeSpawn, Pawn_HealthTracker.SetDead/Notify_Resurrected) are prefixes that only count changes, never skip.
 
 - `TickManager.DoSingleTick` and `Pawn_JobTracker.DetermineNextJob` (StatProfiler prefix/finalizer, v1.0.12; SpeedTrims prefix; PawnProfiler timer): the stat profiler only keeps "inside a tick" and "inside a job choice" depth counters; its prefix never skips and its finalizer always runs, so the counters stay balanced whatever the other hooks decide.
+
+## Colony QoL Pack (local.qolpack) alongside Big Map Pathing (checked 2026-12-19, v1.0.19)
+All ~90 hooks of its source (16 modules) compared with the patch map. No conflict. Shared methods:
+- Pawn_JobTracker.StartJob: its loop guards and Common Sense guard can skip a job start (prefix returns false); our
+  HerdLod postfix now ignores skipped starts (`__runOriginal`, v1.0.19). Before, a skipped start could drop a wander
+  jump or wake a herd early (harmless).
+- WorkGiver_DoBill.JobOnThing / StartOrResumeBillJob: its finalizers put the workbench pre-check in watched mode (300
+  self-checked skips). Its best-surgeon rule is a postfix on Bill_Medical.PawnAllowedToStartAnew, which the pre-check
+  calls itself, so both agree.
+- PawnGenerator.GeneratePawn (sliced raids throw SliceAbortException): PawnListReuse's finalizer resets cleanly.
+- TickManager.TickManagerUpdate (sliced work resumes in a postfix), Game.FinalizeInit, BillStack.AddBill: additive.
+- ColonistBar.CheckRecacheEntries / ColonistBarOnGUI: its crash guard trims cachedEntries/cachedDrawLocs to equal length;
+  GroupBar always computes the locations for its entries, so the trim never acts.
+- FloatMenuMakerMap.GetOptions (its guard): FloatMenuLimit calls the method, so the guard still runs.

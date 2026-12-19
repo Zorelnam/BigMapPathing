@@ -607,9 +607,9 @@ public static class HerdLod
         }
     }
 
-    public static void StartJob_Postfix(Pawn_JobTracker __instance, Job newJob)
+    public static void StartJob_Postfix(Pawn_JobTracker __instance, Job newJob, bool __runOriginal)
     {
-        if (newJob == null) return;
+        if (newJob == null || !__runOriginal) return; // v1.0.19: a job start another mod blocked (e.g. a loop guard) started nothing
         if (BigMapPathingMod.Settings.profileDiag && jobsPawn != null) { Pawn w = jobsPawn(__instance); if (w != null && w.Faction == null && w.RaceProps.Animal) WildJobsStarted++; }
         if (WanderJump.Any && jobsPawn != null) { Pawn self = jobsPawn(__instance); if (self != null) WanderJump.JobChanged(self, newJob); }
         if (leaderOf.Count == 0 && napUntil.Count == 0 && !WanderJump.Any) return;
