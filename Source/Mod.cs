@@ -98,6 +98,7 @@ public class BigMapPathingSettings : ModSettings
     public bool fastHuntCheck = true; // v0.99.7
     public bool fastMerge = true; // v1.0.5 stack merging: partial-stack list first (exact)
     public bool fastMoodTotal = true; // v1.0.6 mood total: each thought worked out once (exact)
+    public bool fastWealthPrices = true; // v1.0.20 wealth recount: base prices worked out once per recount (exact)
     public bool fastHeldPawns = true; // v1.0.13 pawns held in containers walked again only after a change (exact; replaces v1.0.10 fastGoodwillPawns)
     public bool compatCeLoadoutReuse = true; // v1.0.7 Compatibility (Combat Extended): loadout check once per job choice
     public bool compatSbcWorkScan = true; // v0.99.5 exact (Compatibility tab, Simple Baby Carry)
@@ -257,6 +258,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastHuntCheck, "fastHuntCheck", true);
         Scribe_Values.Look(ref fastMerge, "fastMerge", true);
         Scribe_Values.Look(ref fastMoodTotal, "fastMoodTotal", true);
+        Scribe_Values.Look(ref fastWealthPrices, "fastWealthPrices", true);
         Scribe_Values.Look(ref fastHeldPawns, "fastHeldPawns", true);
         Scribe_Values.Look(ref compatCeLoadoutReuse, "compatCeLoadoutReuse", true);
         Scribe_Values.Look(ref compatDaRocks, "compatDaRocks", true);
@@ -397,7 +399,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.19";
+    public const string ModVersion = "1.0.20";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -736,6 +738,8 @@ public class BigMapPathingMod : Mod
             "To find a stack to merge a partial stack into, the game walks everything in that storage. The game also keeps a list of every partial stack in storage; when it has no other stack of the same item in the same storage, there is nothing to merge into and the walk is skipped. Same results. Checks itself now and then.");
         Check(l, "Mood total: each thought worked out once", ref s.fastMoodTotal,
             "To add up a pawn's mood, the game collects all its thoughts again for every group of thoughts and works out each memory's mood effect each time (with many thoughts, more than a millisecond per pawn). Now they are collected and worked out once, and the same sums are made in the same order: the same mood, to the last bit. Checks itself now and then.");
+        Check(l, "Wealth recount: base prices worked out once", ref s.fastWealthPrices,
+            "Every few thousand ticks the game adds up the colony's wealth, pricing every item. For crafted items it works out a base price from the recipe or building cost each time, so the same price is worked out again for every stack of the same item and material (end-game colony test Dec 19: about 2,500 times per recount for about 230 different items, half of a 22 ms recount, up to ~49 ms). That price depends only on the item's and materials' definitions, which can't change during a recount, so each is worked out once per recount and forgotten when it ends. Same wealth, to the last bit. Checks itself now and then.");
         Check(l, "Pawns held in containers: walked again only after a change", ref s.fastHeldPawns,
             "Asking a map for all its pawns includes the pawns held in containers (carried, in pods and caskets, in mod buildings), and the game finds them by walking every container on the map, every time: ~2.9 ms on a big end-game colony, asked by mods for every colonist on a regular basis (~0.28 ms per tick measured). That list only changes when a pawn or container goes into or out of a container, a container is built, placed or removed, or a pawn dies or comes back; until then the last walk's list is handed back. Same answers. Checks itself against a fresh walk now and then.");
         Check(l, "Work searches look only at pawns the job can be for", ref s.workScanFilter,

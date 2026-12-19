@@ -52,6 +52,7 @@ Code: ColonyFast (mood, beauty, storage cells, GenClosest), LazyScan, HuntCheckF
 | Stack merging: partial-stack list first | fastMerge | E | on | v1.0.5 | WorkGiver_Merge.JobOnThing walks every thing in the storage; when ListerMergeables (every unforbidden partial stack in storage) has no other stack of the same def+stuff in that storage, the walk is skipped (same "no merge target" result); counted once per tick and on list change; self-check; aside if the merge check, CanStackWith or ListerMergeables is patched; v1.0.6: storages holding a partial stack of a mod class with its own CanStackWith (9 in the player's list) are left to the game instead of the whole speed-up standing aside. v1.0.8: those rules are classified from their IL by shape (never stacks / base rule first then more / same def first) and only unreadable shapes fall back. End-game run: HaulMerge 1.4 ms per scan, 99% found nothing. v1.0.9: also a postfix on WorkGiver_Merge.PotentialWorkThingsGlobal returns the list without stacks HasCandidate proves hopeless (once per tick, shared; game's list only; every 32nd search unfiltered so the walk self-check runs) |
 | Pawns held in containers: walked again only after a change | fastHeldPawns | E | on | v1.0.13 (v1.0.10 goodwill-only) | MapPawns.AllPawnsUnspawned (GetAllThingsRecursively over every ThingHolder-group thing, passing ships and map components, ~2.9 ms on the end-game colony) is handed back from the last walk per map until a change: ThingOwner.NotifyAdded/NotifyRemoved of a Pawn or IThingHolder, Thing.SpawnSetup/DeSpawn of an IThingHolder, Pawn_HealthTracker.SetDead/Notify_Resurrected, PassingShipManager.AddShip/RemoveShip/RemoveAllShipsOfFaction (v1.0.17; global version counter, Interlocked). The shared result list is restored from the snapshot if a caller changed it. Snapshot self-check; aside if the getter is patched. v1.0.10 measured: goodwill 0.104 -> 0.010 ms/tick; the walk itself 0.28-0.43 ms/tick (Isekai UpdateColonistCountCache per colonist per rare tick, Kindred NoBanner99 per faction) |
 | Mood total: each thought worked out once | fastMoodTotal | E | on | v1.0.6 | WOWGAG idea; ThoughtHandler.TotalMoodOffset collected all mood thoughts and evaluated every memory's MoodOffset once per group (+2); now once, same group sums in the same order and float operations (bit-identical while MoodOffset/GroupsWith are pure within the call; game code reads state only, no Rand); nested totals run the game's code; self-check compares bits; aside if the total or its helpers are patched. End-game run: ~1.35 ms per call (detail timers on) |
+| Wealth recount: base prices worked out once | fastWealthPrices | E | on | v1.0.20 | Performance Overhaul idea; StatWorker_MarketValue.CalculatedBaseMarketValue kept per (def, stuff) only while WealthWatcher.ForceRecount runs (it reads definitions only), emptied when the recount ends; self-check compares bits; aside if another mod patches the base price. End-game run Dec 19: ~2,520 calls for ~230 pairs per recount, ~11 of ~22 ms (worst ~49 ms) |
 | Work searches look only at pawns the job can be for (FeedPatient, Breastfeed, bottle feeding, TendOther*; ADR-0036) | workScanFilter | E | on | v0.99.0 | test base: these searches ~0.4 ms/tick, never found a job |
 | Faster outfits for new pawns | fastApparelPicks | E~ | on | v0.26 | same chances |
 | New pawns: required clothes narrowed first | fastReqApparel | E | on | v0.94 | WOWGAG idea; per-requirement pair list (TagsMatch+HandlesThing) in allApparelPairs order, rebuilt on list change; same Where output, same RNG; self-check; aside if patched; v1.0.5: requirements with alternate tag choices are left to the game (their tag test rolls Rand per pair; found by the self-check on the end-game colony) |
@@ -215,6 +216,23 @@ that's fine: `spec/overlaps.md`.
     tick (~0.5 ms every 204 ticks).
   - *Market value recipe scan remembered per item type* (PP/WG idea): StatWorker_MarketValue.CalculableRecipe is
     3.8 us per call, 2.5 calls/tick (~0.01 ms/tick). The wealth recount's cost is elsewhere (items, being split).
+    **Re-measured 2026-12-19 (ADR-0060):** judged by its per-tick average, but the calls come in bursts inside the
+    recount: the base price (which calls it) was half of each recount. Built in v1.0.20 as "base prices worked out once
+    per recount".
+- **Measured on the end-game colony and dropped (2026-12-19, ADR-0060), ideas from the 2026-12-19 mod updates:**
+  - *Alerts recalculated once per tick* (RimTurbo): 0 repeats in a frame; all alerts 0.01 ms.
+  - *Crafting job asked twice (HasJobOnThing then JobOnThing)* (RimTurbo): the repeat costs 0.003 ms/tick of
+    WorkGiver_DoBill.JobOnThing's 0.05.
+  - *Room style scan memo* (Performance Overhaul): 0.009-0.012 ms/tick (~0.5 ms every ~50 ticks).
+  - *Shelf cells re-checked once per tick* (Performance Overhaul): ListerHaulables 0.010 ms/tick in all.
+  - *Quest borrowed-by-faction check*: 0.001-0.005 ms/tick.
+  - *Quest reservation check, quest-part filter* (Performance Overhaul): QuestManager.IsReservedByAnyQuest(Pawn)
+    0.034 ms/tick (12.5 calls/tick, 2.7 us each). Exact but under the bar; revisit if quests pile up.
+  - *Quests skipped until due* (RimTurbo): QuestManagerTick 0.042-0.050 ms/tick, nearly all active quests' parts
+    (real work); the historical-quest part that could be skipped is a cleanup check per quest.
+  - *Idle settlements* (Performance Overhaul): 293 world objects, WorldObjectsHolderTick 0.077-0.107 ms/tick including
+    the timers' own cost on 293 calls; a trader-stock walk and comp ticks per object. Under the bar once the timer
+    cost is taken out; revisit with an untimed A/B if the world grows.
   - *Corpse hauling beyond the one-class list*: ~1 ms per search, but only ~0.024 searches per tick (~0.024 ms/tick);
     the corpse job check itself is 0.4 us.
   - *CE bullet collision check*: ~130 us per call, but no other mod hooks it and its time is bullets hitting things
@@ -223,6 +241,9 @@ that's fine: `spec/overlaps.md`.
   while something is selected, and the game already reuses the selection's buttons within a frame (GizmoGridDrawer
   cacheFrame); what's left is drawing the buttons. Not built.
 - **Fast pawn lookups (hediff/gene/skill/need index tables, RimTurbo idea):** measured 0.0025 ms/tick on the test base; lists are 0-2 entries for most pawns (ADR-0047). The counter (profileLookups) stays to recheck late-game saves.
+- **Map command-button grid, measured again 2026-12-19:** with one colonist selected for the whole session (the menu
+  A/B left it selected), MapGizmoUtility.MapUIOnGUI was ~0.5 ms per frame drawn. Collapsible ability buttons (Colony QoL
+  Pack) would save part of that, only while a pawn is selected: stays with that mod (ADR-0059).
 | Idea | Source | Decision | Why |
 |---|---|---|---|
 | Clean-up of existing code (shared stand-aside helper, settings declared once, retire finished diagnostics, join small files) | ours, player's question | declined (ADR-0051) | ~10-15% fewer lines; most code is feature logic the player uses |

@@ -64,3 +64,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0057](0057-remove-one-class-lists.md) | Remove the one-class work lists (corpse hauling; always stood aside on the player's mods, ~0.024 ms/tick) | Accepted (v1.0.15, 2026-12-16, player's decision) |
 | [0058](0058-ask-for-decompile.md) | After a game update, ask the player to decompile it (faster than diffing in the session) | Accepted (2026-12-16, player's request) |
 | [0059](0059-no-qol-features.md) | No QoL features (collapsible abilities, loop guards) in Big Map Pathing; Colony QoL Pack has them | Accepted (2026-12-19, player's decision) |
+| [0060](0060-ideas-measured-2026-12-19.md) | Ideas of 2026-12-19 measured: wealth base-price memo built (reverses part of 0056), right-click limit kept as an off-by-default trim, the rest dropped | Accepted (v1.0.20, 2026-12-19) |

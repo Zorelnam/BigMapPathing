@@ -73,6 +73,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `fastHuntCheck` | bool | true | true | Hunting check stops at the first place to shoot from | Colony / Colony (exact) |
 | `fastMerge` | bool | true | true | Stack merging: look in the list of partial stacks first | Colony / Colony (exact) |
 | `fastMoodTotal` | bool | true | true | Mood total: each thought worked out once | Colony / Colony (exact) |
+| `fastWealthPrices` | bool | true | true | Wealth recount: base prices worked out once | Colony / Colony (exact) |
 | `fastHeldPawns` | bool | true | true | Pawns held in containers: walked again only after a change | Colony / Colony (exact) |
 | `compatCeLoadoutReuse` | bool | true | true |  | (not in window / computed) |
 | `compatDaRocks` | bool | true | true |  | (not in window / computed) |

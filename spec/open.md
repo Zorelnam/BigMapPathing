@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v1.0.18 (2026-12-19, measurement build; v1.0.17 published). End-game colony focus (ADR-0052); v1.0.4-1.0.17 measured and built
+_Last updated: v1.0.20 (2026-12-19; v1.0.17 published). End-game colony focus (ADR-0052); v1.0.4-1.0.17 measured and built
 from six colony runs: required clothes fix, stack merging (walk skip, mod stacking rules, work list filter), mood total,
 CE loadout reuse, colony bar threshold, pawns-in-containers cache (ADR-0054; trade ships counted since v1.0.17), stat
 reuse not built (ADR-0053), 15/20 FPS steady choices (ADR-0055), measured-and-dropped list (ADR-0056), one-class work
@@ -8,7 +8,11 @@ lists removed (ADR-0057), damage-flash portrait redraw limit (v1.0.16). Long wri
 claude/endgame-run-2026-12-16.md, claude/endgame-run-2026-12-16-v1013.md. Older history in earlier project docs._
 
 ## Waiting for the player (2026-12-19)
-- **v1.0.18 (measurements):** the player runs "Where the time goes on your own colony" (two sessions, ~26 min). Read:
+- **v1.0.20:** the player runs "Where the time goes on your own colony" once more to confirm the wealth base-price
+  memo: the status line "Wealth recount: base prices worked out once" (self-checks, prices reused) and the
+  [idea v1.0.18] rows (ForceRecount ms per recount should drop by ~10 ms). Then offer to remove the v1.0.18 idea timers
+  (rule 6). Colony mechanoids: 36 ticking per tick now (6.5 on Dec 16); ask the player whether that's expected.
+- (done, ADR-0060) **v1.0.18 (measurements):** the player runs "Where the time goes on your own colony" (two sessions, ~26 min). Read:
   profile_pawns.csv [idea v1.0.18] rows (wealth recount base prices inside recounts and distinct pairs; world objects;
   quest reservation checks; quest manager tick; style scan; haulables cell checks; DoBill JobOnThing repeats),
   profile_ui.csv (Alert.Recalculate repeats in one frame; FloatMenuMap/GetOptions), and the test results line

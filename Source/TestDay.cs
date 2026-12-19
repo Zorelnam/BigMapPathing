@@ -596,6 +596,7 @@ public static class TestDay
     {
         try { if (menu != null && Find.WindowStack.IsOpen(menu)) Find.WindowStack.TryRemove(menu, false); } catch { } // bugcheck: ok R3 best effort
         menu = null;
+        try { Find.Selector?.ClearSelection(); } catch { } // bugcheck: ok R3 best effort; a selected colonist would keep its command buttons drawn for the rest of the session
         FloatMenuLimit.TestMs = -1;
         UiHooks.Sync();
     }

@@ -474,3 +474,14 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   Optimizer (UI, only while a menu is open). None active. Lead: Performance Overhaul memoizes
   StatWorker_MarketValue.CalculatedBaseMarketValue per (def, stuff) during WealthWatcher.ForceRecount; it calls
   CalculableRecipe (3.8 us) first, so ADR-0056's "0.01 ms/tick" may hide most of the 37-53 ms recount spike. Unmeasured.
+- 2026-12-19 v1.0.19 colony run (15:42/15:54, new copy of the colony at 15:39): all self-checks passed, no error from
+  our code. TPS 177 / 150 (Dec 16: 262 / 200); sim 4.18 / 4.66 ms per tick (3.08 / 3.65). Cause: colony mechanoids
+  ticking 35.9 per tick (6.5 on Dec 16; their tick 0.056 -> 0.424 ms, interval 0.026 -> 0.162) and their work searches
+  (TryIssueJobPackage 0.131 -> 0.264): the colony, not the mod. Idea timers (ms per tick): world objects 0.077-0.107
+  (293 objects, timer cost included), DoBill.JobOnThing 0.050-0.055 (repeat after a found job 0.003), QuestManagerTick
+  0.042-0.050, IsReservedByAnyQuest(Pawn) 0.034, style scan 0.009-0.012, ListerHaulablesTick 0.010,
+  IsBorrowedByAnyFaction 0.001-0.005, alerts 0.01 with 0 same-frame repeats. Wealth recount ~22-23 ms every ~2,550
+  ticks (worst window ~49 ms); base price inside it ~11 ms (49-52%), ~2,520 calls for ~230 (def, stuff) pairs.
+  Right-click menu A/B (Benjy, 1 option): game's refresh 207 rebuilds in 15 s at 5.04 ms each = 69.5 ms per second;
+  500 ms limit 30 rebuilds at 5.16 ms = 10.3 ms per second. Command buttons with one colonist selected ~0.5 ms per
+  frame drawn (MapGizmoUtility.MapUIOnGUI). Decisions: ADR-0060.

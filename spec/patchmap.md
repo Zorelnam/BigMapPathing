@@ -321,7 +321,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `SituationalThoughtHandler.UpdateAllMoodThoughts` | ColonyFast (prefix), PawnProfiler (timer) |
 | `SnowGrid.AddDepth` | MapTrims (prefix), RateLog (prefix) |
 | `StatWorker_MarketValue.CalculableRecipe` | PawnProfiler (timer) |
-| `StatWorker_MarketValue.CalculatedBaseMarketValue` | IdeaProbes (prefix) |
+| `StatWorker_MarketValue.CalculatedBaseMarketValue` | IdeaProbes (prefix), WealthPriceMemo (prefix) |
 | `StatWorker_MarketValue.GetValueUnfinalized` | PawnProfiler (timer) |
 | `SteadyEnvironmentEffects.AddFallenSnowAt` | MapProfiler (timer), WinterTrims (prefix) |
 | `SteadyEnvironmentEffects.DoCellSteadyEffects` | MapProfiler (timer), RateLog (postfix) |
@@ -388,7 +388,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `WanderJump.MapTick` | MapProfiler (timer) |
 | `WealthWatcher.CalculateWealthFloors` | PawnProfiler (timer) |
 | `WealthWatcher.CalculateWealthItems` | PawnProfiler (timer) |
-| `WealthWatcher.ForceRecount` | IdeaProbes (prefix), PawnProfiler (timer) |
+| `WealthWatcher.ForceRecount` | IdeaProbes (prefix), PawnProfiler (timer), WealthPriceMemo (prefix) |
 | `WealthWatcher.GetEquipmentApparelAndInventoryWealth` | PawnProfiler (timer) |
 | `WeatherBuildupUtility.AddSnowRadial` | MapProfiler (timer) |
 | `Widgets.ThingIcon` | UiProfiler (timer) |
@@ -510,6 +510,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **UiProfiler**: `Alert.Recalculate`, `AlertsReadout.AlertsReadoutOnGUI`, `AlertsReadout.AlertsReadoutUpdate`, `BeautyDrawer.BeautyDrawerOnGUI`, `CameraDriver.Update`, `ColonistBar.ColonistBarOnGUI`, `ColonistBarColonistDrawer.DrawColonist`, `DesignatorManager.DesignationManagerOnGUI`, `DragBox.DragBoxOnGUI`, `EnvironmentStatsDrawer.EnvironmentStatsOnGUI`, `FleckManager.FleckManagerOnGUI`, `FloatMenuMakerMap.GetOptions`, `FloatMenuMap.DoWindowContents`, `GenMapUI.DrawPawnLabel`, `GenMapUI.DrawThingLabel`, `GlobalControls.GlobalControlsOnGUI`, `GroupBar.?`, `LetterStack.LettersOnGUI`, `MainButtonsRoot.MainButtonsOnGUI`, `Map.MapOnGUI`, `MapComponentUtility.MapComponentOnGUI`, `MapGizmoUtility.MapUIOnGUI`, `MapInterface.MapInterfaceOnGUI_AfterMainTabs`, `MapInterface.MapInterfaceOnGUI_BeforeMainTabs`, `MapInterface.MapInterfaceUpdate`, `MouseoverReadout.MouseoverReadoutOnGUI`, `PortraitsCache.Get`, `ResourceReadout.ResourceReadoutOnGUI`, `Root.OnGUI`, `ScreenshotModeHandler.ScreenshotModesOnGUI`, `SelectionDrawer.DrawSelectionOverlays`, `Selector.SelectorOnGUI_BeforeMainTabs`, `Targeter.TargeterOnGUI`, `ThingOverlays.ThingOverlaysOnGUI`, `TooltipGiverList.DispenseAllThingTooltips`, `UIRoot_Play.UIRootOnGUI`, `UIRoot_Play.UIRootUpdate`, `Widgets.ThingIcon`, `WindowStack.WindowStackOnGUI`, `WindowStack.WindowsUpdate`, `WorldInterface.WorldInterfaceOnGUI`, `WorldInterface.WorldInterfaceUpdate`
 - **UiTrims**: `AlertsReadout.AlertsReadoutUpdate`
 - **WanderJump**: `Pawn_PathFollower.StartPath`
+- **WealthPriceMemo**: `StatWorker_MarketValue.CalculatedBaseMarketValue`, `WealthWatcher.ForceRecount`
 - **WildlifeLod**: `Pawn.Tick`
 - **WinterTrims**: `FleckManager.CreateFleck`, `SteadyEnvironmentEffects.AddFallenSnowAt`
 - **WorkGiverProfiler**: `JobGiver_Work.PawnCanUseWorkGiver`, `JobGiver_Work.TryIssueJobPackage`
