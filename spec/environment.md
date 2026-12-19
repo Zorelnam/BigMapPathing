@@ -56,3 +56,10 @@
   map and pooled them forever (~9 GB after loading on 1M cells) — fixed by `smallPathBuffers`. Anything per path search
   or per pawn that is sized to the map multiplies by hundreds on big maps: check sizes before pooling. Tools:
   MemoryWatch (oom.txt with the throw point, memory.csv during tests, ADR-0042).
+
+## Decompiling mod DLLs (2026-12-19)
+api.nuget.org is allowed since 2026-12-19 (the player added it). Install the decompiler in a new session with
+`dotnet tool install -g ilspycmd --version 9.1.0.7988` (the latest needs a newer SDK than the 8.0 here) and run
+`~/.dotnet/tools/ilspycmd -p -o <outdir> -r <folder with Assembly-CSharp.dll> <mod.dll>`. WOWGAG (629 files) takes ~35 s.
+The IL tools in /tmp (ildis.py, listm.py...) remain the fallback. Game updates are still decompiled by the player
+(ADR-0058).
