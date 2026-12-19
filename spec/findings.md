@@ -468,3 +468,9 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   no self-check trip in the 16:28/19:20 sessions. Cause: the stacks were on separate shelves. WorkGiver_Merge only looks
   for a target inside the thing's own storage group (slotGroup.StorageGroup ?? slotGroup), and haulers pick the
   closest free cell, not a matching stack. Linking the shelves into one storage group fixed it (player confirmed).
+- 2026-12-19 five mod updates read (long version: claude/mod-updates-2026-12-19.md): WOWGAG (power batching = trim;
+  Power Tab / Gore Perfected only), Performance Overhaul (10 new exact features; overlaps our FastGas, mood, MergeFast,
+  wind trim), RimTurbo v1.3.1-1.4.1 (mostly threading), Colony QoL Pack (gameplay/UI only), Float Menu Performance
+  Optimizer (UI, only while a menu is open). None active. Lead: Performance Overhaul memoizes
+  StatWorker_MarketValue.CalculatedBaseMarketValue per (def, stuff) during WealthWatcher.ForceRecount; it calls
+  CalculableRecipe (3.8 us) first, so ADR-0056's "0.01 ms/tick" may hide most of the 37-53 ms recount spike. Unmeasured.
