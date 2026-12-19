@@ -22,7 +22,7 @@
   Output: `1.7/Assemblies/BigMapPathing.dll` (committed).
 - `python3 Tools/bugcheck.py`: static bug finder, rules R1-R7 (`--list` explains them; Docs/bug-finder.md).
 - `python3 Tools/gen_settings.py`: regenerates `spec/settings.md`.
-- IL tools (no ILSpy in cloud; nuget is blocked): `Tools/dis.py <dll> "Type::Method"` (type = short name),
+- IL tools (fallback; ILSpy is available since 2026-12-19, see "Decompiling mod DLLs" below): `Tools/dis.py <dll> "Type::Method"` (type = short name),
   `Tools/listtypes.py <dll> <regex>`, `Tools/members.py <dll> Type[,Type]`, `Tools/params.py`; a copy with
   `callers.py` (who calls X) lives in `/home/claude/tools`. Python package: dnfile + dncil.
 - `Tests/`: offline equivalence tests (pathfinding `equivtest`, list removal, gas grid `gastest`, spawned removal).
