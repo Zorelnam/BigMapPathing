@@ -159,6 +159,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `billStorageFirst` | bool | false | false | Bills look in storage first | Colony / Colony work (trim: timing changes) |
 | `billListSearch` | bool | false | false | Bills search from a list instead of walking the map | Colony / Colony work (trim: timing changes) |
 | `alertCheckMs` | int | 0 | 0 |  | (not in window / computed) |
+| `floatMenuRefreshMs` | int | 0 | 0 |  | (not in window / computed) |
 | `groupedBar` | bool | false | false | Colonist bar groups | ColonistBar / Groups |
 | `colonyRowCollapsed` | bool | false | false |     Whole colonist bar: hide everyone except the first colonist | ColonistBar / Groups |
 | `barMiniPct` | int | 50 | 50 | Small portraits: {s.barMiniPct}% of a normal portrait | ColonistBar / Sizes |

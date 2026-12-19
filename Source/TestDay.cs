@@ -536,8 +536,68 @@ public static class TestDay
                 testStarted = true;
                 TestRunner.Start(step switch { Freezes => TestRunner.Kind.Freezes, Arrivals => TestRunner.Kind.Arrivals, BattleFirst => TestRunner.Kind.BattleFirst, _ => TestRunner.Kind.BattleRepeat });
             }
+            if (endgame && step == Freezes && roundPass == 1 && testStarted) MenuTest(now - readyAt); // v1.0.18
         }
         catch (Exception e) { Log.Error($"[BigMapPathing] Test day (in game): {e}"); }
+    }
+
+    // v1.0.18: right-click menu A/B in session 2 of the colony test: a menu is opened for a colonist on its own cell,
+    // 15 s with the game's refresh (every 4th frame), then 15 s with a 500 ms limit; rebuilds and their time are reported.
+    private static int menuPhase; // bugcheck: ok R8 test state; one session per launch
+    private static long menuR0, menuT0;
+    private static FloatMenuMap? menu; // bugcheck: ok R8 test state; closed at the end of the A/B
+
+    private static void MenuTest(float since)
+    {
+        const float Start = 120f, Half = 15f;
+        if (menuPhase == 3 || since < Start) return; // bugcheck: ok R2 real-time seconds
+        try
+        {
+            if (menuPhase == 0)
+            {
+                menuPhase = 3; // not retried if anything below fails
+                var map = Find.CurrentMap;
+                var p = map?.mapPawns.FreeColonistsSpawned.Where(x => !x.Downed && !x.Drafted).OrderBy(x => x.thingIDNumber).FirstOrDefault();
+                if (p == null) { Result("right-click menu A/B: no colonist to open a menu for; skipped"); return; }
+                Find.Selector.ClearSelection();
+                Find.Selector.Select(p, playSound: false, forceDesignatorDeselect: false);
+                Vector3 at = p.Position.ToVector3Shifted();
+                var opts = FloatMenuMakerMap.GetOptions(Find.Selector.SelectedPawns, at, out _);
+                if (opts.NullOrEmpty()) { Result("right-click menu A/B: no options on the colonist's cell; skipped"); return; }
+                FloatMenuLimit.TestMs = 0; UiHooks.Sync();
+                menu = new FloatMenuMap(opts, p.LabelShort, at) { vanishIfMouseDistant = false };
+                Find.WindowStack.Add(menu);
+                FloatMenuLimit.Rebuilds = 0; FloatMenuLimit.RebuildTicks = 0;
+                menuPhase = 1;
+                Result($"right-click menu A/B: opened for {p.LabelShort} ({opts.Count} options){(FloatMenuLimit.Aside ? "; limit stands aside: " + FloatMenuLimit.AsideWhy : "")}");
+                return;
+            }
+            if (menuPhase == 1 && since >= Start + Half) // bugcheck: ok R2 real-time seconds
+            {
+                menuR0 = FloatMenuLimit.Rebuilds; menuT0 = FloatMenuLimit.RebuildTicks;
+                FloatMenuLimit.Rebuilds = 0; FloatMenuLimit.RebuildTicks = 0;
+                FloatMenuLimit.TestMs = 500;
+                menuPhase = 2;
+                return;
+            }
+            if (menuPhase == 2 && since >= Start + 2 * Half) // bugcheck: ok R2 real-time seconds
+            {
+                menuPhase = 3;
+                double f = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                string Part(long r, long t) => $"{r} rebuilds, {(r == 0 ? 0 : t * f / r):0.00} ms each, {t * f / Half:0.00} ms per second";
+                Result($"right-click menu A/B ({Half:0} s each): game's refresh {Part(menuR0, menuT0)}; 500 ms limit {Part(FloatMenuLimit.Rebuilds, FloatMenuLimit.RebuildTicks)}{(Find.WindowStack.IsOpen(menu) ? "" : " (menu had closed early)")}");
+                EndMenuTest();
+            }
+        }
+        catch (Exception e) { menuPhase = 3; Result("right-click menu A/B failed: " + e.Message); EndMenuTest(); }
+    }
+
+    private static void EndMenuTest()
+    {
+        try { if (menu != null && Find.WindowStack.IsOpen(menu)) Find.WindowStack.TryRemove(menu, false); } catch { } // bugcheck: ok R3 best effort
+        menu = null;
+        FloatMenuLimit.TestMs = -1;
+        UiHooks.Sync();
     }
 
     private static void BuildColony()

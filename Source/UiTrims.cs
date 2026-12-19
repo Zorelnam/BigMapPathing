@@ -288,3 +288,76 @@ public static class PortraitThrottle
         return sb.ToString();
     }
 }
+
+/// <summary>
+/// v1.0.18 right-click menu refresh limit (interface trim, off by default; idea from Float Menu Performance Optimizer,
+/// our own code). While a right-click menu is open, FloatMenuMap.DoWindowContents rebuilds every option the selected
+/// pawns could have (FloatMenuMakerMap.GetOptions: every option provider, every mod's menu patch) every 4th frame, to
+/// grey out options that stopped being possible. With a limit, it rebuilds at most once per that much real time.
+/// An option that stops being possible can look clickable a little longer; clicking it is still checked by the game
+/// (FloatMenuMap.PreOptionChosen rebuilds and compares before the action runs), so nothing invalid happens.
+/// Hooked only while the limit is on (ADR-0011); stands aside if another mod patches the menu's drawing.
+/// </summary>
+public static class FloatMenuLimit
+{
+    public static long Rebuilds, RebuildTicks;
+    public static bool Aside;
+    public static string AsideWhy = "";
+    public static int TestMs = -1; // the colony test's A/B; -1 = the setting
+    private static int Ms => TestMs >= 0 ? TestMs : BigMapPathingMod.Settings.floatMenuRefreshMs;
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FloatMenuMap, System.Runtime.CompilerServices.StrongBox<float>> last = new();
+
+    public static void Apply(Harmony h)
+    {
+        var m = AccessTools.Method(typeof(FloatMenuMap), nameof(FloatMenuMap.DoWindowContents));
+        var others = LateChecks.Others(m);
+        if (others.Count > 0)
+        {
+            Aside = true; AsideWhy = "patched by " + string.Join(", ", others);
+            Log.Message("[BigMapPathing] Right-click menu refresh limit stands aside: the menu's drawing is " + AsideWhy);
+            return;
+        }
+        Aside = false; AsideWhy = "";
+        h.Patch(m, transpiler: new HarmonyMethod(typeof(FloatMenuLimit), nameof(Transpiler)));
+    }
+
+    // `Time.frameCount % 4` → Remainder(this); the refresh's FloatMenuMakerMap.GetOptions → our timed call of it
+    public static System.Collections.Generic.IEnumerable<CodeInstruction> Transpiler(System.Collections.Generic.IEnumerable<CodeInstruction> instructions)
+    {
+        var list = System.Linq.Enumerable.ToList(instructions);
+        var frame = AccessTools.PropertyGetter(typeof(Time), nameof(Time.frameCount));
+        var get = AccessTools.Method(typeof(FloatMenuMakerMap), nameof(FloatMenuMakerMap.GetOptions));
+        int k = list.FindIndex(c => c.Calls(frame));
+        if (k < 0 || k + 2 >= list.Count || list[k + 1].opcode != System.Reflection.Emit.OpCodes.Ldc_I4_4 || list[k + 2].opcode != System.Reflection.Emit.OpCodes.Rem
+            || list.FindIndex(k + 1, c => c.Calls(frame)) >= 0)
+            throw new System.Exception("the right-click menu's refresh check looks different");
+        int g = list.FindIndex(k, c => c.Calls(get));
+        if (g < 0) throw new System.Exception("the right-click menu's refresh looks different");
+        list[k].opcode = System.Reflection.Emit.OpCodes.Ldarg_0; list[k].operand = null; // labels stay on this instruction
+        list[k + 1].opcode = System.Reflection.Emit.OpCodes.Call; list[k + 1].operand = AccessTools.Method(typeof(FloatMenuLimit), nameof(Remainder));
+        list[k + 2].opcode = System.Reflection.Emit.OpCodes.Nop; list[k + 2].operand = null;
+        list[g].operand = AccessTools.Method(typeof(FloatMenuLimit), nameof(GetOptions));
+        return list;
+    }
+
+    /// <summary>0 when the menu should rebuild now (vanilla: frameCount % 4).</summary>
+    public static int Remainder(FloatMenuMap menu)
+    {
+        int ms = Ms;
+        if (ms <= 0 || menu == null) return Time.frameCount % 4;
+        float now = Time.realtimeSinceStartup;
+        var box = last.GetValue(menu, _ => new System.Runtime.CompilerServices.StrongBox<float>(-1f));
+        if (box.Value < 0f || now < box.Value || now - box.Value >= ms / 1000f) { box.Value = now; return 0; } // bugcheck: ok R2 real-time seconds
+        return 1;
+    }
+
+    public static System.Collections.Generic.List<FloatMenuOption> GetOptions(System.Collections.Generic.List<Pawn> selectedPawns, Vector3 clickPos, out FloatMenuContext context)
+    {
+        long t = System.Diagnostics.Stopwatch.GetTimestamp();
+        try { return FloatMenuMakerMap.GetOptions(selectedPawns, clickPos, out context); }
+        finally { Rebuilds++; RebuildTicks += System.Diagnostics.Stopwatch.GetTimestamp() - t; }
+    }
+
+    public static string Status() => Aside ? "stands aside: " + AsideWhy
+        : $"{Rebuilds:N0} menu rebuilds while open, {(Rebuilds == 0 ? 0 : RebuildTicks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / Rebuilds):0.00} ms each";
+}

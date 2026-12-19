@@ -1,13 +1,20 @@
 # Open items (update every release)
 
-_Last updated: v1.0.17 (2026-12-16, published). End-game colony focus (ADR-0052); v1.0.4-1.0.17 measured and built
+_Last updated: v1.0.18 (2026-12-19, measurement build; v1.0.17 published). End-game colony focus (ADR-0052); v1.0.4-1.0.17 measured and built
 from six colony runs: required clothes fix, stack merging (walk skip, mod stacking rules, work list filter), mood total,
 CE loadout reuse, colony bar threshold, pawns-in-containers cache (ADR-0054; trade ships counted since v1.0.17), stat
 reuse not built (ADR-0053), 15/20 FPS steady choices (ADR-0055), measured-and-dropped list (ADR-0056), one-class work
 lists removed (ADR-0057), damage-flash portrait redraw limit (v1.0.16). Long write-ups: claude/endgame-run-2026-12-15.md,
 claude/endgame-run-2026-12-16.md, claude/endgame-run-2026-12-16-v1013.md. Older history in earlier project docs._
 
-## Waiting for the player (2026-12-16)
+## Waiting for the player (2026-12-19)
+- **v1.0.18 (measurements):** the player runs "Where the time goes on your own colony" (two sessions, ~26 min). Read:
+  profile_pawns.csv [idea v1.0.18] rows (wealth recount base prices inside recounts and distinct pairs; world objects;
+  quest reservation checks; quest manager tick; style scan; haulables cell checks; DoBill JobOnThing repeats),
+  profile_ui.csv (Alert.Recalculate repeats in one frame; FloatMenuMap/GetOptions), and the test results line
+  "right-click menu A/B". Build what passes the bar (≥ 0.05 ms/tick, or most of the wealth spike); everything exact,
+  self-checked, on by default. Plan: claude/mod-updates-2026-12-19.md.
+
 - **Now (after v1.0.17):** nothing pending. v1.0.17 published; check run clean; the player reports the game "runs
   faster" in normal play. Next work: the player's call. Known leftovers: the PRF caretaker drone in the colony copy
   still fails to path home from (160,146) to a rebuilt station at (264,169) (~2,000-2,500 warnings a session; the

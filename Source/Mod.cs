@@ -155,6 +155,7 @@ public class BigMapPathingSettings : ModSettings
     public bool wanderJump = false;
     public bool billStorageFirst = false, billListSearch = false; // v0.56 (storage first replaces v0.42 storage only)
     public int alertCheckMs = 0;
+    public int floatMenuRefreshMs = 0; // v1.0.18: right-click menu refresh limit (0 = vanilla, every 4th frame)
     public bool groupedBar = false;
     public bool colonyRowCollapsed = false;
     public int barMiniPct = 50, barMiniRows = 2, barMiniWeaponPct = 70, barIconWeaponPct = 55, barBoxSpacing = 25, barBoxPad = 6, barMiniGap = 2;
@@ -342,6 +343,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref billStorageFirst, "billStorageFirst", false);
         Scribe_Values.Look(ref billListSearch, "billListSearch", false);
         Scribe_Values.Look(ref alertCheckMs, "alertCheckMs", 0);
+        Scribe_Values.Look(ref floatMenuRefreshMs, "floatMenuRefreshMs", 0);
         Scribe_Values.Look(ref groupedBar, "groupedBar", false);
         Scribe_Values.Look(ref colonyRowCollapsed, "colonyRowCollapsed", false);
         Scribe_Values.Look(ref barMiniPct, "barMiniPct", 50);
@@ -395,7 +397,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.17";
+    public const string ModVersion = "1.0.18";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -891,6 +893,11 @@ public class BigMapPathingMod : Mod
             "Vanilla re-checks 1/24 of all alerts (\"Need warm clothes\", \"Colonist idle\"...) every frame, and some modded alerts scan every animal or item on the map. With a limit, the next batch waits until this much real time has passed, so each alert is refreshed a little less often (at 250 ms, every ~6 seconds instead of every ~1.4 s at Superfast). Alerts on screen stay visible in between. 0 = vanilla.");
 
 
+
+        Section(l, "Right-click menu (trim)");
+        s.floatMenuRefreshMs = IntSlider(l, s.floatMenuRefreshMs == 0 ? "Open right-click menu: options rebuilt every 4th frame (vanilla)" : $"Open right-click menu: options rebuilt at most every {s.floatMenuRefreshMs} ms", s.floatMenuRefreshMs, 0, 1000,
+            "While a right-click menu is open, the game rebuilds every option the selected pawns could have every 4th frame (with many mods, every option provider and menu patch runs each time) just to grey out options that stopped being possible. With a limit, it rebuilds at most this often. An option can look clickable a little longer after it stopped being possible; clicking it is still checked by the game first, so nothing invalid happens. 0 = vanilla. Idea from Float Menu Performance Optimizer (our own code).");
+        Note(l, "Right-click menu: " + FloatMenuLimit.Status());
 
         Section(l, "Portraits (trim)");
         Check(l, "Limit how often each colonist's portrait is redrawn", ref s.portraitLimit,

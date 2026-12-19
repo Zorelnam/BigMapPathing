@@ -23,7 +23,7 @@ TGT = re.compile(r'AccessTools\.(Method|DeclaredMethod|PropertyGetter|PropertySe
                  r'(?:typeof\(([\w.<>]+)\)|AccessTools\.TypeByName\("([\w.]+)"\)|(\w+))\s*(?:,\s*(?:nameof\((?:[\w.<>]+\.)?(\w+)\)|"([\w.<>|]+)"))?')
 HM = re.compile(r'HarmonyMethod\(\s*typeof\((\w+)\)')
 ATTR = re.compile(r'\[HarmonyPatch\(typeof\(([\w.]+)\),\s*(?:nameof\((?:[\w.]+\.)?(\w+)\)|"(\w+)")')
-PROFADD = re.compile(r'(?:Profiler\.)?(AddAll|AddRoot|Add|All|Root|F|A|Named|Time)\(\s*(?:h,\s*s,\s*)?(?:\d+,\s*)?"([\w.]+)",\s*"(\w+)"')
+PROFADD = re.compile(r'(?:Profiler\.)?(AddAlways|AddAll|AddRoot|Add|Always|All|Root|F|A|Named|Time)\(\s*(?:h,\s*s,\s*)?(?:\d+,\s*)?"([\w.]+)",\s*"(\w+)"')
 
 # Patches whose target the parser can't see (array literals split by braces, loops over methods found at run time).
 # file -> (patch class, kind, [targets]). Keep this in sync when those Apply methods change.
@@ -97,7 +97,7 @@ for f in sorted(src.glob("*.cs")):
         for m in ATTR.finditer(s):
             t = f"{m.group(1).split('.')[-1]}.{m.group(2) or m.group(3)}"
             by_target[t].add((fileclass, "attribute", is_prof)); by_feature[fileclass].add(t)
-        isprof_call = bool(re.search(r'Profiler\.Add|\bAll\(|\bRoot\(', s)) and is_prof
+        isprof_call = bool(re.search(r'Profiler\.Add|\bAll\(|\bAlways\(|\bRoot\(', s)) and is_prof
         if '.Patch(' not in s and not isprof_call:
             continue
         exp = s

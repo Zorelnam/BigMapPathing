@@ -84,6 +84,20 @@ public static class PawnProfiler
         All(3, "StatWorker_MarketValue", "CalculableRecipe");
         // v1.0.14: items were ~26 of the recount's ~35-50 ms: valuing them vs finding them (the rest of CalculateWealthItems)
         All(3, "Thing", "get_MarketValue", "Thing.MarketValue (one item valued)");
+        // v1.0.18: ideas from the 2026-12-19 mod updates (claude/mod-updates-2026-12-19.md), timed wherever they run
+        void Always(int d, string type, string method, string label) => Profiler.AddAlways(h, s, d, type, method, label);
+        Always(1, "WealthWatcher", "ForceRecount", "[idea v1.0.18] WealthWatcher.ForceRecount (every recount, wherever it runs)");
+        IdeaProbes.ApplyWealth(h, s);
+        Always(1, "WorldObjectsHolder", "WorldObjectsHolderTick", "[idea v1.0.18] WorldObjectsHolder.WorldObjectsHolderTick (world map objects)");
+        Always(2, "WorldObject", "DoTick", "  WorldObject.DoTick (one world object: settlements, sites, caravans)");
+        Always(1, "QuestManager", "QuestManagerTick", "[idea v1.0.18] QuestManager.QuestManagerTick");
+        Always(1, "QuestManager", "IsReservedByAnyQuest", "[idea v1.0.18] QuestManager.IsReservedByAnyQuest");
+        Always(1, "QuestUtility", "IsBorrowedByAnyFaction", "[idea v1.0.18] QuestUtility.IsBorrowedByAnyFaction");
+        Always(1, "IdeoUtility", "GetStyleDominanceFromCellsCenteredOn", "[idea v1.0.18] IdeoUtility.GetStyleDominanceFromCellsCenteredOn (room style scan)");
+        Always(1, "ListerHaulables", "ListerHaulablesTick", "[idea v1.0.18] ListerHaulables.ListerHaulablesTick (haulables upkeep)");
+        Always(2, "ListerHaulables", "CellsCheckTick", "  ListerHaulables.CellsCheckTick (storage cells re-checked)");
+        Always(1, "WorkGiver_DoBill", "JobOnThing", "[idea v1.0.18] WorkGiver_DoBill.JobOnThing (all calls)");
+        IdeaProbes.ApplyBillRepeat(h, s);
         var inside = new System.Collections.Generic.HashSet<MethodBase>();
         foreach (var (typeName, method) in new[] { ("IsekaiComponent", "CompTickRare"), ("Building_DroneStationSpecialGraphics", "Tick") })
         {
@@ -264,5 +278,90 @@ public static class PawnProfiler
         Profiler.RecordAlloc(slot, da);
         Profiler.RecordNest(slot, st);
         return ex;
+    }
+}
+
+/// <summary>
+/// v1.0.18 measurements for the 2026-12-19 ideas (profiler only, off with it).
+/// Wealth: inside a recount, how much time the per-(item, material) base price takes and how many different pairs
+/// there are (few pairs and many calls = a memo for one recount would pay, as in Performance Overhaul).
+/// Bills: how often WorkGiver_DoBill.JobOnThing is asked again for the same pawn and thing in the same tick right after
+/// it returned a job (the work search's "has a job?" then "give me the job" pair; RimTurbo reuses the first answer).
+/// </summary>
+public static class IdeaProbes
+{
+    private static Profiler.Slot? baseIn, pairsIn, billRepeat;
+    private static int recountDepth, baseDepth;
+    private static readonly System.Collections.Generic.HashSet<(BuildableDef, ThingDef?)> pairs = new(); // bugcheck: ok R1 defs only, cleared after every recount
+    private static int lastPawn = -1, lastThing = -1, lastTick = -1; // bugcheck: ok R8 ids and a tick, compared only within one tick
+    private static bool lastGot;
+
+    public static void ApplyWealth(Harmony h, Profiler.Scope s)
+    {
+        var recount = AccessTools.Method(typeof(WealthWatcher), nameof(WealthWatcher.ForceRecount));
+        var baseValue = AccessTools.Method(typeof(StatWorker_MarketValue), nameof(StatWorker_MarketValue.CalculatedBaseMarketValue));
+        if (recount == null || baseValue == null) return;
+        baseIn = Profiler.Manual(s, 2, "  inside recounts: StatWorker_MarketValue.CalculatedBaseMarketValue (base price, outermost calls)");
+        pairsIn = Profiler.Manual(s, 2, "  inside recounts: different (item, material) pairs priced (calls = pairs, summed over recounts)");
+        h.Patch(recount, prefix: new HarmonyMethod(typeof(IdeaProbes), nameof(Recount_Prefix)) { priority = Priority.First },
+            finalizer: new HarmonyMethod(typeof(IdeaProbes), nameof(Recount_Finalizer)) { priority = Priority.Last });
+        h.Patch(baseValue, prefix: new HarmonyMethod(typeof(IdeaProbes), nameof(Base_Prefix)) { priority = Priority.First },
+            finalizer: new HarmonyMethod(typeof(IdeaProbes), nameof(Base_Finalizer)) { priority = Priority.Last });
+    }
+
+    public static void Recount_Prefix(out bool __state)
+    {
+        __state = UnityData.IsInMainThread && baseIn?.Owner?.Enabled() == true;
+        if (__state && recountDepth++ == 0) pairs.Clear();
+    }
+
+    public static Exception? Recount_Finalizer(bool __state, Exception? __exception)
+    {
+        if (__state && --recountDepth <= 0) { recountDepth = 0; pairs.Clear(); }
+        return __exception;
+    }
+
+    public static void Base_Prefix(BuildableDef def, ThingDef stuffDef, out long __state)
+    {
+        __state = 0;
+        if (recountDepth == 0 || baseDepth > 0 || !UnityData.IsInMainThread || baseIn == null) return;
+        baseDepth++;
+        if (def != null && pairs.Add((def, stuffDef))) Profiler.Record(pairsIn!, 0);
+        __state = System.Diagnostics.Stopwatch.GetTimestamp();
+    }
+
+    public static Exception? Base_Finalizer(long __state, Exception? __exception)
+    {
+        if (__state != 0)
+        {
+            baseDepth = 0;
+            Profiler.Record(baseIn!, System.Diagnostics.Stopwatch.GetTimestamp() - __state);
+        }
+        return __exception;
+    }
+
+    public static void ApplyBillRepeat(Harmony h, Profiler.Scope s)
+    {
+        var m = AccessTools.Method(typeof(WorkGiver_DoBill), nameof(WorkGiver_DoBill.JobOnThing));
+        if (m == null) return;
+        billRepeat = Profiler.Manual(s, 2, "  WorkGiver_DoBill.JobOnThing asked again right after it gave a job (same pawn, thing and tick)");
+        h.Patch(m, prefix: new HarmonyMethod(typeof(IdeaProbes), nameof(Bill_Prefix)) { priority = Priority.First },
+            postfix: new HarmonyMethod(typeof(IdeaProbes), nameof(Bill_Postfix)) { priority = Priority.Last });
+    }
+
+    public static void Bill_Prefix(Pawn pawn, Thing thing, out long __state)
+    {
+        __state = 0;
+        if (pawn == null || thing == null || !UnityData.IsInMainThread || billRepeat?.Owner?.Enabled() != true) return;
+        int tick = Find.TickManager.TicksGame;
+        if (lastGot && lastTick == tick && lastPawn == pawn.thingIDNumber && lastThing == thing.thingIDNumber)
+            __state = System.Diagnostics.Stopwatch.GetTimestamp();
+    }
+
+    public static void Bill_Postfix(Pawn pawn, Thing thing, Job __result, long __state)
+    {
+        if (pawn == null || thing == null || !UnityData.IsInMainThread || billRepeat?.Owner?.Enabled() != true) return;
+        if (__state != 0) Profiler.Record(billRepeat, System.Diagnostics.Stopwatch.GetTimestamp() - __state);
+        lastTick = Find.TickManager.TicksGame; lastPawn = pawn.thingIDNumber; lastThing = thing.thingIDNumber; lastGot = __result != null;
     }
 }

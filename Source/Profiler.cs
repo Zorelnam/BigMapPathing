@@ -169,6 +169,58 @@ public static class Profiler
     }
 
     /// <summary>
+    /// v1.0.18: a timer that records whenever its scope is on, also outside the scope's roots (world, quest and
+    /// recount code runs outside pawn ticks). Main thread only; a call inside another call of the same method isn't
+    /// counted twice. Every overload declared on the type.
+    /// </summary>
+    public static void AddAlways(Harmony h, Scope scope, int depth, string typeName, string method, string? label = null)
+    {
+        Type? type = AccessTools.TypeByName(typeName);
+        var found = type?.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .Where(x => x.Name == method && !x.IsAbstract && !x.IsGenericMethodDefinition).ToList();
+        if (found == null || found.Count == 0) { scope.missing.Add(typeName + "." + method); return; }
+        foreach (var m in found)
+        {
+            string name = (label ?? (typeName + "." + method)) + (found.Count > 1 ? "(" + string.Join(",", m.GetParameters().Select(p => p.ParameterType.Name)) + ")" : "");
+            try
+            {
+                var slot = Manual(scope, depth, name);
+                int id = Stubs.IdOf(m);
+                lock (always) always[id] = slot;
+                var (pre, fin) = Stubs.Pair(AccessTools.Method(typeof(Profiler), nameof(Always_Prefix)), AccessTools.Method(typeof(Profiler), nameof(Always_Finalizer)), id);
+                h.Patch(m, prefix: new HarmonyMethod(pre) { priority = Priority.First + 1 }, finalizer: new HarmonyMethod(fin) { priority = Priority.Last });
+                scope.ok++;
+            }
+            catch (Exception e)
+            {
+                scope.missing.Add(name.Trim());
+                Log.Warning($"[BigMapPathing] Profiler '{scope.Name}': could not patch {name.Trim()}: {e.Message}");
+            }
+        }
+    }
+
+    private static readonly Dictionary<int, Slot> always = new(); // bugcheck: ok R1 timer slots by method id, filled at startup
+    private static readonly HashSet<int> alwaysBusy = new(); // bugcheck: ok R1 method ids being timed right now (main thread)
+
+    public static void Always_Prefix(int id, out long __state)
+    {
+        __state = 0;
+        if (!UnityData.IsInMainThread || !always.TryGetValue(id, out var slot) || slot.Owner == null || !slot.Owner.Enabled()) return;
+        if (!alwaysBusy.Add(id)) return; // already inside this method: the outer call's time covers it
+        __state = Stopwatch.GetTimestamp();
+    }
+
+    public static Exception? Always_Finalizer(int id, long __state, Exception? __exception)
+    {
+        if (__state != 0)
+        {
+            alwaysBusy.Remove(id);
+            if (always.TryGetValue(id, out var slot)) Record(slot, Stopwatch.GetTimestamp() - __state);
+        }
+        return __exception;
+    }
+
+    /// <summary>
     /// v0.25: time other mods' Harmony patches (prefixes/postfixes/finalizers) on a method. Runs once the
     /// game has finished loading, so patches applied after this mod loaded are included.
     /// </summary>

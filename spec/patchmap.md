@@ -10,6 +10,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | method | features (kind) |
 |---|---|
 | `<every WorkGiver_Scanner subclass>.PotentialWorkThingsGlobal that filters AllThings by class` | LazyScan (postfix) |
+| `Alert.Recalculate` | UiProfiler (prefix), UiProfiler (timer) |
 | `AlertsReadout.AlertsReadoutOnGUI` | UiProfiler (timer) |
 | `AlertsReadout.AlertsReadoutUpdate` | UiProfiler (timer), UiTrims (prefix) |
 | `AlertsReadout.CheckAddOrRemoveAlert` | AlertToggle (prefix) |
@@ -84,6 +85,8 @@ features hook the same method (fine when intended; check the order/priority and 
 | `FishShadowComponent.MapComponentTick` | MapTrims (prefix) |
 | `FleckManager.CreateFleck` | WinterTrims (prefix) |
 | `FleckManager.FleckManagerOnGUI` | UiProfiler (timer) |
+| `FloatMenuMakerMap.GetOptions` | UiProfiler (timer) |
+| `FloatMenuMap.DoWindowContents` | FloatMenuLimit (transpiler), UiProfiler (timer) |
 | `FoodUtility.BestFoodSourceOnMap` | PawnProfiler (timer), StarvingFoodScan (prefix) |
 | `FoodUtility.BestPawnToHuntForPredator` | PawnProfiler (timer) |
 | `FoodUtility.TryFindBestFoodSourceFor` | PawnProfiler (timer) |
@@ -115,6 +118,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `HediffSet.DirtyCache` | PawnProfiler (timer), SmallFast (prefix (forget memo)) |
 | `HerdLod.MapTick` | MapProfiler (timer) |
 | `Ideo.IdeoTick` | IdeoTrims (prefix) |
+| `IdeoUtility.GetStyleDominanceFromCellsCenteredOn` | PawnProfiler (timer) |
 | `IncendiaryFuel.TickInterval` | CombatProfiler (timer) |
 | `IncidentWorker.TryExecute` | SpikeProfiler (timer) |
 | `JobDriver.DriverTick` | PawnProfiler (timer) |
@@ -130,7 +134,8 @@ features hook the same method (fine when intended; check the order/priority and 
 | `LightingTracker.GameGlowAt` | CeLighting (prefix), CombatProfiler (timer) |
 | `LightingTracker.HighestCoverAt` | CeLighting (prefix), CombatProfiler (timer) |
 | `ListerBuildingsRepairable.UpdateBuilding` | SmallFast (prefix) |
-| `ListerHaulables.ListerHaulablesTick` | MapTrims (prefix) |
+| `ListerHaulables.CellsCheckTick` | PawnProfiler (timer) |
+| `ListerHaulables.ListerHaulablesTick` | MapTrims (prefix), PawnProfiler (timer) |
 | ⚠ `ListerThings.Add` | BillWake (postfix), RefuelWake (postfix) |
 | `ListerThings.RemoveSwap` | FastListRemove (prefix) |
 | `Listing_ResourceReadout.DoCategory` | ScreenTidy (prefix) |
@@ -282,6 +287,9 @@ features hook the same method (fine when intended; check the order/priority and 
 | `ProjectileCE.RayCastSuppression` | CeSuppression (prefix), CombatProfiler (timer) |
 | `ProjectileCE.Tick` | CombatProfiler (timer) |
 | `ProjectileCE.TryCollideWith` | CombatProfiler (timer) |
+| `QuestManager.IsReservedByAnyQuest` | PawnProfiler (timer) |
+| `QuestManager.QuestManagerTick` | PawnProfiler (timer) |
+| `QuestUtility.IsBorrowedByAnyFaction` | PawnProfiler (timer) |
 | `RCellFinder.TryFindBestExitSpot` | PawnProfiler (timer) |
 | `Reachability.CanReach` | CombatProfiler (timer), PawnProfiler (timer) |
 | `RefuelWorkGiverUtility.CanRefuel` | RefuelWake (prefix) |
@@ -313,6 +321,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `SituationalThoughtHandler.UpdateAllMoodThoughts` | ColonyFast (prefix), PawnProfiler (timer) |
 | `SnowGrid.AddDepth` | MapTrims (prefix), RateLog (prefix) |
 | `StatWorker_MarketValue.CalculableRecipe` | PawnProfiler (timer) |
+| `StatWorker_MarketValue.CalculatedBaseMarketValue` | IdeaProbes (prefix) |
 | `StatWorker_MarketValue.GetValueUnfinalized` | PawnProfiler (timer) |
 | `SteadyEnvironmentEffects.AddFallenSnowAt` | MapProfiler (timer), WinterTrims (prefix) |
 | `SteadyEnvironmentEffects.DoCellSteadyEffects` | MapProfiler (timer), RateLog (postfix) |
@@ -379,7 +388,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `WanderJump.MapTick` | MapProfiler (timer) |
 | `WealthWatcher.CalculateWealthFloors` | PawnProfiler (timer) |
 | `WealthWatcher.CalculateWealthItems` | PawnProfiler (timer) |
-| `WealthWatcher.ForceRecount` | PawnProfiler (timer) |
+| `WealthWatcher.ForceRecount` | IdeaProbes (prefix), PawnProfiler (timer) |
 | `WealthWatcher.GetEquipmentApparelAndInventoryWealth` | PawnProfiler (timer) |
 | `WeatherBuildupUtility.AddSnowRadial` | MapProfiler (timer) |
 | `Widgets.ThingIcon` | UiProfiler (timer) |
@@ -394,7 +403,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `WindowStack.WindowStackOnGUI` | UiProfiler (timer) |
 | `WindowStack.WindowsUpdate` | UiProfiler (timer) |
 | `WorkGiver_DoBill.IsUsableIngredient` | BillProfiler (postfix), BillScan (postfix) |
-| `WorkGiver_DoBill.JobOnThing` | BillPrecheck (postfix), BillProfiler (prefix) |
+| `WorkGiver_DoBill.JobOnThing` | BillPrecheck (postfix), BillProfiler (prefix), IdeaProbes (prefix), PawnProfiler (timer) |
 | `WorkGiver_DoBill.ShouldSkip` | BillPrecheck (postfix) |
 | `WorkGiver_DoBill.StartOrResumeBillJob` | BillWake (postfix), BillWake (prefix) |
 | `WorkGiver_DoBill.TryFindBestBillIngredients` | BillProfiler (prefix), BillScan (postfix), BillScan (prefix), PawnProfiler (timer) |
@@ -404,6 +413,8 @@ features hook the same method (fine when intended; check the order/priority and 
 | `WorkGiver_Merge.PotentialWorkThingsGlobal` | MergeFast (postfix) |
 | `WorldInterface.WorldInterfaceOnGUI` | UiProfiler (timer) |
 | `WorldInterface.WorldInterfaceUpdate` | UiProfiler (timer) |
+| `WorldObject.DoTick` | PawnProfiler (timer) |
+| `WorldObjectsHolder.WorldObjectsHolderTick` | PawnProfiler (timer) |
 | `WorldPawns.AddPawn` | PawnListReuse (postfix) |
 | `WorldPawns.RemovePawn` | PawnListReuse (postfix) |
 | `WorldPawns.ShouldMothball` | WorldPawnTrims (postfix) |
@@ -443,6 +454,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **FastIce**: `TempTerrainManager.Tick`
 - **FastListRemove**: `ListerThings.RemoveSwap`
 - **FastMembership**: `District.AddRegion`, `District.RemoveRegion`, `Room.AddDistrict`, `Room.RemoveDistrict`
+- **FloatMenuLimit**: `FloatMenuMap.DoWindowContents`
 - **FrameCap**: `TickManager.TickManagerUpdate`, `UIRoot_Entry.UIRootOnGUI`
 - **FuelSearchFast**: `GenClosest.ClosestThing_Global`, `GenClosest.ClosestThingReachable`
 - **GameReset**: `MemoryUtility.ClearAllMapsAndWorld`
@@ -452,6 +464,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **HerdLod**: `DesignationManager.AddDesignation`, `MentalStateHandler.TryStartMentalState`, `Pawn.DeSpawn`, `Pawn_JobTracker.JobTrackerTickInterval`, `Pawn_JobTracker.StartJob`, `Selector.Select`, `Thing.TakeDamage`
 - **Hitches**: `TickManager.TickManagerUpdate`
 - **HuntCheckFast**: `CastPositionFinder.EvaluateCell`, `WorkGiver_HunterHunt.CanFindHuntingPosition`
+- **IdeaProbes**: `StatWorker_MarketValue.CalculatedBaseMarketValue`, `WealthWatcher.ForceRecount`, `WorkGiver_DoBill.JobOnThing`
 - **IdeoTrims**: `Ideo.IdeoTick`
 - **ItemAccessFast**: `PlayerItemAccessibilityUtility.Accessible`, `PlayerItemAccessibilityUtility.PossiblyAccessible`
 - **LazyScan**: `<every WorkGiver_Scanner subclass>.PotentialWorkThingsGlobal that filters AllThings by class`
@@ -468,7 +481,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **Patches**: `GenTemperature.PushHeat`, `PathFinder.PathFinderTick`, `PathFinder.ScheduleBatchedPathJobs`, `PathFinder.ScheduleGridJob`, `PathFinderJob.Execute`, `PathFinderMapData.GatherData`, `ThingOwner<Thing>.Remove`
 - **PawnListReuse**: `MapPawns.DeRegisterPawn`, `MapPawns.RegisterPawn`, `Pawn.Kill`, `PawnGenerator.GeneratePawn`, `PawnsFinder.get_AllMapsWorldAndTemporary_AliveOrDead`, `WorldPawns.AddPawn`, `WorldPawns.RemovePawn`
 - **PawnPrewarm**: `Map.MapUpdate`
-- **PawnProfiler**: `BloodRainUtility.BloodRainTick`, `CellFinder.TryFindRandomReachableCellNearPosition`, `FoodUtility.BestFoodSourceOnMap`, `FoodUtility.BestPawnToHuntForPredator`, `FoodUtility.TryFindBestFoodSourceFor`, `ForbidUtility.IsForbidden`, `GenClosest.ClosestThing_Global`, `GenClosest.ClosestThing_Global_Reachable`, `GenClosest.ClosestThingReachable`, `GenClosest.EarlyOutSearch`, `GenClosest.RegionwiseBFSWorker`, `GenTemperature.PushHeat`, `HaulAIUtility.HaulToStorageJob`, `HaulAIUtility.PawnCanAutomaticallyHaulFast`, `HediffSet.DirtyCache`, `JobDriver.DriverTick`, `JobGiver_GetFood.TryFindFishJob`, `JobGiver_GetFood.TryGiveJob`, `JobGiver_Work.TryIssueJobPackage`, `JobUtility.TryStartErrorRecoverJob`, `MapPawns.get_AllPawnsUnspawned`, `Need_Beauty.CurrentInstantBeauty`, `Pawn.Tick`, `Pawn.TickInterval`, `Pawn.TickRare`, `Pawn_AbilityTracker.AbilitiesTick`, `Pawn_AgeTracker.AgeTickInterval`, `Pawn_ApparelTracker.ApparelTrackerTickInterval`, `Pawn_ApparelTracker.ApparelTrackerTickRare`, `Pawn_CallTracker.CallTrackerTick`, `Pawn_CallTracker.CallTrackerTickInterval`, `Pawn_CarryTracker.CarryHandsTickInterval`, `Pawn_DraftController.DraftControllerTickInterval`, `Pawn_DrawTracker.DrawTrackerTick`, `Pawn_EquipmentTracker.EquipmentTrackerTick`, `Pawn_FlightTracker.FlightTick`, `Pawn_GeneTracker.GeneTrackerTick`, `Pawn_GeneTracker.GeneTrackerTickInterval`, `Pawn_GuestTracker.GuestTrackerTickInterval`, `Pawn_HealthTracker.HealthTick`, `Pawn_HealthTracker.HealthTickInterval`, `Pawn_IdeoTracker.IdeoTrackerTickInterval`, `Pawn_InteractionsTracker.InteractionsTrackerTickInterval`, `Pawn_InventoryTracker.InventoryTrackerTick`, `Pawn_JobTracker.CheckForJobOverride`, `Pawn_JobTracker.DetermineNextJob`, `Pawn_JobTracker.JobTrackerTick`, `Pawn_JobTracker.JobTrackerTickInterval`, `Pawn_JobTracker.TryFindAndStartJob`, `Pawn_LearningTracker.LearningTickInterval`, `Pawn_MindState.MindStateTick`, `Pawn_MindState.MindStateTickInterval`, `Pawn_MutantTracker.MutantTrackerTick`, `Pawn_NativeVerbs.NativeVerbsTick`, `Pawn_NeedsTracker.NeedsTrackerTickInterval`, `Pawn_PathFollower.GenerateNewPathRequest`, `Pawn_PathFollower.NeedNewPath`, `Pawn_PathFollower.PatherTick`, `Pawn_PathFollower.SetupMoveIntoNextCell`, `Pawn_PathFollower.TryEnterNextPathCell`, `Pawn_PathFollower.TrySetNewPath`, `Pawn_PsychicEntropyTracker.PsychicEntropyTrackerTickInterval`, `Pawn_RecordsTracker.RecordsTickInterval`, `Pawn_RelationsTracker.RelationsTrackerTickInterval`, `Pawn_RopeTracker.RopingTick`, `Pawn_RotationTracker.RotationTrackerTick`, `Pawn_RoyaltyTracker.RoyaltyTrackerTickInterval`, `Pawn_SkillTracker.SkillsTickInterval`, `Pawn_StanceTracker.StanceTrackerTick`, `Pawn_StoryTracker.StoryTrackerTickInterval`, `Pawn_StyleObserverTracker.StyleObserverTickInterval`, `Pawn_StyleTracker.StyleTrackerTickInterval`, `Pawn_SurroundingsTracker.SurroundingsTrackerTickInterval`, `Pawn_TrainingTracker.TrainingTrackerTickRare`, `PawnRenderer.EffectersTick`, `PawnUtility.EnemiesAreNearby`, `PawnUtility.PawnBlockingPathAt`, `PhysicalInteractionReservationManager.FirstReserverOf`, `PollutionUtility.PawnPollutionTickInterval`, `RCellFinder.TryFindBestExitSpot`, `Reachability.CanReach`, `RegionListersUpdater.DeregisterInRegions`, `RegionListersUpdater.RegisterInRegions`, `ReservationManager.CanReserve`, `ReservationManager.FirstRespectedReserver`, `ReservationManager.IsReservedByAnyoneOf`, `SituationalThoughtHandler.UpdateAllMoodThoughts`, `StatWorker_MarketValue.CalculableRecipe`, `StatWorker_MarketValue.GetValueUnfinalized`, `StoreUtility.TryFindBestBetterStorageFor`, `StoreUtility.TryFindBestBetterStoreCellFor`, `Sustainer.Maintain`, `Thing.get_MarketValue`, `ThingWithComps.Tick`, `ThingWithComps.TickInterval`, `ThinkNode_PrioritySorter.TryIssueJobPackage`, `ThoughtHandler.TotalMoodOffset`, `VerbTracker.VerbsTick`, `WealthWatcher.CalculateWealthFloors`, `WealthWatcher.CalculateWealthItems`, `WealthWatcher.ForceRecount`, `WealthWatcher.GetEquipmentApparelAndInventoryWealth`, `WorkGiver_DoBill.TryFindBestBillIngredients`, `WorkGiver_HaulCorpses.JobOnThing`
+- **PawnProfiler**: `BloodRainUtility.BloodRainTick`, `CellFinder.TryFindRandomReachableCellNearPosition`, `FoodUtility.BestFoodSourceOnMap`, `FoodUtility.BestPawnToHuntForPredator`, `FoodUtility.TryFindBestFoodSourceFor`, `ForbidUtility.IsForbidden`, `GenClosest.ClosestThing_Global`, `GenClosest.ClosestThing_Global_Reachable`, `GenClosest.ClosestThingReachable`, `GenClosest.EarlyOutSearch`, `GenClosest.RegionwiseBFSWorker`, `GenTemperature.PushHeat`, `HaulAIUtility.HaulToStorageJob`, `HaulAIUtility.PawnCanAutomaticallyHaulFast`, `HediffSet.DirtyCache`, `IdeoUtility.GetStyleDominanceFromCellsCenteredOn`, `JobDriver.DriverTick`, `JobGiver_GetFood.TryFindFishJob`, `JobGiver_GetFood.TryGiveJob`, `JobGiver_Work.TryIssueJobPackage`, `JobUtility.TryStartErrorRecoverJob`, `ListerHaulables.CellsCheckTick`, `ListerHaulables.ListerHaulablesTick`, `MapPawns.get_AllPawnsUnspawned`, `Need_Beauty.CurrentInstantBeauty`, `Pawn.Tick`, `Pawn.TickInterval`, `Pawn.TickRare`, `Pawn_AbilityTracker.AbilitiesTick`, `Pawn_AgeTracker.AgeTickInterval`, `Pawn_ApparelTracker.ApparelTrackerTickInterval`, `Pawn_ApparelTracker.ApparelTrackerTickRare`, `Pawn_CallTracker.CallTrackerTick`, `Pawn_CallTracker.CallTrackerTickInterval`, `Pawn_CarryTracker.CarryHandsTickInterval`, `Pawn_DraftController.DraftControllerTickInterval`, `Pawn_DrawTracker.DrawTrackerTick`, `Pawn_EquipmentTracker.EquipmentTrackerTick`, `Pawn_FlightTracker.FlightTick`, `Pawn_GeneTracker.GeneTrackerTick`, `Pawn_GeneTracker.GeneTrackerTickInterval`, `Pawn_GuestTracker.GuestTrackerTickInterval`, `Pawn_HealthTracker.HealthTick`, `Pawn_HealthTracker.HealthTickInterval`, `Pawn_IdeoTracker.IdeoTrackerTickInterval`, `Pawn_InteractionsTracker.InteractionsTrackerTickInterval`, `Pawn_InventoryTracker.InventoryTrackerTick`, `Pawn_JobTracker.CheckForJobOverride`, `Pawn_JobTracker.DetermineNextJob`, `Pawn_JobTracker.JobTrackerTick`, `Pawn_JobTracker.JobTrackerTickInterval`, `Pawn_JobTracker.TryFindAndStartJob`, `Pawn_LearningTracker.LearningTickInterval`, `Pawn_MindState.MindStateTick`, `Pawn_MindState.MindStateTickInterval`, `Pawn_MutantTracker.MutantTrackerTick`, `Pawn_NativeVerbs.NativeVerbsTick`, `Pawn_NeedsTracker.NeedsTrackerTickInterval`, `Pawn_PathFollower.GenerateNewPathRequest`, `Pawn_PathFollower.NeedNewPath`, `Pawn_PathFollower.PatherTick`, `Pawn_PathFollower.SetupMoveIntoNextCell`, `Pawn_PathFollower.TryEnterNextPathCell`, `Pawn_PathFollower.TrySetNewPath`, `Pawn_PsychicEntropyTracker.PsychicEntropyTrackerTickInterval`, `Pawn_RecordsTracker.RecordsTickInterval`, `Pawn_RelationsTracker.RelationsTrackerTickInterval`, `Pawn_RopeTracker.RopingTick`, `Pawn_RotationTracker.RotationTrackerTick`, `Pawn_RoyaltyTracker.RoyaltyTrackerTickInterval`, `Pawn_SkillTracker.SkillsTickInterval`, `Pawn_StanceTracker.StanceTrackerTick`, `Pawn_StoryTracker.StoryTrackerTickInterval`, `Pawn_StyleObserverTracker.StyleObserverTickInterval`, `Pawn_StyleTracker.StyleTrackerTickInterval`, `Pawn_SurroundingsTracker.SurroundingsTrackerTickInterval`, `Pawn_TrainingTracker.TrainingTrackerTickRare`, `PawnRenderer.EffectersTick`, `PawnUtility.EnemiesAreNearby`, `PawnUtility.PawnBlockingPathAt`, `PhysicalInteractionReservationManager.FirstReserverOf`, `PollutionUtility.PawnPollutionTickInterval`, `QuestManager.IsReservedByAnyQuest`, `QuestManager.QuestManagerTick`, `QuestUtility.IsBorrowedByAnyFaction`, `RCellFinder.TryFindBestExitSpot`, `Reachability.CanReach`, `RegionListersUpdater.DeregisterInRegions`, `RegionListersUpdater.RegisterInRegions`, `ReservationManager.CanReserve`, `ReservationManager.FirstRespectedReserver`, `ReservationManager.IsReservedByAnyoneOf`, `SituationalThoughtHandler.UpdateAllMoodThoughts`, `StatWorker_MarketValue.CalculableRecipe`, `StatWorker_MarketValue.GetValueUnfinalized`, `StoreUtility.TryFindBestBetterStorageFor`, `StoreUtility.TryFindBestBetterStoreCellFor`, `Sustainer.Maintain`, `Thing.get_MarketValue`, `ThingWithComps.Tick`, `ThingWithComps.TickInterval`, `ThinkNode_PrioritySorter.TryIssueJobPackage`, `ThoughtHandler.TotalMoodOffset`, `VerbTracker.VerbsTick`, `WealthWatcher.CalculateWealthFloors`, `WealthWatcher.CalculateWealthItems`, `WealthWatcher.ForceRecount`, `WealthWatcher.GetEquipmentApparelAndInventoryWealth`, `WorkGiver_DoBill.JobOnThing`, `WorkGiver_DoBill.TryFindBestBillIngredients`, `WorkGiver_HaulCorpses.JobOnThing`, `WorldObject.DoTick`, `WorldObjectsHolder.WorldObjectsHolderTick`
 - **PlantBatch**: `Plant.get_CurrentDyingDamagePerTick`, `Plant.get_GrowthPerTick`, `Plant.TickLong`
 - **PlantBfs**: `WildPlantSpawner.?`, `WildPlantSpawner.CheckSpawnWildPlantAt`
 - **PlantProfiler**: `Plant.TickLong`
@@ -494,7 +507,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **ThingProfiler**: `CalibThing.RunThing`, `Thing.DoTick`
 - **TickPhases**: `Thing.DoTick`, `TickList.Tick`
 - **TurretIdle**: `Building_TurretGun.TryFindNewTarget`, `Building_TurretGunCE.TryFindNewTarget`
-- **UiProfiler**: `AlertsReadout.AlertsReadoutOnGUI`, `AlertsReadout.AlertsReadoutUpdate`, `BeautyDrawer.BeautyDrawerOnGUI`, `CameraDriver.Update`, `ColonistBar.ColonistBarOnGUI`, `ColonistBarColonistDrawer.DrawColonist`, `DesignatorManager.DesignationManagerOnGUI`, `DragBox.DragBoxOnGUI`, `EnvironmentStatsDrawer.EnvironmentStatsOnGUI`, `FleckManager.FleckManagerOnGUI`, `GenMapUI.DrawPawnLabel`, `GenMapUI.DrawThingLabel`, `GlobalControls.GlobalControlsOnGUI`, `GroupBar.?`, `LetterStack.LettersOnGUI`, `MainButtonsRoot.MainButtonsOnGUI`, `Map.MapOnGUI`, `MapComponentUtility.MapComponentOnGUI`, `MapGizmoUtility.MapUIOnGUI`, `MapInterface.MapInterfaceOnGUI_AfterMainTabs`, `MapInterface.MapInterfaceOnGUI_BeforeMainTabs`, `MapInterface.MapInterfaceUpdate`, `MouseoverReadout.MouseoverReadoutOnGUI`, `PortraitsCache.Get`, `ResourceReadout.ResourceReadoutOnGUI`, `Root.OnGUI`, `ScreenshotModeHandler.ScreenshotModesOnGUI`, `SelectionDrawer.DrawSelectionOverlays`, `Selector.SelectorOnGUI_BeforeMainTabs`, `Targeter.TargeterOnGUI`, `ThingOverlays.ThingOverlaysOnGUI`, `TooltipGiverList.DispenseAllThingTooltips`, `UIRoot_Play.UIRootOnGUI`, `UIRoot_Play.UIRootUpdate`, `Widgets.ThingIcon`, `WindowStack.WindowStackOnGUI`, `WindowStack.WindowsUpdate`, `WorldInterface.WorldInterfaceOnGUI`, `WorldInterface.WorldInterfaceUpdate`
+- **UiProfiler**: `Alert.Recalculate`, `AlertsReadout.AlertsReadoutOnGUI`, `AlertsReadout.AlertsReadoutUpdate`, `BeautyDrawer.BeautyDrawerOnGUI`, `CameraDriver.Update`, `ColonistBar.ColonistBarOnGUI`, `ColonistBarColonistDrawer.DrawColonist`, `DesignatorManager.DesignationManagerOnGUI`, `DragBox.DragBoxOnGUI`, `EnvironmentStatsDrawer.EnvironmentStatsOnGUI`, `FleckManager.FleckManagerOnGUI`, `FloatMenuMakerMap.GetOptions`, `FloatMenuMap.DoWindowContents`, `GenMapUI.DrawPawnLabel`, `GenMapUI.DrawThingLabel`, `GlobalControls.GlobalControlsOnGUI`, `GroupBar.?`, `LetterStack.LettersOnGUI`, `MainButtonsRoot.MainButtonsOnGUI`, `Map.MapOnGUI`, `MapComponentUtility.MapComponentOnGUI`, `MapGizmoUtility.MapUIOnGUI`, `MapInterface.MapInterfaceOnGUI_AfterMainTabs`, `MapInterface.MapInterfaceOnGUI_BeforeMainTabs`, `MapInterface.MapInterfaceUpdate`, `MouseoverReadout.MouseoverReadoutOnGUI`, `PortraitsCache.Get`, `ResourceReadout.ResourceReadoutOnGUI`, `Root.OnGUI`, `ScreenshotModeHandler.ScreenshotModesOnGUI`, `SelectionDrawer.DrawSelectionOverlays`, `Selector.SelectorOnGUI_BeforeMainTabs`, `Targeter.TargeterOnGUI`, `ThingOverlays.ThingOverlaysOnGUI`, `TooltipGiverList.DispenseAllThingTooltips`, `UIRoot_Play.UIRootOnGUI`, `UIRoot_Play.UIRootUpdate`, `Widgets.ThingIcon`, `WindowStack.WindowStackOnGUI`, `WindowStack.WindowsUpdate`, `WorldInterface.WorldInterfaceOnGUI`, `WorldInterface.WorldInterfaceUpdate`
 - **UiTrims**: `AlertsReadout.AlertsReadoutUpdate`
 - **WanderJump**: `Pawn_PathFollower.StartPath`
 - **WildlifeLod**: `Pawn.Tick`
@@ -537,8 +550,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | ModCost.cs:80 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre)` |
 | PathBuffers.cs:61 | `h.Patch(init, transpiler: new HarmonyMethod(typeof(PathBuffers), nameof(Init_Transpiler)))` |
 | PawnProfiler.cs:48 | `void All(int d, string type, string method, string? label = null) => Profiler.AddAll(h, s, d, type, method, label)` |
-| PawnProfiler.cs:95 | `Profiler.Add(h, s, 1, $"[idea] {m.DeclaringType?.Name}.{method} [{m.DeclaringType?.Assembly.GetName().Name}]", m)` |
-| PawnProfiler.cs:211 | `Profiler.Add(h, s, depth, $"{t.Name}.{mn} [{t.Assembly.GetName().Name}]", m)` |
+| PawnProfiler.cs:88 | `void Always(int d, string type, string method, string label) => Profiler.AddAlways(h, s, d, type, method, label)` |
 | PlantProfiler.cs:22 | `void A(int d, string label, MethodBase? m) => Profiler.Add(h, s, d, label, m)` |
 | PlantProfiler.cs:34 | `Profiler.AddAll(h, s, 1, typeof(PlantUtility), nameof(PlantUtility.GrowthSeasonNow))` |
 | PlantProfiler.cs:47 | `Profiler.AddAll(h, s, 2, typeof(Thing), nameof(Thing.Destroy))` |
@@ -547,6 +559,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | PlantProfiler.cs:53 | `Profiler.AddAll(h, s, 4, typeof(ListerThings), nameof(ListerThings.Remove), "ListerThings.Remove (all listers)")` |
 | Profiler.cs:114 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
 | Profiler.cs:136 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
+| Profiler.cs:192 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
 | SaveProfiler.cs:57 | `foreach (var m in typeof(GameDataSaveLoader).GetMethods(BindingFlags.Public / BindingFlags.Static / BindingFlags.DeclaredOnly).Where(x => x.Name == "SaveGame"))` |
 | SaveProfiler.cs:88 | `h.Patch(m, prefix: new HarmonyMethod(typeof(SaveProfiler), nameof(PartPre)), finalizer: new HarmonyMethod(typeof(SaveProfiler), nameof(PartFin)))` |
 | SpeedReadout.cs:50 | `harmony.Patch(m, prefix: new HarmonyMethod(typeof(SpeedReadout), pre)` |
@@ -572,10 +585,10 @@ features hook the same method (fine when intended; check the order/priority and 
 | TickPhases.cs:50 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
 | TickPhases.cs:78 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
 | UiProfiler.cs:32 | `if (rp != null) Profiler.Add(h, s, 3, " PortraitsCache.RenderPortrait (portrait re-rendered: new, changed or flashing)", rp)` |
-| UiProfiler.cs:51 | `if (dm != null && !dm.IsAbstract) Profiler.Add(h, s, 3, $" {t.Name}.DrawGUIOverlay [{t.Assembly.GetName().Name}]", dm)` |
-| UiProfiler.cs:61 | `if (m != null && !m.IsAbstract) Profiler.Add(h, s, 3, $" map component: {t.Name}.MapComponentOnGUI [{t.Assembly.GetName().Name}]", m)` |
-| UiProfiler.cs:100 | `Profiler.Add(h, s, 2, $" alert: {t.Name}.{(name == "get_Active" ? "Active" : name)}{mod}", m)` |
-| UiProfiler.cs:123 | `Profiler.Add(h, s, depth, new string(' ', 2 * (depth - 1)) + $"[patch by {p.owner}] {type.Name}.{method}: {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Nam` |
+| UiProfiler.cs:54 | `if (dm != null && !dm.IsAbstract) Profiler.Add(h, s, 3, $" {t.Name}.DrawGUIOverlay [{t.Assembly.GetName().Name}]", dm)` |
+| UiProfiler.cs:64 | `if (m != null && !m.IsAbstract) Profiler.Add(h, s, 3, $" map component: {t.Name}.MapComponentOnGUI [{t.Assembly.GetName().Name}]", m)` |
+| UiProfiler.cs:103 | `Profiler.Add(h, s, 2, $" alert: {t.Name}.{(name == "get_Active" ? "Active" : name)}{mod}", m)` |
+| UiProfiler.cs:155 | `Profiler.Add(h, s, depth, new string(' ', 2 * (depth - 1)) + $"[patch by {p.owner}] {type.Name}.{method}: {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Nam` |
 | WorkScanFilter.cs:95 | `h.Patch(M(typeof(WorkGiver_FeedPatient), "PotentialWorkThingsGlobal"), prefix: hungryPre)` |
 | WorkScanFilter.cs:96 | `h.Patch(M(typeof(WorkGiver_Breastfeed), "PotentialWorkThingsGlobal"), prefix: hungryPre)` |
 | WorkScanFilter.cs:97 | `h.Patch(M(typeof(WorkGiver_FeedBabyManually), "PotentialWorkThingsGlobal"), prefix: hungryPre)` |

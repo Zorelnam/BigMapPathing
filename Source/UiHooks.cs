@@ -33,6 +33,7 @@ public static class UiHooks
     {
         Add("alertlimit", "Alert check limit", () => S.alertCheckMs > 0, UiTrims.Apply);
         Add("alertsoff", "Switch off single alerts", () => S.disabledAlerts.Count > 0, AlertToggle.Apply);
+        Add("floatmenu", "Right-click menu refresh limit", () => S.floatMenuRefreshMs > 0 || FloatMenuLimit.TestMs >= 0, FloatMenuLimit.Apply);
         Add("portraits", "Portrait redraw limit", () => S.portraitLimit || S.profileUi, PortraitThrottle.Apply, PortraitThrottle.ReleaseAll);
         // v1.0.0: the camera's zoom range is hooked in only while the camera switch is on (its own tab)
         Add("camera", "Camera zoom range", () => S.cameraFeatures, CameraFeatures.Apply, CameraFeatures.Restore);
