@@ -23,6 +23,7 @@ public static class Presets
         s.speedAwareHeuristic = s.terrainAwareHeuristic = s.fastNearCellSearch = s.billFastFail = true;
         s.earlyMothball = true;
         s.fastDeepDrill = s.fastRepairList = s.comfyTempMemo = s.fastFireStart = s.fastQuestPick = s.fastConnectivity = s.fastStarvingScan = s.fastStarvingNearest = s.fastStarvingDiet = s.fastFuelSearch = s.fastReqApparel = s.fastPawnListGen = true; // v0.84 (Compatibility-tab patches: their own Auto mode, v0.87)
+        s.smallPathBuffers = s.fastHuntCheck = s.workScanFilter = s.fastItemAccess = s.fastMerge = s.fastHeldPawns = s.fastMoodTotal = s.fastWealthPrices = true; // v1.0.22 exact speed-ups added after the list above
 
         bool bal = level >= 1, max = level >= 2;
         s.wildlifeLod = bal; s.lodInterval = 4; s.lodMoving = true; s.hostileLod = bal; s.lodDowned = bal; s.adaptiveLod = bal;
