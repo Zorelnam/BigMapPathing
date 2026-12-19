@@ -8,7 +8,9 @@ lists removed (ADR-0057), damage-flash portrait redraw limit (v1.0.16). Long wri
 claude/endgame-run-2026-12-16.md, claude/endgame-run-2026-12-16-v1013.md. Older history in earlier project docs._
 
 ## Waiting for the player (2026-12-19)
-- **v1.0.20:** the player runs "Where the time goes on your own colony" once more to confirm the wealth base-price
+- **v1.0.20 confirmed (2026-12-19 16:38/16:50 run, findings):** wealth memo self-checks 532 + 517 passed, recount
+  median 36.9 -> 17.0 / 9.9 ms. Next: offer removal of the v1.0.18 idea timers (rule 6); ask about the mechanoids.
+- (done) **v1.0.20:** the player runs "Where the time goes on your own colony" once more to confirm the wealth base-price
   memo: the status line "Wealth recount: base prices worked out once" (self-checks, prices reused) and the
   [idea v1.0.18] rows (ForceRecount ms per recount should drop by ~10 ms). Then offer to remove the v1.0.18 idea timers
   (rule 6). Colony mechanoids: 36 ticking per tick now (6.5 on Dec 16); ask the player whether that's expected.

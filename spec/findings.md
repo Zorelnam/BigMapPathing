@@ -485,3 +485,13 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   Right-click menu A/B (Benjy, 1 option): game's refresh 207 rebuilds in 15 s at 5.04 ms each = 69.5 ms per second;
   500 ms limit 30 rebuilds at 5.16 ms = 10.3 ms per second. Command buttons with one colonist selected ~0.5 ms per
   frame drawn (MapGizmoUtility.MapUIOnGUI). Decisions: ADR-0060.
+- 2026-12-19 v1.0.22 confirmation run (16:38/16:50, same colony copy as 15:39): wealth base-price memo on, 532 + 517
+  self-checks passed, 75,970 + 67,028 prices reused, 7,546 + 6,637 worked out (~91% reused). Base price inside recounts
+  11.2-11.4 -> 1.4 ms per recount; recount per window (median) 36.9 / 34.3 -> 17.0 / 9.9 ms, p90 42-44 -> 27 / 23 ms,
+  worst 47.6 / 49.4 -> 48.5 (one, session 1) / 29.6 ms. All other self-checks passed; no error from our code.
+  TPS 145 / 130 (15:42 run: 177 / 150): session 1 had a visiting group (other humanlike 8.3 -> 16.7 ticking,
+  other-faction animals 0.35 -> 5.5); session 2 sim per tick fell 4.66 -> 4.40 ms but frame time outside the
+  simulation rose 11.3 -> 15.6 ms, with map drawing and interface about the same or lower (interface 1.25 -> 0.72 ms per
+  frame now that the menu test deselects; MapGizmoUtility 0.51 -> 0.05 ms): not in any profiler, so not attributed.
+  Right-click A/B (Benjy, 2 options): game 206 rebuilds at 1.46 ms = 20.1 ms per second; 500 ms limit 30 at 1.59 ms =
+  3.2 ms per second (GetOptions cost varies with the situation: 5.0 ms each in the 15:54 run).
