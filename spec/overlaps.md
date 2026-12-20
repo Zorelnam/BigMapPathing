@@ -38,6 +38,9 @@ different method. Reviewed 2026-12-08 (v0.84.1).
 | `Area.Set`, `Pawn_PlayerSettings.set_AreaRestrictionInPawnCurrentMap`, `ForbidUtility.SetForbidden` | WorkSkip (v1.0.25: hooked only while the memory is on; clears its memory), RefuelWake (wakes sleeping buildings) | Both only drop their own remembered "nothing to do"; each SetForbidden pair (prefix records "was forbidden", postfix acts on a real unforbid) is declared in its own class, so `__state` never crosses. Area.Set replaced the one-line indexer (the JIT could inline it). |
 | `Dialog_BillConfig.DoWindowContents` | BillWake (postfix: wakes the bill being edited), WorkSkip (postfix, v1.0.25: clears the work memory while a bill is edited) | Independent; both cheap per frame while the dialog is open. |
 
+| `Zone.AddCell/RemoveCell`, `ListerMergeables.Notify_SlotGroupChanged`, `StorageGroup.InitFrom/RemoveMember` | MergeFast (postfix, v1.0.26: bumps its storage-group epoch), WorkSkip and RefuelWake (zone postfixes) | Each only marks its own data stale (an int bump or a clear); none reads another's state. |
+| `GenClosest.<ClosestThingReachable>g__GlobalValidator` | ColonyFast (v1.0.26: transpiler reordering job check before reachability; the old prefix only as fallback) | One of the two, never both: the prefix is installed only when the transpiler didn't match. |
+
 ## Linked code through different methods
 | Area | Features | Note |
 |---|---|---|

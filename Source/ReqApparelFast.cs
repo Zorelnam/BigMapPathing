@@ -41,6 +41,7 @@ public static class ReqApparelFast
     }
 
     private static FieldInfo? pairsField;
+    private static Type? closureType;
     private static AccessTools.FieldRef<object, List<SpecificApparelRequirement>>? attOf;
     private static AccessTools.FieldRef<object, int>? iOf;
     private static AccessTools.FieldRef<List<ThingStuffPair>, int>? versionOf;
@@ -66,6 +67,7 @@ public static class ReqApparelFast
             Log.Message("[BigMapPathing] Required clothes narrowed first: " + AsideWhy);
             return;
         }
+        closureType = dc;
         attOf = AccessTools.FieldRefAccess<object, List<SpecificApparelRequirement>>(AccessTools.Field(dc, "att"));
         iOf = AccessTools.FieldRefAccess<object, int>(AccessTools.Field(dc, "i"));
         try { versionOf = AccessTools.FieldRefAccess<List<ThingStuffPair>, int>("_version"); } catch { versionOf = null; }
@@ -90,23 +92,48 @@ public static class ReqApparelFast
         }
     }
 
-    // Every `ldsfld allApparelPairs` becomes `ldloc.0; call Narrow(object)` (local 0 holds the requirement list and index).
+    // Every `ldsfld allApparelPairs` becomes `ldloc <closure>; call Narrow(object)` (the closure holds the requirement
+    // list and index). v1.0.25 (audit C2-16): the closure's local is found (newobj of its class, then stloc), not
+    // assumed to be local 0. v1.0.25 (audit C2-2): no throw on a different shape (Harmony re-runs transpilers whenever
+    // any mod patches the method; a throw would fail that mod's patch): stand aside and leave the code unchanged.
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
         var list = instructions.ToList();
+        var orig = list.Select(c => c.Clone()).ToList();
+        Type? dc = closureType;
+        CodeInstruction? loadClosure = null;
+        for (int k = 0; k + 1 < list.Count && loadClosure == null; k++)
+            if (list[k].opcode == OpCodes.Newobj && list[k].operand is ConstructorInfo ci && ci.DeclaringType == dc && list[k + 1].IsStloc())
+                loadClosure = StoreToLoad(list[k + 1]);
         int n = 0;
-        for (int k = 0; k < list.Count; k++)
-        {
-            if (list[k].opcode == OpCodes.Ldsfld && list[k].operand is FieldInfo f && f == pairsField)
+        if (loadClosure != null)
+            for (int k = 0; k < list.Count; k++)
             {
-                var ld = new CodeInstruction(OpCodes.Ldloc_0) { labels = list[k].labels, blocks = list[k].blocks };
-                list[k] = new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ReqApparelFast), nameof(Narrow)));
-                list.Insert(k, ld);
-                k++; n++;
+                if (list[k].opcode == OpCodes.Ldsfld && list[k].operand is FieldInfo f && f == pairsField)
+                {
+                    var ld = new CodeInstruction(loadClosure.opcode, loadClosure.operand) { labels = list[k].labels, blocks = list[k].blocks };
+                    list[k] = new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ReqApparelFast), nameof(Narrow)));
+                    list.Insert(k, ld);
+                    k++; n++;
+                }
             }
+        if (n != 1)
+        {
+            if (!Aside) { Aside = true; AsideWhy = loadClosure == null ? "the requirement closure wasn't found" : $"expected one read of the pair list, found {n}"; Log.Message("[BigMapPathing] Required clothes narrowed first: stands aside, " + AsideWhy); }
+            return orig;
         }
-        if (n != 1) throw new Exception($"expected one read of the pair list, found {n}");
         return list;
+    }
+
+    private static CodeInstruction? StoreToLoad(CodeInstruction st)
+    {
+        if (st.opcode == OpCodes.Stloc_0) return new CodeInstruction(OpCodes.Ldloc_0);
+        if (st.opcode == OpCodes.Stloc_1) return new CodeInstruction(OpCodes.Ldloc_1);
+        if (st.opcode == OpCodes.Stloc_2) return new CodeInstruction(OpCodes.Ldloc_2);
+        if (st.opcode == OpCodes.Stloc_3) return new CodeInstruction(OpCodes.Ldloc_3);
+        if (st.opcode == OpCodes.Stloc_S) return new CodeInstruction(OpCodes.Ldloc_S, st.operand);
+        if (st.opcode == OpCodes.Stloc) return new CodeInstruction(OpCodes.Ldloc, st.operand);
+        return null;
     }
 
     public static List<ThingStuffPair> Narrow(object state)

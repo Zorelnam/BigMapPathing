@@ -38,7 +38,7 @@ public static class ColonyFast
             h.Patch(AccessTools.Method(typeof(ThingGrid), "RegisterInCell"), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(GridCell_Postfix)));
             h.Patch(AccessTools.Method(typeof(ThingGrid), "DeregisterInCell"), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(GridCell_Postfix)));
             h.Patch(AccessTools.Method(typeof(Thing), nameof(Thing.SplitOff)), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(StackChange_Postfix)));
-            h.Patch(AccessTools.Method(typeof(Thing), nameof(Thing.TryAbsorbStack)), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(StackChange_Postfix)));
+            h.Patch(AccessTools.Method(typeof(Thing), nameof(Thing.TryAbsorbStack)), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(Absorb_Postfix)));
             h.Patch(AccessTools.Method(typeof(TerrainGrid), "DoTerrainChangedEffects"), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(Terrain_Postfix)));
             h.Patch(AccessTools.Method(typeof(RoofGrid), nameof(RoofGrid.SetRoof)), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(Roof_Postfix)));
             h.Patch(AccessTools.Method(typeof(RegionAndRoomUpdater), nameof(RegionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms)), prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Rooms_Prefix)));
@@ -49,6 +49,16 @@ public static class ColonyFast
         tryPatch("StoreUtility.NoStorageBlockersIn (full storage cells)", () =>
         {
             var m = AccessTools.Method(typeof(StoreUtility), "NoStorageBlockersIn");
+            // v1.0.25 (audit C2-4): our "full for every item" uses the game's own rule; a mod that changes that rule or
+            // the cell's item limit (deep storage mods) must make us stand aside, not be overruled by our answer
+            var limit = AccessTools.Method(typeof(GridsUtility), nameof(GridsUtility.GetMaxItemsAllowedInCell));
+            void CheckStore()
+            {
+                var others = LateChecks.Others(m, limit);
+                if (others.Count > 0 && !StoreAside) { StoreAside = true; StoreAsideWhy = "another mod patches it (" + string.Join(", ", others) + ")"; Log.Message("[BigMapPathing] Full storage cells: stands aside, " + StoreAsideWhy); }
+            }
+            LongEventHandler.ExecuteWhenFinished(CheckStore);
+            LateChecks.Add("full storage cells", CheckStore);
             noStorageBlockersIn = AccessTools.MethodDelegate<Func<IntVec3, Map, Thing, bool>>(m);
             h.Patch(m,
                 prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Store_Prefix)) { priority = Priority.Low },
@@ -75,7 +85,13 @@ public static class ColonyFast
                         var p = System.Linq.Expressions.Expression.Parameter(typeof(object), "c");
                         gvGet = System.Linq.Expressions.Expression.Lambda<Func<object, Predicate<Thing>?>>(
                             System.Linq.Expressions.Expression.Field(System.Linq.Expressions.Expression.Convert(p, nested), gv), p).Compile();
-                        h.Patch(m, prefix: new HarmonyMethod(typeof(ColonyFast), nameof(GlobalValidator_Prefix)));
+                        // v1.0.25 (Kaj review #10, checked in 1.7 IL): the old prefix ran the job check, then let the game
+                        // run reachability AND the job check again for every valid candidate. Reorder the game's own
+                        // code instead (job check, then reachability), like ValidateThing below; the prefix is only the
+                        // fallback when the code has another shape. Decided at startup.
+                        GlobalReordered = false;
+                        if (S.fastWorkScans) h.Patch(m, transpiler: new HarmonyMethod(typeof(ColonyFast), nameof(GlobalValidator_Transpiler)));
+                        if (!GlobalReordered) h.Patch(m, prefix: new HarmonyMethod(typeof(ColonyFast), nameof(GlobalValidator_Prefix)));
                         n++;
                     }
             foreach (MethodInfo m in typeof(GenClosest).GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
@@ -160,6 +176,9 @@ public static class ColonyFast
         else Verify.Ok("region move skip");
     }
 
+    public static bool StoreAside;
+    public static string StoreAsideWhy = "";
+
     // ================= Cell change tracking =================
     private sealed class Cells
     {
@@ -175,33 +194,78 @@ public static class ColonyFast
     private static AccessTools.FieldRef<RoofGrid, Map> roofGridMap = null!;
     private static AccessTools.FieldRef<RegionAndRoomUpdater, Map> updaterMap = null!;
 
+    // v1.0.25 (audit C2-11): the last map's cells, so most calls skip the weak-table lookup
+    private static Map? lastCellsMap;
+    private static Cells? lastCells;
+    internal static void ForgetMap(Map map) { if (ReferenceEquals(lastCellsMap, map)) { lastCellsMap = null; lastCells = null; } }
+
     private static Cells For(Map map)
     {
-        if (cellsByMap.TryGetValue(map, out var c) && c.stamp.Length == map.cellIndices.NumGridCells) return c;
-        int n = map.cellIndices.NumGridCells;
-        c = new Cells { stamp = new int[n], beauty = new float[n], beautyAt = new int[n], beautyTick = new int[n], store = new byte[n], storeAt = new int[n], storeTick = new int[n] };
-        cellsByMap.AddOrUpdate(map, c);
+        if (ReferenceEquals(map, lastCellsMap) && lastCells!.stamp.Length == map.cellIndices.NumGridCells) return lastCells;
+        if (!cellsByMap.TryGetValue(map, out var c) || c.stamp.Length != map.cellIndices.NumGridCells)
+        {
+            int n = map.cellIndices.NumGridCells;
+            c = new Cells { stamp = new int[n], beauty = new float[n], beautyAt = new int[n], beautyTick = new int[n], store = new byte[n], storeAt = new int[n], storeTick = new int[n] };
+            cellsByMap.AddOrUpdate(map, c);
+        }
+        lastCellsMap = map; lastCells = c;
         return c;
+    }
+
+    // v1.0.25 (audit C2-11): nothing to track while both caches are off (it allocated ~25 bytes per cell per map)
+    private static bool Tracking => S.fastBeauty || S.fastStorageCells;
+
+    // Both caches switched off: drop the map's remembered values once (changes made while off aren't tracked, so they
+    // must not look fresh if a cache is switched back on)
+    private static void Untrack(Map map)
+    {
+        if (!cellsByMap.TryGetValue(map, out _)) return;
+        cellsByMap.Remove(map);
+        if (ReferenceEquals(lastCellsMap, map)) { lastCellsMap = null; lastCells = null; }
     }
 
     private static void Bump(Map? map, IntVec3 c)
     {
-        if (map == null || !c.InBounds(map)) return;
+        if (map == null) return;
+        if (!Tracking) { Untrack(map); return; }
+        if (!c.InBounds(map)) return;
         var cs = For(map);
+        if (cs.counter >= int.MaxValue - 1) Restart(cs);
         cs.stamp[map.cellIndices.CellToIndex(c)] = ++cs.counter;
     }
 
     private static void BumpAll(Map? map)
     {
         if (map == null) return;
+        if (!Tracking) { Untrack(map); return; }
         var cs = For(map);
+        if (cs.counter >= int.MaxValue - 1) Restart(cs);
         cs.global = ++cs.counter;
     }
 
-    private static bool Fresh(Cells cs, int idx, int at, int tick, int maxAge) =>
-        at != 0 && cs.stamp[idx] <= at && cs.global <= at && (uint)(Find.TickManager.TicksGame - tick) < (uint)maxAge;
+    /// <summary>v1.0.25 (audit C2-11 / Kaj #8): the change counter would wrap after ~2^31 cell changes (months of play
+    /// without a reload), after which every remembered value looks stale forever. Start over instead: nothing is
+    /// remembered (every cell recomputes once).</summary>
+    private static void Restart(Cells cs)
+    {
+        Array.Clear(cs.stamp); Array.Clear(cs.beautyAt); Array.Clear(cs.storeAt);
+        cs.counter = 1; cs.global = 0;
+    }
+
+    // v1.0.25 (audit C2-3, checked against 1.7): the room/roof stamp (global) matters for beauty only. CellBeauty reads
+    // the cell's room (PsychologicallyOutdoors) and roof, so a roof or region change anywhere can change it;
+    // NoStorageBlockersIn reads only the things in the cell and the cell's item limit, which bump the cell itself.
+    private static bool Fresh(Cells cs, int idx, int at, int tick, int maxAge, int now, bool roomsMatter) =>
+        at != 0 && cs.stamp[idx] <= at && (!roomsMatter || cs.global <= at) && (uint)(now - tick) < (uint)maxAge;
 
     public static void GridCell_Postfix(ThingGrid __instance, IntVec3 c) => Bump(thingGridMap(__instance), c);
+
+    // v1.0.25 (audit C2-4): the absorbed stack (other) shrinks too; if it lies in a cell, that cell changed
+    public static void Absorb_Postfix(Thing __instance, Thing other)
+    {
+        if (__instance.Spawned) Bump(__instance.Map, __instance.Position);
+        if (other != null && other.Spawned) Bump(other.Map, other.Position);
+    }
 
     public static void StackChange_Postfix(Thing __instance)
     {
@@ -243,7 +307,7 @@ public static class ColonyFast
         {
             IntVec3 c = cells[i];
             int idx = ci.CellToIndex(c);
-            if (Fresh(cs, idx, cs.beautyAt[idx], cs.beautyTick[idx], BeautyMaxAge))
+            if (Fresh(cs, idx, cs.beautyAt[idx], cs.beautyTick[idx], BeautyMaxAge, now, true))
             {
                 sum += cs.beauty[idx];
                 BeautyHits++;
@@ -297,10 +361,10 @@ public static class ColonyFast
     public static bool Store_Prefix(IntVec3 c, Map map, Thing thing, ref bool __result, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!S.fastStorageCells || Verify.Vanilla || map == null) return true;
+        if (!S.fastStorageCells || StoreAside || Verify.Vanilla || map == null) return true;
         var cs = For(map);
         int idx = map.cellIndices.CellToIndex(c);
-        if (cs.store[idx] == 1 && Fresh(cs, idx, cs.storeAt[idx], cs.storeTick[idx], StoreMaxAge))
+        if (cs.store[idx] == 1 && Fresh(cs, idx, cs.storeAt[idx], cs.storeTick[idx], StoreMaxAge, Find.TickManager.TicksGame, false))
         {
             __result = false; StoreHits++;
             if (noStorageBlockersIn != null && Verify.Sample()) CheckStore(c, map, thing); // v1.0.25 (audit E9 and an IL scan of every method): a lambda capturing a parameter makes the compiler allocate its closure at the method's start, i.e. on every call; the check is in its own method
@@ -319,10 +383,10 @@ public static class ColonyFast
 
     public static void Store_Postfix(IntVec3 c, Map map, bool __result)
     {
-        if (__result || !S.fastStorageCells || Verify.Vanilla || map == null) return;
+        if (__result || !S.fastStorageCells || StoreAside || Verify.Vanilla || map == null) return;
         var cs = For(map);
         int idx = map.cellIndices.CellToIndex(c);
-        if (cs.store[idx] != 0 && Fresh(cs, idx, cs.storeAt[idx], cs.storeTick[idx], StoreMaxAge)) return;
+        if (cs.store[idx] != 0 && Fresh(cs, idx, cs.storeAt[idx], cs.storeTick[idx], StoreMaxAge, Find.TickManager.TicksGame, false)) return;
         cs.store[idx] = BlockedForEverything(c, map) ? (byte)1 : (byte)2;
         cs.storeAt[idx] = cs.counter;
         cs.storeTick[idx] = Find.TickManager.TicksGame;
@@ -389,6 +453,77 @@ public static class ColonyFast
 
     // ClosestThingReachable's global fallback: vanilla checks reachability (expensive on big maps) before
     // whether the thing is even a valid job. Check validity first; reachability only for valid ones.
+    public static bool GlobalReordered;
+
+    /// <summary>Counts a job check the reordered GlobalValidator turned down first (called from the transpiled code).</summary>
+    public static bool JobCheckFirst(Predicate<Thing> validator, Thing t)
+    {
+        if (validator(t)) return true;
+        WorkPrechecksRejected++;
+        return false;
+    }
+
+    // GenClosest.ClosestThingReachable's local GlobalValidator, 1.7 shape:
+    //   A: if (!map.reachability.CanReach(root, t, peMode, traverseParams)) return false;
+    //   B: if (validator != null && !validator(t)) return false;
+    //   return true;
+    // becomes B, A. Same answer (CanReach changes nothing the job check reads). Any other shape: unchanged.
+    public static IEnumerable<CodeInstruction> GlobalValidator_Transpiler(IEnumerable<CodeInstruction> instructions, System.Reflection.Emit.ILGenerator il)
+    {
+        var code = instructions.ToList();
+        try
+        {
+            static bool Is(CodeInstruction c, System.Reflection.Emit.OpCode op) => c.opcode == op;
+            static bool BrTrue(CodeInstruction c) => c.opcode == System.Reflection.Emit.OpCodes.Brtrue || c.opcode == System.Reflection.Emit.OpCodes.Brtrue_S;
+            static bool BrFalse(CodeInstruction c) => c.opcode == System.Reflection.Emit.OpCodes.Brfalse || c.opcode == System.Reflection.Emit.OpCodes.Brfalse_S;
+            var ops = System.Reflection.Emit.OpCodes.Ret;
+            int iReach = code.FindIndex(c => c.operand is MethodInfo mi && mi.DeclaringType == typeof(Reachability) && mi.Name == nameof(Reachability.CanReach));
+            // A = [0 .. iReach], then brtrue L1; ldc.i4.0; ret
+            if (iReach < 1 || iReach + 3 >= code.Count || !BrTrue(code[iReach + 1]) || !Is(code[iReach + 2], System.Reflection.Emit.OpCodes.Ldc_I4_0) || !Is(code[iReach + 3], ops)) return code;
+            int b0 = iReach + 4;
+            // B = ldarg.0; ldfld validator; brfalse L2; ldarg.0; ldfld validator; ldarg.1; callvirt Invoke; brtrue L2; ldc.i4.0; ret; L2: ldc.i4.1; ret
+            if (code.Count != b0 + 12) return code;
+            if (!Is(code[b0], System.Reflection.Emit.OpCodes.Ldarg_0) || !(code[b0 + 1].operand is FieldInfo fv && fv.FieldType == typeof(Predicate<Thing>)) || !BrFalse(code[b0 + 2])
+                || !Is(code[b0 + 3], System.Reflection.Emit.OpCodes.Ldarg_0) || !(code[b0 + 4].operand is FieldInfo fv2 && fv2 == fv) || !Is(code[b0 + 5], System.Reflection.Emit.OpCodes.Ldarg_1)
+                || !(code[b0 + 6].operand is MethodInfo inv && inv.Name == "Invoke") || !BrTrue(code[b0 + 7]) || !Is(code[b0 + 8], System.Reflection.Emit.OpCodes.Ldc_I4_0)
+                || !Is(code[b0 + 9], ops) || !Is(code[b0 + 10], System.Reflection.Emit.OpCodes.Ldc_I4_1) || !Is(code[b0 + 11], ops))
+                return code;
+            // the branches go where the shape says: A's brtrue to B's start, B's two branches to the final "true"
+            if (!(code[iReach + 1].operand is System.Reflection.Emit.Label l1) || !code[b0].labels.Contains(l1)
+                || !(code[b0 + 2].operand is System.Reflection.Emit.Label l2) || !(code[b0 + 7].operand is System.Reflection.Emit.Label l3) || l2 != l3 || !code[b0 + 10].labels.Contains(l2))
+                return code;
+            if (code.Take(iReach + 1).Any(c => c.labels.Count > 0 && c != code[0]) || code.Take(iReach + 1).Any(c => c.Branches(out _))) return code;
+            var field = (FieldInfo)code[b0 + 1].operand;
+            var reach = il.DefineLabel();
+            var yes = il.DefineLabel();
+            var outCode = new List<CodeInstruction>
+            {
+                new CodeInstruction(System.Reflection.Emit.OpCodes.Ldarg_0).MoveLabelsFrom(code[0]),
+                new CodeInstruction(System.Reflection.Emit.OpCodes.Ldfld, field),
+                new CodeInstruction(System.Reflection.Emit.OpCodes.Brfalse, reach),
+                new CodeInstruction(System.Reflection.Emit.OpCodes.Ldarg_0),
+                new CodeInstruction(System.Reflection.Emit.OpCodes.Ldfld, field),
+                new CodeInstruction(System.Reflection.Emit.OpCodes.Ldarg_1),
+                new CodeInstruction(System.Reflection.Emit.OpCodes.Call, AccessTools.Method(typeof(ColonyFast), nameof(JobCheckFirst))),
+                new CodeInstruction(System.Reflection.Emit.OpCodes.Brtrue, reach),
+                new CodeInstruction(System.Reflection.Emit.OpCodes.Ldc_I4_0),
+                new CodeInstruction(System.Reflection.Emit.OpCodes.Ret),
+            };
+            var a = code.GetRange(0, iReach + 1).Select(c => c.Clone()).ToList();
+            a[0].labels.Clear();
+            a[0].labels.Add(reach);
+            outCode.AddRange(a);
+            outCode.Add(new CodeInstruction(System.Reflection.Emit.OpCodes.Brtrue, yes));
+            outCode.Add(new CodeInstruction(System.Reflection.Emit.OpCodes.Ldc_I4_0));
+            outCode.Add(new CodeInstruction(System.Reflection.Emit.OpCodes.Ret));
+            outCode.Add(new CodeInstruction(System.Reflection.Emit.OpCodes.Ldc_I4_1) { labels = new List<System.Reflection.Emit.Label> { yes } });
+            outCode.Add(new CodeInstruction(System.Reflection.Emit.OpCodes.Ret));
+            GlobalReordered = true;
+            return outCode;
+        }
+        catch (Exception e) { Log.Warning("[BigMapPathing] Map-wide work search (global step): left as vanilla: " + e.Message); return code; }
+    }
+
     public static bool GlobalValidator_Prefix(object __instance, Thing t, ref bool __result, bool __runOriginal)
     {
         if (!__runOriginal) return false;

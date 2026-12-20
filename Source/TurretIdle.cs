@@ -61,7 +61,10 @@ public static class TurretIdle
                 __result = LocalTargetInfo.Invalid;
                 return false;
             }
+            // v1.0.25 (audit C2-14): the danger rating is worked out at most every ~101 ticks and only counts targets that
+            // affect story danger; also require no hostile target at all (a set count), so a new raid ends the wait at once
             if (S.turretIdleScan && t.Faction == Faction.OfPlayer && t.Map is Map map && map.dangerWatcher.DangerRating == StoryDanger.None
+                && map.attackTargetsCache.TargetsHostileToColony.Count == 0
                 && lastEmpty.TryGetValue(t.thingIDNumber, out int last) && now - last < Math.Max(15, S.turretIdleTicks) && now >= last) // bugcheck: ok R1 cleared when the TickManager (game) changes // bugcheck: ok R2 also checks now >= last
             {
                 IdleSkips++;

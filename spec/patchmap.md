@@ -551,6 +551,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | MapProfiler.cs:157 | `if (rm != null && !t.ContainsGenericParameters) Profiler.Add(h, s, 3, $" section rebuild: {t.Name} [{t.Assembly.GetName().Name}]", rm)` |
 | MapProfiler.cs:175 | `Profiler.Add(h, s, 4, $" [patch by {p.owner}] {t}.{m}: {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name}", p.PatchMethod)` |
 | MapProfiler.cs:204 | `Profiler.Add(h, s, 1, $"[patch by {p.owner}] {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name}", p.PatchMethod)` |
+| MergeFast.cs:87 | `) if (m != null) h.Patch(m, postfix: regroup)` |
 | ModCost.cs:87 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | PathBuffers.cs:61 | `h.Patch(init, transpiler: new HarmonyMethod(typeof(PathBuffers), nameof(Init_Transpiler)))` |
 | PawnProfiler.cs:48 | `void All(int d, string type, string method, string? label = null) => Profiler.AddAll(h, s, d, type, method, label)` |

@@ -358,8 +358,27 @@ public static class HeldPawnsCache
     }
 
     public static void Changed() { System.Threading.Interlocked.Increment(ref version); Changes++; }
-    public static void Item_Prefix(Thing item) { if (item is Pawn || item is IThingHolder) Changed(); }
-    public static void Holder_Prefix(Thing __instance) { if (__instance is IThingHolder) Changed(); }
+    // v1.0.25 (audit C2-7/D21): the game's walk also goes into things whose comp holds things (transport pods,
+    // shuttles, CompThingContainer buildings): ThingRequestGroup.ThingHolder = def.ThisOrAnyCompIsThingHolder()
+    public static void Item_Prefix(Thing item) { if (item is Pawn || item is IThingHolder || HolderDef(item.def)) Changed(); }
+    public static void Holder_Prefix(Thing __instance) { if (__instance is IThingHolder || HolderDef(__instance.def)) Changed(); }
+
+    private static sbyte[] holderByDef = System.Array.Empty<sbyte>(); // per ThingDef.index: 1 holder, -1 not, 0 unknown
+    private static bool HolderDef(ThingDef? d)
+    {
+        if (d == null) return false;
+        int i = d.index;
+        if (i >= holderByDef.Length) System.Array.Resize(ref holderByDef, System.Math.Max(i + 1, DefDatabase<ThingDef>.DefCount));
+        if (holderByDef[i] == 0) holderByDef[i] = (sbyte)(d.ThisOrAnyCompIsThingHolder() ? 1 : -1);
+        return holderByDef[i] > 0;
+    }
+
+    private static bool SameList(List<Pawn> a, List<Pawn> b) // v1.0.25 (Kaj review #18): no enumerator allocation
+    {
+        if (a.Count != b.Count) return false;
+        for (int i = 0; i < a.Count; i++) if (!ReferenceEquals(a[i], b[i])) return false;
+        return true;
+    }
 
     private static bool Applies => S.fastHeldPawns && !Aside && Guard.Active && UnityData.IsInMainThread;
 
@@ -373,7 +392,7 @@ public static class HeldPawnsCache
             if (Guard.Due()) { checking = true; return true; } // walk and compare in the postfix
             var list = resultOf!(__instance);
             if (list == null) return true;
-            if (!list.SequenceEqual(e.snap)) { list.Clear(); list.AddRange(e.snap); } // a caller changed the shared list
+            if (!SameList(list, e.snap)) { list.Clear(); list.AddRange(e.snap); } // a caller changed the shared list
             __result = list;
             Reused++;
             return false;
@@ -388,7 +407,7 @@ public static class HeldPawnsCache
         try
         {
             if (!walked.TryGetValue(__instance, out var e)) walked[__instance] = e = new Entry();
-            if (check && e.version == version && !e.snap.SequenceEqual(__result))
+            if (check && e.version == version && !SameList(e.snap, __result))
             {
                 Guard.Trip($"the pawns held in containers changed without a container change being seen ({e.snap.Count} → {__result.Count})");
                 return;

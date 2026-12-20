@@ -27,6 +27,17 @@ public static class ApparelFast
 {
     public static long Picks, Builds;
     private static Func<Pawn, ThingStuffPair, bool>? canUseStuff;
+    public static bool Aside;
+    public static string AsideWhy = "";
+    // v1.0.25 (audit C2-5): a self-check, a stand-aside and a status line like the other speed-ups
+    public static readonly Guard Guard = MakeGuard();
+    private static Guard MakeGuard()
+    {
+        var g = Guard.Add("Faster outfit picks for new pawns (same odds, different draw)");
+        g.StatusText = () => !BigMapPathingMod.Settings.fastApparelPicks ? "off in settings" : Aside ? "off: " + AsideWhy
+            : !g.Active ? "turned itself off: " + g.Tripped : (BigMapPathingMod.Settings.selfChecks ? $"on, {g.Checks} self-checks passed" : "on (self-checks off)") + $", {Picks:N0} picks";
+        return g;
+    }
     private static FieldInfo? usableField; // read lazily: touching it at startup runs PawnApparelGenerator's static constructor before defs exist
     private static List<ThingStuffPair>? usable;
     [ThreadStatic] private static Pawn? pawn;
@@ -41,6 +52,20 @@ public static class ApparelFast
         var m = AccessTools.Method(typeof(PawnApparelGenerator), "GenerateWorkingPossibleApparelSetFor");
         h.Patch(m, prefix: new HarmonyMethod(typeof(ApparelFast), nameof(Prefix)),
             transpiler: new HarmonyMethod(typeof(ApparelFast), nameof(Transpiler)));
+        // v1.0.25 (audit C2-5): another mod changing the outfit code, its lambdas or the material test: stand aside
+        var watch = new List<MethodBase?> { m, AccessTools.Method(typeof(PawnApparelGenerator), "CanUseStuff") };
+        watch.AddRange(LateChecks.HelpersOf(typeof(PawnApparelGenerator), "GenerateWorkingPossibleApparelSetFor"));
+        void Check()
+        {
+            var others = LateChecks.Others(watch.ToArray());
+            if (others.Count > 0 && !Aside)
+            {
+                Aside = true; AsideWhy = "another mod patches the outfit code (" + string.Join(", ", others) + ")";
+                Log.Message("[BigMapPathing] Faster outfit picks: stands aside, " + AsideWhy);
+            }
+        }
+        LongEventHandler.ExecuteWhenFinished(Check);
+        LateChecks.Add("faster outfit picks", Check);
     }
 
     public static void Prefix(Pawn pawn)
@@ -60,7 +85,13 @@ public static class ApparelFast
                 && mi.Name == "TryRandomElementByWeight" && mi.IsGenericMethod && mi.GetGenericArguments()[0] == typeof(ThingStuffPair))
                 last = i;
         }
-        if (last < 0) throw new Exception("pick call not found");
+        if (last < 0)
+        {
+            // v1.0.25 (audit C2-2): never throw (Harmony re-runs transpilers whenever any mod patches this method; a
+            // throw would fail that mod's patch): leave the game's pick in place
+            if (!Aside) { Aside = true; AsideWhy = "the game's pick call wasn't found"; Log.Message("[BigMapPathing] Faster outfit picks: stands aside, " + AsideWhy); }
+            return list;
+        }
         list[last] = new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ApparelFast), nameof(Pick))) { labels = list[last].labels, blocks = list[last].blocks };
         return list;
     }
@@ -72,7 +103,7 @@ public static class ApparelFast
     public static bool Pick(IEnumerable<ThingStuffPair> source, Func<ThingStuffPair, float> weightSelector, out ThingStuffPair result)
     {
         if (BigMapPathingMod.Settings.fastApparelPicks && pawn != null && usableField != null) usable = usableField.GetValue(null) as List<ThingStuffPair>;
-        if (!BigMapPathingMod.Settings.fastApparelPicks || pawn == null || usable == null || canUseStuff == null || !UnityData.IsInMainThread)
+        if (!BigMapPathingMod.Settings.fastApparelPicks || Aside || !Guard.Active || pawn == null || usable == null || canUseStuff == null || !UnityData.IsInMainThread)
             return source.TryRandomElementByWeight(weightSelector, out result);
 
         if (!built)
@@ -82,7 +113,7 @@ public static class ApparelFast
             for (int i = 0; i < usable.Count; i++)
             {
                 var p = usable[i];
-                float w = canUseStuff(pawn, p) ? p.Commonality : 0f;
+                float w = canUseStuff(pawn, p) ? weightSelector(p) : 0f; // v1.0.25 (C2-5): the game's own weight function
                 pairs.Add(p);
                 weights.Add(w > 0f ? w : 0f);
             }
@@ -109,10 +140,29 @@ public static class ApparelFast
             weights.RemoveRange(n, weights.Count - n);
         }
 
+        if (Guard.Due() && !SameCandidates(source, weightSelector)) return source.TryRandomElementByWeight(weightSelector, out result);
         Picks++;
         int idx = PickIndex(weights, Rand.Value);
         if (idx < 0) { result = default; return false; }
         result = pairs[idx];
+        return true;
+    }
+
+    /// <summary>v1.0.25 (audit C2-5): the game's own candidates (its Where over the list, no random numbers involved)
+    /// with a positive weight must be exactly ours with a positive weight, in the same order. Compares the structure,
+    /// not the draw (ADR-0013).</summary>
+    private static bool SameCandidates(IEnumerable<ThingStuffPair> source, Func<ThingStuffPair, float> weightSelector)
+    {
+        int k = 0;
+        foreach (var p in source)
+        {
+            if (!(weightSelector(p) > 0f)) continue;
+            while (k < pairs.Count && !(weights[k] > 0f)) k++;
+            if (k >= pairs.Count || !Same(pairs[k], p)) { Guard.Trip($"the game's outfit candidates differ from ours at {p.thing?.defName}/{p.stuff?.defName}"); return false; }
+            k++;
+        }
+        while (k < pairs.Count && !(weights[k] > 0f)) k++;
+        if (k < pairs.Count) { Guard.Trip($"we had a candidate the game didn't ({pairs[k].thing?.defName}/{pairs[k].stuff?.defName})"); return false; }
         return true;
     }
 

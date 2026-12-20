@@ -82,11 +82,10 @@ public static class SmallFast
         if (comfy == null || comfyOthers.Count > 0) { ComfyAside = true; notes.Add("comfortable temperature (" + string.Join(", ", comfyOthers) + ")"); }
         else
         {
-            h.Patch(comfy, prefix: new HarmonyMethod(typeof(SmallFast), nameof(Comfy_Prefix)) { priority = Priority.Last },
-                postfix: new HarmonyMethod(typeof(SmallFast), nameof(Comfy_Postfix)) { priority = Priority.First });
             // anything that can change a pawn's comfortable range forgets every remembered value
             var forget = new HarmonyMethod(typeof(SmallFast), nameof(Forget));
-            foreach (var m in new System.Reflection.MethodBase?[]
+            // v1.0.25 (audit C2-8): every forget hook must be found, or the memo isn't exact: stand aside then, by name
+            var forgets = new System.Reflection.MethodBase?[]
                      {
                          AccessTools.Method(typeof(Pawn_ApparelTracker), nameof(Pawn_ApparelTracker.Notify_ApparelChanged)),
                          AccessTools.Method(typeof(HediffSet), nameof(HediffSet.DirtyCache)),
@@ -96,8 +95,16 @@ public static class SmallFast
                          AccessTools.Method(typeof(Pawn_EquipmentTracker), nameof(Pawn_EquipmentTracker.Notify_EquipmentAdded)),
                          AccessTools.Method(typeof(Pawn_EquipmentTracker), nameof(Pawn_EquipmentTracker.Notify_EquipmentRemoved)),
                          AccessTools.Method(typeof(Pawn_AgeTracker), "RecalculateLifeStageIndex"),
-                     })
-                if (m != null) h.Patch(m, prefix: forget);
+                     };
+            string[] names = { "Notify_ApparelChanged", "HediffSet.DirtyCache", "Notify_GenesChanged", "GainTrait", "RemoveTrait", "Notify_EquipmentAdded", "Notify_EquipmentRemoved", "RecalculateLifeStageIndex" };
+            var missing = names.Where((n, i) => forgets[i] == null).ToList();
+            if (missing.Count > 0) { ComfyAside = true; notes.Add("comfortable temperature (the game's " + string.Join(", ", missing) + " wasn't found)"); }
+            else
+            {
+                h.Patch(comfy, prefix: new HarmonyMethod(typeof(SmallFast), nameof(Comfy_Prefix)) { priority = Priority.Last },
+                    postfix: new HarmonyMethod(typeof(SmallFast), nameof(Comfy_Postfix)) { priority = Priority.First });
+                foreach (var m in forgets) h.Patch(m!, prefix: forget);
+            }
         }
         // fire start: our prefix only answers "no" where the game's chance is 0; a rewrite of the method -> aside
         var start = AccessTools.Method(typeof(FireUtility), nameof(FireUtility.TryStartFireIn));
@@ -222,8 +229,17 @@ public static class SmallFast
         {
             var f = b.Faction;
             if (f == null || b.def.building == null || !b.def.building.repairable) return true; // the game returns at once
-            if (b.HitPoints < b.MaxHitPoints) return true;                                    // damaged: the game adds it
             var set = hashSetFor(__instance, f);
+            if (b.HitPoints < b.MaxHitPoints)
+            {
+                // damaged: the game adds it with list.Contains (a scan of every damaged building, on every hit in a
+                // raid). v1.0.25 (audit C2-17): already in the set (the game keeps list and set together) = already
+                // listed: nothing to do.
+                if (!set.Contains(b)) return true;
+                if (RepairGuard.Due() && !listFor(__instance, f).Contains(b)) { RepairGuard.Trip($"{b} was in the set but not in the list"); return true; }
+                RepairSkips++;
+                return false;
+            }
             if (set.Contains(b)) return true;                                                  // listed: the game removes it
             if (RepairGuard.Due() && listFor(__instance, f).Contains(b)) { RepairGuard.Trip($"{b} was in the list but not in its set"); return true; }
             RepairSkips++;
@@ -233,7 +249,9 @@ public static class SmallFast
     }
 
     // ---------------- comfortable temperature ----------------
-    private static readonly Dictionary<int, FloatRange> comfy = new(); // bugcheck: ok R1 cleared when the TickManager (game) changes
+    // v1.0.25 (Kaj review #9): keyed by the pawn object, not its id number (a temporary or copied pawn can carry the same
+    // id within a tick; the one self-check failure seen, Dec 8, fits that); still emptied every tick and on game reset
+    private static readonly Dictionary<Pawn, FloatRange> comfy = new(ReferenceEqualityComparer.Instance);
     private static int comfyTick = -1;
     private static TickManager? comfyTm;
 
@@ -249,7 +267,7 @@ public static class SmallFast
         if (tm == null) return true;
         int now = tm.TicksGame;
         if (now != comfyTick || tm != comfyTm) { comfyTick = now; comfyTm = tm; comfy.Clear(); } // bugcheck: ok R6 cleared only when the tick changes; a re-entrant call is in the same tick
-        if (comfy.TryGetValue(p.thingIDNumber, out var r)) // bugcheck: ok R1 cleared when the TickManager (game) changes
+        if (comfy.TryGetValue(p, out var r))
         {
             if (ComfyGuard.Due()) { __state.check = true; __state.cached = r; return true; }
             ComfyHits++;
@@ -272,6 +290,6 @@ public static class SmallFast
             }
             return;
         }
-        if (__state.store && p != null && Find.TickManager == comfyTm && comfyTm?.TicksGame == comfyTick) comfy[p.thingIDNumber] = __result; // bugcheck: ok R1 cleared when the TickManager (game) changes
+        if (__state.store && p != null && Find.TickManager == comfyTm && comfyTm?.TicksGame == comfyTick) comfy[p] = __result;
     }
 }

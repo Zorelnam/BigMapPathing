@@ -31,6 +31,8 @@ public static class PawnPrewarm
             postfix: new HarmonyMethod(typeof(PawnPrewarm), nameof(MapUpdate_Postfix)));
     }
 
+    private static readonly Predicate<Pawn> Gone = p => p.Destroyed || !p.Spawned || p.Map != lastMap;
+
     public static void MapUpdate_Postfix(Map __instance)
     {
         if (!BigMapPathingMod.Settings.prewarmPawnGraphics || __instance != Find.CurrentMap) return;
@@ -62,6 +64,11 @@ public static class PawnPrewarm
             }
             if (Stopwatch.GetTimestamp() - start > budget) return; // more next frame
         }
-        if (!didWork) rest = RestFrames; // a full pass with nothing to build
+        if (!didWork)
+        {
+            rest = RestFrames; // a full pass with nothing to build
+            // v1.0.25 (audit C2-12): forget pawns that are gone (they kept dead or departed wildlife in memory)
+            if (failed.Count > 0) failed.RemoveWhere(Gone);
+        }
     }
 }

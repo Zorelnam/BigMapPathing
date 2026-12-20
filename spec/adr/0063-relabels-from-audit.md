@@ -19,6 +19,10 @@ E that are E~. Checked against the 1.7.5041 game code before relabelling.
   in radial order. Weighted picks without replacement give each successful region the same chance either way, but the
   cell picked and the random numbers after it differ. Also: only uncapped searches (the game's one caller passes
   999999) take the fast path, so a capped search keeps the game's cap.
+- **Fast pawn steps between regions (fastRegionMoves)** becomes E~ (audit C2-6). Vanilla removes a moving pawn from
+  every region list and appends it again on every step; skipping unchanged regions keeps it where it was. Region
+  searches (GenClosest's region walk and list processing) keep the first of equally close candidates (`num <
+  closestDistSquared`), so which of two equally close pawns is found can differ. Membership is identical.
 - Further relabels from this audit are added below as they are verified.
 
 ## Consequences

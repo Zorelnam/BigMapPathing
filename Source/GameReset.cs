@@ -56,7 +56,7 @@ public static class GameReset
         (typeof(GroupBar), "boxes"), (typeof(PathHeatmap), "queue"), (typeof(SectionSpread), "waiting"), (typeof(MergeFast), "pendingCheck"), (typeof(GroupBar), "thresholds"), (typeof(HeldPawnsCache), "walked"), (typeof(StatProfiler), "seen"),
         // 2026-12-19 audit (A5, F19, G10): more statics that kept the left game alive until next used
         (typeof(WorkSkip), "keyed"), (typeof(WorkSkip), "until"), (typeof(IdeoTrims), "live"), (typeof(GroupBar), "barRef"),
-        (typeof(UiProfiler), "recalcSeen"), (typeof(SlowPathLog), "slow"), (typeof(LowerOrderMemo), "spawner"), (typeof(ReservationIndex), "lastRm"), (typeof(ReservationIndex), "lastIx"), (typeof(WorkScanFilter), "suckleMap"), (typeof(WorkScanFilter), "suckleList"),
+        (typeof(UiProfiler), "recalcSeen"), (typeof(SlowPathLog), "slow"), (typeof(LowerOrderMemo), "spawner"), (typeof(ReservationIndex), "lastRm"), (typeof(ReservationIndex), "lastIx"), (typeof(WorkScanFilter), "suckleMap"), (typeof(WorkScanFilter), "suckleList"), (typeof(ColonyFast), "lastCellsMap"), (typeof(ColonyFast), "lastCells"),
     };
 
     private static readonly List<FieldInfo> resolved = new();
@@ -89,7 +89,7 @@ public static class GameReset
         T("ice", MapTrims.ForgetMap); T("plant walks", PlantBfs.ForgetMap); T("refuel", RefuelWake.ForgetMap);
         T("bill wake", BillWake.ForgetMap); T("bill search", BillScan.ForgetMap); T("graphics warm-up", PawnPrewarm.ForgetMap);
         T("work memory", WorkSkip.ForgetMap); T("labels", OverlayFast.ForgetMap); T("drawing", DrawFast.ForgetMap);
-        T("wildlife", WildlifeLod.ForgetMap); T("near things", NearThings.ForgetMap); T("reservations", ReservationIndex.ForgetMap);
+        T("wildlife", WildlifeLod.ForgetMap); T("near things", NearThings.ForgetMap); T("reservations", ReservationIndex.ForgetMap); T("cell caches", ColonyFast.ForgetMap);
         MapsForgotten++;
     }
 

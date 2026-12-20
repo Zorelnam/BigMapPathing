@@ -402,7 +402,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.25";
+    public const string ModVersion = "1.0.26";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -703,7 +703,7 @@ public class BigMapPathingMod : Mod
         Check(l, "Fast reservation checks", ref s.fastReservations,
             "\"Is this reserved?\" is asked many times per tick and vanilla scans every reservation on the map each time. Unreserved targets (almost all of them) are answered from a set instead. Identical results. Where another mod hooks one of these checks (for example to answer across maps, like vehicles with their own interior map), that check is left to the game and that mod." + (ReservationIndex.AsideFor.Length > 0 ? " Standing aside now on: " + ReservationIndex.AsideFor : ""));
         Check(l, "Fast pawn steps between regions", ref s.fastRegionMoves,
-            "Vanilla takes a pawn out of every region list and puts it back on every step, even when it stays in the same regions. Only real changes are applied. Same membership.");
+            "Vanilla takes a pawn out of every region list and puts it back on every step, even when it stays in the same regions. Only real changes are applied. Same membership, but a pawn's place in a region's list can differ, so of two equally close pawns a search may find the other one first (same odds, different draw).");
         Check(l, "Fast mood thought update", ref s.fastMood,
             "Situational mood thoughts were matched by rescanning the pawn's thought list for every possible thought. A set lookup is used instead. Identical result.");
         Check(l, "Faster work scans that check every thing on the map", ref s.fastLazyScans,
@@ -713,7 +713,7 @@ public class BigMapPathingMod : Mod
         Check(l, "Beauty cell cache (at most 500 ticks old)", ref s.fastBeauty,
             "Beauty re-adds the beauty of ~250 cells around a pawn each update. Each cell's value is remembered until something in it changes (things, stacks, terrain), roofs or rooms change, or 500 ticks pass.");
         Check(l, "Skip full storage cells when hauling (rechecked within 250 ticks)", ref s.fastStorageCells,
-            "Cells that can't take any item at all (full stacks at max items, or blocked) are remembered until something in them changes or 250 ticks pass, so hauling searches don't re-check them one by one.");
+            "Cells that can't take any item at all (full stacks at max items, or blocked) are remembered until something in them changes or 250 ticks pass, so hauling searches don't re-check them one by one. Stands aside if another mod changes the storage rule or a cell's item limit (deep storage mods)." + (ColonyFast.StoreAside ? " Status: standing aside, " + ColonyFast.StoreAsideWhy : ""));
         Check(l, "Faster outfits for new pawns", ref s.fastApparelPicks,
             "New pawns (raids, visitors, traders) get their clothes one item at a time from every apparel x material combination. Vanilla re-checks every combination and rolls a random number for each one on every pick (~15 ms per pawn with big apparel mod lists). With this on, the checks are done once per outfit and each pick is a single roll. Every item keeps exactly the same chance.");
         Check(l, "Deep drills: no random rock roll to see if a drill can work", ref s.fastDeepDrill,
@@ -760,7 +760,7 @@ public class BigMapPathingMod : Mod
         Check(l, "Idle ideologies tick rarely", ref s.idleIdeoSkip,
             "Every ideology ticks all its roles and rituals every tick, including the dozens that belong only to faraway factions. Ideologies held by your faction or by anyone on a map, in a caravan or travelling keep ticking every tick; the rest tick once every 2000 ticks. Skipped so far: " + IdeoTrims.Skipped.ToString("N0"));
         Check(l, "Idle turrets search less often while all is calm", ref s.turretIdleScan,
-            "Your turrets look for a target every few ticks even when no enemy is anywhere (any turret, vanilla or Combat Extended). While the game's danger rating says there are no active enemies on the map, a turret whose last search found nothing waits before searching again. Raids raise the danger rating, forced targets and found targets end the wait at once. Skipped searches: " + TurretIdle.IdleSkips.ToString("N0"));
+            "Your turrets look for a target every few ticks even when no enemy is anywhere (any turret, vanilla or Combat Extended). While the game's danger rating says there are no active enemies and no hostile target is on the map at all, a turret whose last search found nothing waits before searching again. A hostile arriving, a forced target or a found target ends the wait at once. Skipped searches also skip a random number the turret's search draws, so later random numbers differ (trim). Skipped searches: " + TurretIdle.IdleSkips.ToString("N0"));
         if (s.turretIdleScan)
             s.turretIdleTicks = IntSlider(l, $"    Wait between searches: {s.turretIdleTicks} ticks", s.turretIdleTicks, 15, 250, "Default 60 (1 second).");
         Check(l, "Starving wild animals: don't repeat an empty whole-map food search", ref s.starvingScanMemo,

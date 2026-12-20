@@ -53,7 +53,7 @@ public static class MergeFast
 
     private sealed class Counts
     {
-        public int tick = -1, version = -1;
+        public int tick = -1, version = -1, groupEpoch = -1;
         public List<Thing>? list;
         public readonly Dictionary<(ThingDef, ThingDef?, ISlotGroup), int> byKey = new();
         public readonly HashSet<Thing> members = new();
@@ -79,6 +79,13 @@ public static class MergeFast
             postfix: new HarmonyMethod(typeof(MergeFast), nameof(Postfix)) { priority = Priority.Last });
         var potential = AccessTools.Method(typeof(WorkGiver_Merge), nameof(WorkGiver_Merge.PotentialWorkThingsGlobal));
         if (potential != null) h.Patch(potential, postfix: new HarmonyMethod(typeof(MergeFast), nameof(Potential_Postfix)) { priority = Priority.Last });
+        // v1.0.25 (audit C2-10): a thing's storage group can change without the mergeable list changing (a zone grown or
+        // merged, shelves linked or unlinked); the counts are keyed by group, so these force a recount
+        var regroup = new HarmonyMethod(typeof(MergeFast), nameof(Regroup));
+        foreach (var m in new MethodBase?[] { AccessTools.Method(typeof(ListerMergeables), nameof(ListerMergeables.Notify_SlotGroupChanged)),
+                     AccessTools.Method(typeof(StorageGroup), nameof(StorageGroup.InitFrom)), AccessTools.Method(typeof(StorageGroup), nameof(StorageGroup.RemoveMember)),
+                     AccessTools.Method(typeof(Zone), nameof(Zone.AddCell)), AccessTools.Method(typeof(Zone), nameof(Zone.RemoveCell)) })
+            if (m != null) h.Patch(m, postfix: regroup);
         LongEventHandler.ExecuteWhenFinished(CheckOthers);
         LateChecks.Add("stack merging", CheckOthers);
     }
@@ -114,7 +121,13 @@ public static class MergeFast
         var held = AccessTools.PropertyGetter(typeof(ISlotGroup), nameof(ISlotGroup.HeldThings));
         int k = list.FindIndex(c => c.Calls(held));
         int fail = list.FindIndex(c => c.opcode == OpCodes.Ldstr && c.operand as string == "NoMergeTarget");
-        if (k < 1 || fail < 0 || list.FindLastIndex(c => c.Calls(held)) != k || !list[k - 1].IsLdloc()) throw new Exception("the merge check looks different");
+        if (k < 1 || fail < 0 || list.FindLastIndex(c => c.Calls(held)) != k || !list[k - 1].IsLdloc())
+        {
+            // v1.0.25 (audit C2-2): never throw here. Harmony runs every transpiler again whenever any mod patches
+            // this method, and a throw would make that other mod's patch fail. Stand aside, leave the code as it is.
+            if (!Aside) { Aside = true; AsideWhy = "the merge check looks different (changed by the game or another mod)"; Log.Message("[BigMapPathing] Stack merging, partial-stack list first: stands aside, " + AsideWhy); }
+            return list;
+        }
         var failLabel = il.DefineLabel();
         list[fail].labels.Add(failLabel);
         var first = new CodeInstruction(OpCodes.Ldarg_2);
@@ -131,6 +144,9 @@ public static class MergeFast
         return list;
     }
 
+    private static int groupEpoch;
+    public static void Regroup() => groupEpoch++;
+
     private static ISlotGroup? GroupOf(Thing x)
     {
         ISlotGroup? g = x.GetSlotGroup();
@@ -144,10 +160,10 @@ public static class MergeFast
         if (list == null) return null;
         var c = counts.GetOrCreateValue(lister);
         int tick = Find.TickManager.TicksGame, ver = versionOf!(list);
-        if (c.tick != tick || c.version != ver || !ReferenceEquals(c.list, list))
+        if (c.tick != tick || c.version != ver || c.groupEpoch != groupEpoch || !ReferenceEquals(c.list, list))
         {
             c.byKey.Clear(); c.members.Clear(); c.custom.Clear(); c.filtered = null;
-            c.tick = tick; c.version = ver; c.list = list;
+            c.tick = tick; c.version = ver; c.groupEpoch = groupEpoch; c.list = list;
             for (int i = 0; i < list.Count; i++)
             {
                 var x = list[i];
