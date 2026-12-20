@@ -78,9 +78,12 @@ public static class PlantBfs
             // SaturatedAt is the first check on a cell and the only one for ~30% of cells: it may use the region
             // list if one is already built, but never builds one (building it costs more than its one walk)
             var build = new CodeInstruction(__originalMethod.Name == "SaturatedAt" ? OpCodes.Ldc_I4_0 : OpCodes.Ldc_I4_1);
+            // v1.0.23 (audit B11): the call's labels and blocks go on the first inserted instruction (a branch to the
+            // call arrives with the walk's arguments already pushed; ours come after them)
+            load.labels = code[i].labels; load.blocks = code[i].blocks;
             code.Insert(i, load);
             code.Insert(i + 1, build);
-            code[i + 2] = new CodeInstruction(OpCodes.Call, target) { labels = code[i + 2].labels, blocks = code[i + 2].blocks };
+            code[i + 2] = new CodeInstruction(OpCodes.Call, target);
             i += 2;
             replaced++;
         }

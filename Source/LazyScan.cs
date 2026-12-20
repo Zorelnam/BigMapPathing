@@ -101,10 +101,30 @@ public static class LazyScan
         return list;
     }
 
+    /// <summary>v1.0.23 (audit B17): a subclass that inherits a recognised method (doesn't declare its own) runs the
+    /// same filter, so the nearest recognised base class counts. Worked out once per type.</summary>
+    private static readonly Dictionary<Type, Type?> inherited = new();
+    private static bool ClassFor(Type t, out Type cls)
+    {
+        if (!inherited.TryGetValue(t, out var c))
+        {
+            c = null;
+            for (var b = t; b != null && b != typeof(WorkGiver_Scanner); b = b.BaseType)
+            {
+                if (classOf.TryGetValue(b, out var found)) { c = found; break; }
+                // a class in between that declares its own version is not the recognised method
+                if (b.GetMethod(nameof(WorkGiver_Scanner.PotentialWorkThingsGlobal), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly, null, new[] { typeof(Pawn) }, null) != null) break;
+            }
+            inherited[t] = c;
+        }
+        cls = c!;
+        return c != null;
+    }
+
     public static void Postfix(WorkGiver_Scanner __instance, Pawn __0, ref IEnumerable<Thing> __result)
     {
         if (!BigMapPathingMod.Settings.fastLazyScans || __result == null || __0?.Map == null) return;
-        if (!classOf.TryGetValue(__instance.GetType(), out var cls)) return;
+        if (!ClassFor(__instance.GetType(), out var cls)) return;
         var lister = __0.Map.listerThings;
         foreach (var d in Defs(cls))
             if (lister.ThingsOfDef(d).Count > 0) return; // something of that class exists: keep the original list

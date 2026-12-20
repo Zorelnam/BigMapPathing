@@ -22,7 +22,7 @@ Code: FastSearch, PathBuffers, NearCellFast, ConnectivityFast, StarvingFoodScan 
 | Speed-aware path estimate | speedAwareHeuristic | T | on (in every preset) | v0.10 | slow animals crossing the map: 200+ ms → ~100x faster; paths may differ |
 | Terrain-aware estimate (snow, mud) | terrainAwareHeuristic | T | on (every preset) | v0.10+ | |
 | Faster long colonist trips | longTripColonist | T | off (Balanced+) | | paths ~2-4% longer |
-| Fast nearby-cell search | fastNearCellSearch | E | on | v0.18 | Rand state pushed/popped in its self-check (v0.80) |
+| Fast nearby-cell search | fastNearCellSearch | E~ | on | v0.18 | Rand state pushed/popped in its self-check (v0.80). v1.0.24 relabelled E~ (ADR-0063, audit B7): candidate regions in radial order, not the game's region walk order, and fewer failed tries, so the pick and later random draws differ (same odds); only uncapped searches (maxRegions 999999, the game's one caller) take the fast path |
 | Slow path log / heat maps | slowPathMs, pathHeatmaps | P | off | v0.9, v0.23 | heat maps suggested for removal (second review) |
 
 ## Map and world bookkeeping (Speed tab, exact)

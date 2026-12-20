@@ -106,6 +106,41 @@ public static class FastSearch
         return samples[count / 10];
     }
 
+    /// <summary>v1.0.23 (audit B2/B3): the game's own PathFinderJob.Execute (a Harmony reverse patch: the original
+    /// code, none of the patches), for the sampled self-check below.</summary>
+    public static void OriginalExecute(ref PathFinderJob instance) => throw new NotImplementedException("reverse patch not applied");
+    public static bool OriginalReady;
+    [ThreadStatic] private static int checkCountdown;
+    public static long SelfChecksPassed;
+
+    /// <summary>About 1 search in 4096 (per worker thread) while self-checks are on: run the game's own search, then
+    /// ours with the game's estimate, and compare cost, length and every cell. A difference means the copy no longer
+    /// matches the game (a game update, or a mistake): the caller switches the fast search off. The job then holds the
+    /// answer of the options actually chosen (ours again when a path-estimate trim is on). Returns null when equal.</summary>
+    public static string? CheckedSearch(ref PathFinderJob job, out int expanded)
+    {
+        OriginalExecute(ref job);
+        int cost = job.result.Value.pathCost, len = job.path.Length;
+        var cellsGame = new IntVec3[len];
+        for (int i = 0; i < len; i++) cellsGame[i] = job.path[i];
+        expanded = Execute(ref job, pure: true);
+        string? diff = null;
+        if (job.result.Value.pathCost != cost || job.path.Length != len) diff = $"game cost {cost} / {len} cells, ours {job.result.Value.pathCost} / {job.path.Length} cells";
+        else for (int i = 0; i < len; i++) if (job.path[i] != cellsGame[i]) { diff = $"cell {i}: game {cellsGame[i]}, ours {job.path[i]}"; break; }
+        if (diff != null) return $"path {job.start} -> {job.destCell}: {diff}";
+        System.Threading.Interlocked.Increment(ref SelfChecksPassed);
+        if (SpeedAware || TerrainAware || LongTripColonist) expanded = Execute(ref job); // the answer with the chosen estimate
+        return null;
+    }
+
+    public static bool CheckDue()
+    {
+        if (!OriginalReady || BigMapPathingMod.Settings?.selfChecks != true) return false;
+        if (--checkCountdown > 0) return false;
+        checkCountdown = 4096;
+        return true;
+    }
+
     [ThreadStatic] private static int[]? stamps;
     [ThreadStatic] private static int generation;
 
@@ -150,8 +185,9 @@ public static class FastSearch
         return math.max(job.grid[index], job.providerCost[index]) + (job.blocked[index] ? 175 : 0);
     }
 
-    /// <summary>Runs the search. Returns the number of nodes expanded.</summary>
-    public static int Execute(ref PathFinderJob job)
+    /// <summary>Runs the search. Returns the number of nodes expanded. <paramref name="pure"/> (v1.0.23 self-check):
+    /// vanilla's estimate (13 per cell, no speed/terrain/long-trip trims), so the result must equal the game's.</summary>
+    public static int Execute(ref PathFinderJob job, bool pure = false)
     {
         int cells = job.indices.NumGridCells;
         int[]? st = stamps;
@@ -173,13 +209,28 @@ public static class FastSearch
         job.result.Value = default;
         int num = job.indices.CellToIndex(job.destCell);
         bool flag = job.destRect.Area == 1;
-        float hScale = SpeedAware ? math.max(13f, (float)job.moveTicksCardinal) : 13f;
-        if (TerrainAware || LongTripColonist)
+        float hScale = 13f;
+        if (!pure && SpeedAware)
+        {
+            // v1.0.23 (audit B6): for colonists (strength 1) keep the estimate a true lower bound. The game rounds the
+            // diagonal ticks separately (RoundToInt(unrounded x 1.41421)), so C x 1.41421 can exceed D by up to ~0.5;
+            // min(C, D / 1.41421) never overshoots a cardinal or a diagonal step. Others keep the greedier C.
+            hScale = job.heuristicStrength <= 1.0001f
+                ? math.max(13f, math.min((float)job.moveTicksCardinal, (float)job.moveTicksDiagonal * 0.70710678f))
+                : math.max(13f, (float)job.moveTicksCardinal);
+        }
+        if (!pure && (TerrainAware || LongTripColonist))
         {
             float extra = TerrainExtra(ref job, out float weight);
             hScale = (hScale + math.min(extra, hScale * 4f)) * weight;
         }
         int num2 = 0;
+        // v1.0.23 (audit B3): loop-invariant values read once per search, and neighbour indices from a delta table
+        // (CellToIndex(c + offset) == index(c) + dz * sizeX + dx). Same values, same order, same writes as before.
+        int sizeX = job.indices.SizeX;
+        int reopenPenalty = Mathf.CeilToInt((float)job.moveTicksCardinal * 0.8f);
+        Span<int> delta = stackalloc int[8];
+        for (int k = 0; k < 8; k++) { IntVec3 o = CellConnectionExtensions.OffsetFromBitIndex[k]; delta[k] = o.z * sizeX + o.x; }
 
         // InitalizeSearch
         {
@@ -195,8 +246,10 @@ public static class FastSearch
         while (job.frontier.Count > 0)
         {
             job.frontier.Dequeue(out var element, out var priority);
-            Touch(ref job, st, gen, element);
-            if (!Mathf.Approximately(priority, job.calcGrid[element].fCost) || job.calcGrid[element].status == PathFinderJob.CalcNode.Status.Closed)
+            // v1.0.23 (audit B3): no Touch here: every node in the frontier was touched in this search before it was
+            // queued (start above, neighbours below), and the frontier is cleared at the start.
+            PathFinderJob.CalcNode cur = job.calcGrid[element];
+            if (!Mathf.Approximately(priority, cur.fCost) || cur.status == PathFinderJob.CalcNode.Status.Closed)
             {
                 continue;
             }
@@ -205,19 +258,20 @@ public static class FastSearch
             {
                 if (element == num)
                 {
-                    FinalizePath(ref job, st, gen, element);
+                    FinalizePath(ref job, element);
                     break;
                 }
             }
             else if (job.destRect.Contains(intVec) && !job.excludedRectIndices.Contains(element))
             {
-                FinalizePath(ref job, st, gen, element);
+                FinalizePath(ref job, element);
                 break;
             }
             if (num2 >= cells)
             {
                 break;
             }
+            int gElem = cur.gCost; // the element's node isn't written inside the neighbour loop (a neighbour is never itself)
             CellConnection connections = job.connectivity[element];
             int num3 = connections.BitLoopEndIndex();
             for (int i = 0; i < num3; i++)
@@ -227,10 +281,10 @@ public static class FastSearch
                 {
                     continue;
                 }
-                IntVec3 intVec2 = intVec + CellConnectionExtensions.OffsetFromBitIndex[i];
-                int num4 = job.indices.CellToIndex(intVec2);
+                int num4 = element + delta[i];
                 Touch(ref job, st, gen, num4);
-                if (job.calcGrid[num4].status == PathFinderJob.CalcNode.Status.Closed)
+                PathFinderJob.CalcNode n = job.calcGrid[num4]; // read once; written back once below
+                if (n.status == PathFinderJob.CalcNode.Status.Closed)
                 {
                     continue;
                 }
@@ -239,71 +293,70 @@ public static class FastSearch
                 {
                     continue;
                 }
-                if (cellConnection.Diagonal())
+                bool diagonal = cellConnection.Diagonal();
+                if (diagonal)
                 {
-                    int num6 = job.indices.CellToIndex(new IntVec3(intVec2.x, 0, intVec.z));
-                    int num7 = job.indices.CellToIndex(new IntVec3(intVec.x, 0, intVec2.z));
+                    IntVec3 off = CellConnectionExtensions.OffsetFromBitIndex[i];
+                    int num6 = element + off.x;          // (intVec2.x, intVec.z)
+                    int num7 = element + off.z * sizeX;  // (intVec.x, intVec2.z)
                     if (IndexCost(ref job, num6) >= 10000 || IndexCost(ref job, num7) >= 10000 || job.buildings.IsSet(num6) || (!job.traverseParams.canBashFences && job.fences.IsSet(num6)) || job.buildings.IsSet(num7) || (!job.traverseParams.canBashFences && job.fences.IsSet(num7)))
                     {
                         continue;
                     }
                 }
-                num5 = ((!cellConnection.Diagonal()) ? (num5 + job.moveTicksCardinal) : (num5 + job.moveTicksDiagonal));
-                int num8 = num5 + job.calcGrid[element].gCost;
-                PathFinderJob.CalcNode.Status status = job.calcGrid[num4].status;
+                num5 = ((!diagonal) ? (num5 + job.moveTicksCardinal) : (num5 + job.moveTicksDiagonal));
+                int num8 = num5 + gElem;
+                PathFinderJob.CalcNode.Status status = n.status;
                 if (status != PathFinderJob.CalcNode.Status.None)
                 {
                     int num9 = 0;
                     if (status == PathFinderJob.CalcNode.Status.Closed)
                     {
-                        num9 = Mathf.CeilToInt((float)job.moveTicksCardinal * 0.8f);
+                        num9 = reopenPenalty;
                     }
-                    if (job.calcGrid[num4].gCost <= num8 + num9)
+                    if (n.gCost <= num8 + num9)
                     {
                         continue;
                     }
                 }
                 if (status == PathFinderJob.CalcNode.Status.None)
                 {
+                    IntVec3 intVec2 = intVec + CellConnectionExtensions.OffsetFromBitIndex[i];
                     IntVec3 intVec3 = job.destCell - intVec2;
                     if (intVec3.x != 0 || intVec3.z != 0)
                     {
                         int num10 = math.abs(intVec3.x);
                         int num11 = math.abs(intVec3.z);
                         float num12 = 1f * (float)(num10 + num11) + -0.58579004f * (float)math.min(num10, num11);
-                        PathFinderJob.CalcNode value = job.calcGrid[num4];
-                        value.hCost = num12 * hScale * job.heuristicStrength;
-                        job.calcGrid[num4] = value;
+                        n.hCost = num12 * hScale * job.heuristicStrength;
                     }
                 }
-                float num13 = (float)num8 + job.calcGrid[num4].hCost;
+                float num13 = (float)num8 + n.hCost;
                 if (num13 < 0f)
                 {
                     num13 = 0f;
                 }
-                PathFinderJob.CalcNode value2 = job.calcGrid[num4];
-                value2.gCost = num8;
-                value2.fCost = num13;
-                value2.parentIndex = element;
-                value2.status = PathFinderJob.CalcNode.Status.Open;
-                job.calcGrid[num4] = value2;
+                n.gCost = num8;
+                n.fCost = num13;
+                n.parentIndex = element;
+                n.status = PathFinderJob.CalcNode.Status.Open;
+                job.calcGrid[num4] = n;
                 job.frontier.Enqueue(num4, num13);
             }
             num2++;
-            PathFinderJob.CalcNode value3 = job.calcGrid[element];
-            value3.status = PathFinderJob.CalcNode.Status.Closed;
-            job.calcGrid[element] = value3;
+            cur = job.calcGrid[element];
+            cur.status = PathFinderJob.CalcNode.Status.Closed;
+            job.calcGrid[element] = cur;
         }
         return num2;
     }
 
-    private static void FinalizePath(ref PathFinderJob job, int[] st, int gen, int finalIndex)
+    private static void FinalizePath(ref PathFinderJob job, int finalIndex)
     {
         int num = finalIndex;
         while (true)
         {
-            job.path.Add(job.indices.IndexToCell(num));
-            Touch(ref job, st, gen, num);
+            job.path.Add(job.indices.IndexToCell(num)); // v1.0.23 (B3): no Touch, every node on the parent chain was expanded in this search
             int parentIndex = job.calcGrid[num].parentIndex;
             if (num == parentIndex)
             {

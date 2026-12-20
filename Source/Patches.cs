@@ -39,6 +39,14 @@ public static class Patches
             AccessTools.Method(typeof(PathFinderJob), nameof(PathFinderJob.Execute)),
             prefix: new HarmonyMethod(typeof(Patches), nameof(Execute_Prefix)) { priority = Priority.Low },
             postfix: new HarmonyMethod(typeof(Patches), nameof(Execute_Postfix))));
+        // v1.0.23 (audit B2): the game's own search, for the sampled self-check (no check if this fails)
+        try
+        {
+            harmony.CreateReversePatcher(AccessTools.Method(typeof(PathFinderJob), nameof(PathFinderJob.Execute)),
+                new HarmonyMethod(typeof(FastSearch), nameof(FastSearch.OriginalExecute))).Patch();
+            FastSearch.OriginalReady = true;
+        }
+        catch (Exception e) { Log.Warning("[BigMapPathing] Path search self-check unavailable: " + e.Message); }
 
         Try("PathFinder.PathFinderTick", () => harmony.Patch(
             AccessTools.Method(typeof(PathFinder), nameof(PathFinder.PathFinderTick)),
@@ -290,7 +298,20 @@ public static class Patches
         }
         try
         {
-            int expanded = FastSearch.Execute(ref __instance);
+            int expanded;
+            if (FastSearch.CheckDue())
+            {
+                string? diff = FastSearch.CheckedSearch(ref __instance, out expanded);
+                if (diff != null)
+                {
+                    // the game's answer is what the job must hold: run it once more (the check overwrote it)
+                    SearchBroken = true;
+                    pendingSearchError ??= "self-check: our copy differs from the game's search (" + diff + ")";
+                    lastExpanded = -1;
+                    return true;
+                }
+            }
+            else expanded = FastSearch.Execute(ref __instance);
             lastExpanded = expanded;
             if (__state != 0) Stats.AddExpanded(expanded);
             return false;

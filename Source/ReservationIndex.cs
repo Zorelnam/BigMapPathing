@@ -102,13 +102,20 @@ public static class ReservationIndex
         LongEventHandler.ExecuteWhenFinished(CheckOthers);
     }
 
+    private static ReservationManager? lastRm;
+    private static Index? lastIx;
+    internal static void ForgetMap(Map map) { if (lastRm != null && ReferenceEquals(mapRef(lastRm), map)) { lastRm = null; lastIx = null; } }
+
     private static bool On => BigMapPathingMod.Settings.fastReservations && !Rewrites.Reservations && SelfChecks.Reservations.Active;
 
     /// <summary>True if any reservation could match this target (same equality as LocalTargetInfo ==).</summary>
     private static bool AnyFor(ReservationManager rm, LocalTargetInfo target)
     {
         var list = listRef(rm);
-        if (!indexes.TryGetValue(rm, out var ix)) { ix = new Index(); indexes.Add(rm, ix); }
+        // v1.0.23 (audit B13): most questions in a tick are about the same map: skip the weak-table lookup then
+        Index ix;
+        if (ReferenceEquals(rm, lastRm)) ix = lastIx!;
+        else { if (!indexes.TryGetValue(rm, out ix!)) { ix = new Index(); indexes.Add(rm, ix); } lastRm = rm; lastIx = ix; }
         int v = versionRef(list);
         if (!ReferenceEquals(ix.list, list)) { ix.things.Clear(); ix.cells.Clear(); ix.mirrorCount = 0; ix.list = list; ix.version = v - 1; }
         if (ix.version != v) Update(ix, list, v);

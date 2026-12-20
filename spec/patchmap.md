@@ -186,7 +186,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `PathFinder.PathFinderTick` | Patches (postfix), Patches (prefix) |
 | `PathFinder.ScheduleBatchedPathJobs` | Patches (prefix) |
 | `PathFinder.ScheduleGridJob` | Patches (prefix) |
-| `PathFinderJob.Execute` | Patches (postfix), Patches (prefix) |
+| ⚠ `PathFinderJob.Execute` | FastSearch (patch), Patches (postfix), Patches (prefix) |
 | `PathFinderMapData.GatherData` | Patches (postfix), Patches (prefix) |
 | `Pawn.DeSpawn` | HerdLod (prefix) |
 | `Pawn.DrawGUIOverlay` | ScreenTidy (prefix) |
@@ -455,6 +455,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **FastIce**: `TempTerrainManager.Tick`, `TerrainGrid.DoTerrainChangedEffects`
 - **FastListRemove**: `ListerThings.RemoveSwap`
 - **FastMembership**: `District.AddRegion`, `District.RemoveRegion`, `Room.AddDistrict`, `Room.RemoveDistrict`
+- **FastSearch**: `PathFinderJob.Execute`
 - **FloatMenuLimit**: `FloatMenuMap.DoWindowContents`
 - **FrameCap**: `TickManager.TickManagerUpdate`, `UIRoot_Entry.UIRootOnGUI`
 - **FuelSearchFast**: `GenClosest.ClosestThing_Global`, `GenClosest.ClosestThingReachable`

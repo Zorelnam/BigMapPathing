@@ -285,7 +285,8 @@ public static class NearThings
     {
         if (current == null || __instance is Pawn || !__instance.Spawned) return;
         var dm = __instance.Map?.dynamicDrawManager;
-        if (dm == null || !TryState(dm, out var st) || st.swapped) return;
+        // v1.0.23 (audit B9): moves made while the short list is swapped in are queued too; `pending` is read only in Prepare
+        if (dm == null || !TryState(dm, out var st)) return;
         if (!st.infos.TryGetValue(__instance, out var info) || info.pending) return;
         info.pending = true;
         st.pending.Add(info);
@@ -351,8 +352,8 @@ public static class NearThings
         // drawn position is inside the sun-shadow view; pawns further than that (plus 8 cells of slack) are left out
         RefreshPawnExt(st);
         CellRect pawnNear = view.ExpandedBy(st.pawnExt + PawnSlack);
-        CellRect pawnShadow = ShadowRect(map, view).ExpandedBy(PawnSlack);
-        st.shadow = ShadowRect(map, view);
+        st.shadow = ShadowRect(map, view); // v1.0.23 (B9): once per frame, not twice
+        CellRect pawnShadow = st.shadow.ExpandedBy(PawnSlack);
         var pl = st.buckets[st.pawns];
         if (n + pl.Count > st.keys.Length)
         {

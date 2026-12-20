@@ -402,7 +402,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.23";
+    public const string ModVersion = "1.0.24";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -653,7 +653,7 @@ public class BigMapPathingMod : Mod
 
         Section(l, "Map and world bookkeeping (exact)");
         Check(l, "Fast path search reset", ref s.fastReset,
-            "Vanilla clears a node array the size of the whole map before every path search. Only the cells a search touches are reset instead. Identical paths." + (Patches.SearchBroken ? " Status: OFF for this session, it failed once (see the log); the game's own search is used." : Rewrites.PathSearch ? " Status: standing aside, another mod changes the path search." : ""));
+            "Vanilla clears a node array the size of the whole map before every path search. Only the cells a search touches are reset instead. Identical paths." + (Patches.SearchBroken ? " Status: OFF for this session, it failed once (see the log); the game's own search is used." : Rewrites.PathSearch ? " Status: standing aside, another mod changes the path search." : FastSearch.OriginalReady ? $" Compared with the game's own search about once in 4,096 searches: {FastSearch.SelfChecksPassed:N0} identical so far." : ""));
         Check(l, "Path search buffers sized to the path, not the map", ref s.smallPathBuffers,
             "Every path search the game runs in a tick gets its own buffer for the finished path, with room for one entry per map cell: 12 MB each on 1000x1000. Right after loading, hundreds of pawns ask for a path at once, and the game kept ~600 of these (about 9 GB) for the rest of the session; in the Dec 10 test this ran the PC out of memory. The buffer now starts with room for 1,024 cells and grows when a path is longer; spare buffers beyond 64 are freed every 250 ticks. Same paths. Restart after changing. Status: " + PathBuffers.Status);
         Check(l, "Fast thing removal (map thing lists)", ref s.fastListRemove,
@@ -685,7 +685,7 @@ public class BigMapPathingMod : Mod
             "Colonist trips over 300 cells could take 25-110 ms to plan, worst in snow. With this on, those trips only: the search allows for the ground cost (using the cheapest 10% of the ground along the way, so roads still get used) and leans 10% harder toward the goal. In testing, planning got 99% cheaper and paths about 2-4% longer. Trips under 300 cells stay exactly vanilla.");
         FastSearch.LongTripColonist = s.longTripColonist;
         Check(l, "Fast \"reachable cell near a spot\" search", ref s.fastNearCellSearch,
-            "When the game wants a random reachable cell near a spot, vanilla walks every region of the map before picking one nearby. Shambler and other entity swarms do this every tick to pull stragglers back to the group (~1.5 ms per tick on a 1000x1000 map). With this on, only the regions around the spot are looked at, and the game's own reachability check confirms the pawn can get there.");
+            "When the game wants a random reachable cell near a spot, vanilla walks every region of the map before picking one nearby. Shambler and other entity swarms do this every tick to pull stragglers back to the group (~1.5 ms per tick on a 1000x1000 map). With this on, only the regions around the spot are looked at, and the game's own reachability check confirms the pawn can get there. Same odds, different draw: the nearby regions are tried in another order, so which cell is picked (and the random numbers after it) differ from the game's.");
         NearCellFast.Enabled = s.fastNearCellSearch;
 
     }
@@ -838,7 +838,7 @@ public class BigMapPathingMod : Mod
         Check(l, "Resting loners pause", ref s.lonerLod,
             "An off-screen calm wild animal that is standing, waiting or lying down and isn't in a herd is taken off the tick list for 600 ticks at a time. When it comes back it catches up on hunger, rest, age and health for the whole time in one update, then carries on (it may stand a few seconds longer than it would have). Anything that touches it wakes it at once, like a herd. Nothing is saved.");
         s.plantBatch = IntSlider(l, s.plantBatch <= 1 ? "Wild plant batching: off" : $"Wild plant batching: every {s.plantBatch} turns, {s.plantBatch}x growth", s.plantBatch, 1, 8,
-            "Plants update once every 2000 ticks. Wild plants (not crops, not in growing zones or hydroponics) can instead update once every N turns with N times the growth, age and dying damage, so they end up in the same place and cost about 1/N. Takes effect at once.");
+            "Plants update once every 2000 ticks. Wild plants (not crops, not in growing zones or hydroponics) can instead update once every N turns with N times the growth, age and dying damage, so they end up in the same place and cost about 1/N. Falling-leaf motes (only a picture) appear 1/N as often, and going leafless in the cold or from pollution can come up to N turns later. Takes effect at once.");
 
 
         Section(l, "Weather and wind (trim)");

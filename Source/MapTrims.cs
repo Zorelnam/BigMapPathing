@@ -247,6 +247,13 @@ public static class MapTrims
         freezeMapRef = AccessTools.FieldRefAccess<FreezeManager, Map>("map");
     }
 
+    /// <summary>v1.0.23 (audit B17): new ice on a map whose "no temp terrain" answer is remembered for 2,500 ticks
+    /// makes it "some" at once (called from the terrain-change postfix).</summary>
+    internal static void NoteIce(Map map)
+    {
+        if (anyTempTerrain.TryGetValue(map, out var e) && e.valid) e.any = true;
+    }
+
     private static bool MapHasTempTerrain(Map map)
     {
         int now = Find.TickManager.TicksGame;

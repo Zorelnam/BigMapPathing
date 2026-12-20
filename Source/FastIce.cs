@@ -241,9 +241,11 @@ public static class FastIce
         if (!BigMapPathingMod.Settings.freezeWaterOnly) return;
         terrainMapRef ??= AccessTools.FieldRefAccess<TerrainGrid, Map>("map");
         Map map = terrainMapRef(__instance);
-        var tm = map?.tempTerrain;
-        if (tm == null || !states.TryGetValue(tm, out var s) || !c.InBounds(map!)) return;
-        int w = map!.Size.x, h = map.Size.z;
+        if (map == null || !c.InBounds(map)) return;
+        if (__instance.TempTerrainAt(c) != null) MapTrims.NoteIce(map); // the fallback path's "any ice on the map?" memo
+        var tm = map.tempTerrain;
+        if (tm == null || !states.TryGetValue(tm, out var s)) return;
+        int w = map.Size.x, h = map.Size.z;
         if (__instance.TempTerrainAt(c) != null)
         {
             int bx = c.x / Block, bz = c.z / Block;

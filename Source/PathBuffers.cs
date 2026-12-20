@@ -41,7 +41,7 @@ public static class PathBuffers
     private static MethodInfo? stateDispose, outputDispose;
 
     public static string Status => !BigMapPathingMod.Settings.smallPathBuffers ? "off in settings"
-        : Aside ? "off: " + AsideBy : applied ? $"on; {Trimmed:N0} spare path search buffers freed" : "not applied yet";
+        : Aside ? "off: " + AsideBy : applied ? $"on; {Trimmed:N0} spare path search buffers freed" : "restart needed (applied at startup)"; // v1.0.23 (B17)
 
     public static void Apply(Harmony h)
     {
@@ -100,7 +100,9 @@ public static class PathBuffers
         return list;
     }
 
-    private sealed class Next { public int tick; }
+    // v1.0.23 (audit B4): the pools (readonly fields: the same objects for the PathFinder's life) and the fewest spares
+    // seen after scheduling during the current 250-tick window
+    private sealed class Next { public int tick; public ICollection? states, outputs; public int minStates = int.MaxValue, minOutputs = int.MaxValue; }
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PathFinder, Next> nextTrim = new();
 
     /// <summary>Main thread, from Patches.Tick_Postfix (after PathFinderTick scheduled its searches).</summary>
@@ -109,24 +111,34 @@ public static class PathBuffers
         if (!applied || Aside || !BigMapPathingMod.Settings.smallPathBuffers) return;
         int now = Find.TickManager.TicksGame;
         var next = nextTrim.GetOrCreateValue(pf);
-        if (now < next.tick && next.tick - now <= 250) return;
-        next.tick = now + 250;
         try
         {
-            Trim(statesField!.GetValue(pf), stateDispose!);
-            Trim(outputsField!.GetValue(pf), outputDispose!);
+            next.states ??= statesField!.GetValue(pf) as ICollection;
+            next.outputs ??= outputsField!.GetValue(pf) as ICollection;
+            if (next.states != null && next.states.Count < next.minStates) next.minStates = next.states.Count;
+            if (next.outputs != null && next.outputs.Count < next.minOutputs) next.minOutputs = next.outputs.Count;
+            if (now < next.tick && next.tick - now <= 250) return;
+            next.tick = now + 250;
+            // v1.0.23 (audit B4): free only spares that stayed unused for the whole window, beyond 64. Before, every
+            // spare beyond 64 was freed, so a map that steadily schedules more than 64 searches per tick freed ~3 MB
+            // states that the game made again a tick later. The post-load burst is still freed, one or two windows later.
+            Trim(next.states, stateDispose!, next.minStates);
+            Trim(next.outputs, outputDispose!, next.minOutputs);
+            next.minStates = next.minOutputs = int.MaxValue;
         }
         catch (Exception e) { Aside = true; AsideBy = "freeing spare buffers failed: " + e.Message; Log.Warning("[BigMapPathing] Small path buffers: " + AsideBy); }
     }
 
     private static readonly Dictionary<Type, MethodInfo> dequeue = new();
 
-    private static void Trim(object? queue, MethodInfo dispose)
+    private static void Trim(ICollection? c, MethodInfo dispose, int unusedAllWindow)
     {
-        if (queue is not ICollection c || c.Count <= KeepSpare) return;
-        var qt = queue.GetType();
+        if (c == null) return;
+        int extra = Math.Min(c.Count, unusedAllWindow) - KeepSpare;
+        if (extra <= 0) return;
+        var qt = c.GetType();
         if (!dequeue.TryGetValue(qt, out var dq)) dequeue[qt] = dq = qt.GetMethod("Dequeue")!;
-        int extra = c.Count - KeepSpare;
+        object queue = c;
         for (int i = 0; i < extra; i++)
         {
             object item = dq.Invoke(queue, null)!;

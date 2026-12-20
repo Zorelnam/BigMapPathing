@@ -65,9 +65,11 @@ public static class ClusterIndex
             if (n == 0 && ci.Calls(num))
             {
                 n++;
-                yield return new CodeInstruction(OpCodes.Ldarg_0);
+                // v1.0.23 (audit B11): a branch to the original call arrives with its argument already pushed, so the
+                // call's labels go on the first inserted instruction, not on the call after our pushes
+                yield return new CodeInstruction(OpCodes.Ldarg_0).MoveLabelsFrom(ci).MoveBlocksFrom(ci);
                 yield return new CodeInstruction(OpCodes.Ldarg_1);
-                yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ClusterIndex), nameof(Scan))).MoveLabelsFrom(ci);
+                yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ClusterIndex), nameof(Scan)));
                 continue;
             }
             yield return ci;

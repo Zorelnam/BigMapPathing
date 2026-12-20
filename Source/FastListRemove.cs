@@ -34,6 +34,9 @@ public static class FastListRemove
     {
         if (list.Count < MinIndexedCount)
         {
+            // v1.0.23 (audit B14): a list that shrinks below the threshold drops its index (it held removed things
+            // alive); removals pass 2047 exactly once on the way down
+            if (list.Count == MinIndexedCount - 1) indexes.Remove(list);
             SmallScans++;
             int i = IndexOfRef(list, t);
             if (i >= 0) SwapOut(list, i, null);

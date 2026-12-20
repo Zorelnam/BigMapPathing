@@ -13,6 +13,12 @@ E that are E~. Checked against the 1.7.5041 game code before relabelling.
   removes random draws and shifts every later random number. The odds of freezing and melting per cell visit are
   vanilla's (and, since v1.0.23, new ice reaches the candidate set at once, audit B1). Stays on by default, like the
   other E~ options.
+- **Fast "reachable cell near a spot" search (fastNearCellSearch)** becomes E~ (audit B7). The game's
+  CellFinder.TryFindRandomReachableCellNearPosition collects regions in its breadth-first walk order, including ones
+  whose bounds are near but hold no cell in range (each a failed, random-consuming try); ours tries the nearby regions
+  in radial order. Weighted picks without replacement give each successful region the same chance either way, but the
+  cell picked and the random numbers after it differ. Also: only uncapped searches (the game's one caller passes
+  999999) take the fast path, so a capped search keeps the game's cap.
 - Further relabels from this audit are added below as they are verified.
 
 ## Consequences
