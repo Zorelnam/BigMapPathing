@@ -27,7 +27,7 @@ public static class ColonyFast
             positionRef = AccessTools.FieldRefAccess<Thing, IntVec3>("positionInt");
             dirtyMesh = AccessTools.MethodDelegate<Action<Thing, Map>>(AccessTools.Method(typeof(Thing), "DirtyMapMesh", new[] { typeof(Map) }));
             h.Patch(AccessTools.PropertySetter(typeof(Thing), nameof(Thing.Position)),
-                prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Position_Prefix)));
+                prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Position_Prefix)) { priority = Priority.Low });
         });
         tryPatch("Cell change tracking", () =>
         {
@@ -45,13 +45,13 @@ public static class ColonyFast
         });
         tryPatch("BeautyUtility.AverageBeautyPerceptible (beauty cache)", () =>
             h.Patch(AccessTools.Method(typeof(BeautyUtility), nameof(BeautyUtility.AverageBeautyPerceptible)),
-                prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Beauty_Prefix))));
+                prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Beauty_Prefix)) { priority = Priority.Low }));
         tryPatch("StoreUtility.NoStorageBlockersIn (full storage cells)", () =>
         {
             var m = AccessTools.Method(typeof(StoreUtility), "NoStorageBlockersIn");
             noStorageBlockersIn = AccessTools.MethodDelegate<Func<IntVec3, Map, Thing, bool>>(m);
             h.Patch(m,
-                prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Store_Prefix)),
+                prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Store_Prefix)) { priority = Priority.Low },
                 postfix: new HarmonyMethod(typeof(ColonyFast), nameof(Store_Postfix)));
         });
         tryPatch("SituationalThoughtHandler.UpdateAllMoodThoughts (mood lookup)", () =>
@@ -60,7 +60,7 @@ public static class ColonyFast
             cachedThoughtsRef = AccessTools.FieldRefAccess<SituationalThoughtHandler, List<Thought_Situational>>("cachedThoughts");
             tryCreate = AccessTools.MethodDelegate<Func<SituationalThoughtHandler, ThoughtDef, Thought_Situational>>(AccessTools.Method(typeof(SituationalThoughtHandler), "TryCreateThought"));
             h.Patch(AccessTools.Method(typeof(SituationalThoughtHandler), "UpdateAllMoodThoughts"),
-                prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Mood_Prefix)));
+                prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Mood_Prefix)) { priority = Priority.Low });
         });
         tryPatch("GenClosest global searches (validity before reachability)", () =>
         {

@@ -66,3 +66,5 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0059](0059-no-qol-features.md) | No QoL features (collapsible abilities, loop guards) in Big Map Pathing; Colony QoL Pack has them | Accepted (2026-12-19, player's decision) |
 | [0060](0060-ideas-measured-2026-12-19.md) | Ideas of 2026-12-19 measured: wealth base-price memo built (reverses part of 0056), right-click limit kept as an off-by-default trim, the rest dropped | Accepted (v1.0.20, 2026-12-19) |
 | [0061](0061-menu-limit-in-maximum.md) | Right-click menu limit (500 ms) is part of the Maximum speed preset; default stays off | Accepted (v1.0.21, 2026-12-19, player's request) |
+| [0062](0062-audit-verify-then-fix.md) | The 2026-12-19 audit is verified item by item (tracker in spec/audit-2026-12-19/) before fixes are built | Accepted (2026-12-20, player's request) |
+| [0063](0063-relabels-from-audit.md) | Labels corrected by the 2026-12-19 audit: options that were "exact" but are "same odds, different draw" (freezing check first) | Accepted (2026-12-20) |

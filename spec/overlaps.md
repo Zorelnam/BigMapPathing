@@ -29,6 +29,10 @@ different method. Reviewed 2026-12-08 (v0.84.1).
 | `Game.FinalizeInit` | TestDay.FinalizeInit_Postfix (v1.0.7, test day only), BigMapPathingMod.GameReady_Postfix (installs on-demand profilers: cost per mod, work givers, bills, storyteller), GcTuner.FinalizeInit_Postfix (v0.86 experiment: full cleanup after loading) | Independent postfixes. The cleanup is queued with ExecuteWhenFinished, so it runs after both, at the end of loading. v1.0.7: TestDay.FinalizeInit_Postfix (installed only while a test day is running) only sets the game speed to paused; it reads and changes nothing the others use. |
 | `Pawn.Tick` | WildlifeLod prefix only, which also serves HerdLod followers and (v0.84) idle prisoners | One prefix, one decision per pawn: herd follower first, then wild animal, far hostile, idle prisoner. Profiler roots on Pawn.Tick run after it (priority 1000). |
 
+| `TerrainGrid.DoTerrainChangedEffects` | ColonyFast (postfix: bumps the beauty/storage cell stamp), FastIce (postfix, v1.0.23: marks new ice/water as freezing candidates) | Both only record that the cell changed in their own data; neither reads the other's state or changes the game. |
+| `MapGenerator.GenerateMap` | LateChecks (prefix, Priority.First, v1.0.23: runs the "another mod patches this" checks once before the session's first map), CEDefer (prefix/finalizer: holds CE's tracker inserts), MapGenProfiler (timer) | LateChecks only sets stand-aside flags and returns; CEDefer's buffering starts after it. Independent. |
+| Replacing prefixes at Priority.Low (v1.0.23) | Path search, list removal, region moves, beauty, full storage, mood, gas, ice, labels | Our own timers (Priority.First) and CameraFeatures' label prefix (First) still run before them, as before. Other mods' ordinary prefixes now run before ours; if one skips the method, Harmony skips ours too (vanilla behaviour). Rewrites stands aside if another mod's prefix sorts after ours and could change the method (Harmony 3.0 wouldn't call it). |
+
 ## Linked code through different methods
 | Area | Features | Note |
 |---|---|---|

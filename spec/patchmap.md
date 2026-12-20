@@ -10,7 +10,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | method | features (kind) |
 |---|---|
 | `<every WorkGiver_Scanner subclass>.PotentialWorkThingsGlobal that filters AllThings by class` | LazyScan (postfix) |
-| `Alert.Recalculate` | UiProfiler (prefix), UiProfiler (timer) |
+| `Alert.Recalculate` | UiProfiler (finalizer), UiProfiler (prefix), UiProfiler (timer) |
 | `AlertsReadout.AlertsReadoutOnGUI` | UiProfiler (timer) |
 | `AlertsReadout.AlertsReadoutUpdate` | UiProfiler (timer), UiTrims (prefix) |
 | `AlertsReadout.CheckAddOrRemoveAlert` | AlertToggle (prefix) |
@@ -43,16 +43,16 @@ features hook the same method (fine when intended; check the order/priority and 
 | `CameraDriver.Update` | CameraFeatures (prefix), UiProfiler (timer) |
 | `CameraFeatures.Draw_Postfix` | MapProfiler (timer) |
 | `CastPositionFinder.CastPositionPreference` | CombatProfiler (timer) |
-| `CastPositionFinder.EvaluateCell` | CombatProfiler (timer), HuntCheckFast (prefix) |
+| `CastPositionFinder.EvaluateCell` | CombatProfiler (timer), HuntCheckFast (postfix), HuntCheckFast (prefix) |
 | `CastPositionFinder.TryFindCastPosition` | CombatProfiler (timer) |
 | `CellFinder.TryFindRandomReachableCellNearPosition` | NearCellFast (prefix), PawnProfiler (timer) |
 | `ColonistBar.CheckRecacheEntries` | GroupBar (postfix), GroupBar (prefix) |
-| `ColonistBar.ColonistBarOnGUI` | GroupBar (prefix), UiProfiler (timer) |
+| `ColonistBar.ColonistBarOnGUI` | GroupBar (postfix), GroupBar (prefix), UiProfiler (timer) |
 | `ColonistBar.ColonistsOrCorpsesInScreenRect` | GroupBar (postfix) |
 | `ColonistBar.TryGetEntryAt` | GroupBar (postfix) |
 | `ColonistBarColonistDrawer.DrawColonist` | UiProfiler (timer) |
-| `CompAmmoUser.get_CurAmmoProjectile` | CeFast (prefix), CombatProfiler (timer) |
-| `CompAmmoUser.get_SelectedAmmoProjectile` | CeFast (prefix) |
+| `CompAmmoUser.get_CurAmmoProjectile` | CeFast (postfix), CeFast (prefix), CombatProfiler (timer) |
+| `CompAmmoUser.get_SelectedAmmoProjectile` | CeFast (postfix), CeFast (prefix) |
 | `CompDeepDrill.CanDrillNow` | SmallFast (prefix) |
 | `CompEggLayer.ProduceEgg` | RateLog (postfix) |
 | `CompEmergingAnimal.PostPostApplyDamage` | DaRocks (postfix) |
@@ -61,7 +61,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `CompSuppressable.AddSuppression` | CombatProfiler (timer) |
 | `CompSuppressable.CompTickInterval` | CombatProfiler (timer) |
 | `CompTacticalManager.TryStartCastChecks` | CombatProfiler (timer) |
-| `ConnectivitySource.UpdateIncrementally` | ConnectivityFast (prefix) |
+| `ConnectivitySource.UpdateIncrementally` | ConnectivityFast (postfix), ConnectivityFast (prefix) |
 | `CoverUtility.CalculateOverallBlockChance` | CombatProfiler (timer) |
 | `DangerTracker.ExposeData` | SaveTrims (prefix) |
 | ⚠ `DesignationManager.AddDesignation` | HerdLod (postfix), WorkSkip (postfix) |
@@ -72,7 +72,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `DragBox.DragBoxOnGUI` | UiProfiler (timer) |
 | `DynamicDrawManager.ComputeCulledThings` | MapProfiler (timer) |
 | `DynamicDrawManager.DeRegisterDrawable` | NearThings (postfix), NearThings (prefix) |
-| ⚠ `DynamicDrawManager.DrawDynamicThings` | CameraFeatures (postfix), CameraFeatures (prefix), NearThings (prefix) |
+| ⚠ `DynamicDrawManager.DrawDynamicThings` | CameraFeatures (postfix), CameraFeatures (prefix), NearThings (finalizer), NearThings (postfix), NearThings (prefix) |
 | `DynamicDrawManager.DrawSilhouettes` | MapProfiler (timer) |
 | `DynamicDrawManager.PreDrawVisibleThings` | MapProfiler (timer) |
 | `DynamicDrawManager.RegisterDrawable` | NearThings (postfix), NearThings (prefix) |
@@ -87,27 +87,28 @@ features hook the same method (fine when intended; check the order/priority and 
 | `FleckManager.FleckManagerOnGUI` | UiProfiler (timer) |
 | `FloatMenuMakerMap.GetOptions` | UiProfiler (timer) |
 | `FloatMenuMap.DoWindowContents` | FloatMenuLimit (transpiler), UiProfiler (timer) |
-| `FoodUtility.BestFoodSourceOnMap` | PawnProfiler (timer), StarvingFoodScan (prefix) |
+| `FoodUtility.BestFoodSourceOnMap` | PawnProfiler (timer), StarvingFoodScan (finalizer), StarvingFoodScan (prefix) |
 | `FoodUtility.BestPawnToHuntForPredator` | PawnProfiler (timer) |
 | `FoodUtility.TryFindBestFoodSourceFor` | PawnProfiler (timer) |
 | `ForbidUtility.IsForbidden` | PawnProfiler (timer) |
 | ⚠ `ForbidUtility.SetForbidden` | RefuelWake (patch), WorkSkip (patch) |
 | `FreezeManager.DoCellSteadyEffects` | MapTrims (prefix) |
+| `Game.DeinitAndRemoveMap` | GameReset (postfix) |
 | ⚠ `Game.FinalizeInit` | BigMapPathingMod (postfix), TestDay (postfix) |
 | ⚠ `GameConditionManager.DoSteadyEffects` | GroundFast (prefix), MapProfiler (timer), MapTrims (prefix), RateLog (postfix) |
 | `GasGrid.SetDirect (int-index overloads)` | FastGas (postfix) |
 | `GasGrid.Tick` | FastGas (prefix) |
 | `GasUtility.DoSteadyEffects` | MapProfiler (timer), MapTrims (prefix) |
-| ⚠ `GenClosest.ClosestThing_Global` | FuelSearchFast (prefix), PawnProfiler (timer), StarvingFoodScan (prefix) |
+| ⚠ `GenClosest.ClosestThing_Global` | FuelSearchFast (prefix), PawnProfiler (timer), StarvingFoodScan (finalizer), StarvingFoodScan (prefix) |
 | `GenClosest.ClosestThing_Global_Reachable` | PawnProfiler (timer) |
-| `GenClosest.ClosestThingReachable` | FuelSearchFast (prefix), PawnProfiler (timer) |
+| `GenClosest.ClosestThingReachable` | FuelSearchFast (finalizer), FuelSearchFast (prefix), PawnProfiler (timer) |
 | `GenClosest.EarlyOutSearch` | PawnProfiler (timer) |
 | `GenClosest.RegionwiseBFSWorker` | PawnProfiler (timer) |
 | `GenMapUI.DrawPawnLabel` | UiProfiler (timer) |
 | `GenMapUI.DrawThingLabel` | UiProfiler (timer) |
 | `GenSight.LineOfSight` | CombatProfiler (timer) |
 | `GenSight.LineOfSightToThing` | CombatProfiler (timer) |
-| `GenTemperature.ComfortableTemperatureRange` | SmallFast (prefix) |
+| `GenTemperature.ComfortableTemperatureRange` | SmallFast (postfix), SmallFast (prefix) |
 | `GenTemperature.PushHeat` | Patches (patch), PawnProfiler (timer) |
 | `GlobalControls.GlobalControlsOnGUI` | UiProfiler (timer) |
 | `GlobalRendererUtility.UpdateGlobalShadersParams` | MapProfiler (timer) |
@@ -126,9 +127,9 @@ features hook the same method (fine when intended; check the order/priority and 
 | `JobGiver_AIFightEnemy.UpdateEnemyTarget` | CombatProfiler (timer) |
 | `JobGiver_GetFood.TryFindFishJob` | PawnProfiler (timer) |
 | `JobGiver_GetFood.TryGiveJob` | PawnProfiler (timer) |
-| `JobGiver_UpdateLoadout.GetPriority` | CeLoadoutReuse (prefix) |
-| `JobGiver_Work.PawnCanUseWorkGiver` | WorkGiverProfiler (prefix), WorkSkip (postfix), WorkSkip (prefix) |
-| ⚠ `JobGiver_Work.TryIssueJobPackage` | Diagnostics (finalizer), Diagnostics (prefix), PawnProfiler (timer), WorkGiverProfiler (prefix), WorkScanFilter (prefix), WorkSkip (prefix) |
+| `JobGiver_UpdateLoadout.GetPriority` | CeLoadoutReuse (postfix), CeLoadoutReuse (prefix) |
+| `JobGiver_Work.PawnCanUseWorkGiver` | WorkGiverProfiler (postfix), WorkGiverProfiler (prefix), WorkSkip (postfix), WorkSkip (prefix) |
+| ⚠ `JobGiver_Work.TryIssueJobPackage` | Diagnostics (finalizer), Diagnostics (prefix), PawnProfiler (timer), WorkGiverProfiler (finalizer), WorkGiverProfiler (prefix), WorkScanFilter (finalizer), WorkScanFilter (prefix), WorkSkip (postfix), WorkSkip (prefix) |
 | `JobUtility.TryStartErrorRecoverJob` | PawnProfiler (timer) |
 | `LetterStack.LettersOnGUI` | UiProfiler (timer) |
 | `LightingTracker.GameGlowAt` | CeLighting (prefix), CombatProfiler (timer) |
@@ -157,13 +158,13 @@ features hook the same method (fine when intended; check the order/priority and 
 | `MapEdgeClipDrawer.DrawClippers` | MapProfiler (timer), MapTrims (prefix) |
 | `MapFileCompressor.BuildCompressedString` | SpikeProfiler (timer) |
 | `MapFileCompressor.ExposeData` | SpikeProfiler (timer) |
-| `MapGenerator.GenerateMap` | CEDefer (prefix), MapGenProfiler (prefix) |
+| ⚠ `MapGenerator.GenerateMap` | CEDefer (finalizer), CEDefer (prefix), LateChecks (prefix), MapGenProfiler (finalizer), MapGenProfiler (prefix) |
 | `MapGizmoUtility.MapUIOnGUI` | UiProfiler (timer) |
 | `MapInterface.MapInterfaceOnGUI_AfterMainTabs` | UiProfiler (timer) |
 | `MapInterface.MapInterfaceOnGUI_BeforeMainTabs` | UiProfiler (timer) |
 | `MapInterface.MapInterfaceUpdate` | UiProfiler (timer) |
 | `MapPawns.DeRegisterPawn` | PawnListReuse (postfix) |
-| `MapPawns.get_AllPawnsUnspawned` | HeldPawnsCache (prefix), PawnProfiler (timer) |
+| `MapPawns.get_AllPawnsUnspawned` | HeldPawnsCache (postfix), HeldPawnsCache (prefix), PawnProfiler (timer) |
 | `MapPawns.RegisterPawn` | PawnListReuse (postfix) |
 | `MemoryUtility.ClearAllMapsAndWorld` | GameReset (postfix) |
 | `MentalStateHandler.TryStartMentalState` | HerdLod (postfix) |
@@ -192,8 +193,8 @@ features hook the same method (fine when intended; check the order/priority and 
 | `Pawn.DynamicDrawPhaseAt` | CameraFeatures (prefix) |
 | `Pawn.get_UpdateRateTicks` | WorldTrims (postfix) |
 | `Pawn.Kill` | PawnListReuse (postfix) |
-| `Pawn.Tick` | PawnProfiler (prefix), PawnProfiler (timer), WildlifeLod (prefix) |
-| `Pawn.TickInterval` | PawnProfiler (prefix), PawnProfiler (timer) |
+| `Pawn.Tick` | PawnProfiler (finalizer), PawnProfiler (prefix), PawnProfiler (timer), WildlifeLod (prefix) |
+| `Pawn.TickInterval` | PawnProfiler (finalizer), PawnProfiler (prefix), PawnProfiler (timer) |
 | `Pawn.TickMothballed` | WorldPawnTrims (prefix) |
 | `Pawn.TickRare` | PawnProfiler (timer) |
 | `Pawn_AbilityTracker.AbilitiesTick` | PawnProfiler (timer) |
@@ -258,21 +259,21 @@ features hook the same method (fine when intended; check the order/priority and 
 | `PawnApparelGenerator.GenerateSpecificRequiredApparel` | ReqApparelFast (transpiler) |
 | `PawnApparelGenerator.GenerateWorkingPossibleApparelSetFor` | ApparelFast (prefix), ApparelFast (transpiler) |
 | `PawnDestinationReservationManager.CanReserve` | CombatProfiler (timer) |
-| `PawnGenerator.GeneratePawn` | PawnListReuse (prefix), SpikeProfiler (timer) |
+| `PawnGenerator.GeneratePawn` | PawnListReuse (finalizer), PawnListReuse (prefix), SpikeProfiler (timer) |
 | `PawnRenderer.EffectersTick` | PawnProfiler (timer) |
 | `PawnRenderer.EnsureGraphicsInitialized` | MapProfiler (timer) |
 | `PawnRenderer.RenderCache` | MapProfiler (timer) |
 | `PawnRenderer.RenderPawnAt` | MapProfiler (timer) |
 | `PawnRenderTree.EnsureInitialized` | MapProfiler (timer) |
 | `PawnRenderTree.SetupDynamicNodes` | MapProfiler (timer) |
-| `PawnsFinder.get_AllMapsWorldAndTemporary_AliveOrDead` | PawnListReuse (prefix) |
+| `PawnsFinder.get_AllMapsWorldAndTemporary_AliveOrDead` | PawnListReuse (postfix), PawnListReuse (prefix) |
 | `PawnUtility.EnemiesAreNearby` | PawnProfiler (timer) |
 | `PawnUtility.KnownDangerAt` | CombatProfiler (timer) |
 | `PawnUtility.PawnBlockingPathAt` | PawnProfiler (timer) |
 | `PhysicalInteractionReservationManager.FirstReserverOf` | PawnProfiler (timer) |
 | `Plant.get_CurrentDyingDamagePerTick` | PlantBatch (postfix) |
 | `Plant.get_GrowthPerTick` | PlantBatch (postfix) |
-| `Plant.TickLong` | PlantBatch (prefix), PlantProfiler (timer) |
+| `Plant.TickLong` | PlantBatch (finalizer), PlantBatch (prefix), PlantProfiler (timer) |
 | `PlantFallColors.SetFallShaderGlobals` | MapProfiler (timer) |
 | `PlayerItemAccessibilityUtility.Accessible` | ItemAccessFast (prefix) |
 | `PlayerItemAccessibilityUtility.PossiblyAccessible` | ItemAccessFast (prefix) |
@@ -292,7 +293,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `QuestUtility.IsBorrowedByAnyFaction` | PawnProfiler (timer) |
 | `RCellFinder.TryFindBestExitSpot` | PawnProfiler (timer) |
 | `Reachability.CanReach` | CombatProfiler (timer), PawnProfiler (timer) |
-| `RefuelWorkGiverUtility.CanRefuel` | RefuelWake (prefix) |
+| `RefuelWorkGiverUtility.CanRefuel` | RefuelWake (finalizer), RefuelWake (prefix) |
 | `RefuelWorkGiverUtility.FindAllFuel` | RefuelWake (postfix) |
 | `RefuelWorkGiverUtility.FindBestFuel` | RefuelWake (postfix) |
 | `RegionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms` | ColonyFast (prefix), Diagnostics (finalizer), Diagnostics (prefix) |
@@ -319,29 +320,29 @@ features hook the same method (fine when intended; check the order/priority and 
 | ⚠ `Selector.Select` | HerdLod (postfix), RefuelWake (postfix) |
 | `Selector.SelectorOnGUI_BeforeMainTabs` | UiProfiler (timer) |
 | `SituationalThoughtHandler.UpdateAllMoodThoughts` | ColonyFast (prefix), PawnProfiler (timer) |
-| `SnowGrid.AddDepth` | MapTrims (prefix), RateLog (prefix) |
+| `SnowGrid.AddDepth` | MapTrims (prefix), RateLog (finalizer), RateLog (prefix) |
 | `StatWorker_MarketValue.CalculableRecipe` | PawnProfiler (timer) |
-| `StatWorker_MarketValue.CalculatedBaseMarketValue` | IdeaProbes (prefix), WealthPriceMemo (prefix) |
+| `StatWorker_MarketValue.CalculatedBaseMarketValue` | IdeaProbes (finalizer), IdeaProbes (prefix), WealthPriceMemo (postfix), WealthPriceMemo (prefix) |
 | `StatWorker_MarketValue.GetValueUnfinalized` | PawnProfiler (timer) |
 | `SteadyEnvironmentEffects.AddFallenSnowAt` | MapProfiler (timer), WinterTrims (prefix) |
 | `SteadyEnvironmentEffects.DoCellSteadyEffects` | MapProfiler (timer), RateLog (postfix) |
-| `SteadyEnvironmentEffects.SteadyEnvironmentEffectsTick` | MapTrims (finalizer), MapTrims (prefix), RateLog (prefix) |
+| `SteadyEnvironmentEffects.SteadyEnvironmentEffectsTick` | MapTrims (finalizer), MapTrims (prefix), RateLog (finalizer), RateLog (prefix) |
 | ⚠ `SteadyEnvironmentEffects.TryDoDeteriorate` | GroundFast (prefix), MapProfiler (timer), MapTrims (prefix) |
 | `StoreUtility.NoStorageBlockersIn` | ColonyFast (postfix), ColonyFast (prefix), ColonyFast (transpiler) |
 | `StoreUtility.TryFindBestBetterStorageFor` | PawnProfiler (timer) |
 | `StoreUtility.TryFindBestBetterStoreCellFor` | PawnProfiler (timer) |
-| `Storyteller.StorytellerTick` | StorytellerProfiler (prefix) |
+| `Storyteller.StorytellerTick` | StorytellerProfiler (finalizer), StorytellerProfiler (prefix) |
 | `SuppressionUtility.GetCoverPositionFrom` | CombatProfiler (timer) |
 | `SuppressionUtility.GetRunForCoverJob` | CombatProfiler (timer) |
 | `SuppressionUtility.TryRequestHelp` | CombatProfiler (timer) |
 | `Sustainer.Maintain` | PawnProfiler (timer) |
 | `Targeter.TargeterOnGUI` | UiProfiler (timer) |
 | `TempTerrainManager.Tick` | FastIce (prefix) |
-| `TerrainGrid.DoTerrainChangedEffects` | ColonyFast (postfix) |
+| ⚠ `TerrainGrid.DoTerrainChangedEffects` | ColonyFast (postfix), FastIce (postfix) |
 | `Text.CalcHeight` | TextCache (patch) |
 | `Text.CalcSize` | TextCache (patch) |
 | `Thing.DeSpawn` | HeldPawnsCache (prefix) |
-| `Thing.DoTick` | ThingProfiler (prefix), TickPhases (prefix) |
+| `Thing.DoTick` | ThingProfiler (finalizer), ThingProfiler (prefix), TickPhases (finalizer), TickPhases (prefix) |
 | `Thing.DrawGUIOverlay` | ScreenTidy (prefix) |
 | `Thing.get_MarketValue` | PawnProfiler (timer) |
 | `Thing.get_MaxTickIntervalRate` | WorldTrims (postfix) |
@@ -354,7 +355,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `ThingGrid.DeregisterInCell` | ColonyFast (postfix) |
 | `ThingGrid.Register` | ClusterIndex (postfix) |
 | `ThingGrid.RegisterInCell` | ColonyFast (postfix) |
-| ⚠ `ThingOverlays.ThingOverlaysOnGUI` | CameraFeatures (prefix), OverlayFast (prefix), UiProfiler (timer) |
+| ⚠ `ThingOverlays.ThingOverlaysOnGUI` | CameraFeatures (finalizer), CameraFeatures (prefix), OverlayFast (prefix), UiProfiler (timer) |
 | `ThingOwner.NotifyAdded` | HeldPawnsCache (prefix) |
 | `ThingOwner.NotifyRemoved` | HeldPawnsCache (prefix) |
 | `ThingOwner<Thing>.Remove` | Patches (patch) |
@@ -362,10 +363,10 @@ features hook the same method (fine when intended; check the order/priority and 
 | `ThingProfiler.CompPre` | AllocBias (finalizer), AllocBias (prefix) |
 | `ThingWithComps.Tick` | PawnProfiler (timer) |
 | `ThingWithComps.TickInterval` | PawnProfiler (timer) |
-| `ThinkNode_PrioritySorter.TryIssueJobPackage` | CeLoadoutReuse (prefix), PawnProfiler (timer) |
+| `ThinkNode_PrioritySorter.TryIssueJobPackage` | CeLoadoutReuse (finalizer), CeLoadoutReuse (prefix), PawnProfiler (timer) |
 | `ThoughtHandler.TotalMoodOffset` | MoodTotalFast (prefix), PawnProfiler (timer) |
-| `TickList.Tick` | TickPhases (prefix) |
-| `TickManager.DoSingleTick` | SpeedTrims (prefix), StatProfiler (finalizer), StatProfiler (prefix) |
+| `TickList.Tick` | TickPhases (finalizer), TickPhases (prefix) |
+| `TickManager.DoSingleTick` | SpeedTrims (finalizer), SpeedTrims (prefix), StatProfiler (finalizer), StatProfiler (prefix) |
 | `TickManager.get_TickRateMultiplier` | SpeedTrims (postfix) |
 | ⚠ `TickManager.TickManagerUpdate` | FrameCap (postfix), FrameCap (transpiler), Hitches (prefix), SpeedTrims (postfix) |
 | `TimeSlower.get_ForcedNormalSpeed` | SpeedTrims (postfix) |
@@ -388,7 +389,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `WanderJump.MapTick` | MapProfiler (timer) |
 | `WealthWatcher.CalculateWealthFloors` | PawnProfiler (timer) |
 | `WealthWatcher.CalculateWealthItems` | PawnProfiler (timer) |
-| `WealthWatcher.ForceRecount` | IdeaProbes (prefix), PawnProfiler (timer), WealthPriceMemo (prefix) |
+| `WealthWatcher.ForceRecount` | IdeaProbes (finalizer), IdeaProbes (prefix), PawnProfiler (timer), WealthPriceMemo (finalizer), WealthPriceMemo (prefix) |
 | `WealthWatcher.GetEquipmentApparelAndInventoryWealth` | PawnProfiler (timer) |
 | `WeatherBuildupUtility.AddSnowRadial` | MapProfiler (timer) |
 | `Widgets.ThingIcon` | UiProfiler (timer) |
@@ -396,19 +397,19 @@ features hook the same method (fine when intended; check the order/priority and 
 | `WildPlantSpawner.?` | PlantBfs (transpiler) |
 | `WildPlantSpawner.CalculateDistancesToNearbyClusters` | ClusterIndex (transpiler) |
 | `WildPlantSpawner.CalculatePlantsWhichCanGrowAt` | LowerOrderMemo (prefix) |
-| ⚠ `WildPlantSpawner.CheckSpawnWildPlantAt` | PlantBfs (prefix), RateLog (postfix), WorldTrims (prefix) |
+| ⚠ `WildPlantSpawner.CheckSpawnWildPlantAt` | PlantBfs (finalizer), PlantBfs (prefix), RateLog (postfix), WorldTrims (prefix) |
 | `WildPlantSpawner.EnoughLowerOrderPlantsNearby` | LowerOrderMemo (postfix), LowerOrderMemo (prefix) |
 | `WildPlantSpawner.get_CurrentPlantDensityFactor` | WorldTrims (postfix) |
 | `WindManager.WindManagerTick` | MapTrims (prefix) |
 | `WindowStack.WindowStackOnGUI` | UiProfiler (timer) |
 | `WindowStack.WindowsUpdate` | UiProfiler (timer) |
 | `WorkGiver_DoBill.IsUsableIngredient` | BillProfiler (postfix), BillScan (postfix) |
-| `WorkGiver_DoBill.JobOnThing` | BillPrecheck (postfix), BillProfiler (prefix), IdeaProbes (prefix), PawnProfiler (timer) |
+| `WorkGiver_DoBill.JobOnThing` | BillPrecheck (postfix), BillProfiler (finalizer), BillProfiler (prefix), IdeaProbes (postfix), IdeaProbes (prefix), PawnProfiler (timer) |
 | `WorkGiver_DoBill.ShouldSkip` | BillPrecheck (postfix) |
 | `WorkGiver_DoBill.StartOrResumeBillJob` | BillWake (postfix), BillWake (prefix) |
-| `WorkGiver_DoBill.TryFindBestBillIngredients` | BillProfiler (prefix), BillScan (postfix), BillScan (prefix), PawnProfiler (timer) |
+| `WorkGiver_DoBill.TryFindBestBillIngredients` | BillProfiler (finalizer), BillProfiler (prefix), BillScan (postfix), BillScan (prefix), PawnProfiler (timer) |
 | `WorkGiver_HaulCorpses.JobOnThing` | PawnProfiler (timer) |
-| `WorkGiver_HunterHunt.CanFindHuntingPosition` | HuntCheckFast (prefix) |
+| `WorkGiver_HunterHunt.CanFindHuntingPosition` | HuntCheckFast (finalizer), HuntCheckFast (postfix), HuntCheckFast (prefix) |
 | `WorkGiver_Merge.JobOnThing` | MergeFast (postfix), MergeFast (transpiler) |
 | `WorkGiver_Merge.PotentialWorkThingsGlobal` | MergeFast (postfix) |
 | `WorldInterface.WorldInterfaceOnGUI` | UiProfiler (timer) |
@@ -451,13 +452,13 @@ features hook the same method (fine when intended; check the order/priority and 
 - **Diagnostics**: `JobGiver_Work.TryIssueJobPackage`, `RegionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms`
 - **DrawFast**: `MapDrawer.DrawMapMesh`, `MapDrawer.MapMeshDrawerUpdate_First`, `PostTickVisuals.ProcessPostTickVisuals`, `Section.?`
 - **FastGas**: `GasGrid.SetDirect (int-index overloads)`, `GasGrid.Tick`
-- **FastIce**: `TempTerrainManager.Tick`
+- **FastIce**: `TempTerrainManager.Tick`, `TerrainGrid.DoTerrainChangedEffects`
 - **FastListRemove**: `ListerThings.RemoveSwap`
 - **FastMembership**: `District.AddRegion`, `District.RemoveRegion`, `Room.AddDistrict`, `Room.RemoveDistrict`
 - **FloatMenuLimit**: `FloatMenuMap.DoWindowContents`
 - **FrameCap**: `TickManager.TickManagerUpdate`, `UIRoot_Entry.UIRootOnGUI`
 - **FuelSearchFast**: `GenClosest.ClosestThing_Global`, `GenClosest.ClosestThingReachable`
-- **GameReset**: `MemoryUtility.ClearAllMapsAndWorld`
+- **GameReset**: `Game.DeinitAndRemoveMap`, `MemoryUtility.ClearAllMapsAndWorld`
 - **GroundFast**: `GameConditionManager.DoSteadyEffects`, `SteadyEnvironmentEffects.TryDoDeteriorate`
 - **GroupBar**: `ColonistBar.CheckRecacheEntries`, `ColonistBar.ColonistBarOnGUI`, `ColonistBar.ColonistsOrCorpsesInScreenRect`, `ColonistBar.TryGetEntryAt`
 - **HeldPawnsCache**: `MapPawns.get_AllPawnsUnspawned`, `PassingShipManager.AddShip`, `PassingShipManager.RemoveAllShipsOfFaction`, `PassingShipManager.RemoveShip`, `Pawn_HealthTracker.Notify_Resurrected`, `Pawn_HealthTracker.SetDead`, `Thing.DeSpawn`, `Thing.SpawnSetup`, `ThingOwner.NotifyAdded`, `ThingOwner.NotifyRemoved`
@@ -467,6 +468,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **IdeaProbes**: `StatWorker_MarketValue.CalculatedBaseMarketValue`, `WealthWatcher.ForceRecount`, `WorkGiver_DoBill.JobOnThing`
 - **IdeoTrims**: `Ideo.IdeoTick`
 - **ItemAccessFast**: `PlayerItemAccessibilityUtility.Accessible`, `PlayerItemAccessibilityUtility.PossiblyAccessible`
+- **LateChecks**: `MapGenerator.GenerateMap`
 - **LazyScan**: `<every WorkGiver_Scanner subclass>.PotentialWorkThingsGlobal that filters AllThings by class`
 - **LowerOrderMemo**: `WildPlantSpawner.CalculatePlantsWhichCanGrowAt`, `WildPlantSpawner.EnoughLowerOrderPlantsNearby`
 - **MapGenProfiler**: `MapGenerator.GenerateMap`
@@ -529,14 +531,14 @@ features hook the same method (fine when intended; check the order/priority and 
 | CombatProfiler.cs:61 | `foreach (var m in ms) Profiler.AddRoot(h, s, ms.Count > 1 ? $"{label}({string.Join(",", m.GetParameters().Select(p => p.ParameterType.Name))})" : label, m)` |
 | CombatProfiler.cs:107 | `foreach (Type t in typeof(JobGiver_AIFightEnemy).AllSubclassesNonAbstract().Prepend(typeof(JobGiver_AIFightEnemy)).Distinct()) if (t.GetMethod("TryFindShootingP` |
 | Events.cs:30 | `h.Patch(m, postfix: new HarmonyMethod(typeof(Events), postfix))` |
-| GatherProbe.cs:44 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GatherProbe), nameof(Prefix))` |
-| GatherProbe.cs:68 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GatherProbe), nameof(Global_Prefix))` |
+| GatherProbe.cs:44 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GatherProbe), nameof(Prefix)), finalizer: new HarmonyMethod(typeof(GatherProbe), nameof(Finalizer)))` |
+| GatherProbe.cs:68 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GatherProbe), nameof(Global_Prefix)), finalizer: new HarmonyMethod(typeof(GatherProbe), nameof(Global_Finalizer)))` |
 | GcEvents.cs:49 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GcEvents), nameof(Collect_Prefix)))` |
-| LookupCounter.cs:80 | `h.Patch(m, prefix: new HarmonyMethod(p)` |
-| MapGenProfiler.cs:43 | `h.Patch(m, prefix: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Prefix))` |
-| MapGenProfiler.cs:99 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
-| MapGenProfiler.cs:147 | `h.Patch(m, prefix: new HarmonyMethod(typeof(MapGenProfiler), prefix)` |
-| MapGenProfiler.cs:233 | `lateHarmony.Patch(m, prefix: new HarmonyMethod(pre)` |
+| LookupCounter.cs:80 | `h.Patch(m, prefix: new HarmonyMethod(p), finalizer: new HarmonyMethod(f))` |
+| MapGenProfiler.cs:43 | `h.Patch(m, prefix: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Prefix)), finalizer: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Finalizer)))` |
+| MapGenProfiler.cs:99 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
+| MapGenProfiler.cs:147 | `h.Patch(m, prefix: new HarmonyMethod(typeof(MapGenProfiler), prefix), finalizer: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Finalizer)))` |
+| MapGenProfiler.cs:233 | `lateHarmony.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | MapProfiler.cs:32 | `Profiler.AddAll(h, s, 1, field, method)` |
 | MapProfiler.cs:34 | `Profiler.AddAll(h, s, 1, fi.FieldType, method, field + "." + method)` |
 | MapProfiler.cs:60 | `) Profiler.AddAll(h, s, 1, "ListerBuildings", lb, "ListerBuildings." + lb + " (anywhere)")` |
@@ -548,7 +550,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | MapProfiler.cs:157 | `if (rm != null && !t.ContainsGenericParameters) Profiler.Add(h, s, 3, $" section rebuild: {t.Name} [{t.Assembly.GetName().Name}]", rm)` |
 | MapProfiler.cs:175 | `Profiler.Add(h, s, 4, $" [patch by {p.owner}] {t}.{m}: {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name}", p.PatchMethod)` |
 | MapProfiler.cs:204 | `Profiler.Add(h, s, 1, $"[patch by {p.owner}] {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name}", p.PatchMethod)` |
-| ModCost.cs:80 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre)` |
+| ModCost.cs:87 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | PathBuffers.cs:61 | `h.Patch(init, transpiler: new HarmonyMethod(typeof(PathBuffers), nameof(Init_Transpiler)))` |
 | PawnProfiler.cs:48 | `void All(int d, string type, string method, string? label = null) => Profiler.AddAll(h, s, d, type, method, label)` |
 | PawnProfiler.cs:88 | `void Always(int d, string type, string method, string label) => Profiler.AddAlways(h, s, d, type, method, label)` |
@@ -558,12 +560,12 @@ features hook the same method (fine when intended; check the order/priority and 
 | PlantProfiler.cs:48 | `Profiler.AddAll(h, s, 3, typeof(Thing), nameof(Thing.DeSpawn), "Thing.DeSpawn")` |
 | PlantProfiler.cs:49 | `Profiler.AddAll(h, s, 4, typeof(ThingOwner<Thing>), "Remove", "ThingOwner.Remove (map.spawnedThings)")` |
 | PlantProfiler.cs:53 | `Profiler.AddAll(h, s, 4, typeof(ListerThings), nameof(ListerThings.Remove), "ListerThings.Remove (all listers)")` |
-| Profiler.cs:114 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
-| Profiler.cs:136 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
-| Profiler.cs:192 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
+| Profiler.cs:114 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
+| Profiler.cs:136 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
+| Profiler.cs:192 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | SaveProfiler.cs:57 | `foreach (var m in typeof(GameDataSaveLoader).GetMethods(BindingFlags.Public / BindingFlags.Static / BindingFlags.DeclaredOnly).Where(x => x.Name == "SaveGame"))` |
 | SaveProfiler.cs:88 | `h.Patch(m, prefix: new HarmonyMethod(typeof(SaveProfiler), nameof(PartPre)), finalizer: new HarmonyMethod(typeof(SaveProfiler), nameof(PartFin)))` |
-| SpeedReadout.cs:50 | `harmony.Patch(m, prefix: new HarmonyMethod(typeof(SpeedReadout), pre)` |
+| SpeedReadout.cs:50 | `harmony.Patch(m, prefix: new HarmonyMethod(typeof(SpeedReadout), pre), finalizer: new HarmonyMethod(typeof(SpeedReadout), fin))` |
 | SpikeProfiler.cs:26 | `void Root(string label, MethodBase? m) => Profiler.AddRoot(h, s, label, m)` |
 | SpikeProfiler.cs:30 | `Root(label, null)` |
 | SpikeProfiler.cs:32 | `foreach (var m in ms) Root(ms.Count > 1 ? $"{label}({string.Join(",", m.GetParameters().Select(p => p.ParameterType.Name))})" : label, m)` |
@@ -571,9 +573,9 @@ features hook the same method (fine when intended; check the order/priority and 
 | SpikeProfiler.cs:46 | `Profiler.AddAll(h, s, 2, typeof(World), "ExposeData", " World.ExposeData")` |
 | SpikeProfiler.cs:47 | `Profiler.AddAll(h, s, 2, typeof(Map), "ExposeData", " Map.ExposeData")` |
 | StatProfiler.cs:54 | `h.Patch(m, prefix: pre, finalizer: fin)` |
-| StatProfiler.cs:62 | `h.Patch(m, postfix: new HarmonyMethod(typeof(StatProfiler), nameof(Repeat_Postfix))` |
-| StorytellerProfiler.cs:71 | `harmony!.Patch(m, prefix: new HarmonyMethod(t, pre)` |
-| StorytellerProfiler.cs:106 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre)` |
+| StatProfiler.cs:62 | `h.Patch(m, postfix: new HarmonyMethod(typeof(StatProfiler), nameof(Repeat_Postfix)))` |
+| StorytellerProfiler.cs:71 | `harmony!.Patch(m, prefix: new HarmonyMethod(t, pre), finalizer: new HarmonyMethod(t, fin))` |
+| StorytellerProfiler.cs:106 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | StorytellerProfiler.cs:110 | `IEnumerable<MethodBase> All(Type type, string name) => type.GetMethods(BindingFlags.Public / BindingFlags.NonPublic / BindingFlags.Static / BindingFlags.Instanc` |
 | StorytellerProfiler.cs:115 | `foreach (var m in All(type, name))` |
 | StorytellerProfiler.cs:175 | `foreach (var wm in All(typeof(RimWorld.Planet.WorldPathing), "FindPath")) Keyed(wm, "world path (WorldPathing.FindPath)")` |
@@ -582,9 +584,9 @@ features hook the same method (fine when intended; check the order/priority and 
 | StorytellerProfiler.cs:178 | `foreach (var wm in All(typeof(PlayerItemAccessibilityUtility), "CacheAccessibleThings")) Keyed(wm, "what the colony has: list of every thing built (PlayerItemAc` |
 | StorytellerProfiler.cs:181 | `foreach (var wm in All(typeof(PlayerItemAccessibilityUtility), "Accessible")) Keyed(wm, "what the colony has: Accessible")` |
 | StorytellerProfiler.cs:182 | `foreach (var wm in All(typeof(PlayerItemAccessibilityUtility), "PossiblyAccessible")) Keyed(wm, "what the colony has: PossiblyAccessible")` |
-| ThingProfiler.cs:86 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
-| TickPhases.cs:50 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
-| TickPhases.cs:78 | `h.Patch(m, prefix: new HarmonyMethod(pre)` |
+| ThingProfiler.cs:86 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
+| TickPhases.cs:50 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
+| TickPhases.cs:78 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | UiProfiler.cs:32 | `if (rp != null) Profiler.Add(h, s, 3, " PortraitsCache.RenderPortrait (portrait re-rendered: new, changed or flashing)", rp)` |
 | UiProfiler.cs:54 | `if (dm != null && !dm.IsAbstract) Profiler.Add(h, s, 3, $" {t.Name}.DrawGUIOverlay [{t.Assembly.GetName().Name}]", dm)` |
 | UiProfiler.cs:64 | `if (m != null && !m.IsAbstract) Profiler.Add(h, s, 3, $" map component: {t.Name}.MapComponentOnGUI [{t.Assembly.GetName().Name}]", m)` |

@@ -53,13 +53,23 @@ public sealed class Guard
     public int Probation;
 
     /// <summary>True when this call should also do the full game work and compare.</summary>
+    /// <summary>v1.0.23 (audit A9): thread-safe (the path-cost upkeep check calls it from Parallel.ForEach workers).</summary>
     public bool Due()
     {
         if (BigMapPathingMod.Settings?.selfChecks != true || !Active) return false;
-        if (Probation > 0) { Probation--; Checks++; countdown = 10; return true; }
-        if (--countdown > 0) return false;
-        Checks++;
-        countdown = Checks < 30 ? 10 : Checks < 500 ? 120 : 600;
+        if (System.Threading.Volatile.Read(ref Probation) > 0)
+        {
+            if (System.Threading.Interlocked.Decrement(ref Probation) >= 0)
+            {
+                System.Threading.Interlocked.Increment(ref Checks);
+                System.Threading.Volatile.Write(ref countdown, 10);
+                return true;
+            }
+            System.Threading.Interlocked.CompareExchange(ref Probation, 0, -1); // lost a race below zero
+        }
+        if (System.Threading.Interlocked.Decrement(ref countdown) > 0) return false;
+        long c = System.Threading.Interlocked.Increment(ref Checks);
+        System.Threading.Volatile.Write(ref countdown, c < 30 ? 10 : c < 500 ? 120 : 600);
         return true;
     }
 
@@ -89,6 +99,9 @@ public static class SelfChecks
     public static readonly Guard Bills = BillsGuard();
     public static readonly Guard Herds = Std("Herds", () => S.herdLod);
     public static readonly Guard Wander = Std("Wander jumps", () => S.wanderJump);
+    // v1.0.23 (audit A8/B8): the gas and ice whole-map comparisons now turn their speed-up off on a mismatch
+    public static readonly Guard Gas = Std("Fast gas grid", () => S.fastGas, () => Rewrites.Gas);
+    public static readonly Guard Ice = Std("Freeze checks only where ice can form or melt", () => S.freezeWaterOnly, () => Rewrites.Ice);
 
     private static readonly Dictionary<string, Guard> byCheck = new Dictionary<string, Guard>
     {
@@ -100,6 +113,8 @@ public static class SelfChecks
         ["region move skip"] = RegionMoves,
         ["herd release"] = Herds,
         ["wander jump"] = Wander,
+        ["gas tracker"] = Gas,
+        ["ice tracker"] = Ice,
     };
 
     private static Guard BillsGuard()

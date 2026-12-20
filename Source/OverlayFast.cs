@@ -28,6 +28,7 @@ public static class OverlayFast
     private static List<Thing>? list;
     private static int listVersion = -1, builtFrame = -999999;
     private static Map? map;
+    internal static void ForgetMap(Map m) { if (ReferenceEquals(map, m)) { map = null; list = null; } } // v1.0.23 (B10)
     private static CellRect near;
     private static readonly List<int> idx = new();
     public static long Rebuilds, Frames;
@@ -37,7 +38,7 @@ public static class OverlayFast
     {
         version = AccessTools.FieldRefAccess<List<Thing>, int>("_version");
         h.Patch(AccessTools.Method(typeof(ThingOverlays), nameof(ThingOverlays.ThingOverlaysOnGUI)),
-            prefix: new HarmonyMethod(typeof(OverlayFast), nameof(Prefix)));
+            prefix: new HarmonyMethod(typeof(OverlayFast), nameof(Prefix)) { priority = Priority.Low });
     }
 
     private static bool Inside(CellRect inner, CellRect outer) =>

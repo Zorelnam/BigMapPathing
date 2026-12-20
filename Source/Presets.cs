@@ -15,7 +15,26 @@ public static class Presets
 
     public static void Apply(BigMapPathingSettings s, int level)
     {
-        // Exact speed-ups: on in every preset (same results as vanilla).
+        Values(s, level);
+        SectionSpread.Sync();
+        UiHooks.Sync();
+
+        FastSearch.SpeedAware = s.speedAwareHeuristic;
+        FastSearch.TerrainAware = s.terrainAwareHeuristic;
+        FastSearch.LongTripColonist = s.longTripColonist;
+        NearCellFast.Enabled = s.fastNearCellSearch;
+        s.Write();
+        Messages.Message($"Big Map Pathing: {Names[level]} preset applied. Some exact options take effect after a restart.", MessageTypeDefOf.NeutralEvent, false);
+        cachedFrame = -1;
+    }
+
+    /// <summary>v1.0.23 (audit A12): the values a preset writes, with no side effects. Apply and Current both use it,
+    /// so "Current" compares every option the preset sets.</summary>
+    private static void Values(BigMapPathingSettings s, int level)
+    {
+        // Exact speed-ups: on in every preset (same results as vanilla). Plus four the player accepted in every preset
+        // although they make equally valid choices differently (ADR-0001): speed/terrain-aware path estimates, idle
+        // ideologies, early mothballing.
         s.fastReset = s.fastListRemove = s.fastSpawnedRemove = s.fastSpawnedSearch = s.spawnedUnordered = true;
         s.fastGas = s.freezeWaterOnly = s.fastReservations = s.fastRegionMoves = s.fastMood = s.fastWorkScans = true;
         s.fastBeauty = s.fastStorageCells = s.fastApparelPicks = s.idleIdeoSkip = true;
@@ -50,35 +69,33 @@ public static class Presets
         s.starvingScanShareHerd = bal; // v0.90 (only does something with herds on: Maximum)
         s.starvingScanShareFind = bal; // v0.91
         s.refuelWake = bal; s.refuelWakeTicks = 2500; // v0.93
-        SectionSpread.Sync();
-        UiHooks.Sync();
-
-        FastSearch.SpeedAware = s.speedAwareHeuristic;
-        FastSearch.TerrainAware = s.terrainAwareHeuristic;
-        FastSearch.LongTripColonist = s.longTripColonist;
-        NearCellFast.Enabled = s.fastNearCellSearch;
-        s.Write();
-        Messages.Message($"Big Map Pathing: {Names[level]} preset applied. Some exact options take effect after a restart.", MessageTypeDefOf.NeutralEvent, false);
     }
 
-    /// <summary>Which preset the settings match right now (by the options presets change), or "custom".</summary>
+    private static readonly System.Reflection.FieldInfo[] settingFields = typeof(BigMapPathingSettings).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+    private static int cachedFrame = -1;
+    private static string cached = "custom";
+
+    /// <summary>Which preset the settings match right now (every option a preset sets, compared), or "custom".
+    /// Worked out at most every 30 frames (the settings window asks every frame).</summary>
     public static string Current(BigMapPathingSettings s)
     {
+        int f = UnityEngine.Time.frameCount;
+        if (cachedFrame >= 0 && f >= cachedFrame && f - cachedFrame < 30) return cached;
+        cachedFrame = f;
+        cached = "custom";
         for (int level = 0; level < 3; level++)
         {
-            bool bal = level >= 1, max = level >= 2;
-            if (s.wildlifeLod == bal && s.alertCheckMs == (bal ? 250 : 0) && s.floatMenuRefreshMs == (max ? 500 : 0) && s.plantBatch == (max ? 8 : bal ? 4 : 1)
-                && s.deepWildInterval == (bal ? 60 : 15) && s.windInterval == (bal ? 10 : 1) && s.groundWeatherFactor == (bal ? 4 : 1)
-                && s.workSkipTicks == (bal ? 600 : 0) && s.haulRecheckInterval == (bal ? 4 : 1) && s.longTripColonist == bal
-                && s.herdLod == max && s.billWake == max && s.lonerLod == max && s.wanderJump == max && s.billStorageFirst == max && s.billListSearch == max
-                && s.deepOthers == max && s.deepColonyAnimals == max && s.aggressiveMothball == max
-                && s.workSkipKeyedTicks == (max ? 1500 : 0) && s.portraitLimit == bal && s.smoothCamera == bal && s.steadyFps == max
-                && s.sectionsPerFrame == (max ? 4 : bal ? 8 : 0) && s.offscreenFacing == max
-                && s.turretIdleScan == bal && s.lodPrisoners == bal && s.ceTurretIdleBeat == bal && s.starvingScanMemo == bal && s.starvingScanShareHerd == bal && s.starvingScanShareFind == bal && s.refuelWake == bal
-                && s.fastOverlays && s.fastGroundVisits && s.fastLazyScans && s.fastPlantClusters && s.fastDistricts)
-                return Names[level];
+            var t = s.Copy();
+            Values(t, level);
+            bool same = true;
+            foreach (var fi in settingFields)
+            {
+                if (!(fi.FieldType.IsValueType || fi.FieldType == typeof(string))) continue;
+                if (!Equals(fi.GetValue(s), fi.GetValue(t))) { same = false; break; }
+            }
+            if (same) { cached = Names[level]; break; }
         }
-        return "custom";
+        return cached;
     }
 }
 
@@ -138,10 +155,11 @@ public static class ProfilerPresets
         && a.profileDiag == b.profileDiag && a.profileDetail == b.profileDetail && a.slowPathMs == b.slowPathMs && a.hitchMs == b.hitchMs
         && a.verifyMode == b.verifyMode && a.profileStoryteller == b.profileStoryteller && a.profileLookups == b.profileLookups;
 
-    /// <summary>Which profiler preset the settings match (ignoring the speed readout), or "custom".</summary>
+    /// <summary>Which profiler preset the settings match (ignoring the speed readout), or "custom".
+    /// v1.0.23 (audit A21): one scratch settings object, reused, instead of a new one every frame.</summary>
     public static string Current(BigMapPathingSettings s)
     {
-        var t = new BigMapPathingSettings();
+        var t = scratch ??= new BigMapPathingSettings();
         for (int i = 0; i < Names.Length; i++)
         {
             CopyProfilers(s, t);
@@ -151,6 +169,8 @@ public static class ProfilerPresets
         }
         return "custom";
     }
+
+    private static BigMapPathingSettings? scratch;
 
     private static void CopyProfilers(BigMapPathingSettings from, BigMapPathingSettings to) { to.verifyRate = from.verifyRate; }
 

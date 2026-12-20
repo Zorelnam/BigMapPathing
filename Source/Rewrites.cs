@@ -54,7 +54,8 @@ public static class Rewrites
         }
         owners = owners.Distinct().ToList();
         if (owners.Count == 0) return false;
-        Found.Add($"{what} (changed by {string.Join(", ", owners)})");
+        string line = $"{what} (changed by {string.Join(", ", owners)})";
+        if (!Found.Contains(line)) Found.Add(line);
         return true;
     }
 
@@ -62,34 +63,69 @@ public static class Rewrites
     {
         var info = m == null ? null : Harmony.GetPatchInfo(m);
         if (info == null) return false;
-        var owners = info.Transpilers.Where(p => !p.owner.StartsWith("gabri.bigmappathing")).Select(p => p.owner).Distinct().ToList();
+        var owners = info.Transpilers.Where(p => !p.owner.StartsWith("gabri.bigmappathing")).Select(p => p.owner).ToList();
+        owners.AddRange(SkippedBehindOurs(info));
+        owners = owners.Distinct().ToList();
         if (owners.Count == 0) return false;
-        Found.Add($"{what} (rewritten by {string.Join(", ", owners)})");
+        string line = $"{what} (rewritten by {string.Join(", ", owners)})";
+        if (!Found.Contains(line)) Found.Add(line);
         return true;
+    }
+
+    /// <summary>v1.0.23 (audit A2, A17): other mods' prefixes that Harmony would not run when our replacing prefix
+    /// skips the method. This Harmony skips a later prefix entirely once one returned false if it returns bool or
+    /// takes a by-ref, out or reference-type argument (MethodCreator.AffectsOriginal, checked in 0Harmony 3.0). Our
+    /// replacing prefixes now run at Priority.Low so ordinary prefixes come first; anything sorted after ours that
+    /// Harmony would skip makes us stand aside.</summary>
+    private static IEnumerable<string> SkippedBehindOurs(HarmonyLib.Patches info)
+    {
+        Patch? ours = null;
+        foreach (var p in info.Prefixes)
+            if (p.owner.StartsWith("gabri.bigmappathing") && p.PatchMethod.ReturnType == typeof(bool) && (ours == null || Before(p, ours))) ours = p;
+        if (ours == null) yield break;
+        foreach (var p in info.Prefixes)
+        {
+            if (p.owner.StartsWith("gabri.bigmappathing") || !Before(ours, p)) continue;
+            if (AffectsOriginal(p.PatchMethod)) yield return p.owner + " (its prefix runs after ours)";
+        }
+    }
+
+    private static bool Before(Patch a, Patch b) => a.priority != b.priority ? a.priority > b.priority : a.index < b.index;
+
+    internal static bool AffectsOriginal(MethodInfo fix)
+    {
+        if (fix.ReturnType == typeof(bool)) return true;
+        foreach (var par in fix.GetParameters())
+        {
+            if (par.Name == "__instance" || par.Name == "__state" || par.Name == "__originalMethod") continue;
+            if (par.IsOut || par.ParameterType.IsByRef || !par.ParameterType.IsValueType) return true;
+        }
+        return false;
     }
 
     private static void Check()
     {
-        Found.Clear();
-        PathSearch = T(AccessTools.Method(typeof(PathFinderJob), nameof(PathFinderJob.Execute)), "path search");
-        Position = T(AccessTools.PropertySetter(typeof(Thing), nameof(Thing.Position)), "pawn moves (region move skip)");
-        Mood = T(AccessTools.Method(typeof(SituationalThoughtHandler), "UpdateAllMoodThoughts"), "mood update");
-        Beauty = T(AccessTools.Method(typeof(BeautyUtility), nameof(BeautyUtility.AverageBeautyPerceptible)), "beauty");
-        Gas = T(AccessTools.Method(typeof(GasGrid), nameof(GasGrid.Tick)), "gas grid");
-        Ice = T(AccessTools.Method(typeof(TempTerrainManager), nameof(TempTerrainManager.Tick)), "ice");
-        NearCell = T(AccessTools.Method(typeof(CellFinder), nameof(CellFinder.TryFindRandomReachableCellNearPosition)), "nearby-cell search");
-        SpawnedRemove = T(AccessTools.Method(typeof(ThingOwner<Thing>), "Remove", new[] { typeof(Thing) }), "spawned-things removal");
-        ListRemove = T(AccessTools.Method(typeof(ListerThings), "RemoveSwap"), "thing list removal");
+        // v1.0.23 (audit A19): flags and reasons only accumulate. The checks now re-run at every load (A6); a flag that
+        // went back off could switch a speed-up on mid-session (e.g. list removal with a stale index).
+        PathSearch |= T(AccessTools.Method(typeof(PathFinderJob), nameof(PathFinderJob.Execute)), "path search");
+        Position |= T(AccessTools.PropertySetter(typeof(Thing), nameof(Thing.Position)), "pawn moves (region move skip)");
+        Mood |= T(AccessTools.Method(typeof(SituationalThoughtHandler), "UpdateAllMoodThoughts"), "mood update");
+        Beauty |= T(AccessTools.Method(typeof(BeautyUtility), nameof(BeautyUtility.AverageBeautyPerceptible)), "beauty");
+        Gas |= T(AccessTools.Method(typeof(GasGrid), nameof(GasGrid.Tick)), "gas grid");
+        Ice |= T(AccessTools.Method(typeof(TempTerrainManager), nameof(TempTerrainManager.Tick)), "ice");
+        NearCell |= T(AccessTools.Method(typeof(CellFinder), nameof(CellFinder.TryFindRandomReachableCellNearPosition)), "nearby-cell search");
+        SpawnedRemove |= T(AccessTools.Method(typeof(ThingOwner<Thing>), "Remove", new[] { typeof(Thing) }), "spawned-things removal");
+        ListRemove |= T(AccessTools.Method(typeof(ListerThings), "RemoveSwap"), "thing list removal");
         // v0.80: two more methods an exact speed-up replaces (or skips whole)
-        Overlays = T(AccessTools.Method(typeof(ThingOverlays), nameof(ThingOverlays.ThingOverlaysOnGUI)), "map labels, unless that change only swaps the per-thing label call (checked when labels are first drawn)");
-        Conditions = T(AccessTools.Method(typeof(GameConditionManager), nameof(GameConditionManager.DoSteadyEffects)), "ground visits (game conditions)");
+        Overlays |= T(AccessTools.Method(typeof(ThingOverlays), nameof(ThingOverlays.ThingOverlaysOnGUI)), "map labels, unless that change only swaps the per-thing label call (checked when labels are first drawn)");
+        Conditions |= T(AccessTools.Method(typeof(GameConditionManager), nameof(GameConditionManager.DoSteadyEffects)), "ground visits (game conditions)");
         bool res = false;
         foreach (var name in new[] { nameof(ReservationManager.IsReserved), nameof(ReservationManager.TryGetReserver), nameof(ReservationManager.FirstRespectedReserver),
                      nameof(ReservationManager.IsReservedAndRespected), nameof(ReservationManager.ReservedBy), nameof(ReservationManager.OnlyReservationsForJobDef),
                      nameof(ReservationManager.ReserversOf), nameof(ReservationManager.CanReserve), nameof(ReservationManager.CanReserveStack) })
             foreach (var m in typeof(ReservationManager).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Where(x => x.Name == name))
                 res |= T(m, "reservations: " + name);
-        Reservations = res;
+        Reservations |= res;
         // v0.94.4 (True Levels / As Above So Below II): code our own versions repeat instead of calling the game's.
         // Flags only ever go on: a speed-up that stood aside stays aside for the session.
         var global = AccessTools.Method(typeof(GenClosest), nameof(GenClosest.ClosestThing_Global));

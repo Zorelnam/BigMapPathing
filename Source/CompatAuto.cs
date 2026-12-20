@@ -72,8 +72,10 @@ public static class CompatAuto
     {
         try
         {
+            // v1.0.23 (audit A16): the exact id, with or without the game's "_steam"/"_copy" suffixes (a prefix match
+            // also matched other mods whose id merely starts the same, e.g. an addon)
             return ModsConfig.ActiveModsInLoadOrder.Any(m => string.Equals(m.PackageIdPlayerFacing, packageId, StringComparison.OrdinalIgnoreCase)
-                || (m.PackageId ?? "").StartsWith(packageId, StringComparison.OrdinalIgnoreCase)); // "_steam"/"_copy" suffixes
+                || string.Equals(m.PackageIdNonUnique, packageId, StringComparison.OrdinalIgnoreCase));
         }
         catch { return false; }
     }
@@ -111,7 +113,20 @@ public static class CompatAuto
     {
         s.compatModes ??= new Dictionary<string, int>();
         foreach (var e in Entries)
-            if (!e.Get(s)) s.compatModes[e.Id] = Off;
+            if (Array.IndexOf(V087Ids, e.Id) >= 0 && !e.Get(s)) s.compatModes[e.Id] = Off;
+    }
+
+    /// <summary>v1.0.23 (audit A1): the entries that existed when the v0.87 migration was written. Entries added later
+    /// with an off default (the two bill corrections) were wrongly marked "Off (you set it)" on a fresh install.</summary>
+    private static readonly string[] V087Ids = { "ceDeferMapGen", "skipEmptySaveGrids", "ceAmmoProjectile", "compatDbhSewage", "skipEmptySaveGridsVge" };
+
+    /// <summary>v1.0.23 (audit A1): undo the wrong Off on the two bill corrections once. They are corrections, not
+    /// speed-ups, so Auto is the safe side even if a player had really chosen Off.</summary>
+    public static void MigrateBillCorrections(BigMapPathingSettings s)
+    {
+        if (s.compatModes == null) return;
+        if (ModeOf(s, "compatBillsIgnoreRadius") == Off) s.compatModes.Remove("compatBillsIgnoreRadius");
+        if (ModeOf(s, "compatBillsAllMaps") == Off) s.compatModes.Remove("compatBillsAllMaps");
     }
 
     public static string Summary() => string.Join("; ", Entries.Select(e => $"{e.Label} [{e.Mod}]: {e.Reason}"));

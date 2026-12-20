@@ -239,6 +239,7 @@ public static class MapTrims
     private sealed class TempTerrainState { public bool valid; public int tick; public bool any; }
     private static readonly ConditionalWeakTable<Map, TempTerrainState> anyTempTerrain = new();
     private static Map? lastTempMap;
+    internal static void ForgetMap(Map map) { if (ReferenceEquals(lastTempMap, map)) { lastTempMap = null; lastTempState = null; } } // v1.0.23 (B10)
     private static TempTerrainState? lastTempState;
 
     public static void InitFreeze()

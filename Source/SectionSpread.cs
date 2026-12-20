@@ -43,6 +43,15 @@ public static class SectionSpread
 
     private static Game? game;
 
+    /// <summary>v1.0.23 (audit B10): a removed map's waiting sections would keep that whole map in memory.</summary>
+    internal static void ForgetMap(Map map)
+    {
+        if (waiting.Count == 0) return;
+        var gone = new List<Section>();
+        foreach (var s in waiting.Keys) if (s.map == map) gone.Add(s);
+        foreach (var s in gone) waiting.Remove(s);
+    }
+
     public static bool Prefix(Section __instance, CellRect view, ref bool __result, bool __runOriginal)
     {
         if (!__runOriginal) return false;

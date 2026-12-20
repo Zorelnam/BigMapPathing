@@ -33,6 +33,13 @@ public static class BillScan
     private static readonly List<Thing> inner = new();
     private static readonly HashSet<Thing> seen = new();
     private static readonly Dictionary<Bill, int> lastOutside = new();
+    internal static void ForgetMap(Map map) // v1.0.23 (audit C1-7): deleted bills and bills of a removed map
+    {
+        if (lastOutside.Count == 0) return;
+        var gone = new List<Bill>();
+        foreach (var b in lastOutside.Keys) if (b.deleted || b.Map == null || b.Map == map) gone.Add(b);
+        foreach (var b in gone) lastOutside.Remove(b);
+    }
     private static Game? game;
     private static bool bypass, restrict;
     public static string StepAsideReason = "";

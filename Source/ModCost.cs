@@ -46,7 +46,14 @@ public static class ModCost
         if (want == Active) return;
         if (want && Current.ProgramState != ProgramState.Playing && Current.ProgramState != ProgramState.Entry) return;
         try { if (want) Enable(); else Disable(); }
-        catch (Exception e) { Log.Error($"[BigMapPathing] Cost per mod failed: {e}"); Disable(); }
+        catch (Exception e)
+        {
+            // v1.0.23 (audit G7): switch the setting off too, or the next settings frame retries (seconds each, an error each time)
+            Log.Error($"[BigMapPathing] Cost per mod failed and was switched off: {e}");
+            Disable();
+            BigMapPathingMod.Settings.modCost = false;
+            Status = "off: failed to install (" + e.GetType().Name + ": " + e.Message + ")";
+        }
     }
 
     private static int ModFor(Assembly asm, string fallback)

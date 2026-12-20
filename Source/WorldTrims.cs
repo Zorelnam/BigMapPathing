@@ -287,7 +287,7 @@ public static class WorldTrims
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Plant thinning failed: {e}", 77140301); }
         try { CorpseTick(__instance); }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Corpse cleanup failed: {e}", 77140302); }
-        if (Verify.On) Verify.MapTick(__instance);
+        if (Verify.On || BigMapPathingMod.Settings.selfChecks) Verify.MapTick(__instance); // v1.0.23: also with self-checks (audit A8)
         try { HerdLod.MapTick(__instance); }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Herd simulation failed, herds released: {e}", 77140441); HerdLod.ReleaseAll(); }
         try { DaRocks.MapTick(__instance); }

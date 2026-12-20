@@ -19,6 +19,13 @@ public static class BillWake
     private const int SafetyTicks = 2500;
     private static readonly List<Bill> pending = new();
     private static readonly Dictionary<Bill, Map> sleeping = new();
+    internal static void ForgetMap(Map map) // v1.0.23 (audit C1-7): bills of a removed map
+    {
+        if (sleeping.Count == 0) return;
+        var gone = new List<Bill>();
+        foreach (var kv in sleeping) if (kv.Value == map) gone.Add(kv.Key);
+        foreach (var b in gone) sleeping.Remove(b);
+    }
     private static readonly HashSet<ThingDef> wakeDefs = new();
     private static readonly List<Bill> buf = new();
     private static bool defsDirty;

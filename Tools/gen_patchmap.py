@@ -70,6 +70,9 @@ by_feature = collections.defaultdict(set)
 dynamic = []
 for f in sorted(src.glob("*.cs")):
     text = f.read_text()
+    # object initialisers after new HarmonyMethod(...) ({ priority = ... }) would split the statement at the brace and
+    # lose the rest of the Patch call (v1.0.23: e.g. a postfix after a prefix with a priority); drop them first
+    text = re.sub(r'(HarmonyMethod\((?:[^()]|\([^()]*\))*\))\s*\{[^{}]*\}', r'\1', text)
     cls = re.search(r'(?:public|internal) (?:static )?(?:sealed )?class (\w+)', text)
     fileclass = cls.group(1) if cls else f.stem
     is_prof = f.stem in PROFILER_FILES

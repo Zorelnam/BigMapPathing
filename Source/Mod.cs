@@ -9,6 +9,9 @@ namespace BigMapPathing;
 
 public class BigMapPathingSettings : ModSettings
 {
+    /// <summary>v1.0.23: a shallow copy (for comparing presets without touching the real settings).</summary>
+    public BigMapPathingSettings Copy() => (BigMapPathingSettings)MemberwiseClone();
+
     // v0.81: a fresh install starts exactly as the Vanilla-safe preset (field values below). The defaults given to
     // Scribe_Values in ExposeData are the OLD defaults on purpose: the game doesn't write a value equal to its default,
     // so an existing settings file without a key means "the old default" and must keep reading as that.
@@ -141,7 +144,7 @@ public class BigMapPathingSettings : ModSettings
     public bool profileStats = false;
     public bool profileDetail = false;
     public int detailTarget = 0; // v0.29: 0 colonists, 1 hostiles, 2 all other pawns
-    public int settingsVersion = 0;
+    public int settingsVersion = 6; // v1.0.23 (audit A1): a fresh install starts current; the Scribe default stays 0 so old files still migrate
     public bool profileWorld = false;
     public bool profileFrame = false;
     public bool profileCombat = false;
@@ -399,7 +402,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.22";
+    public const string ModVersion = "1.0.23";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -429,10 +432,12 @@ public class BigMapPathingMod : Mod
             Settings.settingsVersion = 4;
             WriteSettings();
         }
-        if (Settings.settingsVersion < 5)
+        if (Settings.settingsVersion < 6)
         {
-            // v0.96.3 capped the memory restart size; the option itself is gone since v0.96.4
-            Settings.settingsVersion = 5;
+            // v0.96.3 capped the memory restart size (option gone since v0.96.4); v1.0.23 undoes the wrong "Off" that
+            // the v0.87 migration gave the two bill corrections on fresh installs (audit A1). One write for both.
+            CompatAuto.MigrateBillCorrections(Settings);
+            Settings.settingsVersion = 6;
             WriteSettings();
         }
         CompatAuto.Resolve(Settings); // v0.87: on/off from the active mod list, before anything is patched
@@ -495,9 +500,12 @@ public class BigMapPathingMod : Mod
         // v0.61: after a game is loaded every mod has patched, so the optional per-mod and work giver timers go in then
         try { harmony.Patch(AccessTools.Method(typeof(Game), nameof(Game.FinalizeInit)), postfix: new HarmonyMethod(typeof(BigMapPathingMod), nameof(GameReady_Postfix))); }
         catch (System.Exception e) { Log.Warning($"[BigMapPathing] {e.Message}"); }
+        // v1.0.23 (audit A6): a new game generates its first map before FinalizeInit; run the late checks before that
+        try { harmony.Patch(AccessTools.Method(typeof(MapGenerator), nameof(MapGenerator.GenerateMap)), prefix: new HarmonyMethod(typeof(LateChecks), nameof(LateChecks.BeforeMapGen)) { priority = Priority.First }); }
+        catch (System.Exception e) { Log.Warning($"[BigMapPathing] {e.Message}"); }
     }
 
-    public static void GameReady_Postfix() { LateChecks.RunOnce(); ModCost.Sync(); WorkGiverProfiler.Sync(); BillProfiler.Sync(); StorytellerProfiler.Sync(); }
+    public static void GameReady_Postfix() { LateChecks.Run(); ModCost.Sync(); WorkGiverProfiler.Sync(); BillProfiler.Sync(); StorytellerProfiler.Sync(); }
 
     public override string SettingsCategory() => "Big Map Pathing";
 
@@ -575,11 +583,11 @@ public class BigMapPathingMod : Mod
         Rect row = l.GetRect(30f);
         float bw = (row.width - 20f) / 3f;
         if (Widgets.ButtonText(new Rect(row.x, row.y, bw, 30f), "Vanilla-safe")) Presets.Apply(s, 0);
-        TooltipHandler.TipRegion(new Rect(row.x, row.y, bw, 30f), "No trims: nothing is simulated less. Almost everything here gives exactly vanilla's results; a few speed-ups make equally valid choices a little differently (path estimates that account for speed and terrain, which of several reachable cells is picked, the order of an internal thing list, world pawns put to sleep a little earlier, ideologies nobody on your maps follows updating every 2000 ticks, beauty and full-storage-cell values remembered for a few seconds). Untick those for strict vanilla.");
+        TooltipHandler.TipRegion(new Rect(row.x, row.y, bw, 30f), "No trims: nothing is simulated less. Almost everything here gives exactly vanilla's results; a few speed-ups make equally valid choices a little differently (path estimates that account for speed and terrain, which of several reachable cells is picked, the order of an internal thing list, world pawns put to sleep a little earlier, ideologies nobody on your maps follows updating every 2000 ticks, beauty and full-storage-cell values remembered for a few seconds, the freezing check skipping cells that can't change, which shifts later random numbers). Fewer fish shadows changes only the picture. Untick those for strict vanilla.");
         if (Widgets.ButtonText(new Rect(row.x + bw + 10f, row.y, bw, 30f), "Balanced")) Presets.Apply(s, 1);
-        TooltipHandler.TipRegion(new Rect(row.x + bw + 10f, row.y, bw, 30f), "Exact speed-ups plus the tested light trims: off-screen wildlife detail, wind, ground weather, work search memory, long colonist trips, alert limit 250 ms, wild plant batching 4.");
+        TooltipHandler.TipRegion(new Rect(row.x + bw + 10f, row.y, bw, 30f), "Exact speed-ups plus the tested light trims: off-screen wildlife, hostile and downed-pawn detail (adaptive), slower updates of far animals (every 60 ticks), wind, ground weather, work search memory (600 ticks), stored-item re-checks every 4th time, long colonist trips, alert limit 250 ms, wild plant batching 4, idle player turrets, prisoners' detail, the CE idle turret beat, starving animals' food search memory and sharing, refuelling waits until fuel appears. Interface: portrait redraw limit (1 s), smooth camera, map redraws spread over frames (8 per frame).");
         if (Widgets.ButtonText(new Rect(row.x + 2f * (bw + 10f), row.y, bw, 30f), "Maximum speed")) Presets.Apply(s, 2);
-        TooltipHandler.TipRegion(new Rect(row.x + 2f * (bw + 10f), row.y, bw, 30f), "Balanced plus every experimental option: herds (mixed species), resting loners, wander jumps, plant batching 8, bills: storage first, list search and wake-up, slow updates for visitors and colony animals, aggressive world pawn mothballing.");
+        TooltipHandler.TipRegion(new Rect(row.x + 2f * (bw + 10f), row.y, bw, 30f), "Balanced plus every experimental option: herds (mixed species), resting loners, wander jumps, plant batching 8, bills: storage first, list search and wake-up, slow updates for visitors and colony animals, aggressive world pawn mothballing, longer work memory while nothing changed (1500 ticks), off-screen pawns don't turn to face. Interface: steady 30 FPS with the rest of each frame going to TPS, portrait limit 2 s, map redraws 4 per frame, right-click menu refresh 500 ms.");
         l.Gap(6f);
 
         Note(l, "Section titles say what an option does to the game: (exact) = same results as vanilla, only faster; (trim) = small, mostly off-screen changes to how the game is simulated; (experimental) = bigger simplifications, off unless you pick them. Hover any option for details.");
@@ -645,7 +653,7 @@ public class BigMapPathingMod : Mod
 
         Section(l, "Map and world bookkeeping (exact)");
         Check(l, "Fast path search reset", ref s.fastReset,
-            "Vanilla clears a node array the size of the whole map before every path search. Only the cells a search touches are reset instead. Identical paths.");
+            "Vanilla clears a node array the size of the whole map before every path search. Only the cells a search touches are reset instead. Identical paths." + (Patches.SearchBroken ? " Status: OFF for this session, it failed once (see the log); the game's own search is used." : Rewrites.PathSearch ? " Status: standing aside, another mod changes the path search." : ""));
         Check(l, "Path search buffers sized to the path, not the map", ref s.smallPathBuffers,
             "Every path search the game runs in a tick gets its own buffer for the finished path, with room for one entry per map cell: 12 MB each on 1000x1000. Right after loading, hundreds of pawns ask for a path at once, and the game kept ~600 of these (about 9 GB) for the rest of the session; in the Dec 10 test this ran the PC out of memory. The buffer now starts with room for 1,024 cells and grows when a path is longer; spare buffers beyond 64 are freed every 250 ticks. Same paths. Restart after changing. Status: " + PathBuffers.Status);
         Check(l, "Fast thing removal (map thing lists)", ref s.fastListRemove,
@@ -663,7 +671,7 @@ public class BigMapPathingMod : Mod
         Check(l, "Faster ground weather visits", ref s.fastGroundVisits,
             "Each tick the game visits hundreds of cells for snow, rain, decay and game-condition effects. On every visit it asked each active game condition to act on the cell and checked every thing in it for decay, plants included. Now the condition step is skipped while no active condition has a per-cell effect, and things that can never decay (plants, buildings...) skip the decay check. Same results. Steps aside if another mod patches those effects. Skipped: " + GroundFast.ConditionSkips.ToString("N0") + " condition calls, " + GroundFast.DeteriorateSkips.ToString("N0") + " decay checks.");
         Check(l, "Freezing: only visit water and cells near ice", ref s.freezeWaterOnly,
-            "Odyssey's freezing/melting checks temperature and room for ~600 random cells per tick on a 1000x1000 map. Only water, freezable terrain, ice and cells within 3 of ice can ever change, so only those are visited (same order), from a candidate list refreshed in the background (a full pass every ~1,000 ticks on 1000x1000; water and freezable ground are always on it).");
+            "Odyssey's freezing/melting checks temperature and room for ~600 random cells per tick on a 1000x1000 map. Only water, freezable terrain, ice and cells within 3 of ice can ever change, so only those are visited (same order), from a candidate list refreshed in the background (a full pass every ~1,000 ticks on 1000x1000; water and freezable ground are always on it; new ice and new water join it at once). Same odds of freezing and melting, but not the same random numbers: the game rolls a melt chance on every warm cell it visits, so skipping cells that can't change shifts later random draws (\"same odds, different draw\").");
 
 
         Section(l, "Pathfinding (trim: paths may differ slightly)");
@@ -1061,8 +1069,8 @@ public class BigMapPathingMod : Mod
     }
 
     // ---------------- v0.68 compatibility: patches made for specific other mods ----------------
-    private static bool Loaded(string packageIdPart) =>
-        ModsConfig.ActiveModsInLoadOrder.Any(m => m.PackageIdPlayerFacing.IndexOf(packageIdPart, System.StringComparison.OrdinalIgnoreCase) >= 0);
+    // v1.0.23 (audit A16): the same rule as the Auto decisions, so "(loaded)" and "Auto: on/off" agree
+    private static bool Loaded(string packageId) => CompatAuto.Active(packageId);
 
     private static void DrawCompatibility(Listing_Standard l, BigMapPathingSettings s)
     {
@@ -1081,7 +1089,7 @@ public class BigMapPathingMod : Mod
         Check(l, "Idle CE turrets search on a 15-tick beat (trim)", ref s.ceTurretIdleBeat,
             (CeCompat.Loaded ? "" : "(Combat Extended isn't loaded, so this does nothing.) ") + "Only with Combat Extended; a trim, so it's never switched on automatically. CE turrets with no target search for one every tick (vanilla turrets: every 15 ticks). With this on, a CE turret without a target or forced target searches every 15 ticks. Turrets with a target still decide every tick, so their rate of fire is unchanged; an idle CE turret may react up to 15 ticks (0.25 s) later. Skipped: " + TurretIdle.CeBeatSkips.ToString("N0"));
 
-        Section(l, "Simple Baby Carry" + (Loaded("simplebabycarry") ? "  (loaded)" : "  (not loaded)"));
+        Section(l, "Simple Baby Carry" + (Loaded("b4ttl3m3ds.simplebabycarry") ? "  (loaded)" : "  (not loaded)"));
         CompatAuto.Row(l, s, "compatSbcWorkScan", "Only with Simple Baby Carry. That mod patches the game's breastfeeding and tending job checks, so \"Work searches look only at pawns the job can be for\" stood aside for them (test Dec 9: breastfeeding searches 0.5-0.8 ms each, never finding a job without babies). Its patches were read: on those two jobs they only turn a candidate down, or accept a baby the colony should tend (the test the filter keeps), so the filter can run with them. Bottle feeding still stands aside (its patch can redirect that job). The filter's self-check still compares with the job check including that mod's patches. Restart after changing. Status: " + WorkScanFilter.Status);
 
         Section(l, "Dark Ages: Beasts and Monsters" + (Loaded("Van.Beasts") ? "  (loaded)" : "  (not loaded)"));
@@ -1121,7 +1129,7 @@ public class BigMapPathingMod : Mod
         Note(l, $"Spawned-thing removals: {FastSpawnedRemove.FastRemovals:N0} ({FastSpawnedRemove.UnorderedRemovals:N0} instant). List removals: {FastListRemove.FastHits:N0}, index rebuilds: {FastListRemove.Rebuilds:N0}");
         Note(l, $"Ice: {FastIce.Ticks:N0} ticks, {FastIce.Visits:N0} cells, {FastIce.WarmSkips:N0} skipped. Gas: {(FastGas.Owner.Length > 0 ? "handled by " + FastGas.Owner + ", " : "")}{FastGas.Ticks:N0} ticks, {FastGas.Visits:N0} cells");
         Note(l, $"World pawns: {WorldPawnTrims.ExtraMothballed:N0} extra mothballed, {WorldPawnTrims.EarlyPasses:N0} early passes. Pawn graphics prepared ahead: {PawnPrewarm.Prepared:N0}");
-        Note(l, $"Path searches since launch: {Stats.LifetimeSearches:N0} (fast: {Stats.LifetimeFast:N0})");
+        Note(l, $"Path searches since launch: {Stats.LifetimeSearches:N0} (fast: {Stats.LifetimeFast:N0}; counted only while path stats, the slow path log or heat maps are on)");
 
         Section(l, "Memory");
         GcTuner.DrawSettings(l);
@@ -1192,13 +1200,14 @@ public class BigMapPathingMod : Mod
             s.slowPathMs = 0; s.hitchMs = 0;
             s.verifyMode = false; s.rateLog = false; s.watchGameUpdates = false;
             Verify.Configure(false, s.verifyRate);
+            ModCost.Sync(); WorkGiverProfiler.Sync(); BillProfiler.Sync(); // v1.0.23 (audit A10/G8): unhook the on-demand ones now
             Messages.Message("Big Map Pathing: all logging and profilers off. Restart the game to remove the profilers completely.", MessageTypeDefOf.NeutralEvent, false);
         }
         Check(l, "Speed log (speed.csv)", ref s.writeSpeed,
             "One line every 5 seconds: real TPS, FPS, how busy the simulation is. Cheap; keep it on when comparing speed.");
         Check(l, "Diagnostics (diag.csv, herds.csv, work_searches.csv, mods.csv)", ref s.profileDiag,
-            "Every 5 seconds: memory allocated and garbage collections, pawn counts by kind and how many get light updates, herds and plant batching, region rebuilds, each colonist's job searches, and the cost of each mod summed from the profiler timers that are on.");
-        Check(l, "Event timeline (events.csv)", ref s.profileEvents, "Letters, incidents, cold snaps, weather, raids and groups.");
+            "Every 5 seconds: memory allocated and garbage collections, pawn counts by kind and how many get light updates, herds and plant batching, region rebuilds, each colonist's job searches, and the cost of each mod summed from the profiler timers that are on. Installed at startup: restart after switching it on (or off, to remove its hooks).");
+        Check(l, "Event timeline (events.csv)", ref s.profileEvents, "Letters, incidents, cold snaps, weather, raids and groups. Installed at startup: restart after switching it on (or off, to remove its hooks).");
         s.hitchMs = IntSlider(l, s.hitchMs == 0 ? "Hitch catcher: off" : $"Hitch catcher: log ticks or frames slower than {s.hitchMs} ms (hitches.csv)", s.hitchMs, 0, 250,
             "Breaks each hitch down by the timers of the profilers that are on, every part of the game tick (profile_ticks.csv) and any single thing whose tick took 2 ms or more. Turning it on needs a restart. Caught: " + Hitches.Caught.ToString("N0"));
         s.slowPathMs = IntSlider(l, s.slowPathMs == 0 ? "Slow path log: off" : $"Slow path log: searches over {s.slowPathMs} ms (slow_paths.csv)", s.slowPathMs, 0, 100,

@@ -22,10 +22,13 @@ public static class LateChecks
 
     public static void Add(string name, Action check) => checks.Add((name, check));
 
-    /// <summary>From Game.FinalizeInit (main thread). Runs once per session.</summary>
-    public static void RunOnce()
+    /// <summary>v1.0.23 (audit A6): runs before the first map generation of the session (a new game makes its map
+    /// before Game.FinalizeInit) and again at every Game.FinalizeInit, so mods that patch later in the session are
+    /// seen at the next load too. Main thread. Checks only ever turn speed-ups off.</summary>
+    public static void BeforeMapGen() { if (!done) Run(); }
+
+    public static void Run()
     {
-        if (done) return;
         done = true;
         foreach (var (name, check) in checks)
         {

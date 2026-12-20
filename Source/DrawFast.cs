@@ -183,6 +183,7 @@ public static class DrawFast
     public static Profiler.Slot? SlotGlobal, SlotReach, SlotWalk;
     private static int reach, reachFrame = -999999;
     private static MapDrawer? reachFor;
+    internal static void ForgetMap(Map map) { if (ReferenceEquals(reachFor, map.mapDrawer)) reachFor = null; } // v1.0.23 (B10)
 
     // how far a section's drawing bounds reach beyond its own 17x17 cells
     private static int Reach(Section sec)

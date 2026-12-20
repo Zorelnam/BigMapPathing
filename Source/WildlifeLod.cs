@@ -117,6 +117,7 @@ public static class WildlifeLod
 
     private static int viewRectTick = -1;
     private static Map? viewMap;
+    internal static void ForgetMap(Map map) { playerPos.Remove(map); if (ReferenceEquals(viewMap, map)) viewMap = null; } // v1.0.23 (B10)
     private static CellRect viewRect;
 
     /// <summary>Is this cell inside the camera view (+4 cells) of the map the player is looking at? Cached per tick.</summary>

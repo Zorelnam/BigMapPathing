@@ -21,6 +21,7 @@ public static class PawnPrewarm
     public static long Prepared;
     private static int cursor, rest;
     private static Map? lastMap;
+    internal static void ForgetMap(Map map) { if (ReferenceEquals(lastMap, map)) { lastMap = null; failed.Clear(); } } // v1.0.23 (C2-12)
     private static readonly HashSet<Pawn> failed = new(); // bugcheck: ok R1 cleared when the map changes
     private static readonly long budget = (long)(Stopwatch.Frequency * BudgetMs / 1000.0);
 

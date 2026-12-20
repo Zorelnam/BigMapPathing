@@ -67,6 +67,8 @@ public static class FastGas
         diffuse = AccessTools.MethodDelegate<Action<GasGrid, IntVec3>>(AccessTools.Method(typeof(GasGrid), "TryDiffuseGases", new[] { typeof(IntVec3) }));
     }
 
+    internal static void ForgetMap(Map map) { if (lastGrid != null && ReferenceEquals(mapRef(lastGrid), map)) { lastGrid = null; lastState = null; } } // v1.0.23 (B10)
+
     private static State? Get(GasGrid g)
     {
         if (ReferenceEquals(g, lastGrid)) return lastState;
@@ -115,7 +117,7 @@ public static class FastGas
     public static bool Tick_Prefix(GasGrid __instance, bool __runOriginal)
     {
         if (!__runOriginal) return false; // another mod already replaced this call
-        if (!BigMapPathingMod.Settings.fastGas || Rewrites.Gas || StepAside()) return true;
+        if (!BigMapPathingMod.Settings.fastGas || Rewrites.Gas || !SelfChecks.Gas.Active || StepAside()) return true;
         var g = __instance;
         if (!g.CalculateGasEffects) return false;
         Map map = mapRef(g);

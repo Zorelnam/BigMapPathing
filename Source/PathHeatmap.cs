@@ -45,7 +45,7 @@ public static class PathHeatmap
         for (int i = 0; i < path.Length; i++) path[i] = job.path[i];
         queue.Enqueue(new Rec
         {
-            states = FastSearch.CaptureStates(ref job, BigMapPathingMod.Settings.fastReset && !Rewrites.PathSearch),
+            states = FastSearch.CaptureStates(ref job, BigMapPathingMod.Settings.fastReset && !Rewrites.PathSearch && !Patches.SearchBroken),
             path = path, start = job.start, dest = job.destCell, w = lastCell.x + 1, h = lastCell.z + 1,
             ms = ms, expanded = expanded, who = who, map = map, time = DateTime.Now,
         });

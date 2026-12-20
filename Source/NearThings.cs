@@ -61,6 +61,7 @@ public static class NearThings
 
     private static readonly ConditionalWeakTable<DynamicDrawManager, State> states = new ConditionalWeakTable<DynamicDrawManager, State>();
     private static State? current;
+    internal static void ForgetMap(Map map) { current = null; } // v1.0.23 (B10): only a pointer to the state being drawn this frame
 
     public static string Status()
     {

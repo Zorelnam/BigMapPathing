@@ -304,6 +304,7 @@ public static class HeldPawnsCache
     private static bool checking;
     private sealed class Entry { public int version = -1; public readonly List<Pawn> snap = new(); }
     private static readonly Dictionary<MapPawns, Entry> walked = new(); // bugcheck: ok R1 keyed by map pawn trackers; GameReset empties it
+    internal static void ForgetMap(Map map) { if (map.mapPawns != null) walked.Remove(map.mapPawns); } // v1.0.23 (audit C2-1/D5): a removed map stayed alive here
     private static AccessTools.FieldRef<MapPawns, List<Pawn>>? resultOf;
 
     private static Guard MakeGuard()

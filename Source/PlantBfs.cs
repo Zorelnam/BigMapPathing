@@ -32,6 +32,7 @@ public static class PlantBfs
     private static readonly Dictionary<Region, int> index = new();
     private static IntVec3 nbCell = IntVec3.Invalid;
     private static Map? nbMap;
+    internal static void ForgetMap(Map map) { if (ReferenceEquals(nbMap, map)) { nbMap = null; nbGen = -1; regs.Clear(); index.Clear(); } } // v1.0.23 (B10)
     private static RegionType nbTypes;
     private static float nbRadius = -1f;
     private static int nbGen = -1;

@@ -41,12 +41,23 @@ public static class Verify
         Mask = r - 1;
     }
 
-    /// <summary>True for about 1 in N calls while paranoid mode is on (main thread only).</summary>
+    /// <summary>v1.0.23 (audit A14): how many AsVanilla calls are running on any thread; while 0 the ThreadStatic
+    /// flag needn't be read.</summary>
+    private static int vanillaDepth;
+    private static int countdown = 1;
+
+    /// <summary>True for about 1 in N calls while paranoid mode is on (main thread only). v1.0.23 (audit A14): a
+    /// countdown with random gaps (mean N, xorshift: no game RNG) so most calls are one decrement and a branch; the
+    /// thread test and the generator run only when the countdown ends.</summary>
     public static bool Sample()
     {
-        if (Vanilla || (!On && BigMapPathingMod.Settings?.selfChecks != true) || !UnityData.IsInMainThread) return false;
-        uint x = state; x ^= x << 13; x ^= x >> 17; x ^= x << 5; state = x; // xorshift: no game RNG used
-        return (x & (uint)(On ? Mask : SelfCheckMask)) == 0;
+        if (vanillaDepth != 0 && Vanilla) return false;
+        if (!On && BigMapPathingMod.Settings?.selfChecks != true) return false;
+        if (--countdown > 0) return false; // a racy decrement off the main thread only skews one gap
+        uint x = state; x ^= x << 13; x ^= x >> 17; x ^= x << 5; state = x;
+        int n = (On ? Mask : SelfCheckMask) + 1;
+        countdown = 1 + (int)(x % (uint)(2 * n - 1)); // uniform 1..2n-1, mean n
+        return UnityData.IsInMainThread;
     }
 
     private static Check Get(string name)
@@ -76,8 +87,9 @@ public static class Verify
     {
         bool before = Vanilla;
         Vanilla = true;
+        System.Threading.Interlocked.Increment(ref vanillaDepth);
         try { return f(); }
-        finally { Vanilla = before; }
+        finally { Vanilla = before; System.Threading.Interlocked.Decrement(ref vanillaDepth); }
     }
 
     public static string Summary()
@@ -94,8 +106,11 @@ public static class Verify
     // ---------------- whole-map checks (from Map.MapPostTick) ----------------
     public static void MapTick(Map map)
     {
-        if (!On) return;
-        if ((Find.TickManager.TicksGame + map.uniqueID * 7) % 20000 != 0) return; // a full-map scan: ~1/3 game day apart
+        if (!On && BigMapPathingMod.Settings?.selfChecks != true) return;
+        // a full-map scan: ~1/3 game day apart in paranoid mode; v1.0.23 (audit A8): also once a game day with
+        // ordinary self-checks, where a mismatch turns the gas or ice speed-up off
+        int period = On ? 20000 : 60000;
+        if ((Find.TickManager.TicksGame + map.uniqueID * 7) % period != 0) return;
         try
         {
             var (gas, missing, built) = FastGas.Coverage(map);

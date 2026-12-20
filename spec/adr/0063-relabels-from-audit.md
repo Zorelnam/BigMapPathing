@@ -1,0 +1,19 @@
+# ADR-0063: Labels corrected by the 2026-12-19 audit ("exact" that are really "same odds")
+
+Status: Accepted (2026-12-20, under ADR-0062; the player asked for every confirmed audit finding to be fixed)
+
+## Context
+ADR-0001/0013: an option that makes an equally valid choice differently, or draws different random numbers with the
+same odds, is labelled E~ ("same odds, different draw") and says so in its tooltip. The audit found options labelled
+E that are E~. Checked against the 1.7.5041 game code before relabelling.
+
+## Decision
+- **Freezing: only water and cells near ice (freezeWaterOnly)** becomes E~. 1.7's FreezeManager.DoIceMelting rolls
+  `Rand.Chance` on every visited cell at 2 °C or warmer before it looks for ice, so skipping cells that can't change
+  removes random draws and shifts every later random number. The odds of freezing and melting per cell visit are
+  vanilla's (and, since v1.0.23, new ice reaches the candidate set at once, audit B1). Stays on by default, like the
+  other E~ options.
+- Further relabels from this audit are added below as they are verified.
+
+## Consequences
+Tooltips and features.md say "same odds, different draw" for these. Nothing else changes.

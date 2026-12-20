@@ -27,6 +27,7 @@ public static class WorkSkip
     // workSkipKeyedTicks. Orders, forbidding, zones and areas reset it like the normal memory.
     private struct Keyed { public int tick; public List<Thing> list; public int version; }
     private static readonly Dictionary<long, Keyed> keyed = new(); // bugcheck: ok R1 cleared with `until`
+    internal static void ForgetMap(Map map) { keyed.Clear(); until.Clear(); } // v1.0.23 (audit C1-7): `keyed` holds the map's lister lists
     private static readonly Dictionary<WorkGiverDef, bool> listFed = new(); // bugcheck: ok R1 one entry per def
     private static AccessTools.FieldRef<List<Thing>, int>? listVersion;
     public static long KeyedSkipped;

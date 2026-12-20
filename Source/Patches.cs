@@ -19,14 +19,25 @@ public static class Patches
 
         void Try(string label, Action patch)
         {
+            var before = Ours(harmony);
             try { patch(); ok.Add(label); }
-            catch (Exception e) { failed.Add(label); Log.Error($"[BigMapPathing] Failed to patch {label}: {e}"); }
+            catch (Exception e)
+            {
+                failed.Add(label);
+                // v1.0.23 (audit A3): a group whose later patch fails must not stay half installed (e.g. snow scaled but
+                // deterioration not, or the gas tick skipping cells with no write hook feeding it). Take back every
+                // patch this group added, so the game's code runs as before for this feature.
+                int undone = 0;
+                foreach (var (m, fix) in Ours(harmony))
+                    if (!before.Contains((m, fix))) { try { harmony.Unpatch(m, fix); undone++; } catch { } }
+                Log.Error($"[BigMapPathing] Failed to patch {label} ({undone} of its patches taken back, so the game's code runs): {e}");
+            }
         }
 
         SlowPathLog.Init();
         Try("PathFinderJob.Execute", () => harmony.Patch(
             AccessTools.Method(typeof(PathFinderJob), nameof(PathFinderJob.Execute)),
-            prefix: new HarmonyMethod(typeof(Patches), nameof(Execute_Prefix)),
+            prefix: new HarmonyMethod(typeof(Patches), nameof(Execute_Prefix)) { priority = Priority.Low },
             postfix: new HarmonyMethod(typeof(Patches), nameof(Execute_Postfix))));
 
         Try("PathFinder.PathFinderTick", () => harmony.Patch(
@@ -60,7 +71,7 @@ public static class Patches
 
         Try("ListerThings.RemoveSwap", () => harmony.Patch(
             AccessTools.Method(typeof(ListerThings), "RemoveSwap"),
-            prefix: new HarmonyMethod(typeof(FastListRemove), nameof(FastListRemove.Prefix))));
+            prefix: new HarmonyMethod(typeof(FastListRemove), nameof(FastListRemove.Prefix)) { priority = Priority.Low }));
 
         Try("ThingOwner<Thing>.Remove", () =>
         {
@@ -177,15 +188,20 @@ public static class Patches
         Try("GasGrid (fast gas)", () =>
         {
             FastGas.Init();
-            harmony.Patch(AccessTools.Method(typeof(GasGrid), nameof(GasGrid.Tick)),
-                prefix: new HarmonyMethod(typeof(FastGas), nameof(FastGas.Tick_Prefix)));
+            // v1.0.23 (audit A3): the write hooks first, and both of the game's int-index overloads must be there;
+            // the tick replacement skips every cell those hooks didn't mark, so it is installed only after them.
+            int writes = 0;
             foreach (var m in typeof(GasGrid).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly))
             {
                 if (m.Name != nameof(GasGrid.SetDirect)) continue;
                 var ps = m.GetParameters();
                 if (ps.Length == 0 || ps[0].ParameterType != typeof(int)) continue;
                 harmony.Patch(m, postfix: new HarmonyMethod(typeof(FastGas), nameof(FastGas.SetDirect_Postfix)));
+                writes++;
             }
+            if (writes != 2) throw new Exception($"expected the game's 2 GasGrid.SetDirect(int, ...) methods, found {writes}");
+            harmony.Patch(AccessTools.Method(typeof(GasGrid), nameof(GasGrid.Tick)),
+                prefix: new HarmonyMethod(typeof(FastGas), nameof(FastGas.Tick_Prefix)) { priority = Priority.Low });
         });
 
         Try("WildPlantSpawner.CheckSpawnWildPlantAt (edge-first plants)", () =>
@@ -197,8 +213,11 @@ public static class Patches
         Try("TempTerrainManager.Tick (fast ice)", () =>
         {
             FastIce.Init();
+            // v1.0.23 (audit B1): terrain changes reach the candidate set at once; installed before the tick replacement
+            harmony.Patch(AccessTools.Method(typeof(TerrainGrid), "DoTerrainChangedEffects"),
+                postfix: new HarmonyMethod(typeof(FastIce), nameof(FastIce.TerrainChanged_Postfix)));
             harmony.Patch(AccessTools.Method(typeof(RimWorld.TempTerrainManager), nameof(RimWorld.TempTerrainManager.Tick)),
-                prefix: new HarmonyMethod(typeof(FastIce), nameof(FastIce.Tick_Prefix)));
+                prefix: new HarmonyMethod(typeof(FastIce), nameof(FastIce.Tick_Prefix)) { priority = Priority.Low });
         });
 
         // ---- v0.12: colony + UI ----
@@ -235,28 +254,77 @@ public static class Patches
         Log.Message($"[BigMapPathing] v{BigMapPathingMod.ModVersion} loaded. {Status}. Fast reset: {BigMapPathingMod.Settings.fastReset}. Fast list removal: {BigMapPathingMod.Settings.fastListRemove}. Fast spawned search: {BigMapPathingMod.Settings.fastSpawnedSearch}. Wildlife LOD: {BigMapPathingMod.Settings.wildlifeLod} (every {BigMapPathingMod.Settings.lodInterval}). Stats: {Stats.FilePath}");
     }
 
+    /// <summary>Every (game method, our patch method) pair this Harmony id has installed right now.</summary>
+    private static HashSet<(System.Reflection.MethodBase, System.Reflection.MethodInfo)> Ours(Harmony h)
+    {
+        var set = new HashSet<(System.Reflection.MethodBase, System.Reflection.MethodInfo)>();
+        foreach (var m in h.GetPatchedMethods())
+        {
+            var info = Harmony.GetPatchInfo(m);
+            if (info == null) continue;
+            foreach (var list in new[] { info.Prefixes, info.Postfixes, info.Transpilers, info.Finalizers })
+                foreach (var p in list) if (p.owner == h.Id) set.Add((m, p.PatchMethod));
+        }
+        return set;
+    }
+
     // Runs on job worker threads.
     [System.ThreadStatic] private static int lastExpanded;
 
+    /// <summary>v1.0.23 (audit A15): path search counters and timing only while something reads them (path stats,
+    /// slow path log or heat maps); otherwise every search on every worker thread paid two timestamps and 4-6
+    /// interlocked adds on shared counters.</summary>
+    public static bool StatsWanted
+    {
+        get { var s = BigMapPathingMod.Settings; return s.writeStats || s.slowPathMs > 0 || s.pathHeatmaps; }
+    }
+
     public static bool Execute_Prefix(ref PathFinderJob __instance, out long __state, bool __runOriginal)
     {
-        __state = Stopwatch.GetTimestamp();
+        __state = StatsWanted ? Stopwatch.GetTimestamp() : 0;
         lastExpanded = -1;
         if (!__runOriginal) return false; // another mod already replaced this call
-        if (!BigMapPathingMod.Settings.fastReset || Rewrites.PathSearch)
+        if (!BigMapPathingMod.Settings.fastReset || Rewrites.PathSearch || SearchBroken)
         {
             return true; // run vanilla, still timed by the postfix
         }
-        int expanded = FastSearch.Execute(ref __instance);
-        lastExpanded = expanded;
-        Stats.AddExpanded(expanded);
-        return false;
+        try
+        {
+            int expanded = FastSearch.Execute(ref __instance);
+            lastExpanded = expanded;
+            if (__state != 0) Stats.AddExpanded(expanded);
+            return false;
+        }
+        catch (Exception e)
+        {
+            // v1.0.23 (audit A4/B5): a failure here (e.g. a game hotfix changed the job's data) would otherwise fail
+            // every path search on every tick. Fall back to the game's search for the rest of the session; the game
+            // clears the whole grid itself, so a half-run fast search leaves nothing to repair. Reported from the
+            // main thread (this runs on job worker threads).
+            SearchBroken = true;
+            pendingSearchError ??= e.GetType().Name + ": " + e.Message;
+            lastExpanded = -1;
+            return true;
+        }
+    }
+
+    /// <summary>v1.0.23: the fast path search threw once and is off for this session (the game's search runs).</summary>
+    public static volatile bool SearchBroken;
+    private static volatile string? pendingSearchError;
+
+    private static void ReportSearchError()
+    {
+        var e = pendingSearchError;
+        if (e == null) return;
+        pendingSearchError = null;
+        Log.Error("[BigMapPathing] Fast path search failed and is off for this session; the game's own search is used. Error: " + e);
     }
 
     public static void Execute_Postfix(ref PathFinderJob __instance, long __state)
     {
+        if (__state == 0) return;
         long elapsed = Stopwatch.GetTimestamp() - __state;
-        Stats.AddSearch(elapsed, __instance.path.Length, BigMapPathingMod.Settings.fastReset && !Rewrites.PathSearch);
+        Stats.AddSearch(elapsed, __instance.path.Length, lastExpanded >= 0);
         SlowPathLog.Note(ref __instance, elapsed * 1000.0 / Stopwatch.Frequency, lastExpanded);
     }
 
@@ -268,6 +336,7 @@ public static class Patches
         Stats.AddMainThread(Stopwatch.GetTimestamp() - __state);
         Stats.MaybeFlush();
         PathBuffers.AfterTick(__instance); // v0.99.11
+        if (SearchBroken) ReportSearchError();
     }
 
     private static AccessTools.FieldRef<PathFinder, Map>? pathFinderMapRef;

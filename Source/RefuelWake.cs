@@ -30,6 +30,14 @@ public static class RefuelWake
     private static BigMapPathingSettings S => BigMapPathingMod.Settings;
     private sealed class Sleep { public Map map = null!; public int until; public ThingFilter filter = null!; }
     private static readonly Dictionary<Thing, Sleep> sleeping = new();
+    /// <summary>v1.0.23 (audit C1-7/B10): sleepers of a removed map (a caravan camp's tents) kept that map alive.</summary>
+    internal static void ForgetMap(Map map)
+    {
+        if (sleeping.Count == 0) return;
+        var gone = new List<Thing>();
+        foreach (var kv in sleeping) if (kv.Value.map == map) gone.Add(kv.Key);
+        foreach (var t in gone) sleeping.Remove(t);
+    }
     private static readonly HashSet<ThingDef> wakeDefs = new();
     private static readonly List<Thing> buf = new();
     private static bool defsDirty;

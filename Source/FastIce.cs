@@ -94,7 +94,7 @@ public static class FastIce
     public static bool Tick_Prefix(TempTerrainManager __instance, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!BigMapPathingMod.Settings.freezeWaterOnly || Rewrites.Ice) return true;
+        if (!BigMapPathingMod.Settings.freezeWaterOnly || Rewrites.Ice || !SelfChecks.Ice.Active) return true;
         var tm = __instance;
         Map map = mapRef(tm);
         if (map == null) return true;
@@ -180,9 +180,20 @@ public static class FastIce
         s.next = new ulong[s.scan.Bits.Length];
         s.iceBlocks = new bool[s.bw * s.bh];
         s.nextIceBlocks = new bool[s.bw * s.bh];
-        // Two full passes up front: the first finds the ice, the second marks cells near it.
+        // One full pass up front finds the ice; v1.0.23 (audit B15): the cells near it are then marked straight from
+        // the ice blocks instead of by a second full-map pass (same set: every cell within 3 of an ice block).
         Rebuild(s, map, list.Count);
-        Rebuild(s, map, list.Count);
+        int mw = map.Size.x, mh = map.Size.z;
+        for (int bz = 0; bz < s.bh; bz++)
+            for (int bx = 0; bx < s.bw; bx++)
+            {
+                if (!s.iceBlocks[bz * s.bw + bx]) continue;
+                int x0 = Math.Max(0, bx * Block - 3), x1 = Math.Min(mw - 1, bx * Block + Block - 1 + 3);
+                int z0 = Math.Max(0, bz * Block - 3), z1 = Math.Min(mh - 1, bz * Block + Block - 1 + 3);
+                for (int z = z0; z <= z1; z++)
+                    for (int x = x0; x <= x1; x++)
+                    { int r = s.scan.Rank[z * mw + x]; s.scan.Bits[r >> 6] |= 1UL << (r & 63); }
+            }
         states.AddOrUpdate(tm, s);
         return s;
     }
@@ -215,6 +226,46 @@ public static class FastIce
                 s.built = true;
             }
         }
+    }
+
+    private static AccessTools.FieldRef<TerrainGrid, Map>? terrainMapRef;
+    public static long TerrainMarks;
+
+    /// <summary>v1.0.23 (audit B1): postfix on TerrainGrid.DoTerrainChangedEffects (every terrain, temp-terrain and
+    /// foundation change goes through it). New ice marks its 8x8 block and every cell within 3 of that block at once,
+    /// instead of up to ~3 background passes later (vanilla visits each cell every ~1,670 ticks; the stale set could
+    /// skip a dry neighbour's melt roll for ~2,900). New water or freezable ground joins the set at once too. Ice that
+    /// melts can stay lazy: an extra candidate only costs a visit.</summary>
+    public static void TerrainChanged_Postfix(TerrainGrid __instance, IntVec3 c)
+    {
+        if (!BigMapPathingMod.Settings.freezeWaterOnly) return;
+        terrainMapRef ??= AccessTools.FieldRefAccess<TerrainGrid, Map>("map");
+        Map map = terrainMapRef(__instance);
+        var tm = map?.tempTerrain;
+        if (tm == null || !states.TryGetValue(tm, out var s) || !c.InBounds(map!)) return;
+        int w = map!.Size.x, h = map.Size.z;
+        if (__instance.TempTerrainAt(c) != null)
+        {
+            int bx = c.x / Block, bz = c.z / Block;
+            s.iceBlocks[bz * s.bw + bx] = true;
+            s.nextIceBlocks[bz * s.bw + bx] = true;
+            int x0 = Math.Max(0, bx * Block - 3), x1 = Math.Min(w - 1, bx * Block + Block - 1 + 3);
+            int z0 = Math.Max(0, bz * Block - 3), z1 = Math.Min(h - 1, bz * Block + Block - 1 + 3);
+            for (int z = z0; z <= z1; z++)
+                for (int x = x0; x <= x1; x++)
+                    MarkBoth(s, z * w + x);
+            TerrainMarks++;
+            return;
+        }
+        TerrainDef t = c.GetTerrain(map);
+        if (t.IsWater || t.canFreeze) { MarkBoth(s, c.z * w + c.x); TerrainMarks++; }
+    }
+
+    private static void MarkBoth(State s, int cellIndex)
+    {
+        int r = s.scan.Rank[cellIndex];
+        s.scan.Bits[r >> 6] |= 1UL << (r & 63);
+        s.next[r >> 6] |= 1UL << (r & 63);
     }
 
     private static bool NearIce(State s, IntVec3 c, int w, int h)

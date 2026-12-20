@@ -113,7 +113,8 @@ public static class Stats
 
         // v0.87.3: a request scheduled in the last tick before a flush finishes in the next window, so one quiet window
         // with a request or two and no finished search is normal at low request rates. Warn only after 3 in a row.
-        if (rq > 0 && s == 0) noSearchWindows++; else if (s > 0) noSearchWindows = 0;
+        if (!Patches.StatsWanted) noSearchWindows = 0; // v1.0.23: searches are only counted while stats are wanted
+        else if (rq > 0 && s == 0) noSearchWindows++; else if (s > 0) noSearchWindows = 0;
         if (noSearchWindows >= 3 && !warnedNoSearches)
         {
             warnedNoSearches = true;

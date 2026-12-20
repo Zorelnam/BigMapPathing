@@ -52,6 +52,9 @@ public static class FastSpawnedRemove
     {
         if (!__runOriginal) return false; // another mod already replaced this call
         if (!BigMapPathingMod.Settings.fastSpawnedRemove || Rewrites.SpawnedRemove || innerListRef == null || notifyRemoved == null) return true;
+        // v1.0.23 (audit A13): with both visible options off (strict vanilla), let the game's own Remove run, unless the
+        // plant profiler is timing the parts of it
+        if (!BigMapPathingMod.Settings.fastSpawnedSearch && !BigMapPathingMod.Settings.spawnedUnordered && !PlantProfiler.Active) return true;
         if (__instance is not ThingOwner<Thing> owner || __instance.GetType() != typeof(ThingOwner<Thing>)) return true;
         List<Thing> inner = innerListRef(owner);
         if (inner.Count < MinCount) return true;

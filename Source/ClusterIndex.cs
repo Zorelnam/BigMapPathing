@@ -226,6 +226,7 @@ public static class LowerOrderMemo
     private struct Key { public IntVec3 c; public float density, radius, order; }
     private static readonly List<(Key k, bool v)> memo = new();
     private static IntVec3 cell = IntVec3.Invalid;
+    private static WildPlantSpawner? spawner; // v1.0.23 (audit A20): the same cell on another map is another question
     public static long Hits, Misses;
 
     public static void Apply(Harmony h)
@@ -237,7 +238,7 @@ public static class LowerOrderMemo
     }
 
     // a new cell question starts: forget the previous cell's answers
-    public static void Reset() { memo.Clear(); cell = IntVec3.Invalid; }
+    public static void Reset() { memo.Clear(); cell = IntVec3.Invalid; spawner = null; }
 
     // EnoughLowerOrderPlantsNearby(IntVec3 c, float plantDensityFactor, float radiusToScan, ThingDef plant)
     public static bool Prefix(WildPlantSpawner __instance, IntVec3 __0, float __1, float __2, ThingDef __3, ref bool __result, out bool __state, bool __runOriginal)
@@ -245,7 +246,7 @@ public static class LowerOrderMemo
         __state = false;
         if (!__runOriginal) return false;
         if (!BigMapPathingMod.Settings.fastPlantClusters || !SelfChecks.Plants.Active || __3?.plant == null) return true;
-        if (__0 != cell) { memo.Clear(); cell = __0; }
+        if (__0 != cell || !ReferenceEquals(__instance, spawner)) { memo.Clear(); cell = __0; spawner = __instance; }
         var k = new Key { c = __0, density = __1, radius = __2, order = __3.plant.wildOrder };
         for (int i = 0; i < memo.Count; i++)
         {

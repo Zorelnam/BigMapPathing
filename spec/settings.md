@@ -153,7 +153,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `profileStats` | bool | false | false |     Stat lookups (profile_stats.csv) | Tools / Profiling and logs |
 | `profileDetail` | bool | false | false |     Detailed pawn timers (per method, per work type) | Tools / Profiling and logs |
 | `detailTarget` | int | 0 | 0 |  | (not in window / computed) |
-| `settingsVersion` | int | 0 | 0 |  | (not in window / computed) |
+| `settingsVersion` | int | 6 | 0 |  | (not in window / computed) |
 | `watchGameUpdates` | bool | false | false | Watch for game updates | Tools / Bug finder |
 | `herdLod` | bool | false | false | Herds: one leader simulated, the rest stand still | Nature / Off-screen nature (experimental) |
 | `wanderJump` | bool | false | false | Wander trips in one jump | Nature / Off-screen nature (experimental) |

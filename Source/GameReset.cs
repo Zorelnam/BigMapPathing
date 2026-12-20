@@ -54,6 +54,9 @@ public static class GameReset
         // the old 1000x1000 map stayed in memory while the next save loaded
         (typeof(NearThings), "current"), (typeof(FastGas), "lastGrid"), (typeof(FastGas), "lastState"), (typeof(DrawFast), "reachFor"),
         (typeof(GroupBar), "boxes"), (typeof(PathHeatmap), "queue"), (typeof(SectionSpread), "waiting"), (typeof(MergeFast), "pendingCheck"), (typeof(GroupBar), "thresholds"), (typeof(HeldPawnsCache), "walked"), (typeof(StatProfiler), "seen"),
+        // 2026-12-19 audit (A5, F19, G10): more statics that kept the left game alive until next used
+        (typeof(WorkSkip), "keyed"), (typeof(WorkSkip), "until"), (typeof(IdeoTrims), "live"), (typeof(GroupBar), "barRef"),
+        (typeof(UiProfiler), "recalcSeen"), (typeof(SlowPathLog), "slow"), (typeof(LowerOrderMemo), "spawner"),
     };
 
     private static readonly List<FieldInfo> resolved = new();
@@ -70,6 +73,24 @@ public static class GameReset
         if (missing.Count > 0) Log.Warning("[BigMapPathing] Game reset: fields not found (renamed?): " + string.Join(", ", missing));
         h.Patch(AccessTools.Method(typeof(Verse.Profile.MemoryUtility), nameof(Verse.Profile.MemoryUtility.ClearAllMapsAndWorld)),
             postfix: new HarmonyMethod(typeof(GameReset), nameof(Postfix)));
+        // v1.0.23 (audit A5, B10, C1-7, C2-1/D5): a map removed during play (quest site, ambush, camp, pocket map) is
+        // not a game reset; caches holding it kept the whole map in memory until the game was left.
+        h.Patch(AccessTools.Method(typeof(Game), nameof(Game.DeinitAndRemoveMap)),
+            postfix: new HarmonyMethod(typeof(GameReset), nameof(MapRemoved_Postfix)));
+    }
+
+    public static int MapsForgotten;
+
+    public static void MapRemoved_Postfix(Map map)
+    {
+        if (map == null) return;
+        void T(string what, Action<Map> a) { try { a(map); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Map removal clean-up ({what}): {e.Message}", 77140502); } }
+        T("held pawns", HeldPawnsCache.ForgetMap); T("map redraws", SectionSpread.ForgetMap); T("gas", FastGas.ForgetMap);
+        T("ice", MapTrims.ForgetMap); T("plant walks", PlantBfs.ForgetMap); T("refuel", RefuelWake.ForgetMap);
+        T("bill wake", BillWake.ForgetMap); T("bill search", BillScan.ForgetMap); T("graphics warm-up", PawnPrewarm.ForgetMap);
+        T("work memory", WorkSkip.ForgetMap); T("labels", OverlayFast.ForgetMap); T("drawing", DrawFast.ForgetMap);
+        T("wildlife", WildlifeLod.ForgetMap); T("near things", NearThings.ForgetMap);
+        MapsForgotten++;
     }
 
     public static void Postfix()
