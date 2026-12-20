@@ -128,7 +128,13 @@ public static class WorkScanFilter
         return others;
     }
 
-    public static void Work_Prefix() { if (UnityData.IsInMainThread) inWorkSearch++; }
+    public static void Work_Prefix() { if (UnityData.IsInMainThread) { inWorkSearch++; searchSerial++; } }
+    // v1.0.25 (audit C1-17): breastfeeding and bottle feeding filter the same candidates the same way (the suckle test
+    // depends only on the baby); within one work search the second reuses the first's result. Nothing the two filters
+    // read changes between them: the givers in between only search.
+    private static int searchSerial, suckleSerial = -1;
+    private static Map? suckleMap;
+    private static readonly List<Thing> suckleList = new();
     public static Exception? Work_Finalizer(Exception? __exception) { if (UnityData.IsInMainThread && inWorkSearch > 0) inWorkSearch--; return __exception; }
 
     private static bool On(WorkGiver_Scanner w, out Kind kind)
@@ -167,10 +173,15 @@ public static class WorkScanFilter
         {
             var all = pawn.Map.mapPawns.AllPawnsSpawned;
             var mine = ListFor(__instance);
-            for (int i = 0; i < all.Count; i++)
+            if (kind == Kind.Suckle && suckleSerial == searchSerial && ReferenceEquals(suckleMap, pawn.Map)) mine.AddRange(suckleList);
+            else
             {
-                Pawn p = all[i];
-                if (MayHaveJob(__instance, kind, p) && FeedPatientUtility.IsHungry(p)) mine.Add(p);
+                for (int i = 0; i < all.Count; i++)
+                {
+                    Pawn p = all[i];
+                    if (MayHaveJob(__instance, kind, p) && FeedPatientUtility.IsHungry(p)) mine.Add(p);
+                }
+                if (kind == Kind.Suckle) { suckleList.Clear(); suckleList.AddRange(mine); suckleSerial = searchSerial; suckleMap = pawn.Map; }
             }
             Searches++; Kept += mine.Count; LeftOut += all.Count - mine.Count;
             if (Guard.Due() && !Check(__instance, pawn, pawn.Map.mapPawns.SpawnedHungryPawns, mine))
@@ -192,12 +203,18 @@ public static class WorkScanFilter
         {
             var mine = ListFor(__instance);
             int n = 0;
-            foreach (var t in __result)
+            if (__result is List<Pawn> lp) // v1.0.25 (audit C1-17): no boxed enumerator for the game's usual list
             {
-                n++;
-                if (t is Pawn p && MayHaveJob(__instance, kind, p)) mine.Add(p);
-                else if (t is not Pawn) mine.Add(t);
+                n = lp.Count;
+                for (int i = 0; i < lp.Count; i++) if (MayHaveJob(__instance, kind, lp[i])) mine.Add(lp[i]);
             }
+            else
+                foreach (var t in __result)
+                {
+                    n++;
+                    if (t is Pawn p && MayHaveJob(__instance, kind, p)) mine.Add(p);
+                    else if (t is not Pawn) mine.Add(t);
+                }
             Searches++; Kept += mine.Count; LeftOut += n - mine.Count;
             if (Guard.Due() && !Check(__instance, pawn, __result, mine)) return;
             __result = mine;

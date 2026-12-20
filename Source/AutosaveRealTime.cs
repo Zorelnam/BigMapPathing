@@ -56,9 +56,10 @@ public static class AutosaveRealTime
         if (playedSeconds < minutes * 60.0 || GameDataSaveLoader.SavingIsTemporarilyDisabled) return false;
         playedSeconds = 0;
         Saves++;
-        var saver = __instance;
-        LongEventHandler.QueueLongEvent(() => doAutosave(saver), "Autosaving", false, null, true, false, null);
+        Queue(__instance); // v1.0.25: in its own method, so the closure isn't allocated on every tick (IL scan)
         ticksSinceSave!(__instance) = 0;
         return false;
     }
+
+    private static void Queue(Autosaver saver) => LongEventHandler.QueueLongEvent(() => doAutosave!(saver), "Autosaving", false, null, true, false, null);
 }

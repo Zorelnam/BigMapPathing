@@ -27,18 +27,63 @@ public static class WorkSkip
     // workSkipKeyedTicks. Orders, forbidding, zones and areas reset it like the normal memory.
     private struct Keyed { public int tick; public List<Thing> list; public int version; }
     private static readonly Dictionary<long, Keyed> keyed = new(); // bugcheck: ok R1 cleared with `until`
-    internal static void ForgetMap(Map map) { keyed.Clear(); until.Clear(); } // v1.0.23 (audit C1-7): `keyed` holds the map's lister lists
+    internal static void ForgetMap(Map map) { keyed.Clear(); until.Clear(); lastMapOf.Clear(); } // v1.0.23 (audit C1-7): `keyed` holds the map's lister lists
     private static readonly Dictionary<WorkGiverDef, bool> listFed = new(); // bugcheck: ok R1 one entry per def
+    private static readonly Dictionary<int, int> lastMapOf = new(); // bugcheck: ok R1 pawn id -> map id, ints only, cleared with `until`
+    private static readonly List<long> forgetBuf = new();
+
+    private static void ForgetPawn(Pawn p)
+    {
+        long lo = (long)p.thingIDNumber << 20, hi = lo + (1L << 20);
+        forgetBuf.Clear();
+        foreach (var k in until.Keys) if (k >= lo && k < hi) forgetBuf.Add(k);
+        foreach (var k in keyed.Keys) if (k >= lo && k < hi) forgetBuf.Add(k);
+        foreach (var k in forgetBuf) { until.Remove(k); keyed.Remove(k); }
+    }
     private static AccessTools.FieldRef<List<Thing>, int>? listVersion;
     public static long KeyedSkipped;
 
     private static long Key(Pawn p, WorkGiver g) => ((long)p.thingIDNumber << 20) | g.def.index;
 
-    public static void Apply(Harmony h)
+    // v1.0.23 (audit C1-11): hooked in only while the memory is on (it sat on every work giver check of every work
+    // search, ~50 per search, even when off), with its own Harmony id, like the interface options.
+    private const string Id = "gabri.bigmappathing.workskip";
+    private static Harmony? harmony;
+    public static string Status = "off";
+
+    public static void Apply(Harmony _) => Sync();
+
+    public static void Sync()
+    {
+        bool want = BigMapPathingMod.Settings.workSkipTicks > 0;
+        if (want == (harmony != null)) return;
+        if (!want)
+        {
+            try { harmony!.UnpatchAll(Id); } catch (Exception e) { Log.Warning($"[BigMapPathing] Work search memory: unpatch failed: {e.Message}"); }
+            harmony = null; until.Clear(); keyed.Clear(); Status = "off";
+            return;
+        }
+        var h = harmony = new Harmony(Id);
+        try
+        {
+            Install(h);
+            Status = "on";
+        }
+        catch (Exception e)
+        {
+            Log.Error($"[BigMapPathing] Work search memory failed to install, off: {e}");
+            try { h.UnpatchAll(Id); } catch { }
+            harmony = null; Status = "off: failed to install (" + e.Message + ")";
+            BigMapPathingMod.Settings.workSkipTicks = 0;
+        }
+    }
+
+    private static void Install(Harmony h)
     {
         h.Patch(AccessTools.Method(typeof(JobGiver_Work), nameof(JobGiver_Work.TryIssueJobPackage)),
             prefix: new HarmonyMethod(typeof(WorkSkip), nameof(Issue_Prefix)) { priority = Priority.High },
-            postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Issue_Postfix)));
+            postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Issue_Postfix)),
+            finalizer: new HarmonyMethod(typeof(WorkSkip), nameof(Issue_Finalizer)));
         // Player orders (designations, blueprints, bills) should be picked up right away: forget everything.
         var clear = new HarmonyMethod(typeof(WorkSkip), nameof(Clear_Postfix));
         h.Patch(AccessTools.Method(typeof(DesignationManager), nameof(DesignationManager.AddDesignation)), postfix: clear);
@@ -47,10 +92,18 @@ public static class WorkSkip
         // v0.61: forbidding, zones and areas also change what work exists
         try
         {
-            h.Patch(AccessTools.Method(typeof(ForbidUtility), nameof(ForbidUtility.SetForbidden), new[] { typeof(Thing), typeof(bool), typeof(bool) }), postfix: clear);
+            // v1.0.23 (audit C1-1): only a real unforbid clears. The game calls SetForbidden on every stack split
+            // (CompForbiddable.PostSplitOff), almost always without a change, and forbidding can only remove work.
+            h.Patch(AccessTools.Method(typeof(ForbidUtility), nameof(ForbidUtility.SetForbidden), new[] { typeof(Thing), typeof(bool), typeof(bool) }),
+                prefix: new HarmonyMethod(typeof(WorkSkip), nameof(Forbid_Prefix)), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Forbid_Postfix)));
             h.Patch(AccessTools.Method(typeof(Zone), nameof(Zone.AddCell)), postfix: clear);
             h.Patch(AccessTools.Method(typeof(Zone), nameof(Zone.RemoveCell)), postfix: clear);
-            h.Patch(AccessTools.Method(typeof(Area), "set_Item", new[] { typeof(IntVec3), typeof(bool) }), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(ClearKeyed_Postfix)));
+            // v1.0.23 (audit C1-15): Area.Set (virtual, the real body) instead of the one-line indexer the JIT may inline
+            h.Patch(AccessTools.Method(typeof(Area), "Set", new[] { typeof(IntVec3), typeof(bool) }), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(ClearKeyed_Postfix)));
+            // v1.0.23 (audit C1-13): a pawn's allowed area, and edits to existing bills, change what work it can do
+            h.Patch(AccessTools.PropertySetter(typeof(Pawn_PlayerSettings), nameof(Pawn_PlayerSettings.AreaRestrictionInPawnCurrentMap)), postfix: clear);
+            var billConfig = AccessTools.Method(typeof(Dialog_BillConfig), nameof(Dialog_BillConfig.DoWindowContents));
+            if (billConfig != null) h.Patch(billConfig, postfix: clear);
             listVersion = AccessTools.FieldRefAccess<List<Thing>, int>("_version");
         }
         catch (Exception e) { Log.Warning($"[BigMapPathing] Work search memory: \"nothing changed\" part off ({e.Message})"); listVersion = null; }
@@ -59,21 +112,48 @@ public static class WorkSkip
             postfix: new HarmonyMethod(typeof(WorkSkip), nameof(CanUse_Postfix)));
     }
 
+    public static void Forbid_Prefix(Thing t, bool value, out bool __state) =>
+        __state = !value && (until.Count > 0 || keyed.Count > 0) && t is ThingWithComps twc && twc.GetComp<CompForbiddable>() is { Forbidden: true };
+
+    public static void Forbid_Postfix(bool __state) { if (__state) Clear_Postfix(); }
+
+    /// <summary>v1.0.23 (audit C1-6/A5): an exception inside the search can't leave the search state set.</summary>
+    public static Exception? Issue_Finalizer(Exception? __exception)
+    {
+        if (__exception != null) { searchingPawn = null; evaluated?.Clear(); }
+        return __exception;
+    }
+
     private static bool Active(JobGiver_Work jg, Pawn pawn) =>
         BigMapPathingMod.Settings.workSkipTicks > 0 && !jg.emergency && pawn.IsColonist && !pawn.Drafted;
 
+    // v1.0.23 (audit C1-10): worked out once per def (defs don't change), ordinal compare; it was a culture-sensitive
+    // StartsWith ~100 times per work search
+    private static sbyte[] protectedByIndex = Array.Empty<sbyte>();
     private static bool Protected(WorkGiver g)
     {
-        if (g.def.emergency) return true;
-        var wt = g.def.workType;
-        return wt == WorkTypeDefOf.Firefighter || wt == WorkTypeDefOf.Doctor || (wt != null && wt.defName.StartsWith("Patient"));
+        int i = g.def.index;
+        if (i >= protectedByIndex.Length) Array.Resize(ref protectedByIndex, Math.Max(i + 1, DefDatabase<WorkGiverDef>.DefCount));
+        if (protectedByIndex[i] == 0)
+        {
+            var wt = g.def.workType;
+            bool p = g.def.emergency || wt == WorkTypeDefOf.Firefighter || wt == WorkTypeDefOf.Doctor || (wt != null && wt.defName.StartsWith("Patient", StringComparison.Ordinal));
+            protectedByIndex[i] = (sbyte)(p ? 1 : -1);
+        }
+        return protectedByIndex[i] > 0;
     }
 
     public static void Issue_Prefix(JobGiver_Work __instance, Pawn pawn)
     {
-        if (!ReferenceEquals(lastGame, Current.Game)) { lastGame = Current.Game; until.Clear(); keyed.Clear(); } // bugcheck: ok R6 reset on game change, not per call
+        if (!ReferenceEquals(lastGame, Current.Game)) { lastGame = Current.Game; until.Clear(); keyed.Clear(); lastMapOf.Clear(); } // bugcheck: ok R6 reset on game change, not per call
         (evaluated ??= new List<WorkGiver>()).Clear();
         searchingPawn = Active(__instance, pawn) ? pawn : null;
+        // v1.0.23 (audit C1-13): a pawn that moved to another map starts with no memory there
+        if (searchingPawn != null && pawn.Map != null)
+        {
+            if (lastMapOf.TryGetValue(pawn.thingIDNumber, out int m) && m != pawn.Map.uniqueID) ForgetPawn(pawn); // bugcheck: ok R1 ints only, cleared on game change and map removal
+            lastMapOf[pawn.thingIDNumber] = pawn.Map.uniqueID; // bugcheck: ok R1 ints only, cleared on game change and map removal
+        }
     }
 
     public static void Issue_Postfix(Pawn pawn, ThinkResult __result)
@@ -83,13 +163,16 @@ public static class WorkSkip
         searchingPawn = null;
         // JobGiver_Work returns from inside the loop as soon as a giver yields a job, so that giver is the
         // last one evaluated; every giver evaluated before it found nothing. With no job, none found anything.
+        // v1.0.23 (audit C1-6): also never remember the giver the game wrote on the job (Job.workGiverDef): after a
+        // giver's target "yielded no actual job" the game keeps that target, so the job can come from an earlier one.
         int n = __result.Job != null ? ev.Count - 1 : ev.Count;
+        WorkGiverDef? producer = __result.Job?.workGiverDef;
         int expire = Find.TickManager.TicksGame + BigMapPathingMod.Settings.workSkipTicks;
         if (until.Count > 100000) { until.Clear(); keyed.Clear(); }
         for (int i = 0; i < n; i++)
         {
             WorkGiver g = ev[i];
-            if (Protected(g)) continue;
+            if (Protected(g) || g.def == producer) continue;
             long key = Key(pawn, g);
             until[key] = expire;
             Remembered++;
@@ -129,7 +212,10 @@ public static class WorkSkip
         {
             // candidates come from the lister only if the giver scans things, not cells, and doesn't supply its own set
             var m = AccessTools.Method(g.GetType(), nameof(WorkGiver_Scanner.PotentialWorkThingsGlobal));
-            ok = g.def.scanThings && !g.def.scanCells && m != null && m.DeclaringType == typeof(WorkGiver_Scanner);
+            ok = g.def.scanThings && !g.def.scanCells && m != null && m.DeclaringType == typeof(WorkGiver_Scanner)
+                // v1.0.23 (audit C1-13): their candidate lists (bill givers, refuelables) don't change when the
+                // ingredients or fuel they need appear elsewhere, so "list unchanged" doesn't mean "nothing changed"
+                && g is not WorkGiver_DoBill && g is not WorkGiver_Refuel;
             listFed[g.def] = ok;
         }
         if (!ok) return null;

@@ -50,17 +50,27 @@ public static class TextCache
         if (sizes.TryGetValue(new Key(Text.CurFontStyle, text, -1f), out __result))
         {
             Hits++;
-            if (Verify.Sample())
-            {
-                Vector2 fast = __result;
-                Vector2 vanilla = Verify.AsVanilla(() => Text.CalcSize(text));
-                if (Math.Abs(fast.x - vanilla.x) > 0.5f || Math.Abs(fast.y - vanilla.y) > 0.5f) Verify.Bad("text size cache", $"'{Short(text)}': fast {fast}, vanilla {vanilla}");
-                else Verify.Ok("text size cache");
-            }
+            if (Verify.Sample()) VerifySize(text, __result); // v1.0.25 (audit E9 and an IL scan of every method): a lambda capturing a parameter makes the compiler allocate its closure at the method's start, i.e. on every call; the check is in its own method
             return false;
         }
         __state = true; Misses++;
         return true;
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void VerifySize(string text, Vector2 fast)
+    {
+        Vector2 vanilla = Verify.AsVanilla(() => Text.CalcSize(text));
+        if (Math.Abs(fast.x - vanilla.x) > 0.5f || Math.Abs(fast.y - vanilla.y) > 0.5f) Verify.Bad("text size cache", $"'{Short(text)}': fast {fast}, vanilla {vanilla}");
+        else Verify.Ok("text size cache");
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void VerifyHeight(string text, float width, float fast)
+    {
+        float vanilla = Verify.AsVanilla(() => Text.CalcHeight(text, width));
+        if (Math.Abs(fast - vanilla) > 0.5f) Verify.Bad("text height cache", $"'{Short(text)}' width {width}: fast {fast}, vanilla {vanilla}");
+        else Verify.Ok("text height cache");
     }
 
     public static void CalcSize_Postfix(string text, Vector2 __result, bool __state)
@@ -78,13 +88,7 @@ public static class TextCache
         if (heights.TryGetValue(new Key(Text.CurFontStyle, text, width), out __result))
         {
             Hits++;
-            if (Verify.Sample())
-            {
-                float fast = __result;
-                float vanilla = Verify.AsVanilla(() => Text.CalcHeight(text, width));
-                if (Math.Abs(fast - vanilla) > 0.5f) Verify.Bad("text height cache", $"'{Short(text)}' width {width}: fast {fast}, vanilla {vanilla}");
-                else Verify.Ok("text height cache");
-            }
+            if (Verify.Sample()) VerifyHeight(text, width, __result);
             return false;
         }
         __state = true; Misses++;

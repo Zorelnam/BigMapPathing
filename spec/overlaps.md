@@ -33,6 +33,11 @@ different method. Reviewed 2026-12-08 (v0.84.1).
 | `MapGenerator.GenerateMap` | LateChecks (prefix, Priority.First, v1.0.23: runs the "another mod patches this" checks once before the session's first map), CEDefer (prefix/finalizer: holds CE's tracker inserts), MapGenProfiler (timer) | LateChecks only sets stand-aside flags and returns; CEDefer's buffering starts after it. Independent. |
 | Replacing prefixes at Priority.Low (v1.0.23) | Path search, list removal, region moves, beauty, full storage, mood, gas, ice, labels | Our own timers (Priority.First) and CameraFeatures' label prefix (First) still run before them, as before. Other mods' ordinary prefixes now run before ours; if one skips the method, Harmony skips ours too (vanilla behaviour). Rewrites stands aside if another mod's prefix sorts after ours and could change the method (Harmony 3.0 wouldn't call it). |
 
+| `PathFinderJob.Execute` | Patches (prefix Priority.Low: the fast search; postfix: stats), FastSearch (reverse patch, v1.0.24: a copy of the game's original for the sampled self-check) | A reverse patch is a separate copy of the original IL; it doesn't change the method or its patch list. The prefix calls it only on a self-check search, then runs ours. |
+
+| `Area.Set`, `Pawn_PlayerSettings.set_AreaRestrictionInPawnCurrentMap`, `ForbidUtility.SetForbidden` | WorkSkip (v1.0.25: hooked only while the memory is on; clears its memory), RefuelWake (wakes sleeping buildings) | Both only drop their own remembered "nothing to do"; each SetForbidden pair (prefix records "was forbidden", postfix acts on a real unforbid) is declared in its own class, so `__state` never crosses. Area.Set replaced the one-line indexer (the JIT could inline it). |
+| `Dialog_BillConfig.DoWindowContents` | BillWake (postfix: wakes the bill being edited), WorkSkip (postfix, v1.0.25: clears the work memory while a bill is edited) | Independent; both cheap per frame while the dialog is open. |
+
 ## Linked code through different methods
 | Area | Features | Note |
 |---|---|---|

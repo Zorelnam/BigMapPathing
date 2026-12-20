@@ -263,15 +263,17 @@ public static class ColonyFast
         }
         countedThings.Clear();
         __result = n == 0 ? 0f : sum / n;
-        if (Verify.Sample())
-        {
-            float fast = __result;
-            float vanilla = Verify.AsVanilla(() => BeautyUtility.AverageBeautyPerceptible(root, map));
-            // Cached cells may lag up to 500 ticks by design; report clear differences only.
-            if (Math.Abs(vanilla - fast) > 0.05f + 0.02f * Math.Abs(vanilla)) Verify.Bad("beauty cache", $"cell {root}: fast {fast:F3}, vanilla {vanilla:F3}");
-            else Verify.Ok("beauty cache");
-        }
+        if (Verify.Sample()) CheckBeauty(root, map, __result); // v1.0.25 (audit E9 and an IL scan of every method): a lambda capturing a parameter makes the compiler allocate its closure at the method's start, i.e. on every call; the check is in its own method
         return false;
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void CheckBeauty(IntVec3 root, Map map, float fast)
+    {
+        float vanilla = Verify.AsVanilla(() => BeautyUtility.AverageBeautyPerceptible(root, map));
+        // Cached cells may lag up to 500 ticks by design; report clear differences only.
+        if (Math.Abs(vanilla - fast) > 0.05f + 0.02f * Math.Abs(vanilla)) Verify.Bad("beauty cache", $"cell {root}: fast {fast:F3}, vanilla {vanilla:F3}");
+        else Verify.Ok("beauty cache");
     }
 
     private static bool Cacheable(IntVec3 c, Map map)
@@ -301,15 +303,18 @@ public static class ColonyFast
         if (cs.store[idx] == 1 && Fresh(cs, idx, cs.storeAt[idx], cs.storeTick[idx], StoreMaxAge))
         {
             __result = false; StoreHits++;
-            if (noStorageBlockersIn != null && Verify.Sample())
-            {
-                bool vanilla = Verify.AsVanilla(() => noStorageBlockersIn(c, map, thing));
-                if (vanilla) Verify.Bad("full storage cells", $"cell {c} remembered as full, but {thing} fits there now");
-                else Verify.Ok("full storage cells");
-            }
+            if (noStorageBlockersIn != null && Verify.Sample()) CheckStore(c, map, thing); // v1.0.25 (audit E9 and an IL scan of every method): a lambda capturing a parameter makes the compiler allocate its closure at the method's start, i.e. on every call; the check is in its own method
             return false;
         }
         return true;
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void CheckStore(IntVec3 c, Map map, Thing thing)
+    {
+        bool vanilla = Verify.AsVanilla(() => noStorageBlockersIn!(c, map, thing));
+        if (vanilla) Verify.Bad("full storage cells", $"cell {c} remembered as full, but {thing} fits there now");
+        else Verify.Ok("full storage cells");
     }
 
     public static void Store_Postfix(IntVec3 c, Map map, bool __result)

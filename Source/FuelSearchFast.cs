@@ -66,6 +66,7 @@ public static class FuelSearchFast
             Log.Message("[BigMapPathing] Refuel fuel search: " + AsideWhy);
             return;
         }
+        holderType = holder;
         filterOf = AccessTools.FieldRefAccess<object, ThingFilter>(ff);
         onlySpecial = AccessTools.FieldRefAccess<ThingFilter, bool>(os);
         h.Patch(AccessTools.Method(typeof(GenClosest), nameof(GenClosest.ClosestThingReachable)),
@@ -90,12 +91,21 @@ public static class FuelSearchFast
     }
 
     public struct St { public ThingFilter? prev; public IEnumerable? prevList; public bool mine; }
+    private static Type? holderType;
 
     public static void Reach_Prefix(Map map, ThingRequest thingReq, ref Predicate<Thing> validator, IEnumerable<Thing> customGlobalSearchSet, out St __state)
     {
         __state = new St { prev = cur, prevList = curGlobalList };
         cur = null; curGlobalList = null;
-        if (!S.fastFuelSearch || Aside || !Guard.Active || validator == null || validator.Method != fuelCheck || !UnityData.IsInMainThread) return;
+        // v1.0.25 (audit C1-9): the closure's type first (a type compare, almost always false); Delegate.Method is a
+        // reflection lookup on every ClosestThingReachable call in the game. The work, and its lambdas, are in Wrap so
+        // this method allocates nothing on the common path (a captured local would allocate its closure at entry).
+        if (validator == null || validator.Target?.GetType() != holderType || !S.fastFuelSearch || Aside || !Guard.Active || validator.Method != fuelCheck || !UnityData.IsInMainThread) return;
+        Wrap(map, thingReq, ref validator, customGlobalSearchSet, ref __state);
+    }
+
+    private static void Wrap(Map map, ThingRequest thingReq, ref Predicate<Thing> validator, IEnumerable<Thing> customGlobalSearchSet, ref St __state)
+    {
         ThingFilter? filter;
         try { filter = filterOf!(validator.Target); } catch { return; }
         if (filter == null || onlySpecial!(filter)) return;
@@ -132,8 +142,13 @@ public static class FuelSearchFast
     // the whole-map step of that same search: its check is the game's reach check + the fuel check; the kind test goes first
     public static void Global_Prefix(IEnumerable searchSet, ref Predicate<Thing> validator, bool __runOriginal)
     {
-        var f = cur;
-        if (!__runOriginal || f == null || validator == null || !ReferenceEquals(searchSet, curGlobalList) || !UnityData.IsInMainThread) return;
+        if (!__runOriginal || cur == null || validator == null || !ReferenceEquals(searchSet, curGlobalList) || !UnityData.IsInMainThread) return;
+        WrapGlobal(ref validator);
+    }
+
+    private static void WrapGlobal(ref Predicate<Thing> validator)
+    {
+        var f = cur!;
         var orig = validator;
         validator = t =>
         {

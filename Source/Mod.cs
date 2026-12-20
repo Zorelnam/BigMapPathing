@@ -402,7 +402,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.24";
+    public const string ModVersion = "1.0.25";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -570,6 +570,8 @@ public class BigMapPathingMod : Mod
         }
         heights[tab] = l.CurHeight + 40f;
         UiHooks.Sync(); // v0.81: interface options hook in or out as they are switched
+        WorkSkip.Sync(); // v1.0.23: the work search memory too (audit C1-11)
+        BillScan.SyncUsable(); // v1.0.25: and the bill ingredient test hook (audit C1-12)
         l.End();
         Widgets.EndScrollView();
     }

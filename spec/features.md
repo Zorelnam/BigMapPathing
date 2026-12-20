@@ -9,8 +9,8 @@ made differently, T = trim (timing or detail changes), X = experimental, U = int
 Code: FastSearch, PathBuffers, NearCellFast, ConnectivityFast, StarvingFoodScan + NearestOrder, FuelSearchFast, SlowPathLog, PathHeatmap.
 | Feature | Key | Type | Default | Since | Notes |
 |---|---|---|---|---|---|
-| Fast path search reset (lazy reset instead of full-map wipe) | fastReset | E | on | v0.1 | 83 → 116 TPS. FastSearch is a line-for-line copy of PathFinderJob.Execute (1.7.5021); stands aside if transpiled |
-| Path search buffers sized to the path, not the map; spare pooled buffers beyond 64 freed (ADR-0043) | smallPathBuffers | E | on | v0.99.11 | Dec 10 09:22: ~600 searches after loading made 12 MB + 3 MB buffers each (~9 GB native, kept), PC out of commit |
+| Fast path search reset (lazy reset instead of full-map wipe) | fastReset | E | on | v0.1 | 83 → 116 TPS. FastSearch is a line-for-line copy of PathFinderJob.Execute (1.7.5021); stands aside if transpiled. v1.0.23: falls back to the game search for the session if it throws (A4); v1.0.24: checked equal to 1.7.5041, inner loop tightened (B3), sampled self-check against a reverse patch of the game's Execute (~1/4096 searches, B2) |
+| Path search buffers sized to the path, not the map; spare pooled buffers beyond 64 freed (ADR-0043) | smallPathBuffers | E | on | v0.99.11 | Dec 10 09:22: ~600 searches after loading made 12 MB + 3 MB buffers each (~9 GB native, kept), PC out of commit. v1.0.24: frees only spares unused for the whole 250-tick window (B4) |
 | Path-cost upkeep: connectivity without a table wipe per changed cell | fastConnectivity | E | on | v0.88 | ConnectivitySource.UpdateIncrementally emptied a 160k set per changed cell (~20 us); offline test 0 mismatches, ~80x faster; self-checks; stands aside if patched |
 | Starving wild animals: edible-now check first in their whole-map food search | fastStarvingScan | E | on | v0.89 | vanilla LeaveIfStarving forceScanWholeMap; offline test 0 differences; self-checks; aside if IngestibleNow patched; v0.93.2: non-tree plants' growth/leafless/snow-sand tests before IsBurning |
 | Starving wild animals: nearest food first in their whole-map food search | fastStarvingNearest | E | on | v0.91 | NearestOrder.First (bucketed counting sort + per-bucket sort by (d2, list index)); offline test 0 differences; self-checks; v0.94.4: stands aside (with the herd-mates' found-spot trim) when another mod patches ClosestThing_Global's body or its local Process step (True Levels: distance across levels) |
@@ -19,7 +19,7 @@ Code: FastSearch, PathBuffers, NearCellFast, ConnectivityFast, StarvingFoodScan 
 | Starving wild animals: no repeat of an empty whole-map food search | starvingScanMemo, starvingScanMemoTicks | T | off (Balanced/Max on, 2500) | v0.89 | nearby 30-region search still runs |
 | Starving wild animals: herd-mates share an empty whole-map food search | starvingScanShareHerd | T | off (Balanced/Max on) | v0.90 | needs herdLod; mates = same species in the same herd within 1 day, reachability-checked; HerdLod.MatesOf |
 | Starving wild animals: herd-mates look near a mate's food find first | starvingScanShareFind | T | off (Balanced/Max on) | v0.91 | 30-cell radius around the found food; full search if nothing there |
-| Speed-aware path estimate | speedAwareHeuristic | T | on (in every preset) | v0.10 | slow animals crossing the map: 200+ ms → ~100x faster; paths may differ |
+| Speed-aware path estimate | speedAwareHeuristic | T | on (in every preset) | v0.10 | slow animals crossing the map: 200+ ms → ~100x faster; paths may differ. v1.0.24: strength-1 searches (colonists) use min(C, D/1.41421), a true lower bound (B6) |
 | Terrain-aware estimate (snow, mud) | terrainAwareHeuristic | T | on (every preset) | v0.10+ | |
 | Faster long colonist trips | longTripColonist | T | off (Balanced+) | | paths ~2-4% longer |
 | Fast nearby-cell search | fastNearCellSearch | E~ | on | v0.18 | Rand state pushed/popped in its self-check (v0.80). v1.0.24 relabelled E~ (ADR-0063, audit B7): candidate regions in radial order, not the game's region walk order, and fewer failed tries, so the pick and later random draws differ (same odds); only uncapped searches (maxRegions 999999, the game's one caller) take the fast path |
@@ -57,8 +57,8 @@ Code: ColonyFast (mood, beauty, storage cells, GenClosest), LazyScan, HuntCheckF
 | Faster outfits for new pawns | fastApparelPicks | E~ | on | v0.26 | same chances |
 | New pawns: required clothes narrowed first | fastReqApparel | E | on | v0.94 | WOWGAG idea; per-requirement pair list (TagsMatch+HandlesThing) in allApparelPairs order, rebuilt on list change; same Where output, same RNG; self-check; aside if patched; v1.0.5: requirements with alternate tag choices are left to the game (their tag test rolls Rand per pair; found by the self-check on the end-game colony) |
 | New pawns: all-characters list reused during generation | fastPawnListGen | E | on | v0.94 | WOWGAG idea; PawnsFinder.AllMapsWorldAndTemporary_AliveOrDead cached inside GeneratePawn, dropped on world/map pawn add/remove and Pawn.Kill; self-check vs a fresh list |
-| Bills: fail at once when ingredients don't exist | billFastFail | E | on | v0.55 | self-check every 50th |
-| Workbench pre-check | billPrecheck | E | on | v0.72 | watched mode alongside Fortified, Mend, Goblins |
+| Bills: fail at once when ingredients don't exist | billFastFail | E | on | v0.55 | self-check every 50th. v1.0.25 (audit C1-2..5, C1-19): float tolerance 0.001 (an exact supply could sum just under the need), minified ingredients counted, whole-stack recipes accept any stack, "nothing there" only with no usable thing in range at all |
+| Workbench pre-check | billPrecheck | E | on | v0.72 | watched mode alongside Fortified, Mend, Goblins. v1.0.25: fixed-bench givers look only at their bench kinds (C1-8); no false trip from a right-click menu (C1-5); re-decides when watched mode/self-checks are switched on (C1-16) |
 | Deep drill base-resource memo | fastDeepDrill | E | on | v0.84 | per world tile |
 | Repair list skip | fastRepairList | E | on | v0.84 | |
 | Comfortable temperature memo within a tick | comfyTempMemo | E | on | v0.84 | forgotten on apparel/equipment/hediff/gene/trait/life-stage change |
@@ -66,10 +66,10 @@ Code: ColonyFast (mood, beauty, storage cells, GenClosest), LazyScan, HuntCheckF
 | Random quests: test-run only the picked quest | fastQuestPick | E~ | on | v0.84 | same odds, different draw (ADR-0013) |
 | Quests: what the colony has, counted once | fastItemAccess | E | on | v0.96.1 | PlayerItemAccessibilityUtility.Accessible/PossiblyAccessible: per-rebuild def→count tables instead of a walk over every thing per item (test day: 15 s trade request); self-checked; stands aside |
 | Idle ideologies tick rarely | idleIdeoSkip | T | on (every preset) | v0.27 | |
-| Work search memory | workSkipTicks, workSkipKeyedTicks | T | off (Balanced 600; Max +1500 keyed) | v0.14 | firefighting, doctoring, patient care never skipped |
+| Work search memory | workSkipTicks, workSkipKeyedTicks | T | off (Balanced 600; Max +1500 keyed) | v0.14 | firefighting, doctoring, patient care never skipped. v1.0.25 (audit C1): hooked in only while on; only real unforbids clear it (the game calls SetForbidden on every stack split); the job's own giver never remembered; clears on allowed-area and bill edits, per-pawn reset on map change; DoBill/Refuel left out of the "nothing changed" memory |
 | Better-storage re-check interval | haulRecheckInterval | T | 1 = vanilla (Balanced 4) | v0.15 | |
 | Bills wake up when ingredients appear | billWake | T | off (Max) | v0.55 | |
-| Refuelling waits until fuel appears | refuelWake, refuelWakeTicks | T | off (Balanced/Max on, 2500) | v0.93 | per building after an empty fuel search; wakes on fuel spawn/absorb/unforbid, zones, allowed areas, selecting it, ordered refuel; ADR-0027 |
+| Refuelling waits until fuel appears | refuelWake, refuelWakeTicks | T | off (Balanced/Max on, 2500) | v0.93 | per building after an empty fuel search; wakes on fuel spawn/absorb/unforbid, zones, allowed areas, selecting it, ordered refuel; ADR-0027. v1.0.25: only real unforbids wake; gone/expired sleepers pruned; Area.Set hook |
 | Bills look in storage first | billStorageFirst | T | off (Max) | v0.56 | |
 | Bills search from a list | billListSearch | T | off (Max) | v0.56 | "none" is final since v0.76 |
 | Idle turrets search less often while calm | turretIdleScan, turretIdleTicks | T | off (Balanced+) | v0.84 | any turret; danger rating None |

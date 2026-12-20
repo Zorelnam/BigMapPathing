@@ -201,6 +201,14 @@ public static class StarvingFoodScan
         // v0.89.1 (review): only the food search's own whole-map list (the map's food sources), never another
         // whole-map search that some other code (e.g. another mod's hook) runs while the food search is going on.
         if (!IsFoodList(searchSet)) return true;
+        // v1.0.25: the work (and its lambdas) in a separate method: locals captured by a lambda make the compiler
+        // allocate their closure object at the start of the method, i.e. on every ClosestThing_Global call in the game
+        return Global_Body(center, searchSet, maxDistance, priorityGetter, lookInHaulSources, ref validator, ref __result, ref __state);
+    }
+
+    private static bool Global_Body(IntVec3 center, IEnumerable searchSet, float maxDistance, Func<Thing, float> priorityGetter, bool lookInHaulSources,
+        ref Predicate<Thing> validator, ref Thing? __result, ref long __state)
+    {
         // review 2026-12-08: the nearest-first self-check state is set and cleared only by the food search's own
         // whole-map step, so another whole-map search run inside its checks can't clear it
         nearChecking = false; nearCheck = null;

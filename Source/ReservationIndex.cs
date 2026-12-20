@@ -232,14 +232,16 @@ public static class ReservationIndex
     {
         if (claimant == null || !Skip(MCanReserve, __instance, target, __runOriginal)) return __runOriginal;
         __result = CanReserveFast(__instance, claimant, target, stackCount, ignoreOtherReservations);
-        if (Verify.Sample())
-        {
-            var rm = __instance; bool fast = __result;
-            bool vanilla = Verify.AsVanilla(() => rm.CanReserve(claimant, target, maxPawns, stackCount, layer, ignoreOtherReservations));
-            if (vanilla != fast) Verify.Bad("reservations: CanReserve", $"{claimant} -> {target}: fast {fast}, vanilla {vanilla}");
-            else Verify.Ok("reservations: CanReserve");
-        }
+        if (Verify.Sample()) CheckCanReserve(__instance, claimant, target, maxPawns, stackCount, layer, ignoreOtherReservations, __result); // v1.0.25 (audit E9 and an IL scan of every method): a lambda capturing a parameter makes the compiler allocate its closure at the method's start, i.e. on every call; the check is in its own method
         return false;
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void CheckCanReserve(ReservationManager rm, Pawn claimant, LocalTargetInfo target, int maxPawns, int stackCount, ReservationLayerDef layer, bool ignoreOtherReservations, bool fast)
+    {
+        bool vanilla = Verify.AsVanilla(() => rm.CanReserve(claimant, target, maxPawns, stackCount, layer, ignoreOtherReservations));
+        if (vanilla != fast) Verify.Bad("reservations: CanReserve", $"{claimant} -> {target}: fast {fast}, vanilla {vanilla}");
+        else Verify.Ok("reservations: CanReserve");
     }
 
     private static bool CanReserveFast(ReservationManager __instance, Pawn claimant, LocalTargetInfo target, int stackCount, bool ignoreOtherReservations)

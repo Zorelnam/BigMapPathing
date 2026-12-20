@@ -232,7 +232,7 @@ public static class Patches
         Try("ReservationManager (fast reservation checks)", () => ReservationIndex.Apply(harmony));
         ColonyFast.Apply(harmony, Try);
         Try("Text.CalcSize/CalcHeight (UI text cache)", () => TextCache.Apply(harmony));
-        Try("JobGiver_Work (work search memory)", () => WorkSkip.Apply(harmony));
+        Try("JobGiver_Work (work search memory, hooked in only while on)", () => WorkSkip.Sync());
         Try("MapEdgeClipDrawer.DrawClippers (edge shading off-screen)", () =>
             harmony.Patch(AccessTools.Method(typeof(MapEdgeClipDrawer), nameof(MapEdgeClipDrawer.DrawClippers)),
                 prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.Clippers_Prefix))));

@@ -18,6 +18,8 @@ public static class Presets
         Values(s, level);
         SectionSpread.Sync();
         UiHooks.Sync();
+        WorkSkip.Sync();
+        BillScan.SyncUsable();
 
         FastSearch.SpeedAware = s.speedAwareHeuristic;
         FastSearch.TerrainAware = s.terrainAwareHeuristic;
@@ -141,7 +143,7 @@ public static class ProfilerPresets
         if (which != 0 && which != 4 && which != 6 && which != 9) s.speedReadout = true;
         if (which == 9) s.speedReadout = false; // the combat profiler's timers must be the only roots running
         Verify.Configure(s.verifyMode, s.verifyRate);
-        WorkGiverProfiler.Sync(); BillProfiler.Sync(); StorytellerProfiler.Sync();
+        WorkGiverProfiler.Sync(); BillProfiler.Sync(); StorytellerProfiler.Sync(); BillScan.SyncUsable();
         SpeedReadout.Sync();
         s.Write();
         Messages.Message($"Big Map Pathing: profiler preset \"{Names[which]}\" set. Restart the game so the profilers are installed (or removed); the work giver profiler and the speed readout already work.", MessageTypeDefOf.NeutralEvent, false);

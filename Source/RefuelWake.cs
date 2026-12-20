@@ -59,11 +59,12 @@ public static class RefuelWake
         try { h.Patch(AccessTools.Method(typeof(RefuelWorkGiverUtility), "FindAllFuel"), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(FindAll_Postfix))); } catch (Exception e) { Missing("atomic fuel searches", e); }
         try { h.Patch(AccessTools.Method(typeof(ListerThings), nameof(ListerThings.Add)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(Seen_Postfix))); } catch (Exception e) { Missing("things appearing", e); }
         try { h.Patch(AccessTools.Method(typeof(Thing), nameof(Thing.TryAbsorbStack)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(Absorb_Postfix))); } catch (Exception e) { Missing("stacks growing", e); }
-        try { h.Patch(AccessTools.Method(typeof(ForbidUtility), nameof(ForbidUtility.SetForbidden), new[] { typeof(Thing), typeof(bool), typeof(bool) }), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(Forbid_Postfix))); } catch (Exception e) { Missing("unforbidding", e); }
+        try { h.Patch(AccessTools.Method(typeof(ForbidUtility), nameof(ForbidUtility.SetForbidden), new[] { typeof(Thing), typeof(bool), typeof(bool) }), prefix: new HarmonyMethod(typeof(RefuelWake), nameof(Forbid_Prefix)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(Forbid_Postfix))); } catch (Exception e) { Missing("unforbidding", e); }
         try { h.Patch(AccessTools.Method(typeof(Zone), nameof(Zone.AddCell)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(WakeAll_Postfix))); } catch (Exception e) { Missing("zone changes", e); }
         try { h.Patch(AccessTools.Method(typeof(Zone), nameof(Zone.RemoveCell)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(WakeAll_Postfix))); } catch (Exception e) { Missing("zone changes", e); }
         try { h.Patch(AccessTools.PropertySetter(typeof(Pawn_PlayerSettings), nameof(Pawn_PlayerSettings.AreaRestrictionInPawnCurrentMap)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(WakeAll_Postfix))); } catch (Exception e) { Missing("allowed-area changes", e); }
-        try { h.Patch(AccessTools.Method(typeof(Area), "set_Item", new[] { typeof(IntVec3), typeof(bool) }), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(AreaSet_Postfix))); } catch (Exception e) { Missing("allowed-area painting", e); }
+        // v1.0.23 (audit C1-15): Area.Set (virtual, the real body) instead of the one-line indexer the JIT may inline
+        try { h.Patch(AccessTools.Method(typeof(Area), "Set", new[] { typeof(IntVec3), typeof(bool) }), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(AreaSet_Postfix))); } catch (Exception e) { Missing("allowed-area painting", e); }
         try { h.Patch(AccessTools.Method(typeof(Selector), nameof(Selector.Select)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(Select_Postfix))); } catch (Exception e) { Missing("selecting a building", e); }
     }
 
@@ -124,6 +125,13 @@ public static class RefuelWake
     {
         defsDirty = false;
         wakeDefs.Clear();
+        // v1.0.23 (audit C1-7): drop sleepers that are gone (destroyed, despawned, minified, moved to another map) or
+        // whose wait ran out; they kept their building (and its map) referenced until some zone change woke everyone
+        buf.Clear();
+        foreach (var kv in sleeping)
+            if (kv.Key.Destroyed || !kv.Key.Spawned || kv.Key.Map != kv.Value.map || !Asleep(kv.Value)) buf.Add(kv.Key);
+        foreach (var t in buf) sleeping.Remove(t);
+        buf.Clear();
         foreach (var sl in sleeping.Values)
             foreach (ThingDef d in sl.filter.AllowedThingDefs) wakeDefs.Add(d);
     }
@@ -164,9 +172,14 @@ public static class RefuelWake
         try { Seen(__instance); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Refuel wake-up: {e.Message}", 77140473); }
     }
 
-    public static void Forbid_Postfix(Thing __0, bool __1)
+    /// <summary>v1.0.23 (audit C1-1): only a real unforbid wakes (the game calls SetForbidden on every stack split,
+    /// almost always without a change).</summary>
+    public static void Forbid_Prefix(Thing __0, bool __1, out bool __state) =>
+        __state = !__1 && sleeping.Count != 0 && __0 is ThingWithComps twc && twc.GetComp<CompForbiddable>() is { Forbidden: true };
+
+    public static void Forbid_Postfix(Thing __0, bool __state)
     {
-        if (__1 || sleeping.Count == 0) return;
+        if (!__state || sleeping.Count == 0) return;
         try { Seen(__0); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Refuel wake-up: {e.Message}", 77140473); }
     }
 

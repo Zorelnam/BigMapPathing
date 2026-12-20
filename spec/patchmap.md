@@ -14,7 +14,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `AlertsReadout.AlertsReadoutOnGUI` | UiProfiler (timer) |
 | `AlertsReadout.AlertsReadoutUpdate` | UiProfiler (timer), UiTrims (prefix) |
 | `AlertsReadout.CheckAddOrRemoveAlert` | AlertToggle (prefix) |
-| ⚠ `Area.set_Item` | RefuelWake (patch), WorkSkip (patch) |
+| ⚠ `Area.Set` | RefuelWake (patch), WorkSkip (patch) |
 | `AttackTargetFinder.BestAttackTarget` | CombatProfiler (timer) |
 | `AttackTargetFinder.BestShootTargetFromCurrentPosition` | CombatProfiler (timer) |
 | `AttackTargetFinder.GetShootingTargetScore` | CombatProfiler (timer) |
@@ -66,7 +66,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `DangerTracker.ExposeData` | SaveTrims (prefix) |
 | ⚠ `DesignationManager.AddDesignation` | HerdLod (postfix), WorkSkip (postfix) |
 | `DesignatorManager.DesignationManagerOnGUI` | UiProfiler (timer) |
-| `Dialog_BillConfig.DoWindowContents` | BillWake (postfix) |
+| ⚠ `Dialog_BillConfig.DoWindowContents` | BillWake (postfix), WorkSkip (postfix) |
 | `District.AddRegion` | FastMembership (transpiler) |
 | `District.RemoveRegion` | FastMembership (transpiler) |
 | `DragBox.DragBoxOnGUI` | UiProfiler (timer) |
@@ -129,7 +129,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `JobGiver_GetFood.TryGiveJob` | PawnProfiler (timer) |
 | `JobGiver_UpdateLoadout.GetPriority` | CeLoadoutReuse (postfix), CeLoadoutReuse (prefix) |
 | `JobGiver_Work.PawnCanUseWorkGiver` | WorkGiverProfiler (postfix), WorkGiverProfiler (prefix), WorkSkip (postfix), WorkSkip (prefix) |
-| ⚠ `JobGiver_Work.TryIssueJobPackage` | Diagnostics (finalizer), Diagnostics (prefix), PawnProfiler (timer), WorkGiverProfiler (finalizer), WorkGiverProfiler (prefix), WorkScanFilter (finalizer), WorkScanFilter (prefix), WorkSkip (postfix), WorkSkip (prefix) |
+| ⚠ `JobGiver_Work.TryIssueJobPackage` | Diagnostics (finalizer), Diagnostics (prefix), PawnProfiler (timer), WorkGiverProfiler (finalizer), WorkGiverProfiler (prefix), WorkScanFilter (finalizer), WorkScanFilter (prefix), WorkSkip (finalizer), WorkSkip (postfix), WorkSkip (prefix) |
 | `JobUtility.TryStartErrorRecoverJob` | PawnProfiler (timer) |
 | `LetterStack.LettersOnGUI` | UiProfiler (timer) |
 | `LightingTracker.GameGlowAt` | CeLighting (prefix), CombatProfiler (timer) |
@@ -242,7 +242,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `Pawn_PathFollower.StartPath` | WanderJump (prefix) |
 | `Pawn_PathFollower.TryEnterNextPathCell` | PawnProfiler (timer) |
 | `Pawn_PathFollower.TrySetNewPath` | PawnProfiler (timer) |
-| `Pawn_PlayerSettings.set_AreaRestrictionInPawnCurrentMap` | RefuelWake (postfix) |
+| ⚠ `Pawn_PlayerSettings.set_AreaRestrictionInPawnCurrentMap` | RefuelWake (postfix), WorkSkip (postfix) |
 | `Pawn_PsychicEntropyTracker.PsychicEntropyTrackerTickInterval` | PawnProfiler (timer) |
 | `Pawn_RecordsTracker.RecordsTickInterval` | PawnProfiler (timer) |
 | `Pawn_RelationsTracker.RelationsTrackerTickInterval` | PawnProfiler (timer) |
@@ -491,7 +491,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **PortraitThrottle**: `PortraitsCache.PortraitsCacheUpdate`, `PortraitsCache.SetAnimatedPortraitsDirty`, `PortraitsCache.SetDirty`
 - **QuestPickFast**: `NaturalRandomQuestChooser.ChooseNaturalRandomQuest`
 - **RateLog**: `CompEggLayer.ProduceEgg`, `Filth.ThinFilth`, `FireUtility.TryStartFireIn`, `GameConditionManager.DoSteadyEffects`, `MutantUtility.ResurrectAsShambler`, `SnowGrid.AddDepth`, `SteadyEnvironmentEffects.DoCellSteadyEffects`, `SteadyEnvironmentEffects.SteadyEnvironmentEffectsTick`, `WildPlantSpawner.CheckSpawnWildPlantAt`
-- **RefuelWake**: `Area.set_Item`, `ForbidUtility.SetForbidden`, `ListerThings.Add`, `Pawn_PlayerSettings.set_AreaRestrictionInPawnCurrentMap`, `RefuelWorkGiverUtility.CanRefuel`, `RefuelWorkGiverUtility.FindAllFuel`, `RefuelWorkGiverUtility.FindBestFuel`, `Selector.Select`, `Thing.TryAbsorbStack`, `Zone.AddCell`, `Zone.RemoveCell`
+- **RefuelWake**: `Area.Set`, `ForbidUtility.SetForbidden`, `ListerThings.Add`, `Pawn_PlayerSettings.set_AreaRestrictionInPawnCurrentMap`, `RefuelWorkGiverUtility.CanRefuel`, `RefuelWorkGiverUtility.FindAllFuel`, `RefuelWorkGiverUtility.FindBestFuel`, `Selector.Select`, `Thing.TryAbsorbStack`, `Zone.AddCell`, `Zone.RemoveCell`
 - **ReqApparelFast**: `PawnApparelGenerator.GenerateSpecificRequiredApparel`
 - **ReservationIndex**: `ReservationManager.?`
 - **SaveProfiler**: `Map.ExposeComponents`, `Map.ExposeData`
@@ -518,7 +518,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **WinterTrims**: `FleckManager.CreateFleck`, `SteadyEnvironmentEffects.AddFallenSnowAt`
 - **WorkGiverProfiler**: `JobGiver_Work.PawnCanUseWorkGiver`, `JobGiver_Work.TryIssueJobPackage`
 - **WorkScanFilter**: `JobGiver_Work.TryIssueJobPackage`
-- **WorkSkip**: `Area.set_Item`, `BillStack.AddBill`, `Blueprint.SpawnSetup`, `DesignationManager.AddDesignation`, `ForbidUtility.SetForbidden`, `JobGiver_Work.PawnCanUseWorkGiver`, `JobGiver_Work.TryIssueJobPackage`, `Zone.AddCell`, `Zone.RemoveCell`
+- **WorkSkip**: `Area.Set`, `BillStack.AddBill`, `Blueprint.SpawnSetup`, `DesignationManager.AddDesignation`, `Dialog_BillConfig.DoWindowContents`, `ForbidUtility.SetForbidden`, `JobGiver_Work.PawnCanUseWorkGiver`, `JobGiver_Work.TryIssueJobPackage`, `Pawn_PlayerSettings.set_AreaRestrictionInPawnCurrentMap`, `Zone.AddCell`, `Zone.RemoveCell`
 - **WorldPawnTrims**: `Pawn.TickMothballed`, `WorldPawns.ShouldMothball`, `WorldPawns.WorldPawnsTick`
 - **WorldTrims**: `Map.MapPostTick`, `Pawn.get_UpdateRateTicks`, `Thing.get_MaxTickIntervalRate`, `WildAnimalSpawner.get_DesiredTotalAnimalWeight`, `WildPlantSpawner.CheckSpawnWildPlantAt`, `WildPlantSpawner.get_CurrentPlantDensityFactor`
 

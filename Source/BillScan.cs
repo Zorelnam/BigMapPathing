@@ -37,7 +37,7 @@ public static class BillScan
     {
         if (lastOutside.Count == 0) return;
         var gone = new List<Bill>();
-        foreach (var b in lastOutside.Keys) if (b.deleted || b.Map == null || b.Map == map) gone.Add(b);
+        foreach (var b in lastOutside.Keys) if (b.deleted || b.Map == null || (map != null && b.Map == map)) gone.Add(b);
         foreach (var b in gone) lastOutside.Remove(b);
     }
     private static Game? game;
@@ -60,7 +60,7 @@ public static class BillScan
         var t = typeof(WorkGiver_DoBill);
         findMethod = AccessTools.Method(t, "TryFindBestBillIngredients");
         h.Patch(findMethod, prefix: new HarmonyMethod(typeof(BillScan), nameof(Find_Prefix)), postfix: new HarmonyMethod(typeof(BillScan), nameof(Find_Postfix)));
-        h.Patch(AccessTools.Method(t, "IsUsableIngredient"), postfix: new HarmonyMethod(typeof(BillScan), nameof(Usable_Postfix)));
+        SyncUsable();
         try
         {
             usable = AccessTools.MethodDelegate<UsableFn>(AccessTools.Method(t, "IsUsableIngredient"));
@@ -72,6 +72,27 @@ public static class BillScan
 
     private static bool Eligible(Bill bill, Thing billGiver) =>
         !(bill is Bill_Medical) && !(billGiver is Pawn) && !(billGiver is Building_WorkTableAutonomous);
+
+    // v1.0.25 (audit C1-12): the postfix on the game's per-item ingredient test (~36,000 calls per full search on a big
+    // map) is only needed for "bills from storage first" (restrict) and the work giver profiler (counts); it is hooked in
+    // only while one of them is on, with its own Harmony id.
+    private const string UsableId = "gabri.bigmappathing.billusable";
+    private static Harmony? usableHarmony;
+    public static void SyncUsable()
+    {
+        bool want = S.billStorageFirst || S.profileWorkGivers;
+        if (want == (usableHarmony != null)) return;
+        try
+        {
+            if (want)
+            {
+                usableHarmony = new Harmony(UsableId);
+                usableHarmony.Patch(AccessTools.Method(typeof(WorkGiver_DoBill), "IsUsableIngredient"), postfix: new HarmonyMethod(typeof(BillScan), nameof(Usable_Postfix)));
+            }
+            else { usableHarmony!.UnpatchAll(UsableId); usableHarmony = null; }
+        }
+        catch (Exception e) { Log.Warning($"[BigMapPathing] Bills from storage: ingredient hook failed ({e.Message})"); usableHarmony = null; }
+    }
 
     // While the storage pass runs, only items in storage count as usable.
     public static void Usable_Postfix(Thing t, ref bool __result)
@@ -150,6 +171,7 @@ public static class BillScan
                     return Fail(bill, chosen, ref __result, nothingThere: false);
                 }
                 lastOutside[bill] = now;
+                if (lastOutside.Count > 256 && (now & 255) == 0) ForgetMap(null!); // v1.0.23 (audit C1-7): drop deleted bills now and then
                 OutsideSearches++;
             }
             // 3. the outside (or whole-map) search from a list
@@ -338,6 +360,13 @@ public static class BillScan
                 if (bill.IsFixedOrAllowedIngredient(d)) allowedKinds.Add(d);
     }
     private static bool Kind(Thing t) => allowedKinds.Contains(t.GetInnerIfMinified().def);
+    private static bool AnyMinifiable() { foreach (var d in allowedKinds) if (d.Minifiable) return true; return false; }
+
+    /// <summary>v1.0.25 (audit C1-2, C1-19): what an ingredient needs before it counts as covered. The game counts in
+    /// whole units and subtracts with a tolerance (0.0001 when mixing, 0.001 otherwise), so a supply that exactly
+    /// covers the recipe can add up to a hair under the base count in floats: 0.001 is left for that (it can only
+    /// make the check say "maybe" more often). Recipes that take whole stacks accept any allowed stack.</summary>
+    private static float Need(IngredientCount ing, bool takeWhole) => takeWhole ? float.Epsilon : Math.Max(ing.GetBaseCount() - 0.001f, 1e-6f);
 
     private static bool Exists(Bill bill, Pawn pawn, Thing billGiver, bool storageOnly)
     {
@@ -356,6 +385,7 @@ public static class BillScan
         have.Clear();
         for (int i = 0; i < ings.Count; i++) have[ings[i]] = 0f;
         int satisfied = 0;
+        bool takeWhole = bill.recipe.ignoreIngredientCountTakeEntireStacks;
         void Count(Thing t)
         {
             if (satisfied >= ings.Count || !Kind(t)) return;
@@ -365,7 +395,7 @@ public static class BillScan
             for (int i = 0; i < ings.Count; i++)
             {
                 var ing = ings[i];
-                float need = ing.GetBaseCount();
+                float need = Need(ing, takeWhole);
                 if (have[ing] >= need || !ing.filter.Allows(t)) continue;
                 if (!forbiddenChecked) { if (t.IsForbidden(pawn)) return; forbiddenChecked = true; }
                 float v = have[ing] + t.stackCount * getter.ValuePerUnitOf(t.def);
@@ -395,6 +425,13 @@ public static class BillScan
                         for (int k = 0; k < list.Count && satisfied < ings.Count; k++) if (seen.Add(list[k])) Count(list[k]);
                         if (satisfied >= ings.Count) break;
                     }
+                // v1.0.25 (audit C1-3): packed-up (minified) items are listed under MinifiedThing, never under the inner
+                // kind; the game's search finds them (its filters judge the thing inside), so count them too
+                if (AnyMinifiable() && satisfied < ings.Count)
+                {
+                    var minis = m.listerThings.ThingsOfDef(ThingDefOf.MinifiedThing);
+                    for (int k = 0; k < minis.Count && satisfied < ings.Count; k++) if (seen.Add(minis[k])) Count(minis[k]);
+                }
             }
             var sources = m.haulDestinationManager.AllHaulSourcesListForReading;
             for (int i = 0; i < sources.Count && satisfied < ings.Count; i++)
@@ -443,8 +480,15 @@ public static class BillScan
         IntVec3 root = rootCell(billGiver, pawn);
         var tp = TraverseParms.For(pawn);
         // the game's own per-item rules (its base check): spawned, usable, in radius, not forbidden, reservable
-        bool Valid(Thing t) => t.Spawned && usable(t, bill) && (t.Position - giverPos).LengthHorizontalSquared < radiusSq
-                               && !t.IsForbidden(pawn) && pawn.CanReserve(t, 1, -1, null, false);
+        // v1.0.25 (audit C1-4): things of a usable kind in range, before the per-pawn tests (forbidden, reserved, area):
+        // only when there are none at all is the bill's "nothing there" true (forbidden or reserved stay vanilla's retry)
+        int kindHits = 0;
+        bool Valid(Thing t)
+        {
+            if (!t.Spawned || !usable(t, bill) || (t.Position - giverPos).LengthHorizontalSquared >= radiusSq) return false;
+            kindHits++;
+            return !t.IsForbidden(pawn) && pawn.CanReserve(t, 1, -1, null, false);
+        }
         cands.Clear(); seen.Clear();
         for (int i = 0; i < ings.Count; i++)
             foreach (ThingDef d in ings[i].filter.AllowedThingDefs)
@@ -453,6 +497,11 @@ public static class BillScan
                 var list = map.listerThings.ThingsOfDef(d);
                 for (int k = 0; k < list.Count; k++) { Thing t = list[k]; if (seen.Add(t) && Valid(t)) cands.Add(t); }
             }
+        if (AnyMinifiable()) // v1.0.25 (audit C1-3): packed-up items, listed under MinifiedThing
+        {
+            var minis = map.listerThings.ThingsOfDef(ThingDefOf.MinifiedThing);
+            for (int k = 0; k < minis.Count; k++) { Thing t = minis[k]; if (Kind(t) && seen.Add(t) && Valid(t)) cands.Add(t); }
+        }
         // haul sources (bookcases...): the game takes their contents first, by the same rules
         var extra = new List<Thing>();
         var sources = map.haulDestinationManager.AllHaulSourcesListForReading;
@@ -466,7 +515,7 @@ public static class BillScan
             inner.Clear();
         }
         seen.Clear();
-        if (cands.Count == 0 && extra.Count == 0) { cands.Clear(); lastNoCandidates = true; return None; }
+        if (cands.Count == 0 && extra.Count == 0) { cands.Clear(); lastNoCandidates = kindHits == 0; return None; }
         // nearest first, then take reachable ones until the recipe could be covered, and let the game choose from them
         dist.Clear();
         foreach (Thing t in cands) dist.Add((t.Position - root).LengthHorizontalSquared);
@@ -479,12 +528,13 @@ public static class BillScan
         have.Clear();
         for (int i = 0; i < ings.Count; i++) have[ings[i]] = 0f;
         int satisfied = 0;
+        bool takeWhole = bill.recipe.ignoreIngredientCountTakeEntireStacks;
         void Add(Thing t)
         {
             for (int i = 0; i < ings.Count; i++)
             {
                 var ing = ings[i];
-                float need = ing.GetBaseCount();
+                float need = Need(ing, takeWhole);
                 if (have[ing] >= need || !ing.filter.Allows(t)) continue;
                 float v = have[ing] + t.stackCount * getter.ValuePerUnitOf(t.def);
                 have[ing] = v;

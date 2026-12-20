@@ -56,8 +56,13 @@ public static class BillPrecheck
             postfix: new HarmonyMethod(typeof(BillPrecheck), nameof(JobOnThing_Postfix)) { priority = Priority.Last });
     }
 
+    private static bool blockedByWatch;
+
     private static bool Safe()
     {
+        // v1.0.23 (audit C1-16): turned down only because watching or self-checks were off: decide again once both are on
+        if (safe == 0 && blockedByWatch && BigMapPathingMod.Settings.watchUnknownHooks && BigMapPathingMod.Settings.selfChecks)
+        { safe = -1; blockedByWatch = false; watched.Clear(); }
         if (safe >= 0) return safe == 1;
         safe = 0;
         try
@@ -81,7 +86,7 @@ public static class BillPrecheck
                 {
                     var owners = string.Join(", ", risky.Select(p => p.owner).Distinct());
                     if (!BigMapPathingMod.Settings.watchUnknownHooks || !BigMapPathingMod.Settings.selfChecks)
-                    { NotSafeReason = $"another mod ({owners}) hooks into {name}"; return false; }
+                    { NotSafeReason = $"another mod ({owners}) hooks into {name} (watched mode and self-checks would let it run)"; blockedByWatch = true; return false; }
                     watched.Add($"{owners} on {name}");
                 }
             }
@@ -161,9 +166,12 @@ public static class BillPrecheck
         __result = true;
     }
 
-    public static void JobOnThing_Postfix(WorkGiver_DoBill __instance, Pawn pawn, Job __result)
+    public static void JobOnThing_Postfix(WorkGiver_DoBill __instance, Pawn pawn, bool forced, Job __result)
     {
         if (__result == null || checkPawn == null || pawn != checkPawn || __instance != checkGiver) return;
+        // v1.0.25 (audit C1-5): a right-click menu (or any forced call) in the same, paused tick isn't the checked work
+        // search: the game ignores the bill's ingredient cooldown for the menu's pawn, which the pre-check honours
+        if (forced || FloatMenuMakerMap.makingFor != null) return;
         if (Find.TickManager.TicksGame != checkTick) { checkPawn = null; return; }
         G.Trip($"{pawn.LabelShort} got a {__result.def.defName} job from {__instance.def.defName} although no bench had a bill for them");
         checkPawn = null;
@@ -188,7 +196,26 @@ public static class BillPrecheck
     // Could any usable bench of this kind give this colonist a job now? Mirrors the game's bench check and bill loop.
     private static bool AnyForPawn(WorkGiver_DoBill wg, Pawn pawn)
     {
-        var givers = pawn.Map.listerThings.ThingsInGroup(ThingRequestGroup.PotentialBillGiver);
+        // v1.0.25 (audit C1-8): a giver that only works at fixed bench kinds (no "all humanlikes/animals/..." flags) can
+        // only use things of those kinds (ThingIsUsableBillGiver), so look at those lists instead of the whole
+        // PotentialBillGiver group, which also holds every pawn with surgery recipes. Same yes/no.
+        var d = wg.def;
+        if (d.fixedBillGiverDefs != null && !d.billGiversAllHumanlikes && !d.billGiversAllMechanoids && !d.billGiversAllAnimals
+            && !d.billGiversAllHumanlikesCorpses && !d.billGiversAllMechanoidsCorpses && !d.billGiversAllAnimalsCorpses)
+        {
+            var defs = d.fixedBillGiverDefs;
+            for (int k = 0; k < defs.Count; k++)
+            {
+                if (defs.IndexOf(defs[k]) != k) continue; // a kind listed twice
+                if (AnyIn(wg, pawn, pawn.Map.listerThings.ThingsOfDef(defs[k]))) return true;
+            }
+            return false;
+        }
+        return AnyIn(wg, pawn, pawn.Map.listerThings.ThingsInGroup(ThingRequestGroup.PotentialBillGiver));
+    }
+
+    private static bool AnyIn(WorkGiver_DoBill wg, Pawn pawn, List<Thing> givers)
+    {
         int now = Find.TickManager.TicksGame;
         var workType = wg.def.workType;
         for (int i = 0; i < givers.Count; i++)
@@ -205,8 +232,9 @@ public static class BillPrecheck
                 if (!bill.CompletableEver) return true; // the game would delete it here
                 if (bill.recipe.requiredGiverWorkType != null && bill.recipe.requiredGiverWorkType != workType) continue;
                 if (now <= bill.nextTickToSearchForIngredients) continue;
-                if (!bill.ShouldDoNow() || !bill.PawnAllowedToStartAnew(pawn)) continue;
-                if (bill.recipe.FirstSkillRequirementPawnDoesntSatisfy(pawn) != null) continue;
+                // v1.0.25 (audit C1-8): the cheap per-pawn tests first; ShouldDoNow can count products for "do until X"
+                if (!bill.PawnAllowedToStartAnew(pawn) || bill.recipe.FirstSkillRequirementPawnDoesntSatisfy(pawn) != null) continue;
+                if (!bill.ShouldDoNow()) continue;
                 return true;
             }
         }
