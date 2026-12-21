@@ -1,6 +1,7 @@
 # ADR-0071: Colonist bar drawn as a picture (experimental interface trim)
 
 Status: Accepted (2026-12-21). Audit K6, built at the player's request ("it would need visual checking from you").
+The preset part is superseded by ADR-0073 (v1.0.35: in Balanced and Maximum after the player's visual check).
 
 ## Context
 The v1.0.30-31 runs showed drawing, not the simulation, holding TPS down at ~30 FPS. The colonist bar cost ~0.4 ms per

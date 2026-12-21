@@ -71,7 +71,7 @@ public static class Presets
         s.longTripColonist = bal;
         s.alertCheckMs = bal ? 250 : 0;
         s.floatMenuRefreshMs = max ? 500 : 0; // v1.0.21 right-click menu limit (player: in Maximum speed)
-        if (!bal) s.barPictureMs = 0; // v1.0.34: Vanilla-safe switches the colonist bar picture off; the others leave it as you set it (it needs your eyes)
+        s.barPictureMs = max ? 500 : bal ? 250 : 0; // v1.0.35 (ADR-0073): colonist bar as a picture, after the player's visual check
         s.plantBatch = max ? 8 : bal ? 4 : 1;
         s.herdLod = s.herdMixedSpecies = s.lonerLod = s.wanderJump = max;
         s.billStorageFirst = s.billListSearch = s.billWake = s.deepOthers = s.deepColonyAnimals = s.aggressiveMothball = max;

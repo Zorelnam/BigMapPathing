@@ -77,3 +77,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0070](0070-exact-beauty-and-storage-memos.md) | Beauty and full-storage memos exact: all 1.7 change paths hooked, things with variable beauty never cached, no age limit; self-checks turn them off (audit K8) | Accepted (2026-12-21) |
 | [0071](0071-colonist-bar-picture.md) | Colonist bar drawn as a picture every N ms (experimental interface trim, off; needs the player's visual check) (audit K6) | Accepted (2026-12-21) |
 | [0072](0072-calm-ab-test.md) | Calm A/B speed test in one game: events and autosaves held, profilers off, fixed-tick ABBA blocks with warm-up and settle cut, cap flags (audit K2, G6) | Accepted (2026-12-21) |
+| [0073](0073-presets-include-bar-picture.md) | Presets include the colonist bar picture (Balanced 250 ms, Maximum 500 ms) after the player's visual check; every other setting no preset sets is listed with its reason | Accepted (v1.0.35, 2026-12-21) |

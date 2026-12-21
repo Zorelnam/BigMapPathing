@@ -1,14 +1,14 @@
 # Open items (update every release)
 
-_Last updated: v1.0.34 (2026-12-21); before that v1.0.30. The 2026-12-19 audit was verified item by item and built in eight parts
+_Last updated: v1.0.35 (2026-12-21, presets include the bar picture, ADR-0073); before that v1.0.30. The 2026-12-19 audit was verified item by item and built in eight parts
 (v1.0.23-v1.0.30, ADR-0062..0065); every verdict is in spec/audit-2026-12-19/TRACKER.md. Long write-up: claude.ai
 project doc claude/audit-2026-12-19-verification.md. Earlier history below._
 
 ## Waiting for the player (2026-12-21, after v1.0.34)
 _v1.0.33-v1.0.34 built the audit suggestions the player picked (F27, K5, K13, K4, K8, K7, K6, K2; ADR-0067..0072).
 Nothing since v1.0.30 is tested in game._
-- (partly done 2026-12-21 10:02-10:27: no errors, K4 confirmed, calm A/B +10.4% but noisy; see findings. Still to
-  see: the colonist bar picture by eye, and a profiled run for the mech timers.)
+- (partly done 2026-12-21 10:02-10:27: no errors, K4 confirmed, calm A/B +10.4% but noisy; see findings. Colonist bar picture: player saw no
+  difference (passes). Still to see: a profiled run for the mech timers and the bar's cost per frame.)
 - **One test run with v1.0.34** on the colony, then:
   1. Normal play for a few minutes: the Overview tab's "Error guard" line should say "none so far"; the log should
      show "Fast reservation checks: no other mod hooks them, all on" (or name only transpilers/late prefixes) now
