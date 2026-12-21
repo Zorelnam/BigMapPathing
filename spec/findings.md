@@ -557,3 +557,8 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   A/B gap in the second half (~+2%) than in the first (~+12%): one run of 10-second blocks is noisy. A also has steady
   frame rate off (vanilla's 45 ms tick budget), so B gets ~70% more frames and still more TPS. One NRE in
   CellFinder.TryFindRandomCellNear from JobGiver_ExitMap (prefixes by DeepAndDeeper and Kindred; not ours).
+- 2026-12-21 [LTO] Colony Groups (workshop 2345493945, DerekBickley.LTOColonyGroupsFinal; supportedVersions up to 1.6,
+  no 1.7 folder): bool prefixes at default priority on ColonistBar.ColonistBarOnGUI, Highlight,
+  MapColonistsOrCorpsesInScreenRect, CaravanMembersCaravansInScreenRect, ColonistOrCorpseAt, CaravanMemberCaravanAt and
+  GetColonistsInOrder, all returning false (its own TacticalColonistBar and drawer draw everything); postfix on
+  MarkColonistsDirty. Our BarPicture prefix (Priority.Last) is never called with it; nothing else of ours hooks those.

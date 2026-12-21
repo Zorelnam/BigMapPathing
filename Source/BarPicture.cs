@@ -21,6 +21,7 @@ public static class BarPicture
     private static int lastSig;
     private static bool skipDrawing;              // true only inside the bar call on a frame that shows the picture
     public static long Captures, Shown, Live;
+    private static long barCalls, ourCalls; // v1.0.36: a mod whose prefix replaces the bar (it returns false first) means ours never runs
     private static AccessTools.FieldRef<ColonistBar, List<Pawn>>? highlightRef;
     private static System.Func<ColonistBar, bool>? visible;
 
@@ -46,12 +47,16 @@ public static class BarPicture
         lastDraw = -1f;
     }
 
+    /// <summary>Another mod draws the colonist bar instead of the game (our hook never gets a turn): nothing to do.</summary>
+    public static bool Replaced => barCalls > 300 && ourCalls == 0;
+
     public static bool Skip_Prefix(bool __runOriginal) => __runOriginal && !skipDrawing;
 
     // __state: 0 = nothing of ours, 1 = drawing into the picture, 2 = showing the picture
     public static void Bar_Prefix(ColonistBar __instance, bool __runOriginal, out int __state)
     {
         __state = 0;
+        ourCalls++;
         skipDrawing = false;
         int ms = BigMapPathingMod.Settings.barPictureMs;
         if (!__runOriginal || ms <= 0 || !ErrorGuards.BarPicture.Active || Event.current.type != EventType.Repaint || visible?.Invoke(__instance) == false) return;
@@ -83,6 +88,7 @@ public static class BarPicture
     public static System.Exception? Bar_Finalizer(int __state, System.Exception? __exception)
     {
         skipDrawing = false;
+        barCalls++;
         if (__state == 0) return __exception;
         if (__state == 1) RenderTexture.active = prevActive;
         prevActive = null;
