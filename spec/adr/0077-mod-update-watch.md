@@ -1,0 +1,23 @@
+# ADR-0077: Mod update watch for the other mods' code we hook
+
+Status: Accepted (2026-12-21, v1.0.39). Audit K16, built at the player's request ("I would prefer if it could be simple").
+Extends ADR-0065 (copy pins for the game's code) to other mods.
+
+## Context
+Several speed-ups hook or repeat other mods' code (Combat Extended, Dubs Bad Hygiene, Vehicle Map Framework, Vanilla
+Gravship Expanded, Simple Baby Carry, Dark Ages...). A mod update that changes that code could make them wrong.
+
+## Decision
+- One generic check, no list to keep up to date: every method that belongs to another mod's assembly and has a hook of
+  ours (timers and logs excluded) is fingerprinted (GameWatch.Fingerprint, the same IL hash as the game watch).
+- The first time a method is seen its fingerprint is recorded in Config/BigMapPathing_mod_pins.txt (so the check starts
+  from the versions installed when v1.0.39 first runs).
+- On a later start, a changed fingerprint takes every hook of that speed-up out (all hooks whose patch method is in the
+  same class of ours) for the session: the speed-up is off, the mod's own code runs. One warning in the log, a line on
+  the Overview and Compatibility tabs.
+- The player's choice: off until re-checked (not "keep running and watch"). After Claude re-checks it, the
+  Compatibility tab's "Accept the changed mod code" records the new fingerprints; the speed-up is back after a restart.
+- Runs after start-up patching and again at every game start (late patchers).
+
+## Consequences
+A mod update can switch a speed-up off until it is re-checked; nothing runs on unchecked mod code after its first sight.

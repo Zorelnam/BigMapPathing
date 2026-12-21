@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: v1.0.35 (2026-12-21, presets include the bar picture, ADR-0073); before that v1.0.30. The 2026-12-19 audit was verified item by item and built in eight parts
+_Last updated: v1.0.39 (2026-12-21, mod update watch); before that v1.0.35 (presets include the bar picture, ADR-0073); before that v1.0.30. The 2026-12-19 audit was verified item by item and built in eight parts
 (v1.0.23-v1.0.30, ADR-0062..0065); every verdict is in spec/audit-2026-12-19/TRACKER.md. Long write-up: claude.ai
 project doc claude/audit-2026-12-19-verification.md. Earlier history below._
 
@@ -23,8 +23,9 @@ Nothing since v1.0.30 is tested in game._
   4. Mechanoids (K7): the pawn profiler's "Colony mechs: CompOverseerSubject.CompTick" row, and with detailed timers
      set to "colony mechanoids", what their work searches cost; the map profiler's door/pawn cost grid rows. Fixes
      are decided after that run.
-- **Proposed next (2026-12-21, decide together after the run):** K12 from the log's stand-aside lines, and K16 (CopyPins
-  fingerprints for the CE/DBH/VMF/VGE methods we rely on). K14 (refactor, ADR-0051), K15 (convenience), K17 (stat
+- **Done 2026-12-21:** K16 built (v1.0.39, mod update watch, ADR-0077); K12 dropped (ADR-0076). After a mod update
+  the log may name a speed-up that is off: re-check that mod's changed method, then the player presses "Accept the
+  changed mod code". K14 (refactor, ADR-0051), K15 (convenience), K17 (stat
   values can change unhooked, ADR-0053) and F8 (profiler-only, risky during async generation) judged not worth it.
 - **Still open from the audit (player decision):** K12 loosen stand-asides for outer-method postfixes (needs the
   log's stand-aside lines first); K14 shared change counters; K15 copy-report button; K16 fingerprint CE/DBH/VMF/VGE

@@ -382,6 +382,7 @@ public static class TestRunner
                 sb.AppendLine($"  {g.Name}: {st}");
             }
             sb.AppendLine("  Error guard: " + ErrorGuards.Status);
+            sb.AppendLine("  Mod update watch: " + ModPins.Status);
             sb.AppendLine().AppendLine("Standing aside for other mods:");
             sb.AppendLine("  Rewrites: " + Rewrites.Status);
             sb.AppendLine("  Reservation checks: " + (ReservationIndex.AsideFor.Length > 0 ? ReservationIndex.AsideFor : "none"));

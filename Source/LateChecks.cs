@@ -35,6 +35,7 @@ public static class LateChecks
             try { check(); }
             catch (Exception e) { Log.Warning($"[BigMapPathing] Late check \"{name}\" failed (that speed-up unchanged): {e.Message}"); }
         }
+        ModPins.Check(); // v1.0.39 (audit K16): after every late hook is in
     }
 
     /// <summary>Other mods' Harmony ids with any patch (prefix, postfix, finalizer, transpiler) on these methods.</summary>

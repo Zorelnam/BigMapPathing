@@ -80,3 +80,5 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0073](0073-presets-include-bar-picture.md) | Presets include the colonist bar picture (Balanced 250 ms, Maximum 500 ms) after the player's visual check; every other setting no preset sets is listed with its reason | Accepted (v1.0.35, 2026-12-21) |
 | [0074](0074-bar-picture-skips-whole-bar.md) | Colonist bar picture skips the whole bar call on picture frames and redoes its bookkeeping; stands aside only for transpilers or portrait-replacing prefixes | Accepted (v1.0.38, 2026-12-21) |
 | [0075](0075-no-lfs-bar-picture.md) | No picture mode for LFS Colonist Portrait's bar (~0.5% TPS at most; needs its internals; would stutter its animations); player: cancel | Accepted (2026-12-21) |
+| [0076](0076-no-k12.md) | Stand-asides not loosened (audit K12 dropped; small gains, player's call) | Accepted (2026-12-21) |
+| [0077](0077-mod-update-watch.md) | Mod update watch: other mods' methods we hook are fingerprinted; a change takes that speed-up's hooks out until re-checked and accepted (audit K16) | Accepted (v1.0.39, 2026-12-21) |

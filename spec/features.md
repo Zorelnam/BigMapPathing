@@ -152,6 +152,7 @@ active and no conflicting mod is; "Default" below means the Auto result when the
 Code: Guard, Verify, Rewrites, LateChecks, GameWatch, GameReset, Presets; profilers in spec/architecture.md (Profilers and logs); tests TestBase, TestRunner, TestDay.
 Self-checks (`selfChecks`, on), watched mode (`watchUnknownHooks`, on), paranoid mode (`verifyMode`, off),
 game-update watcher (`watchGameUpdates`, off), bug finder, profiler presets, cost per mod (slows the game while on).
+Mod update watch (v1.0.39, always on, ADR-0077): other mods' methods we hook are fingerprinted; a changed one takes that speed-up's hooks out until accepted on the Compatibility tab.
 Trims hooked in only while on (v1.0.33, ADR-0068): twelve trim groups are installed and taken out as their settings change.
 Calm A/B speed test (v1.0.34, ADR-0072, mod settings > Tools tab, under "Run a test now", with a save loaded): Vanilla-safe values vs your settings in fixed-tick ABBA blocks with events held; calm_ab.txt.
 Error guard (v1.0.33, always on, no setting, ADR-0067): a speed-up whose replacing prefix throws turns itself off for the
@@ -209,6 +210,7 @@ that's fine: `spec/overlaps.md`.
 | "Fast plant cluster lookup" (separate) | v0.59.2 | merged into "fast wild plant spawning checks" |
 
 ## Rejected or deferred ideas (don't rebuild without a new reason)
+- **Loosening stand-asides (audit K12)** (2026-12-21, player: too complicated for a small gain; ADR-0076).
 - **Picture mode for [LFS] UI Rethemed - Colonist Portrait's bar** (2026-12-21, player: cancel; ADR-0075): its whole bar costs ~0.22 ms/frame, so at most ~0.5% TPS to gain; it lays out, registers drag-and-drop and animates (reveal, hover unfold, hover cards) inside its own drawing, so skipping frames would need its internals and would make its animations stutter.
 - **Same-tick stat reuse (WG/PP idea; exact read-only-stretch version and per-tick trim):** measured on the end-game colony 2026-12-16 with the v1.0.12 repeat counters: all stats 0.375 ms/tick top-level, repeats 58/tick costing 0.058 ms/tick at most, 0.00 repeats per tick with a different value, 4/tick inside job choice and 7/tick outside ticks. At most ~1.5% of the tick: not built. The counters stay in the stat profiler to recheck.
 - **Measured on the end-game colony and dropped (2026-12-16, ADR-0056):** each one costs too little to be worth a hook,

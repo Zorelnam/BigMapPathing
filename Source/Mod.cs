@@ -388,7 +388,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.38";
+    public const string ModVersion = "1.0.39";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -589,6 +589,7 @@ public class BigMapPathingMod : Mod
         foreach (var g in Guard.All)
             Note(l, "    " + g.Name + ": " + (g.StatusText?.Invoke() ?? "not installed"));
         Note(l, "    Error guard: " + ErrorGuards.Status);
+        Note(l, "    Mod update watch: " + ModPins.Status);
 
         Section(l, "Speed readout");
         Check(l, "Show a speed readout on screen", ref s.speedReadout,
@@ -1030,6 +1031,10 @@ public class BigMapPathingMod : Mod
         Note(l, "Speed-ups made for specific other mods. Since v0.87 each one is on Auto: it switches itself on when the mod it's made for is active (and no other mod already does the same job) and off when it isn't. You can force any of them On or Off with its button. Each also steps aside if that mod's code doesn't look the way it was checked against. Everything else in Big Map Pathing works with any mods.");
         Note(l, "Detected now: " + string.Join(", ", new[] { ("ceteam.combatextended", "Combat Extended"), ("wowgag.ceperformancepatch", "CE Performance Patch"), ("dubwise.dubsbadhygiene", "Dubs Bad Hygiene"), ("vanillaexpanded.gravship", "Vanilla Gravship Expanded"), ("Van.Beasts", "Dark Ages: Beasts and Monsters") }
             .Select(m => m.Item2 + (CompatAuto.Active(m.Item1) ? " (active)" : " (not active)"))));
+
+        // v1.0.39 (audit K16, ADR-0077)
+        Note(l, "Mod update watch: " + ModPins.Status + ". When a mod we hook changes the code a speed-up relies on, that speed-up stays off until it has been re-checked.");
+        if (ModPins.Off.Count > 0 && l.ButtonText("Accept the changed mod code (only after Claude has re-checked it)")) ModPins.Accept();
 
         Section(l, "Combat Extended" + (Loaded("CETeam.CombatExtended") ? "  (loaded)" : "  (not loaded)"));
         CompatAuto.Row(l, s, "ceDeferMapGen", "Only with Combat Extended. CE keeps lists of tracked things sorted by position and adds each new thing by swapping it back one place at a time: ~10 s for the ~135,000 rocks and chunks of a new 1000x1000 map. While a map is being made, CE gets the things all at once at the end, in the order that gives exactly the same lists." + (CEDefer.Active ? "" : " (Combat Extended not loaded.)"));
