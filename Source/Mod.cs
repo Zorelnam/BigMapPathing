@@ -388,7 +388,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.36";
+    public const string ModVersion = "1.0.37";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -903,7 +903,8 @@ public class BigMapPathingMod : Mod
         s.barPictureMs = IntSlider(l, s.barPictureMs == 0 ? "Colonist bar drawn every frame (vanilla)" : $"Colonist bar drawn as a picture, redrawn every {s.barPictureMs} ms", s.barPictureMs, 0, 1000,
             "The game draws every colonist's portrait, mood bar, icons and name in the bar at the top every frame (~0.3-0.4 ms per frame on a big colony). With this on, the bar is drawn into a picture this often and the picture is shown in between. Clicks, dragging and tooltips work as usual; the bar is drawn live while the mouse is over it, and redrawn at once when the selection, the map, the screen size or the colonists change. Other changes (mood bars, icons, drafting) can show up to this late. Balanced draws it every 250 ms, Maximum every 500 ms.");
         if (s.barPictureMs > 0 && s.barPictureMs < 100) s.barPictureMs = 100;
-        if (s.barPictureMs > 0 && BarPicture.Replaced) Note(l, "Colonist bar: not active, another mod draws the colonist bar instead of the game (nothing to speed up there; it does no harm).");
+        if (s.barPictureMs > 0 && BarPicture.Aside.Length > 0) Note(l, "Colonist bar: not active, another mod draws the colonist bar its own way (" + BarPicture.Aside + "). Nothing of its bar is changed.");
+        else if (s.barPictureMs > 0 && BarPicture.Replaced) Note(l, "Colonist bar: not active, another mod draws the colonist bar instead of the game (nothing to speed up there; it does no harm).");
         else if (s.barPictureMs > 0) Note(l, $"Colonist bar: {BarPicture.Captures:N0} redraws, {BarPicture.Shown:N0} frames shown as a picture, {BarPicture.Live:N0} frames drawn live" + (ErrorGuards.BarPicture.Active ? "" : "; turned itself off after an error: " + ErrorGuards.BarPicture.Tripped));
 
         Section(l, "Portraits (trim)");

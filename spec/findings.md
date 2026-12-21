@@ -562,3 +562,8 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   MapColonistsOrCorpsesInScreenRect, CaravanMembersCaravansInScreenRect, ColonistOrCorpseAt, CaravanMemberCaravanAt and
   GetColonistsInOrder, all returning false (its own TacticalColonistBar and drawer draw everything); postfix on
   MarkColonistsDirty. Our BarPicture prefix (Priority.Last) is never called with it; nothing else of ours hooks those.
+- 2026-12-21 [LFS] UI Rethemed - Colonist Portrait (workshop 3847790828, needs UIRethemed.Core, has a 1.7 build):
+  Harmony prefix (priority 800) on ColonistBar.ColonistBarOnGUI draws its own bar (BarDrawer: reveal animation,
+  hover-unfold cards, hover cards) then returns true; prefix (800) on ColonistBarColonistDrawer.DrawColonist returns
+  false while its bar is on and a postfix draws its PortraitCard; postfix on GetColonistsInOrder (dedup plus tucked
+  pawns). Our BarPicture would have double-drawn its cards; v1.0.37 stands aside for it (and any bar-drawing mod).

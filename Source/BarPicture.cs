@@ -33,11 +33,29 @@ public static class BarPicture
         h.Patch(AccessTools.Method(typeof(ColonistBar), nameof(ColonistBar.ColonistBarOnGUI)),
             prefix: new HarmonyMethod(typeof(BarPicture), nameof(Bar_Prefix)) { priority = Priority.Last },
             finalizer: new HarmonyMethod(typeof(BarPicture), nameof(Bar_Finalizer)) { priority = Priority.First });
+        // v1.0.37: a mod that draws the bar its own way (any patch on the bar's drawing) makes this stand aside: its own
+        // drawing would run on top of the picture every frame (doubled see-through parts, a stale picture under
+        // animations) or replace the game's bar outright. Checked now and again once every mod has patched.
+        CheckOthers();
+        if (!lateAdded) { lateAdded = true; LateChecks.Add("colonist bar picture", CheckOthers); }
         var skip = new HarmonyMethod(typeof(BarPicture), nameof(Skip_Prefix)) { priority = Priority.Last };
         h.Patch(AccessTools.Method(typeof(ColonistBarColonistDrawer), nameof(ColonistBarColonistDrawer.DrawColonist)), prefix: skip);
         h.Patch(AccessTools.Method(typeof(ColonistBarColonistDrawer), nameof(ColonistBarColonistDrawer.DrawGroupFrame)), prefix: skip);
         // the weapon under a portrait is drawn by the bar itself
         h.Patch(AccessTools.Method(typeof(Widgets), nameof(Widgets.ThingIcon), new[] { typeof(Rect), typeof(Thing), typeof(float), typeof(Rot4?), typeof(bool), typeof(float), typeof(bool) }), prefix: skip);
+    }
+
+    public static string Aside = "";
+    private static bool lateAdded;
+    private static void CheckOthers()
+    {
+        var others = LateChecks.Others(AccessTools.Method(typeof(ColonistBar), nameof(ColonistBar.ColonistBarOnGUI)),
+            AccessTools.Method(typeof(ColonistBarColonistDrawer), nameof(ColonistBarColonistDrawer.DrawColonist)),
+            AccessTools.Method(typeof(ColonistBarColonistDrawer), nameof(ColonistBarColonistDrawer.DrawGroupFrame)));
+        if (others.Count == 0 || Aside.Length > 0) return;
+        Aside = string.Join(", ", others);
+        Release();
+        Log.Message("[BigMapPathing] Colonist bar as a picture: stands aside, another mod draws the colonist bar its own way (" + Aside + ").");
     }
 
     public static void Release()
@@ -59,7 +77,7 @@ public static class BarPicture
         ourCalls++;
         skipDrawing = false;
         int ms = BigMapPathingMod.Settings.barPictureMs;
-        if (!__runOriginal || ms <= 0 || !ErrorGuards.BarPicture.Active || Event.current.type != EventType.Repaint || visible?.Invoke(__instance) == false) return;
+        if (!__runOriginal || ms <= 0 || Aside.Length > 0 || !ErrorGuards.BarPicture.Active || Event.current.type != EventType.Repaint || visible?.Invoke(__instance) == false) return;
         try
         {
             if (DrawLive(__instance)) { lastDraw = -1f; Live++; return; }
