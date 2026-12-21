@@ -548,3 +548,12 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
 - Long versions of the 2026-12-21 work: claude/audit-2026-12-19-verification.md (the audit, v1.0.23-v1.0.34) and
   claude/audit-suggestions-built-2026-12-21.md (the player's picks, v1.0.33-v1.0.34); claude/spec-index.md mirrors
   rules, ADRs and open items at v1.0.34.
+- 2026-12-21 10:02-10:27 v1.0.34 run (player's colony, profilers off): no error or self-check trip from our code; the
+  error guard stayed silent. K4 confirmed: the 09:17 log stood aside on 5 reservation methods for Vehicle Map Framework
+  ("its prefix runs after ours"); now none. K8: a mod adds Beauty/BeautyOutdoors parts (StatPart_BeautyByAge,
+  ByLeafless, ByBlooming, ByWeeds), so the beauty memo runs in its fallback (500-tick limit, tolerant check); storage
+  memo exact. Calm A/B (K2): A (Vanilla-safe values) 215/201/191/198 TPS at ~16.5 FPS; B (player's settings)
+  233/233/191/207 at ~28 FPS; medians 199.1 vs 219.7 (+10.4%). Drift between the halves (~15%) is larger than the
+  A/B gap in the second half (~+2%) than in the first (~+12%): one run of 10-second blocks is noisy. A also has steady
+  frame rate off (vanilla's 45 ms tick budget), so B gets ~70% more frames and still more TPS. One NRE in
+  CellFinder.TryFindRandomCellNear from JobGiver_ExitMap (prefixes by DeepAndDeeper and Kindred; not ours).

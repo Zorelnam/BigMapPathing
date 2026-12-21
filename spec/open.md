@@ -7,6 +7,8 @@ project doc claude/audit-2026-12-19-verification.md. Earlier history below._
 ## Waiting for the player (2026-12-21, after v1.0.34)
 _v1.0.33-v1.0.34 built the audit suggestions the player picked (F27, K5, K13, K4, K8, K7, K6, K2; ADR-0067..0072).
 Nothing since v1.0.30 is tested in game._
+- (partly done 2026-12-21 10:02-10:27: no errors, K4 confirmed, calm A/B +10.4% but noisy; see findings. Still to
+  see: the colonist bar picture by eye, and a profiled run for the mech timers.)
 - **One test run with v1.0.34** on the colony, then:
   1. Normal play for a few minutes: the Overview tab's "Error guard" line should say "none so far"; the log should
      show "Fast reservation checks: no other mod hooks them, all on" (or name only transpilers/late prefixes) now
