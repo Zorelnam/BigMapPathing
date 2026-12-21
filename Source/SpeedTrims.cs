@@ -106,10 +106,9 @@ public static class SpeedTrims
             if (!header)
             {
                 header = true;
-                // v1.0.27 (audit E3/E6): frame budget columns; an older file with fewer columns is kept aside
+                // v1.0.28 (audit E3/E6): frame budget columns; an older file with fewer columns is kept aside
                 const string head = "time,speed,multiplier,targetTps,tps,fps,ticksPerFrame,simMsPerTick,simBusyPct,otherMsPerFrame,budgetMsMean,budgetMsMin,lateHalfToOneHalfMs,lateOver1_5Ms,lateOver8Ms,budgetEndedPct,adaptiveLevel\n";
-                if (File.Exists(FilePath) && File.ReadLines(FilePath).FirstOrDefault()?.StartsWith(head.TrimEnd()) != true)
-                    File.Move(FilePath, Path.ChangeExtension(FilePath, null) + "-old-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".csv");
+                Stats.RotateIfHeaderChanged(FilePath, head.TrimEnd());
                 if (!File.Exists(FilePath)) File.AppendAllText(FilePath, head);
             }
             File.AppendAllText(FilePath, line);

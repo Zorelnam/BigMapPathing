@@ -51,7 +51,7 @@ public static class BillProfiler
                     finalizer: new HarmonyMethod(typeof(BillProfiler), nameof(Search_Finalizer)) { priority = Priority.Last });
                 harmony.Patch(AccessTools.Method(t, "IsUsableIngredient"),
                     postfix: new HarmonyMethod(typeof(BillProfiler), nameof(Usable_Postfix)));
-                benchDepth = searchDepth = 0;
+                benchDepth = searchDepth = 0; aggs.Clear(); // v1.0.29 (audit F18): "since switched on"
             }
             else { harmony?.UnpatchAll(Id); harmony = null; }
         }
@@ -77,8 +77,7 @@ public static class BillProfiler
             var a = For("bench", thing?.def?.defName ?? "?", "");
             a.calls++; a.ticks += dt; if (dt > a.max) a.max = dt;
             if (__result != null) a.found++;
-            float now = Time.realtimeSinceStartup;
-            if (now - lastWrite > 10f || now < lastWrite) { lastWrite = now; Write(); } // bugcheck: ok R2 real-time clock, a smaller value is handled
+            dirty = true;
         }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Bill profiler: {e.Message}", 0x5A7E20); }
         return __exception;
@@ -104,6 +103,18 @@ public static class BillProfiler
 
     public static void Usable_Postfix() { if (searchDepth > 0) checkedNow++; }
 
+    private static bool dirty;
+
+    /// <summary>v1.0.29 (audit F18): written from Stats.MaybeFlush (~5 s), not inside a pawn's bill check.</summary>
+    public static void Flush()
+    {
+        if (!dirty) return;
+        float now = Time.realtimeSinceStartup;
+        if (now - lastWrite < 10f && now >= lastWrite) return; // bugcheck: ok R2 real-time clock, a smaller value is handled
+        lastWrite = now; dirty = false;
+        try { Write(); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Bill profiler: {e.Message}", 0x5A7E21); }
+    }
+
     private static void Write()
     {
         string path = Path.Combine(Path.GetDirectoryName(Stats.FilePath)!, "bills.csv");
@@ -111,8 +122,8 @@ public static class BillProfiler
         double f = 1000.0 / Stopwatch.Frequency;
         using var w = new StreamWriter(path, append: true);
         if (fresh) w.WriteLine("time,kind,workbench,recipe,calls,found,pctFound,msTotal,avgMs,maxMs,avgThingsChecked");
-        string t = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+        string t = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
         foreach (var a in aggs.Values.OrderByDescending(x => x.ticks).Take(60))
-            w.WriteLine($"{t},{a.kind},\"{a.bench}\",\"{a.recipe}\",{a.calls},{a.found},{(a.calls == 0 ? 0 : 100.0 * a.found / a.calls):0},{a.ticks * f:0.0},{(a.calls == 0 ? 0 : a.ticks * f / a.calls):0.000},{a.max * f:0.00},{(a.calls == 0 ? 0 : (double)a.checkedThings / a.calls):0.0}");
+            w.WriteLine(FormattableString.Invariant($"{t},{a.kind},\"{a.bench}\",\"{a.recipe}\",{a.calls},{a.found},{(a.calls == 0 ? 0 : 100.0 * a.found / a.calls):0},{a.ticks * f:0.0},{(a.calls == 0 ? 0 : a.ticks * f / a.calls):0.000},{a.max * f:0.00},{(a.calls == 0 ? 0 : (double)a.checkedThings / a.calls):0.0}"));
     }
 }

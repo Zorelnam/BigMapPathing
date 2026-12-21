@@ -16,7 +16,7 @@ namespace BigMapPathing;
 /// frame may spend on ticks adapts every frame: if the last frame came late the tick time shrinks, if it was on
 /// time and ticks had used all their time it grows. The frame rate holds and every spare millisecond goes to ticks.
 /// The speed's target TPS is still the upper limit. Nothing in the simulation or the save changes.
-/// v1.0.27 (audit E1-E5, 1.7 checked): vanilla also stops after 2 x speed ticks per frame, which halved Speed 1 at 30 FPS
+/// v1.0.28 (audit E1-E5, 1.7 checked): vanilla also stops after 2 x speed ticks per frame, which halved Speed 1 at 30 FPS
 /// and quartered it at 15; that limit now matches what 60 FPS allows. The time check uses exact time plus one average
 /// tick instead of whole milliseconds after the tick; the controller judges each frame by its own numbers, needs two
 /// late frames to cut, has no dead band, and ignores frames with no ticks.
@@ -59,7 +59,7 @@ public static class FrameCap
             if (ci.opcode == OpCodes.Ldc_R4 && ci.operand is float f && Math.Abs(f - VanillaBudget) < 0.01f)
             {
                 found++;
-                // v1.0.27 (audit E4): "clock.ElapsedMilliseconds > 45.45" became "StopValue(clock) > Budget()". Off: the
+                // v1.0.28 (audit E4): "clock.ElapsedMilliseconds > 45.45" became "StopValue(clock) > Budget()". Off: the
                 // same whole milliseconds as vanilla; on: exact time plus one average tick (don't start a tick that won't fit).
                 if (i >= 2 && list[i - 1].opcode == OpCodes.Conv_R4 && list[i - 2].Calls(elapsedMs))
                 {
@@ -70,7 +70,7 @@ public static class FrameCap
                 list[i] = new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(FrameCap), nameof(Budget))).MoveLabelsFrom(ci);
                 continue;
             }
-            // v1.0.27 (audit E1): "ticksThisFrame < tickRateMultiplier * 2" (1.7 IL: ldloc.1; ldc.r4 2; mul; blt)
+            // v1.0.28 (audit E1): "ticksThisFrame < tickRateMultiplier * 2" (1.7 IL: ldloc.1; ldc.r4 2; mul; blt)
             if (capCandidates == 1 && IsCap(i))
             {
                 caps++;
@@ -141,7 +141,7 @@ public static class FrameCap
         if (panning) PanFrames++;
     }
 
-    // v1.0.27 (audit E2/E3/E5): judge each frame with its own numbers. Time.unscaledDeltaTime read now is the length of the
+    // v1.0.28 (audit E2/E3/E5): judge each frame with its own numbers. Time.unscaledDeltaTime read now is the length of the
     // previous frame, whose ticks ran on the previous budget and took prevTickMs.
     private static float prevTickMs = -1f, prevPanTickMs = -1f;
     private static bool prevUsedAll, prevLate, prevPanUsed;
@@ -215,7 +215,7 @@ public static class FrameCap
         if (Application.targetFrameRate != fps) Application.targetFrameRate = fps;
         if (!loggedDisplay)
         {
-            loggedDisplay = true; // v1.0.27 (audit E3): to tell limiter jitter from vsync steps in the late-frame counts
+            loggedDisplay = true; // v1.0.28 (audit E3): to tell limiter jitter from vsync steps in the late-frame counts
             try { Log.Message($"[BigMapPathing] Steady frame rate: target {Application.targetFrameRate} FPS, vSyncCount {QualitySettings.vSyncCount}, refresh {Screen.currentResolution.refreshRateRatio.value:0.#} Hz{(Waylith ? " (Waylith)" : "")}."); }
             catch (Exception e) { Log.Message("[BigMapPathing] Steady frame rate: display settings unreadable: " + e.Message); }
         }

@@ -9,7 +9,7 @@ namespace BigMapPathing;
 /// Once a second it compares the ticks actually run with the speed target. When the game is clearly
 /// behind (under 75% of the target while the simulation is using most of the frame time), the
 /// pressure level goes up one step (max 3); when it has caught up again (95% of target, or the
-/// simulation has lots of spare time), it goes down one step. v1.0.27: "using most of the frame time" means over half
+/// simulation has lots of spare time), it goes down one step. v1.0.28: "using most of the frame time" means over half
 /// of the frames ended their ticks on the frame's time budget; "spare time" means under a fifth did (audit A7). Each level stretches:
 ///   - wildlife / hostile / downed light-update interval: x(1 + level)  (e.g. 4 -> 8 -> 12 -> 16 ticks)
 ///   - deep interval updates of off-screen animals: x(1 + level/2)
@@ -43,7 +43,7 @@ public static class Adaptive
         if (wall < 1.0) return;
         int done = ticks;
         double busy = simTicks / (double)Stopwatch.Frequency / wall;
-        // v1.0.27 (audit A7): "the simulation is the limit" = most frames' tick loops ended on their time budget. The old
+        // v1.0.28 (audit A7): "the simulation is the limit" = most frames' tick loops ended on their time budget. The old
         // test (busy > 0.80 of wall time) could hardly pass with 10-30 ms of drawing per frame, and steady frame rate
         // limits the tick share on purpose, which pushed it into the "lower" branch.
         double share = tickFrames > 0 ? budgetFrames / (double)tickFrames : 0;

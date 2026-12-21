@@ -165,7 +165,7 @@ public static class GroupBar
                 box.pawns.Clear(); box.pawns.AddRange(ps); box.maps.Clear(); box.maps.AddRange(ms);
                 boxes.Add(box);
             }
-            // v1.0.27 (audit E14): colonists taken off the bar's entries (in groups or a collapsed row) are remembered in
+            // v1.0.28 (audit E14): colonists taken off the bar's entries (in groups or a collapsed row) are remembered in
             // the bar's own order, so "next/previous colonist" and other users of GetColonistsInOrder still see them
             var shown = new HashSet<Pawn>();
             foreach (var e in kept) if (e.pawn != null) shown.Add(e.pawn);
@@ -243,7 +243,7 @@ public static class GroupBar
         return Mathf.Max(w, Mathf.Min(nameW, 160f));
     }
 
-    // v1.0.27 (audit E15): made once per box (and again after a rename or a collapse), not every frame
+    // v1.0.28 (audit E15): made once per box (and again after a rename or a collapse), not every frame
     private static string Title(Box b)
     {
         if (b.title == null || b.titleCollapsed != b.group.collapsed || !ReferenceEquals(b.titleName, b.group.name))
@@ -528,7 +528,7 @@ public static class GroupBar
     private static readonly Dictionary<int, (float at, float minor)> thresholds = new(); // bugcheck: ok R1 emptied by GameReset, capped at 512 entries
     private static float MinorThreshold(Pawn p)
     {
-        float f = Time.realtimeSinceStartup; // v1.0.27 (audit E16): once a second as the comment says (60 frames was 4 s at 15 FPS)
+        float f = Time.realtimeSinceStartup; // v1.0.28 (audit E16): once a second as the comment says (60 frames was 4 s at 15 FPS)
         if (thresholds.TryGetValue(p.thingIDNumber, out var c) && f - c.at < 1f && f >= c.at) return c.minor; // bugcheck: ok R2 real-time seconds, not game ticks // bugcheck: ok R1 see the field
         float minor = p.mindState?.mentalBreaker?.BreakThresholdMinor ?? 0.35f;
         if (thresholds.Count > 512) thresholds.Clear();

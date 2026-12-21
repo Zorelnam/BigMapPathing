@@ -25,7 +25,7 @@ public static class Profiler
         public string Name = "";
         public long Calls, Ticks;
         public long Alloc; // v0.31: bytes allocated on the main thread inside this timer, this window
-        public long NestThing, NestTimer; // v0.34: other timed calls that ran inside this timer (their overhead is subtracted)
+        public long NestThing, NestTimer; // v0.34: other timed calls that ran inside this timer (their allocation is subtracted; their time is not, see the CSV note)
         public long NestIdle; // v0.34.1: patched-but-untimed passes inside this timer (they cost the same ~96 B)
         public long Total; // never reset: the hitch catcher diffs it per frame
         public Scope? Owner;
@@ -51,6 +51,7 @@ public static class Profiler
         public string Name = "";
         public string FileName = "";
         public Func<bool> Enabled = () => true;
+        public bool PerFrame; // v1.0.29 (audit F1): drawing/interface roots; not recorded while paused (they're divided by game ticks)
         public readonly List<Slot> Slots = new();
         public string Status = "not applied";
         internal int lastGameTick = -1;
@@ -86,12 +87,42 @@ public static class Profiler
     private static readonly Dictionary<MethodBase, RootInfo> roots = new();
     private static readonly Dictionary<(MethodBase, int), Slot> inner = new();
     private static readonly HashSet<MethodBase> innerPatched = new();
+    // v1.0.29 (audit F11): the same, by the stub's method id, so the handlers do an array read instead of a
+    // MethodBase-keyed lookup inside the timed span. Grown copy-on-write (registration is on the main thread).
+    private static volatile RootInfo?[] rootById = new RootInfo?[64];
+    private static volatile Slot?[][] innerById = new Slot?[1][];
+    private static void SetRoot(int id, RootInfo? r)
+    {
+        var a = rootById;
+        if (id >= a.Length) { var b = new RootInfo?[Math.Max(id + 1, a.Length * 2)]; Array.Copy(a, b, a.Length); a = b; }
+        a[id] = r; rootById = a;
+    }
+    private static void SetInner(int scopeId, int id, Slot s)
+    {
+        var outer = innerById;
+        if (scopeId >= outer.Length) { var o2 = new Slot?[scopeId + 1][]; Array.Copy(outer, o2, outer.Length); outer = o2; }
+        var a = outer[scopeId] ?? new Slot?[64];
+        if (id >= a.Length) { var b = new Slot?[Math.Max(id + 1, a.Length * 2)]; Array.Copy(a, b, a.Length); a = b; }
+        a[id] = s; outer[scopeId] = a; innerById = outer;
+    }
+    private static Slot? InnerSlot(int scopeId, int id)
+    {
+        var outer = innerById;
+        if ((uint)scopeId >= (uint)outer.Length) return null;
+        var a = outer[scopeId];
+        return a != null && (uint)id < (uint)a.Length ? a[id] : null;
+    }
+    // v1.0.29 (audit F6): only the outermost call of a timed method records (recursion, overloads forwarding to themselves)
+    private static int[] innerBusy = new int[64];
+    public static long DroppedRoots;
 
     [ThreadStatic] private static int activeScope;
     [ThreadStatic] private static int rootDepth;
     [ThreadStatic] private static string? activeCategory;
 
     public static int ActiveScope => activeScope;
+    /// <summary>v1.0.29 (audit F13): whether the running root's filter turned down this pawn (already worked out).</summary>
+    public static bool InnerSuppressed => innerSuppressed;
     [ThreadStatic] private static bool innerSuppressed;
 
     public static Scope NewScope(string name, string fileName, Func<bool> enabled)
@@ -108,7 +139,9 @@ public static class Profiler
         if (m == null) { scope.missing.Add(label); return; }
         try
         {
-            roots[m] = new RootInfo { Scope = scope, Label = label, Category = category, InnerFilter = innerFilter };
+            var info = new RootInfo { Scope = scope, Label = label, Category = category, InnerFilter = innerFilter };
+            roots[m] = info;
+            SetRoot(Stubs.IdOf(m), info);
             var (pre, fin) = Stubs.Pair(AccessTools.Method(typeof(Profiler), nameof(Root_Prefix)), AccessTools.Method(typeof(Profiler), nameof(Root_Finalizer)), Stubs.IdOf(m));
             h.Patch(m, prefix: new HarmonyMethod(pre) { priority = Priority.First }, finalizer: new HarmonyMethod(fin) { priority = Priority.Last });
             scope.ok++;
@@ -116,6 +149,7 @@ public static class Profiler
         catch (Exception e)
         {
             roots.Remove(m);
+            SetRoot(Stubs.IdOf(m), null);
             scope.missing.Add(label);
             Log.Warning($"[BigMapPathing] Profiler '{scope.Name}': could not patch root {label}: {e.Message}");
         }
@@ -126,8 +160,15 @@ public static class Profiler
         if (m == null) { scope.missing.Add(label.Trim()); return; }
         try
         {
+            if (inner.ContainsKey((m, scope.Id)))
+            {
+                // v1.0.29 (audit F16): a second registration used to replace the first row silently
+                Log.Message($"[BigMapPathing] Profiler '{scope.Name}': {label.Trim()} is already timed in this profiler; kept the first row.");
+                return;
+            }
             var slot = Reg(scope, new Slot { Name = new string(' ', 2 * (depth - 1)) + label });
             inner[(m, scope.Id)] = slot;
+            SetInner(scope.Id, Stubs.IdOf(m), slot);
             scope.Slots.Add(slot);
             if (innerPatched.Add(m))
             {
@@ -214,8 +255,9 @@ public static class Profiler
     {
         if (__state != 0)
         {
+            long now = Stopwatch.GetTimestamp(); // v1.0.29 (audit F5): before our own bookkeeping
             alwaysBusy.Remove(id);
-            if (always.TryGetValue(id, out var slot)) Record(slot, Stopwatch.GetTimestamp() - __state);
+            if (always.TryGetValue(id, out var slot)) Record(slot, now - __state);
         }
         return __exception;
     }
@@ -236,8 +278,9 @@ public static class Profiler
                 foreach (var p in info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers))
                 {
                     if (p.owner.StartsWith("gabri.bigmappathing") || p.PatchMethod.DeclaringType?.Assembly == typeof(Profiler).Assembly) continue;
-                    if (innerPatched.Contains(p.PatchMethod)) continue;
-                    Add(h, scope, depth, $"[patch on {what} by {p.owner}] {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name}", p.PatchMethod);
+                    if (inner.ContainsKey((p.PatchMethod, scope.Id))) continue; // v1.0.29 (audit F16): other scopes may time it too
+                    // v1.0.29 (audit F17): the assembly in the last brackets, which is what cost-per-mod reads
+                    Add(h, scope, depth, $"[patch on {what} by {p.owner}] {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name} [{p.PatchMethod.DeclaringType?.Assembly.GetName().Name}]", p.PatchMethod);
                 }
             }
             catch (Exception e) { Log.Warning($"[BigMapPathing] Profiler: could not time patches on {what}: {e.Message}"); }
@@ -252,7 +295,17 @@ public static class Profiler
     }
 
     // v0.31: Harmony keeps one __state per patch; time and allocation start travel together.
-    public struct St { public long T, A, NT, NM, NI; }
+    public struct St
+    {
+        public long T, A, NT, NM, NI;
+        // v1.0.29 (audit F2): a root of another profiler inside this one's root starts its own window; the outer state
+        // is put back when it ends
+        public bool Pushed, Outer, Inc;
+        public int PrevScope, PrevDepth;
+        public string? PrevCat;
+        public bool PrevSup;
+        public object? O; // v1.0.29: a handler's own value (the job a pawn started its tick with)
+    }
 
     // v0.34: counts of timed calls so far (main thread): thing-tick pairs and every other timer pair.
     [ThreadStatic] public static long CntThing, CntTimer, CntIdle;
@@ -287,13 +340,22 @@ public static class Profiler
 
     public static void Root_Prefix(int id, object? __instance, bool __runOriginal, out St __state)
     {
-        MethodBase __originalMethod = Stubs.Methods[id]; // v0.35: id from a generated forwarder (no allocation)
         __state = default;
         if (!__runOriginal) return; // skipped by an earlier prefix (e.g. wildlife LOD): not a real tick
-        if (!roots.TryGetValue(__originalMethod, out var r)) return;
-        if (activeScope == 0)
+        var ra = rootById;
+        var r = (uint)id < (uint)ra.Length ? ra[id] : null;
+        if (r == null) return;
+        if (activeScope != r.Scope.Id)
         {
             if (!r.Scope.Enabled()) return;
+            if (r.Scope.PerFrame && Find.TickManager is { Paused: true }) return; // v1.0.29 (audit F1)
+            if (activeScope != 0)
+            {
+                // v1.0.29 (audit F2): used to be dropped (world pawns inside the world profiler, combat inside pawns...)
+                __state.Pushed = true; __state.PrevScope = activeScope; __state.PrevDepth = rootDepth;
+                __state.PrevCat = activeCategory; __state.PrevSup = innerSuppressed;
+                DroppedRoots++; // now: counted as nested, still recorded
+            }
             activeScope = r.Scope.Id;
             rootDepth = 0;
             string cat = "";
@@ -301,10 +363,6 @@ public static class Profiler
             activeCategory = cat;
             innerSuppressed = false;
             if (r.InnerFilter != null) { try { innerSuppressed = !r.InnerFilter(__instance); } catch { innerSuppressed = true; } }
-        }
-        else if (activeScope != r.Scope.Id)
-        {
-            return; // a root of another scope running inside this one: not ours
         }
         rootDepth++;
         __state.NT = CntThing; __state.NM = CntTimer; __state.NI = CntIdle; CntTimer++;
@@ -314,43 +372,64 @@ public static class Profiler
 
     public static Exception? Root_Finalizer(int id, St __state, Exception? __exception)
     {
-        MethodBase __originalMethod = Stubs.Methods[id];
-        if (__state.T != 0 && roots.TryGetValue(__originalMethod, out var r))
+        long now = Stopwatch.GetTimestamp(); // v1.0.29 (audit F5): before our own bookkeeping
+        if (__state.T != 0)
         {
-            var slot = r.Get(activeCategory ?? "");
-            Record(slot, Stopwatch.GetTimestamp() - __state.T);
-            RecordAlloc(slot, GC.GetAllocatedBytesForCurrentThread() - __state.A);
-            RecordNest(slot, __state);
+            var ra = rootById;
+            var r = (uint)id < (uint)ra.Length ? ra[id] : null;
+            if (r != null)
+            {
+                var slot = r.Get(activeCategory ?? "");
+                Record(slot, now - __state.T);
+                RecordAlloc(slot, GC.GetAllocatedBytesForCurrentThread() - __state.A);
+                RecordNest(slot, __state);
+            }
             if (--rootDepth <= 0)
             {
                 rootDepth = 0;
                 activeScope = 0;
                 activeCategory = null;
+                innerSuppressed = false;
+            }
+            if (__state.Pushed)
+            {
+                activeScope = __state.PrevScope; rootDepth = __state.PrevDepth;
+                activeCategory = __state.PrevCat; innerSuppressed = __state.PrevSup;
             }
         }
         return __exception;
     }
 
-    public static void Inner_Prefix(out St __state)
+    public static void Inner_Prefix(int id, out St __state)
     {
         __state = default;
         if (activeScope != 0 && !innerSuppressed && UnityData.IsInMainThread) // v0.29: drawing timers may also run on worker threads
         {
+            var busy = innerBusy;
+            if ((uint)id >= (uint)busy.Length) { Array.Resize(ref innerBusy, Math.Max(id + 1, busy.Length * 2)); busy = innerBusy; }
+            __state.Inc = true;
+            if (busy[id]++ != 0) { CntIdle++; return; } // v1.0.29 (audit F6): inside another call of the same method
+            __state.Outer = true;
             __state.NT = CntThing; __state.NM = CntTimer; __state.NI = CntIdle; CntTimer++;
             __state.A = GC.GetAllocatedBytesForCurrentThread();
             __state.T = Stopwatch.GetTimestamp();
         }
-        else CntIdle++; // v0.34.1: Harmony still passes __originalMethod to the finalizer (~96 B)
+        else CntIdle++;
     }
 
     public static Exception? Inner_Finalizer(int id, St __state, Exception? __exception)
     {
-        MethodBase __originalMethod = Stubs.Methods[id];
-        if (__state.T != 0 && activeScope != 0 && inner.TryGetValue((__originalMethod, activeScope), out var slot))
+        long now = Stopwatch.GetTimestamp(); // v1.0.29 (audit F5): before our own bookkeeping
+        if (__state.Inc && (uint)id < (uint)innerBusy.Length && innerBusy[id] > 0) innerBusy[id]--;
+        if (__state.T != 0 && activeScope != 0)
         {
-            Record(slot, Stopwatch.GetTimestamp() - __state.T);
-            RecordAlloc(slot, GC.GetAllocatedBytesForCurrentThread() - __state.A);
-            RecordNest(slot, __state);
+            var slot = InnerSlot(activeScope, id);
+            if (slot != null)
+            {
+                Record(slot, now - __state.T);
+                RecordAlloc(slot, GC.GetAllocatedBytesForCurrentThread() - __state.A);
+                RecordNest(slot, __state);
+            }
         }
         return __exception;
     }
@@ -412,6 +491,8 @@ public static class Profiler
             Log.ErrorOnce($"[BigMapPathing] Could not write {scope.FileName}: {e.Message}", scope.FileName.GetHashCode());
         }
     }
+
+    public static void ResetWindows() { foreach (var sc in scopes) { sc.lastGameTick = -1; Reset(sc); } }
 
     private static void Reset(Scope scope)
     {

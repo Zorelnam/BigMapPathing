@@ -20,7 +20,7 @@ public static class CombatProfiler
     public static void Apply(Harmony h)
     {
         var s = Scope = Profiler.NewScope("combat", "profile_combat.csv", () => BigMapPathingMod.Settings.profileCombat);
-        Profiler.AddRoot(h, s, "Building_TurretGun.Tick (vanilla turrets)", AccessTools.Method(typeof(Building_TurretGun), "Tick"));
+        Profiler.AddRoot(h, s, "Building_TurretGun.Tick (vanilla turrets, and mod turrets calling base.Tick)", AccessTools.Method(typeof(Building_TurretGun), "Tick"));
         Type? ce = AccessTools.TypeByName("CombatExtended.Building_TurretGunCE");
         if (ce != null) Profiler.AddRoot(h, s, "Building_TurretGunCE.Tick", AccessTools.Method(ce, "Tick"));
         // Other turret classes from mods (anything deriving from Building_Turret with its own Tick)
@@ -89,7 +89,7 @@ public static class CombatProfiler
         // v1.0.11: on the end-game colony each CE bullet in flight cost ~0.2 ms per tick, ~160 us of it in TryCollideWith
         // (not Impact): time the mod methods it calls, two levels down
         var collide = AccessTools.Method("CombatExtended.ProjectileCE:TryCollideWith");
-        if (collide != null) WorldPawnTrims.Callees(h, s, collide, 2, new System.Collections.Generic.HashSet<System.Reflection.MethodBase>(), 3);
+        if (collide != null) WorldPawnTrims.Callees(h, s, collide, 2, new System.Collections.Generic.HashSet<System.Reflection.MethodBase>(), 3, tag: true); // parent row is untagged
         // v1.0.14: no other mod hooks it; the log's stack traces show bullet hits running BulletCE.Impact (damage, deaths)
         // through it, an override the base-class timer above doesn't see
         All("CombatExtended.BulletCE", "Impact", "BulletCE.Impact (a bullet hits: damage, injuries, deaths)");

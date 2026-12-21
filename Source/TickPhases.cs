@@ -85,9 +85,9 @@ public static class TickPhases
         Profiler.Finish(s);
     }
 
-    public static void Start(out long __state) => __state = Stopwatch.GetTimestamp();
+    public static void Start(out long __state) => __state = Collecting ? Stopwatch.GetTimestamp() : 0; // v1.0.29 (audit F24): nothing while the hitch catcher is off
     // v0.31: phases and tick lists also count allocations (main thread).
-    public static void StartA(out Profiler.St __state) { __state.NT = Profiler.CntThing; __state.NM = Profiler.CntTimer; __state.NI = Profiler.CntIdle; Profiler.CntTimer++; __state.A = GC.GetAllocatedBytesForCurrentThread(); __state.T = Stopwatch.GetTimestamp(); }
+    public static void StartA(out Profiler.St __state) { __state = default; __state.NT = Profiler.CntThing; __state.NM = Profiler.CntTimer; __state.NI = Profiler.CntIdle; Profiler.CntTimer++; __state.A = GC.GetAllocatedBytesForCurrentThread(); __state.T = Stopwatch.GetTimestamp(); }
 
     private static AccessTools.FieldRef<TickList, TickerType>? tickTypeRef;
 
@@ -141,6 +141,7 @@ public static class TickPhases
 
     public static Exception? Component_Finalizer(int id, long __state, Exception? __exception)
     {
+        if (__state == 0) return __exception;
         long dt = Stopwatch.GetTimestamp() - __state;
         if (dt >= slowThingTicks && SlowThings.Count < 50 && compNames.TryGetValue(id, out var name))
             SlowThings.Add(("component " + name, dt * 1000.0 / Stopwatch.Frequency));
@@ -149,6 +150,7 @@ public static class TickPhases
 
     public static Exception? Thing_Finalizer(Thing __instance, long __state, Exception? __exception)
     {
+        if (__state == 0) return __exception;
         long dt = Stopwatch.GetTimestamp() - __state;
         if (dt >= slowThingTicks && SlowThings.Count < 50)
         {

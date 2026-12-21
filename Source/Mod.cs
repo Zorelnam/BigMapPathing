@@ -402,7 +402,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.28";
+    public const string ModVersion = "1.0.29";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -1245,7 +1245,7 @@ public class BigMapPathingMod : Mod
             s.storytellerSpikeMs = IntSlider(l, $"        Log storyteller updates slower than {s.storytellerSpikeMs} ms", s.storytellerSpikeMs, 10, 1000, "Default 200 ms.");
         StorytellerProfiler.Sync();
         Check(l, "    Map generation, each step (mapgen.csv)", ref s.profileMapGen,
-            "Times every step of creating a new map (terrain, rocks, rivers, plants, animals, ruins, mod steps...) plus building map components and the final setup, and writes one block per new map to mapgen.csv. Costs nothing during normal play. Needs a restart.");
+            "Times every step of creating a new map (terrain, rocks, rivers, plants, animals, ruins, mod steps...) plus building map components and the final setup, and writes one block per new map to mapgen.csv. During normal play its ~90 hooks stay in place and cost a little on every call of those methods (map, region and spawn functions), so switch it off when not testing map generation. Needs a restart.");
         Check(l, "    Rare spikes and saves (profile_spikes.csv, saves.csv)", ref s.profileSpikes,
             "Times one-off heavy work outside the normal updates (new pawns and outfits, quests, incidents, map generation, saving) so the hitch catcher can name it, and breaks every save down by part.");
 

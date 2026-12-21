@@ -31,7 +31,7 @@ public static class UiTrims
         if (!__runOriginal) return false;
         int ms = BigMapPathingMod.Settings.alertCheckMs;
         if (ms <= 0) return true;
-        // v1.0.27 (audit E8, 1.7 checked): the game checks quest alerts (shuttle leaving, deadlines) only on frames where
+        // v1.0.28 (audit E8, 1.7 checked): the game checks quest alerts (shuttle leaving, deadlines) only on frames where
         // Time.frameCount % 20 == 0. At a steady frame rate our allowed frames could never land on one; those always run.
         if (Time.frameCount % 20 == 0) return true;
         float now = Time.realtimeSinceStartup;
@@ -214,7 +214,7 @@ public static class PortraitThrottle
         if (!__runOriginal || !BigMapPathingMod.Settings.portraitLimit || isAnimated == null || cacheField == null) return;
         try
         {
-            if (cacheField.GetValue(null) is not System.Collections.IDictionary outer) { Log.WarningOnce("[BigMapPathing] Portrait redraw limit: the game's portrait cache has another shape; flashing portraits get no final redraw.", 0x9077A5); return; } // v1.0.27 (audit E13: fine in 1.7, now not silent)
+            if (cacheField.GetValue(null) is not System.Collections.IDictionary outer) { Log.WarningOnce("[BigMapPathing] Portrait redraw limit: the game's portrait cache has another shape; flashing portraits get no final redraw.", 0x9077A5); return; } // v1.0.28 (audit E13: fine in 1.7, now not silent)
             foreach (System.Collections.DictionaryEntry e in outer)
                 if (e.Value is System.Collections.IDictionary inner)
                     foreach (object k in inner.Keys)

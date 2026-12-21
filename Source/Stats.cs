@@ -79,6 +79,8 @@ public static class Stats
 
     private static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
 
+    public static void ResetWindow() { lastFlushTimestamp = 0; lastGameTick = -1; }
+
     public static void MaybeFlush()
     {
         long now = Stopwatch.GetTimestamp();
@@ -130,7 +132,8 @@ public static class Stats
         if (BigMapPathingMod.Settings.profileLookups) try { LookupCounter.Flush(gameTick); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] lookup counter: {e.Message}", 77140440); }
         if (BigMapPathingMod.Settings.profileThings) try { ThingProfiler.Flush(gameTick); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] thing timer: {e.Message}", 77140422); }
         if (BigMapPathingMod.Settings.profileDiag) try { Diagnostics.Flush(); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] diagnostics: {e.Message}", 77140417); }
-        else GcEvents.SyncStream(); // v1.0.27 (audit E12)
+        else GcEvents.SyncStream(); // v1.0.28 (audit E12)
+        if (WorkGiverProfiler.Active) { WorkGiverProfiler.Flush(); BillProfiler.Flush(); } // v1.0.29 (audit F18): files written here, not in a pawn tick
         try { SpeedTrims.Flush(tps); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] speed: {e.Message}", 77140406); }
         try { WorldPawnTrims.MaybeCensus(gameTick); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] world census: {e.Message}", 77140404); }
         try { Verify.Flush(); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] mismatches: {e.Message}", 77140432); }

@@ -28,6 +28,10 @@ public static class ThingProfiler
     private static readonly Dictionary<ThingDef, Acc> acc = new();
     private static readonly Dictionary<System.Reflection.MethodBase, string> compKey = new();
     private static readonly Dictionary<string, Acc> compAcc = new();
+    // v1.0.29 (audit F12): the per-call records go to arrays (by stub id, by ThingDef.index); Flush builds the dictionaries
+    private static string?[] compKeyById = new string?[64];
+    private static Acc?[] compAccById = new Acc?[64];
+    private static Acc?[] accByDef = new Acc?[256];
 
     public struct CSt { public long T, A, NT, NM, NI; }
     public static long LastSelfAlloc, LastCompAlloc; // v0.34: read by AllocBias calibration
@@ -35,7 +39,7 @@ public static class ThingProfiler
     public static void CompPre(out CSt __state)
     {
         __state = default;
-        if (!UnityData.IsInMainThread) return;
+        if (!UnityData.IsInMainThread || !BigMapPathingMod.Settings.profileThings) return; // v1.0.29 (audit F24): nothing while switched off
         __state.NT = Profiler.CntThing; __state.NM = Profiler.CntTimer; __state.NI = Profiler.CntIdle; Profiler.CntTimer++;
         __state.A = GC.GetAllocatedBytesForCurrentThread();
         __state.T = Stopwatch.GetTimestamp();
@@ -43,14 +47,14 @@ public static class ThingProfiler
 
     public static Exception? CompFin(int id, CSt __state, Exception? __exception)
     {
-        var __originalMethod = Stubs.Methods[id];
         if (__state.T == 0) return __exception;
         long dt = Stopwatch.GetTimestamp() - __state.T;
         long da = GC.GetAllocatedBytesForCurrentThread() - __state.A;
         LastCompAlloc = da;
-        if (compKey.TryGetValue(__originalMethod, out var k))
+        if ((uint)id < (uint)compKeyById.Length && compKeyById[id] != null)
         {
-            if (!compAcc.TryGetValue(k, out var a)) compAcc[k] = a = new Acc();
+            if (id >= compAccById.Length) Array.Resize(ref compAccById, compKeyById.Length);
+            var a = compAccById[id] ??= new Acc();
             a.ticks += dt; a.calls++; a.alloc += da; if (dt > a.max) a.max = dt;
             a.nT += Profiler.CntThing - __state.NT; a.nM += (Profiler.CntTimer - __state.NM - 1) + (Profiler.CntIdle - __state.NI);
         }
@@ -83,7 +87,7 @@ public static class ThingProfiler
             {
                 var m = t.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly).FirstOrDefault(x => x.Name == name);
                 if (m == null || m.IsAbstract || m.GetMethodBody() == null) continue;
-                try { compKey[m] = t.Name + "." + name + (t.Assembly == typeof(Thing).Assembly ? "" : " [" + t.Assembly.GetName().Name + "]"); var (pre, fin) = Stubs.Pair(AccessTools.Method(typeof(ThingProfiler), nameof(CompPre)), AccessTools.Method(typeof(ThingProfiler), nameof(CompFin)), Stubs.IdOf(m)); h.Patch(m, prefix: new HarmonyMethod(pre) { priority = Priority.First }, finalizer: new HarmonyMethod(fin) { priority = Priority.Last }); comps++; }
+                try { compKey[m] = t.Name + "." + name + (t.Assembly == typeof(Thing).Assembly ? "" : " [" + t.Assembly.GetName().Name + "]"); int cid = Stubs.IdOf(m); if (cid >= compKeyById.Length) Array.Resize(ref compKeyById, Math.Max(cid + 1, compKeyById.Length * 2)); compKeyById[cid] = compKey[m]; var (pre, fin) = Stubs.Pair(AccessTools.Method(typeof(ThingProfiler), nameof(CompPre)), AccessTools.Method(typeof(ThingProfiler), nameof(CompFin)), Stubs.IdOf(m)); h.Patch(m, prefix: new HarmonyMethod(pre) { priority = Priority.First }, finalizer: new HarmonyMethod(fin) { priority = Priority.Last }); comps++; }
                 catch (Exception e) { Log.Warning($"[BigMapPathing] thing timer: {t.Name}.{name}: {e.Message}"); }
             }
         }
@@ -102,7 +106,7 @@ public static class ThingProfiler
     public static void Pre(out int __state)
     {
         int d = depth;
-        if (d >= MaxDepth || !UnityData.IsInMainThread) { __state = -1; return; }
+        if (d >= MaxDepth || !UnityData.IsInMainThread || !BigMapPathingMod.Settings.profileThings) { __state = -1; return; } // v1.0.29 (audit F24)
         __state = d;
         child[d] = 0;
         aChild[d] = 0;
@@ -127,7 +131,10 @@ public static class ThingProfiler
         ThingDef? def = __instance?.def;
         if (def != null)
         {
-            if (!acc.TryGetValue(def, out var a)) acc[def] = a = new Acc();
+            int ix = def.index;
+            if (ix >= accByDef.Length) Array.Resize(ref accByDef, Math.Max(ix + 1, accByDef.Length * 2));
+            var a = ix >= 0 ? accByDef[ix] ??= new Acc() : new Acc();
+            if (ix >= 0 && a.calls == 0 && !acc.ContainsKey(def)) acc[def] = a;
             a.ticks += self;
             a.calls++;
             a.alloc += aSelf;
@@ -138,12 +145,29 @@ public static class ThingProfiler
     }
 
     // Main thread, from Stats.MaybeFlush (~every 5 s).
+    private static void Gather()
+    {
+        compAcc.Clear();
+        for (int i = 0; i < compAccById.Length; i++)
+        {
+            var c = compAccById[i]; var k = i < compKeyById.Length ? compKeyById[i] : null;
+            if (c == null || k == null) continue;
+            if (compAcc.TryGetValue(k, out var e)) { e.ticks += c.ticks; e.calls += c.calls; e.alloc += c.alloc; e.nT += c.nT; e.nM += c.nM; if (c.max > e.max) e.max = c.max; }
+            else compAcc[k] = c;
+        }
+    }
+
+    public static void ResetWindow() { lastTick = -1; ClearAll(); }
+
+    private static void ClearAll() { acc.Clear(); compAcc.Clear(); Array.Clear(compAccById, 0, compAccById.Length); Array.Clear(accByDef, 0, accByDef.Length); }
+
     public static void Flush(int gameTick)
     {
-        if (lastTick < 0 || gameTick <= lastTick) { lastTick = gameTick; acc.Clear(); compAcc.Clear(); return; }
+        if (lastTick < 0 || gameTick <= lastTick) { lastTick = gameTick; ClearAll(); return; }
         int ticks = gameTick - lastTick;
         lastTick = gameTick;
-        if (acc.Count == 0) { compAcc.Clear(); return; }
+        if (acc.Count == 0) { ClearAll(); return; }
+        Gather();
         AllocBias.EnsureMeasured();
         foreach (var a0 in acc.Values) a0.alloc = AllocBias.CorrectThing(a0.alloc, a0.calls, a0.nT, a0.nM, a0.childPairs);
         foreach (var c0 in compAcc.Values) c0.alloc = AllocBias.CorrectTimer(c0.alloc, c0.calls, c0.nT, c0.nM);
@@ -187,17 +211,17 @@ public static class ThingProfiler
             sb.Append(string.Format(inv, "{0},{1},\"comp: {2}\",Comp,,,{3:F2},{4:F2},{5:F0},{6:F4},{7:F2}\n",
                 time, ticks, kv.Key.Replace("\"", "'"), a.calls / (double)ticks, a.ticks * f * 1000 / Math.Max(1, a.calls), a.max * f * 1000, a.ticks * f / ticks, a.alloc / kb));
         }
+        var topByTime = new HashSet<string>(compAcc.OrderByDescending(x => x.Value.ticks).Take(25).Select(x => x.Key)); // v1.0.29 (audit F12): once
         foreach (var kv in compAcc.Where(x => x.Value.alloc > 0).OrderByDescending(x => x.Value.alloc).Take(25))
         {
-            if (compAcc.OrderByDescending(x => x.Value.ticks).Take(25).Any(x => x.Key == kv.Key)) continue;
+            if (topByTime.Contains(kv.Key)) continue;
             var a = kv.Value;
             sb.Append(string.Format(inv, "{0},{1},\"comp: {2}\",Comp,,,{3:F2},{4:F2},{5:F0},{6:F4},{7:F2}\n",
                 time, ticks, kv.Key.Replace("\"", "'"), a.calls / (double)ticks, a.ticks * f * 1000 / Math.Max(1, a.calls), a.max * f * 1000, a.ticks * f / ticks, a.alloc / kb));
         }
-        compAcc.Clear();
         if (restCalls > 0)
             sb.Append(string.Format(inv, "{0},{1},\"(other kinds)\",,,,{2:F2},{3:F2},,{4:F4},{5:F2}\n", time, ticks, restCalls / (double)ticks, restTicks * f * 1000 / restCalls, restTicks * f / ticks, restAlloc / kb));
-        acc.Clear();
+        ClearAll();
         try { Stats.CreateDir(); File.AppendAllText(path, sb.ToString()); }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] thing timer: {e.Message}", 77140420); }
     }

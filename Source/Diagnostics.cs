@@ -105,7 +105,8 @@ public static class Diagnostics
         if (a < 0 || b <= a) return;
         string asm = name.Substring(a + 1, b - a - 1);
         if (!asmToMod.TryGetValue(asm, out var mod)) return;
-        // Mod-tagged timers sit under untagged vanilla parents, so adding them up doesn't double count.
+        // Mod-tagged timers sit under untagged vanilla parents, so adding them up doesn't double count (v1.0.27: rows
+        // below a tagged row say "(in assembly)" instead, and patch rows end in their assembly, audit F17).
         modCost.TryGetValue(mod, out var c);
         modCost[mod] = (c.ms + msPerTick, c.timers + 1);
     }

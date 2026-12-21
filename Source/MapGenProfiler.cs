@@ -103,21 +103,24 @@ public static class MapGenProfiler
         Log.Message($"[BigMapPathing] Map generation timer on: {StepsTimed} map generation steps timed; results go to {FilePath} when a new map is made.");
     }
 
-    private sealed class Agg { public string label = ""; public int depth; public long seen; }
+    private sealed class Agg { public string label = ""; public int depth; public long seen; public long[] calls = new long[8], ticks = new long[8]; }
     // v0.59.1: after the first 1000 calls, only 1 in 16 is timed (all are counted) and the time is scaled up, so
     // functions called millions of times don't drown the run in the timer's own overhead.
     private const int SampleAfter = 1000, SampleEvery = 16;
     private static readonly List<Agg?> aggs = new();
     // v0.58: totals per function AND per step it ran in (the step at the bottom of the step stack)
-    private static readonly Dictionary<(int, string), (long calls, long ticks)> byStep = new();
-    private static string topStep = "(outside the steps)";
+    // v1.0.29 (audit F9): per function, per step index (two array adds per call instead of two string-keyed lookups)
+    private static readonly List<string> stepNames = new() { "(outside the steps)" };
+    private static int topStep;
+    private static int StepIndex(string name) { int i = stepNames.IndexOf(name); if (i < 0) { stepNames.Add(name); i = stepNames.Count - 1; } return i; }
 
     // Only while a map is being generated; a function calling itself is timed once (outermost call).
     public static void CallPre(int id, out long __state)
     {
         __state = 0;
-        if (mapDepth == 0 || id >= aggs.Count) return;
-        if (stackWanted && Environment.CurrentManagedThreadId == genThread) CaptureStack();
+        // v1.0.29 (audit F10): only the generating thread touches the shared counters
+        if (mapDepth == 0 || id >= aggs.Count || Environment.CurrentManagedThreadId != genThread) return;
+        if (stackWanted) CaptureStack();
         var a = aggs[id];
         if (a == null || a.depth++ > 0) return;
         long n = ++a.seen;
@@ -126,15 +129,16 @@ public static class MapGenProfiler
 
     public static Exception? CallFin(int id, long __state, Exception? __exception)
     {
-        if (id < aggs.Count && aggs[id] is Agg a && a.depth > 0)
+        long now = __state > 0 ? Stopwatch.GetTimestamp() : 0; // v1.0.29 (audit F5): before our own bookkeeping
+        if (mapDepth != 0 && Environment.CurrentManagedThreadId == genThread && id < aggs.Count && aggs[id] is Agg a && a.depth > 0)
         {
             a.depth--;
             if (__state != 0)
             {
-                var key = (id, topStep);
-                byStep.TryGetValue(key, out var v);
-                long dt = __state > 0 ? (Stopwatch.GetTimestamp() - __state) * (a.seen <= SampleAfter ? 1 : SampleEvery) : 0;
-                byStep[key] = (v.calls + 1, v.ticks + dt);
+                int st = topStep;
+                if (st >= a.calls.Length) { Array.Resize(ref a.calls, Math.Max(st + 1, a.calls.Length * 2)); Array.Resize(ref a.ticks, a.calls.Length); }
+                a.calls[st]++;
+                if (__state > 0) a.ticks[st] += (now - __state) * (a.seen <= SampleAfter ? 1 : SampleEvery);
             }
         }
         return __exception;
@@ -149,8 +153,8 @@ public static class MapGenProfiler
 
     private static void Push(string name, string cls, string mod)
     {
-        if (mapDepth == 0) return;
-        if (stack.Count == 0) topStep = name;
+        if (mapDepth == 0 || Environment.CurrentManagedThreadId != genThread) return; // v1.0.29 (audit F10)
+        if (stack.Count == 0) topStep = StepIndex(name);
         rows.Add(new Row { name = name, cls = cls, mod = mod, depth = stack.Count });
         stack.Push((rows.Count - 1, Stopwatch.GetTimestamp(), 0));
         path.Add($"{name} ({cls}, {mod})");
@@ -160,7 +164,7 @@ public static class MapGenProfiler
 
     private static void Pop()
     {
-        if (mapDepth == 0 || stack.Count == 0) return;
+        if (mapDepth == 0 || stack.Count == 0 || Environment.CurrentManagedThreadId != genThread) return; // v1.0.29 (audit F10)
         if (path.Count > 0) path.RemoveAt(path.Count - 1);
         curPath = path.Count == 0 ? "(between steps)" : string.Join(" > ", path);
         curStepStart = Stopwatch.GetTimestamp();
@@ -171,7 +175,7 @@ public static class MapGenProfiler
         r.ownMs = (dt - child) * 1000.0 / Stopwatch.Frequency;
         rows[row] = r;
         if (stack.Count > 0) { var p = stack.Pop(); stack.Push((p.row, p.start, p.child + dt)); }
-        else topStep = "(outside the steps)";
+        else topStep = 0;
     }
 
     private static string ModOf(Type t)
@@ -250,7 +254,7 @@ public static class MapGenProfiler
         }
         if (mapDepth++ == 0)
         {
-            rows.Clear(); stack.Clear(); mapStart = Stopwatch.GetTimestamp(); foreach (var a in aggs) if (a != null) { a.depth = 0; a.seen = 0; } byStep.Clear(); topStep = "(outside the steps)";
+            rows.Clear(); stack.Clear(); mapStart = Stopwatch.GetTimestamp(); foreach (var a in aggs) if (a != null) { a.depth = 0; a.seen = 0; Array.Clear(a.calls, 0, a.calls.Length); Array.Clear(a.ticks, 0, a.ticks.Length); } topStep = 0;
             path.Clear(); curPath = "(before the first step)"; curStepStart = mapStart;
             genThread = Environment.CurrentManagedThreadId; stacksTaken = 0; stackWanted = false;
             StartBeat();
@@ -386,7 +390,13 @@ public static class MapGenProfiler
         sb.AppendLine(string.Format(inv, "{0},{1},{2},0,{3},{4:F1},{5:F1},{6:F1}", when, size, Q("(whole map generation)"), Q("MapGenerator.GenerateMap"), Q("game"), totalMs, totalMs - top, 100.0));
         foreach (var r in rows)
             sb.AppendLine(string.Format(inv, "{0},{1},{2},{3},{4},{5:F1},{6:F1},{7:F1}", when, size, Q(new string(' ', 2 * r.depth) + r.name), r.depth, Q(r.cls + " [" + r.mod + "]"), r.ms, r.ownMs, totalMs > 0 ? 100.0 * r.ms / totalMs : 0));
-        var list = new List<KeyValuePair<(int, string), (long calls, long ticks)>>(byStep);
+        var list = new List<KeyValuePair<(int, string), (long calls, long ticks)>>();
+        for (int i = 0; i < aggs.Count; i++)
+        {
+            var ag = aggs[i]; if (ag == null) continue;
+            for (int k = 0; k < ag.calls.Length && k < stepNames.Count; k++)
+                if (ag.calls[k] > 0) list.Add(new KeyValuePair<(int, string), (long calls, long ticks)>((i, stepNames[k]), (ag.calls[k], ag.ticks[k])));
+        }
         list.Sort((x, y) => y.Value.ticks.CompareTo(x.Value.ticks));
         foreach (var kv in list)
         {

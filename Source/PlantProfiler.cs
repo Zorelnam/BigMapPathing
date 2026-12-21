@@ -46,7 +46,7 @@ public static class PlantProfiler
         Profiler.AddAll(h, s, 2, typeof(Thing), nameof(Thing.Destroy));
         Profiler.AddAll(h, s, 3, typeof(Thing), nameof(Thing.DeSpawn), "Thing.DeSpawn");
         Profiler.AddAll(h, s, 4, typeof(ThingOwner<Thing>), "Remove", "ThingOwner.Remove (map.spawnedThings)");
-        FastSpawnedRemove.SlotSearch = Profiler.Manual(s, 5, "search (LastIndexOf)");
+        FastSpawnedRemove.SlotSearch = Profiler.Manual(s, 5, "search (LastIndexOf; in unordered mode the whole swap-removal)"); // v1.0.29 (audit F28)
         FastSpawnedRemove.SlotRemoveAt = Profiler.Manual(s, 5, "RemoveAt (shift)");
         FastSpawnedRemove.SlotNotify = Profiler.Manual(s, 5, "NotifyRemoved");
         Profiler.AddAll(h, s, 4, typeof(ListerThings), nameof(ListerThings.Remove), "ListerThings.Remove (all listers)");

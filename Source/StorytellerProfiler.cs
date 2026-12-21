@@ -37,6 +37,15 @@ public static class StorytellerProfiler
 
     private sealed class Agg { public long calls, ticks, max; }
     private static readonly Dictionary<string, Agg> tickAggs = new();   // this storyteller tick
+    private static readonly Stack<Agg> aggPool = new(); // v1.0.29 (audit F21): tickAggs is emptied every window; its Agg objects are reused
+    private static void ClearTickAggs() { foreach (var a in tickAggs.Values) { a.calls = 0; a.ticks = 0; a.max = 0; aggPool.Push(a); } tickAggs.Clear(); }
+    private static readonly Dictionary<Def, string> checkKey = new(), runKey = new(), runOutside = new(), questKey = new(); // bugcheck: ok R1 defs, built once each
+    private static string KeyFor(Dictionary<Def, string> cache, Def? d, string prefix)
+    {
+        if (d == null) return prefix + "?";
+        if (!cache.TryGetValue(d, out var k)) cache[d] = k = prefix + d.defName;
+        return k;
+    }
     private static readonly Dictionary<string, Agg> totals = new();     // whole session
     private static readonly Dictionary<string, int> nesting = new();    // same key inside itself counts once
     private static readonly Dictionary<Type, string> partNames = new();
@@ -193,7 +202,7 @@ public static class StorytellerProfiler
                         hooks++;
                     }
                 }
-                tickAggs.Clear(); nesting.Clear(); inTick = 0;
+                ClearTickAggs(); nesting.Clear(); inTick = 0;
                 Log.Message($"[BigMapPathing] Storyteller profiler on: {partNames.Count} storyteller parts and {hooks} other mods' hooks on pawn generation and spawning timed; slow ticks go to storyteller.csv");
             }
             else { harmony?.UnpatchAll(Id); harmony = null; inTick = 0; WriteTotals(); }
@@ -214,7 +223,7 @@ public static class StorytellerProfiler
     public static void Tick_Prefix()
     {
         if (!UnityData.IsInMainThread) return;
-        if (inTick++ == 0) { tickStart = Stopwatch.GetTimestamp(); tickAggs.Clear(); nesting.Clear(); firedThisTick.Clear(); } // bugcheck: ok R6 depth counter: only the outermost call clears
+        if (inTick++ == 0) { tickStart = Stopwatch.GetTimestamp(); ClearTickAggs(); nesting.Clear(); firedThisTick.Clear(); } // bugcheck: ok R6 depth counter: only the outermost call clears
     }
 
     public static Exception? Tick_Finalizer(Exception? __exception)
@@ -234,7 +243,7 @@ public static class StorytellerProfiler
     }
 
     // ---- timed calls: the prefix picks the key, End records it ----
-    public struct State { public long t; public string? key; public bool opened; }
+    public struct State { public long t; public string? key; public bool opened, nested; }
     public static long OutsideWindows;
 
     // v0.94.1: an incident run, a quest generated or the quest manager's tick outside a storyteller update (dev mode,
@@ -244,8 +253,8 @@ public static class StorytellerProfiler
     {
         st.opened = false;
         if (inTick != 0 || !UnityData.IsInMainThread) return;
-        inTick = 1; tickStart = Stopwatch.GetTimestamp(); tickAggs.Clear(); nesting.Clear(); firedThisTick.Clear(); // bugcheck: ok R6 only when no window is open
-        firedThisTick.Add("outside the storyteller: " + label);
+        inTick = 1; tickStart = Stopwatch.GetTimestamp(); ClearTickAggs(); nesting.Clear(); firedThisTick.Clear(); // bugcheck: ok R6 only when no window is open
+        firedThisTick.Add(label); // v1.0.29 (audit F21): callers pass the full, cached label
         st.opened = true;
     }
 
@@ -260,7 +269,7 @@ public static class StorytellerProfiler
         }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Storyteller profiler: {e.Message}", 0x57A121); }
     }
-    public static void QuestManager_Prefix(ref State __state) { OpenOutside(ref __state, "quest manager"); Begin(ref __state, "quest manager tick"); }
+    public static void QuestManager_Prefix(ref State __state) { OpenOutside(ref __state, "outside the storyteller: quest manager"); Begin(ref __state, "quest manager tick"); }
 
     private static void Begin(ref State st, string key)
     {
@@ -268,7 +277,7 @@ public static class StorytellerProfiler
         if (inTick == 0 || !UnityData.IsInMainThread) return;
         nesting.TryGetValue(key, out int n);
         nesting[key] = n + 1;
-        if (n > 0) { st.key = "\u0001" + key; return; } // nested in itself: only undo the nesting count
+        if (n > 0) { st.key = key; st.nested = true; return; } // nested in itself: only undo the nesting count (v1.0.27: a flag, no string)
         st.key = key;
         st.t = Stopwatch.GetTimestamp();
     }
@@ -286,8 +295,7 @@ public static class StorytellerProfiler
         if (key == null) return;
         try
         {
-            bool nested = key[0] == '\u0001';
-            if (nested) key = key.Substring(1);
+            bool nested = __state.nested;
             if (nesting.TryGetValue(key, out int n)) { if (n <= 1) nesting.Remove(key); else nesting[key] = n - 1; }
             if (nested) return;
             long d = Stopwatch.GetTimestamp() - __state.t;
@@ -300,7 +308,7 @@ public static class StorytellerProfiler
 
     private static void Add(Dictionary<string, Agg> map, string key, long d)
     {
-        if (!map.TryGetValue(key, out var a)) map[key] = a = new Agg();
+        if (!map.TryGetValue(key, out var a)) map[key] = a = map == tickAggs && aggPool.Count > 0 ? aggPool.Pop() : new Agg();
         a.calls++; a.ticks += d; if (d > a.max) a.max = d;
     }
 
@@ -312,17 +320,30 @@ public static class StorytellerProfiler
         if (keyById.TryGetValue(id, out var key)) Begin(ref __state, key);
     }
 
-    public static void Check_Prefix(IncidentWorker __instance, ref State __state) => Begin(ref __state, "check " + (__instance.def?.defName ?? "?"));
+    // v1.0.29 (audit F21): keys are built only inside a window, once per def
+    public static void Check_Prefix(IncidentWorker __instance, ref State __state)
+    {
+        __state = default;
+        if (inTick == 0 || !UnityData.IsInMainThread) return;
+        Begin(ref __state, KeyFor(checkKey, __instance.def, "check "));
+    }
     public static void Run_Prefix(IncidentWorker __instance, ref State __state)
     {
-        string name = __instance.def?.defName ?? "?";
-        OpenOutside(ref __state, "run " + name);
-        if (!__state.opened && inTick > 0 && UnityData.IsInMainThread && firedThisTick.Count < 20) firedThisTick.Add(name);
-        Begin(ref __state, "run " + name);
+        __state = default;
+        if (!UnityData.IsInMainThread) return;
+        OpenOutside(ref __state, KeyFor(runOutside, __instance.def, "outside the storyteller: run "));
+        if (inTick == 0) return;
+        if (!__state.opened && firedThisTick.Count < 20) firedThisTick.Add(__instance.def?.defName ?? "?");
+        Begin(ref __state, KeyFor(runKey, __instance.def, "run "));
     }
-    public static void QuestTest_Prefix(QuestScriptDef __instance, ref State __state) => Begin(ref __state, "quest test run " + __instance.defName);
+    public static void QuestTest_Prefix(QuestScriptDef __instance, ref State __state)
+    {
+        __state = default;
+        if (inTick == 0 || !UnityData.IsInMainThread) return;
+        Begin(ref __state, KeyFor(questKey, __instance, "quest test run "));
+    }
     public static void QuestPick_Prefix(ref State __state) => Begin(ref __state, "random quest pick");
-    public static void QuestGen_Prefix(ref State __state) { OpenOutside(ref __state, "quest generation"); Begin(ref __state, "quest generation"); }
+    public static void QuestGen_Prefix(ref State __state) { OpenOutside(ref __state, "outside the storyteller: quest generation"); Begin(ref __state, "quest generation"); }
     public static void Points_Prefix(ref State __state) => Begin(ref __state, "threat points");
     public static void Parms_Prefix(ref State __state) => Begin(ref __state, "default incident parms");
     public static void Wealth_Prefix(ref State __state) => Begin(ref __state, "colony wealth recount");
@@ -346,8 +367,8 @@ public static class StorytellerProfiler
             if (!headerDone) { headerDone = true; if (!File.Exists(p)) sb.Append("time,gameTick,storytellerTickMs,explainedByPartsMs,incidentsRun,biggest (key=ms xcalls; parts contain checks, checks can contain quest test runs)\n"); }
             double parts = tickAggs.Where(kv => kv.Key.StartsWith("part ") || kv.Key == "queued incidents").Sum(kv => Ms(kv.Value.ticks));
             var top = tickAggs.OrderByDescending(kv => kv.Value.ticks).Take(40)
-                .Select(kv => $"{kv.Key}={Ms(kv.Value.ticks):F1} x{kv.Value.calls}");
-            sb.Append($"{DateTime.Now:yyyy-MM-dd HH:mm:ss},{Find.TickManager?.TicksGame ?? 0},{ms:F1},{parts:F1},\"{string.Join(" ", firedThisTick)}\",\"{string.Join("; ", top).Replace("\"", "'")}\"\n");
+                .Select(kv => FormattableString.Invariant($"{kv.Key}={Ms(kv.Value.ticks):F1} x{kv.Value.calls}")); // v1.0.29 (audit F23)
+            sb.Append(FormattableString.Invariant($"{DateTime.Now:yyyy-MM-dd HH:mm:ss},{Find.TickManager?.TicksGame ?? 0},{ms:F1},{parts:F1},\"{string.Join(" ", firedThisTick)}\",\"{string.Join("; ", top).Replace("\"", "'")}\"\n"));
             File.AppendAllText(p, sb.ToString());
         }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] storyteller.csv: {e.Message}", 0x57A11F); }
@@ -363,7 +384,7 @@ public static class StorytellerProfiler
             Directory.CreateDirectory(Dir);
             var sb = new StringBuilder("key,calls,totalMs,avgMs,maxMs\n");
             foreach (var kv in totals.OrderByDescending(kv => kv.Value.ticks))
-                sb.Append($"\"{kv.Key.Replace("\"", "'")}\",{kv.Value.calls},{Ms(kv.Value.ticks):F1},{Ms(kv.Value.ticks) / kv.Value.calls:F3},{Ms(kv.Value.max):F1}\n");
+                sb.Append(FormattableString.Invariant($"\"{kv.Key.Replace("\"", "'")}\",{kv.Value.calls},{Ms(kv.Value.ticks):F1},{Ms(kv.Value.ticks) / kv.Value.calls:F3},{Ms(kv.Value.max):F1}\n"));
             File.WriteAllText(Path.Combine(Dir, "storyteller_totals.csv"), sb.ToString());
         }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] storyteller_totals.csv: {e.Message}", 0x57A120); }

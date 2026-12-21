@@ -539,33 +539,31 @@ features hook the same method (fine when intended; check the order/priority and 
 | LookupCounter.cs:80 | `h.Patch(m, prefix: new HarmonyMethod(p), finalizer: new HarmonyMethod(f))` |
 | MapGenProfiler.cs:43 | `h.Patch(m, prefix: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Prefix)), finalizer: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Finalizer)))` |
 | MapGenProfiler.cs:99 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
-| MapGenProfiler.cs:147 | `h.Patch(m, prefix: new HarmonyMethod(typeof(MapGenProfiler), prefix), finalizer: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Finalizer)))` |
-| MapGenProfiler.cs:233 | `lateHarmony.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
+| MapGenProfiler.cs:151 | `h.Patch(m, prefix: new HarmonyMethod(typeof(MapGenProfiler), prefix), finalizer: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Finalizer)))` |
+| MapGenProfiler.cs:237 | `lateHarmony.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | MapProfiler.cs:32 | `Profiler.AddAll(h, s, 1, field, method)` |
 | MapProfiler.cs:34 | `Profiler.AddAll(h, s, 1, fi.FieldType, method, field + "." + method)` |
-| MapProfiler.cs:60 | `) Profiler.AddAll(h, s, 1, "ListerBuildings", lb, "ListerBuildings." + lb + " (anywhere)")` |
+| MapProfiler.cs:60 | `) Profiler.AddAlways(h, s, 1, "ListerBuildings", lb, "ListerBuildings." + lb + " (anywhere)")` |
 | MapProfiler.cs:87 | `if (m != null) Profiler.Add(h, s, 1, $"{t.Name}.Tick (tile mutator) [{t.Assembly.GetName().Name}]", m)` |
 | MapProfiler.cs:89 | `Profiler.AddAll(h, s, 2, typeof(PathFinderMapData), "GatherData", " PathFinderMapData.GatherData (path-cost upkeep)")` |
-| MapProfiler.cs:96 | `if (m != null) Profiler.Add(h, s, 3, $" {t.Name}.UpdateIncrementally [{t.Assembly.GetName().Name}]", m)` |
-| MapProfiler.cs:115 | `Profiler.Add(h, s, 2, $"{t.Name}.MapComponentTick [{mod}]", m)` |
-| MapProfiler.cs:134 | `Profiler.AddAll(h, s, 1, fi.FieldType, method, field + "." + method)` |
-| MapProfiler.cs:157 | `if (rm != null && !t.ContainsGenericParameters) Profiler.Add(h, s, 3, $" section rebuild: {t.Name} [{t.Assembly.GetName().Name}]", rm)` |
-| MapProfiler.cs:175 | `Profiler.Add(h, s, 4, $" [patch by {p.owner}] {t}.{m}: {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name}", p.PatchMethod)` |
-| MapProfiler.cs:204 | `Profiler.Add(h, s, 1, $"[patch by {p.owner}] {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name}", p.PatchMethod)` |
+| MapProfiler.cs:110 | `Profiler.Add(h, s, 2, $"{t.Name}.MapComponentTick [{mod}]", m)` |
+| MapProfiler.cs:130 | `Profiler.AddAll(h, s, 1, fi.FieldType, method, field + "." + method)` |
+| MapProfiler.cs:153 | `if (rm != null && !t.ContainsGenericParameters) Profiler.Add(h, s, 3, $" section rebuild: {t.Name} [{t.Assembly.GetName().Name}]", rm)` |
+| MapProfiler.cs:161 | `) Profiler.AddPatchesOf(h, s, 4, AccessTools.Method(AccessTools.TypeByName(t), m), t + "." + m)` |
 | MergeFast.cs:87 | `) if (m != null) h.Patch(m, postfix: regroup)` |
 | ModCost.cs:87 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | PathBuffers.cs:61 | `h.Patch(init, transpiler: new HarmonyMethod(typeof(PathBuffers), nameof(Init_Transpiler)))` |
 | PawnProfiler.cs:48 | `void All(int d, string type, string method, string? label = null) => Profiler.AddAll(h, s, d, type, method, label)` |
-| PawnProfiler.cs:88 | `void Always(int d, string type, string method, string label) => Profiler.AddAlways(h, s, d, type, method, label)` |
+| PawnProfiler.cs:80 | `void Always(int d, string type, string method, string label) => Profiler.AddAlways(h, s, d, type, method, label)` |
 | PlantProfiler.cs:22 | `void A(int d, string label, MethodBase? m) => Profiler.Add(h, s, d, label, m)` |
 | PlantProfiler.cs:34 | `Profiler.AddAll(h, s, 1, typeof(PlantUtility), nameof(PlantUtility.GrowthSeasonNow))` |
 | PlantProfiler.cs:47 | `Profiler.AddAll(h, s, 2, typeof(Thing), nameof(Thing.Destroy))` |
 | PlantProfiler.cs:48 | `Profiler.AddAll(h, s, 3, typeof(Thing), nameof(Thing.DeSpawn), "Thing.DeSpawn")` |
 | PlantProfiler.cs:49 | `Profiler.AddAll(h, s, 4, typeof(ThingOwner<Thing>), "Remove", "ThingOwner.Remove (map.spawnedThings)")` |
 | PlantProfiler.cs:53 | `Profiler.AddAll(h, s, 4, typeof(ListerThings), nameof(ListerThings.Remove), "ListerThings.Remove (all listers)")` |
-| Profiler.cs:114 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
-| Profiler.cs:136 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
-| Profiler.cs:192 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
+| Profiler.cs:147 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
+| Profiler.cs:177 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
+| Profiler.cs:233 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | SaveProfiler.cs:57 | `foreach (var m in typeof(GameDataSaveLoader).GetMethods(BindingFlags.Public / BindingFlags.Static / BindingFlags.DeclaredOnly).Where(x => x.Name == "SaveGame"))` |
 | SaveProfiler.cs:88 | `h.Patch(m, prefix: new HarmonyMethod(typeof(SaveProfiler), nameof(PartPre)), finalizer: new HarmonyMethod(typeof(SaveProfiler), nameof(PartFin)))` |
 | SpeedReadout.cs:50 | `harmony.Patch(m, prefix: new HarmonyMethod(typeof(SpeedReadout), pre), finalizer: new HarmonyMethod(typeof(SpeedReadout), fin))` |
@@ -575,26 +573,26 @@ features hook the same method (fine when intended; check the order/priority and 
 | SpikeProfiler.cs:44 | `Profiler.AddAll(h, s, 1, typeof(Game), "ExposeData", " Game.ExposeData (everything saved)")` |
 | SpikeProfiler.cs:46 | `Profiler.AddAll(h, s, 2, typeof(World), "ExposeData", " World.ExposeData")` |
 | SpikeProfiler.cs:47 | `Profiler.AddAll(h, s, 2, typeof(Map), "ExposeData", " Map.ExposeData")` |
-| StatProfiler.cs:54 | `h.Patch(m, prefix: pre, finalizer: fin)` |
-| StatProfiler.cs:62 | `h.Patch(m, postfix: new HarmonyMethod(typeof(StatProfiler), nameof(Repeat_Postfix)))` |
-| StorytellerProfiler.cs:71 | `harmony!.Patch(m, prefix: new HarmonyMethod(t, pre), finalizer: new HarmonyMethod(t, fin))` |
-| StorytellerProfiler.cs:106 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
-| StorytellerProfiler.cs:110 | `IEnumerable<MethodBase> All(Type type, string name) => type.GetMethods(BindingFlags.Public / BindingFlags.NonPublic / BindingFlags.Static / BindingFlags.Instanc` |
-| StorytellerProfiler.cs:115 | `foreach (var m in All(type, name))` |
-| StorytellerProfiler.cs:175 | `foreach (var wm in All(typeof(RimWorld.Planet.WorldPathing), "FindPath")) Keyed(wm, "world path (WorldPathing.FindPath)")` |
-| StorytellerProfiler.cs:176 | `foreach (var wm in All(typeof(RimWorld.Planet.CaravanArrivalTimeEstimator), "EstimatedTicksToArrive")) Keyed(wm, "caravan travel time (CaravanArrivalTimeEstimat` |
-| StorytellerProfiler.cs:177 | `foreach (var wm in All(typeof(RimWorld.Planet.WorldReachability), "CanReach")) Keyed(wm, "world reachability (WorldReachability.CanReach)")` |
-| StorytellerProfiler.cs:178 | `foreach (var wm in All(typeof(PlayerItemAccessibilityUtility), "CacheAccessibleThings")) Keyed(wm, "what the colony has: list of every thing built (PlayerItemAc` |
-| StorytellerProfiler.cs:181 | `foreach (var wm in All(typeof(PlayerItemAccessibilityUtility), "Accessible")) Keyed(wm, "what the colony has: Accessible")` |
-| StorytellerProfiler.cs:182 | `foreach (var wm in All(typeof(PlayerItemAccessibilityUtility), "PossiblyAccessible")) Keyed(wm, "what the colony has: PossiblyAccessible")` |
-| ThingProfiler.cs:86 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
+| StatProfiler.cs:55 | `h.Patch(m, prefix: pre, finalizer: fin)` |
+| StatProfiler.cs:63 | `h.Patch(m, postfix: new HarmonyMethod(typeof(StatProfiler), nameof(Repeat_Postfix)))` |
+| StorytellerProfiler.cs:80 | `harmony!.Patch(m, prefix: new HarmonyMethod(t, pre), finalizer: new HarmonyMethod(t, fin))` |
+| StorytellerProfiler.cs:115 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
+| StorytellerProfiler.cs:119 | `IEnumerable<MethodBase> All(Type type, string name) => type.GetMethods(BindingFlags.Public / BindingFlags.NonPublic / BindingFlags.Static / BindingFlags.Instanc` |
+| StorytellerProfiler.cs:124 | `foreach (var m in All(type, name))` |
+| StorytellerProfiler.cs:184 | `foreach (var wm in All(typeof(RimWorld.Planet.WorldPathing), "FindPath")) Keyed(wm, "world path (WorldPathing.FindPath)")` |
+| StorytellerProfiler.cs:185 | `foreach (var wm in All(typeof(RimWorld.Planet.CaravanArrivalTimeEstimator), "EstimatedTicksToArrive")) Keyed(wm, "caravan travel time (CaravanArrivalTimeEstimat` |
+| StorytellerProfiler.cs:186 | `foreach (var wm in All(typeof(RimWorld.Planet.WorldReachability), "CanReach")) Keyed(wm, "world reachability (WorldReachability.CanReach)")` |
+| StorytellerProfiler.cs:187 | `foreach (var wm in All(typeof(PlayerItemAccessibilityUtility), "CacheAccessibleThings")) Keyed(wm, "what the colony has: list of every thing built (PlayerItemAc` |
+| StorytellerProfiler.cs:190 | `foreach (var wm in All(typeof(PlayerItemAccessibilityUtility), "Accessible")) Keyed(wm, "what the colony has: Accessible")` |
+| StorytellerProfiler.cs:191 | `foreach (var wm in All(typeof(PlayerItemAccessibilityUtility), "PossiblyAccessible")) Keyed(wm, "what the colony has: PossiblyAccessible")` |
+| ThingProfiler.cs:90 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | TickPhases.cs:50 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | TickPhases.cs:78 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
-| UiProfiler.cs:32 | `if (rp != null) Profiler.Add(h, s, 3, " PortraitsCache.RenderPortrait (portrait re-rendered: new, changed or flashing)", rp)` |
-| UiProfiler.cs:54 | `if (dm != null && !dm.IsAbstract) Profiler.Add(h, s, 3, $" {t.Name}.DrawGUIOverlay [{t.Assembly.GetName().Name}]", dm)` |
-| UiProfiler.cs:64 | `if (m != null && !m.IsAbstract) Profiler.Add(h, s, 3, $" map component: {t.Name}.MapComponentOnGUI [{t.Assembly.GetName().Name}]", m)` |
-| UiProfiler.cs:103 | `Profiler.Add(h, s, 2, $" alert: {t.Name}.{(name == "get_Active" ? "Active" : name)}{mod}", m)` |
-| UiProfiler.cs:155 | `Profiler.Add(h, s, depth, new string(' ', 2 * (depth - 1)) + $"[patch by {p.owner}] {type.Name}.{method}: {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Nam` |
+| UiProfiler.cs:33 | `if (rp != null) Profiler.Add(h, s, 3, " PortraitsCache.RenderPortrait (portrait re-rendered: new, changed or flashing)", rp)` |
+| UiProfiler.cs:55 | `if (dm != null && !dm.IsAbstract) Profiler.Add(h, s, 3, $" {t.Name}.DrawGUIOverlay [{t.Assembly.GetName().Name}]", dm)` |
+| UiProfiler.cs:65 | `if (m != null && !m.IsAbstract) Profiler.Add(h, s, 3, $" map component: {t.Name}.MapComponentOnGUI [{t.Assembly.GetName().Name}]", m)` |
+| UiProfiler.cs:104 | `Profiler.Add(h, s, 2, $" alert: {t.Name}.{(name == "get_Active" ? "Active" : name)}{mod}", m)` |
+| UiProfiler.cs:145 | `private static void OtherMods(Harmony h, Profiler.Scope s, System.Type type, string method, int depth) => Profiler.AddPatchesOf(h, s, depth, AccessTools.Method(` |
 | WorkScanFilter.cs:95 | `h.Patch(M(typeof(WorkGiver_FeedPatient), "PotentialWorkThingsGlobal"), prefix: hungryPre)` |
 | WorkScanFilter.cs:96 | `h.Patch(M(typeof(WorkGiver_Breastfeed), "PotentialWorkThingsGlobal"), prefix: hungryPre)` |
 | WorkScanFilter.cs:97 | `h.Patch(M(typeof(WorkGiver_FeedBabyManually), "PotentialWorkThingsGlobal"), prefix: hungryPre)` |

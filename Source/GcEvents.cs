@@ -63,7 +63,7 @@ public sealed class GcEvents : EventListener
         }
     }
 
-    /// <summary>v1.0.27 (audit E12): with Diagnostics switched off the runtime's GC event stream is turned off too (it
+    /// <summary>v1.0.28 (audit E12): with Diagnostics switched off the runtime's GC event stream is turned off too (it
     /// kept decoding 10-20 events per collection on its own thread); switched on again, the stream comes back.</summary>
     public static void SyncStream()
     {

@@ -94,7 +94,7 @@ public static class GcTuner
 
     public static string StartupStatus()
     {
-        // v1.0.27 (audit E11): the window draws on every GUI event; read the file and the runtime once a second
+        // v1.0.28 (audit E11): the window draws on every GUI event; read the file and the runtime once a second
         float t = Time.realtimeSinceStartup;
         if (t - drawCacheAt > 1f || t < drawCacheAt) { drawCacheAt = t; cIn = InFile(); cAny = AnyInFile(); cGen = ActiveGen0(); }
         bool f = cIn;
@@ -115,7 +115,7 @@ public static class GcTuner
     {
         var p = ConfigPath;
         if (p == null) { l.Label("Garbage collector tuning: RimWorld.runtimeconfig.json not found in the game folder."); return; }
-        // v1.0.27 (audit E11): the window draws on every GUI event; read the file and the runtime once a second
+        // v1.0.28 (audit E11): the window draws on every GUI event; read the file and the runtime once a second
         float t = Time.realtimeSinceStartup;
         if (t - drawCacheAt > 1f || t < drawCacheAt) { drawCacheAt = t; cIn = InFile(); cAny = AnyInFile(); cGen = ActiveGen0(); }
         bool f = cIn;
@@ -157,14 +157,14 @@ public static class GcTuner
             string add = "";
             if (!text.Contains("\"" + Key + "\"")) add += $"\n      \"{Key}\": {Gen0Bytes},";
             if (!text.Contains("\"" + Key2 + "\"")) add += $"\n      \"{Key2}\": {Gen0Bytes},";
-            if (text.Substring(brace + 1).TrimStart().StartsWith("}")) add = add.TrimEnd(','); // v1.0.27 (audit E10): empty object
+            if (text.Substring(brace + 1).TrimStart().StartsWith("}")) add = add.TrimEnd(','); // v1.0.28 (audit E10): empty object
             string updated = text.Substring(0, brace + 1) + add + text.Substring(brace + 1);
             using (var doc = JsonDocument.Parse(updated))
             {
                 var props = doc.RootElement.GetProperty("runtimeOptions").GetProperty("configProperties");
                 if (props.GetProperty(Key).GetInt64() != Gen0Bytes || props.GetProperty(Key2).GetInt64() != Gen0Bytes) throw new Exception("check failed");
             }
-            // v1.0.27 (audit E10): a file without our keys is the current original (a game update may have replaced it): back that up
+            // v1.0.28 (audit E10): a file without our keys is the current original (a game update may have replaced it): back that up
             if (!File.Exists(BackupPath) || (!text.Contains("\"" + Key + "\"") && !text.Contains("\"" + Key2 + "\""))) File.Copy(p, BackupPath, true);
             File.WriteAllText(p, updated);
             BigMapPathingMod.Settings.gcTuneApplied = true;
@@ -185,7 +185,7 @@ public static class GcTuner
         try
         {
             var p = ConfigPath!;
-            // v1.0.27 (audit E10): take out our two lines from the current file instead of copying the backup over it
+            // v1.0.28 (audit E10): take out our two lines from the current file instead of copying the backup over it
             // (the backup could be from before a game update); the backup stays for emergencies
             var lines = File.ReadAllLines(p).Where(x => !x.Contains("\"" + Key + "\"") && !x.Contains("\"" + Key2 + "\"")).ToArray();
             string result = string.Join("\n", lines);

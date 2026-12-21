@@ -26,7 +26,8 @@ namespace BigMapPathing;
 public static class StatProfiler
 {
     private sealed class Slot { public long Calls, Ticks, TopCalls, TopTicks, Repeats, RepeatTopTicks, Changed, InJob, InFrame; }
-    private sealed class Seen { public float value; public int scope; }
+    private struct Seen { public float value; public int scope; } // v1.0.29 (audit F4): a struct, no allocation per first lookup
+    [ThreadStatic] private static long endTs; // v1.0.29 (audit F4): the call's end, taken before the repeat bookkeeping
     private static readonly Dictionary<(Thing, StatDef, bool), Seen> seen = new(); // bugcheck: ok R1 emptied every tick and frame, and in Reset
     private static int seenStamp = int.MinValue, jobDepth, jobScope, tickDepth;
 
@@ -103,14 +104,17 @@ public static class StatProfiler
     public static void Repeat_Postfix(Thing __0, StatDef __1, bool __2, float __result)
     {
         if (!BigMapPathingMod.Settings.profileStats || __0 == null || __1 == null || !UnityData.IsInMainThread) return;
+        long end = Stopwatch.GetTimestamp();
+        endTs = end; // the finalizer that follows uses this, so the bookkeeping below isn't in the call's time
         int stamp = tickDepth > 0 ? Find.TickManager.TicksGame : -UnityEngine.Time.frameCount;
         if (stamp != seenStamp) { seen.Clear(); seenStamp = stamp; }
         int scope = jobDepth > 0 ? jobScope : 0;
         var key = (__0, __1, __2);
-        if (!seen.TryGetValue(key, out var e)) { seen[key] = new Seen { value = __result, scope = scope }; return; }
+        ref Seen e = ref System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrAddDefault(seen, key, out bool existed);
+        if (!existed) { e.value = __result; e.scope = scope; return; }
         var s = Get(__1);
         s.Repeats++;
-        if (depth == 1 && starts != null) s.RepeatTopTicks += Stopwatch.GetTimestamp() - starts[0];
+        if (depth == 1 && starts != null) s.RepeatTopTicks += end - starts[0];
         if (BitConverter.SingleToInt32Bits(e.value) != BitConverter.SingleToInt32Bits(__result)) s.Changed++;
         if (scope != 0 && e.scope == scope) s.InJob++;
         if (tickDepth == 0) s.InFrame++;
@@ -129,9 +133,11 @@ public static class StatProfiler
     // Parameter name must match the original methods' StatDef parameter: "stat".
     public static Exception? Finalizer(StatDef stat, long __state, Exception? __exception)
     {
+        long now = endTs != 0 ? endTs : Stopwatch.GetTimestamp();
+        endTs = 0;
         if (__state != 0)
         {
-            long t = Stopwatch.GetTimestamp() - __state;
+            long t = now - __state;
             depth--;
             if (stat != null)
             {
@@ -147,6 +153,8 @@ public static class StatProfiler
         }
         return __exception;
     }
+
+    public static void ResetWindow() { lastGameTick = -1; Reset(); }
 
     public static void Flush(int gameTick)
     {
@@ -169,7 +177,8 @@ public static class StatProfiler
             long rp = Interlocked.Exchange(ref s.Repeats, 0), rpt = Interlocked.Exchange(ref s.RepeatTopTicks, 0), ch = Interlocked.Exchange(ref s.Changed, 0);
             long ij = Interlocked.Exchange(ref s.InJob, 0), inf = Interlocked.Exchange(ref s.InFrame, 0);
             if (c == 0) continue;
-            string name = i < DefDatabase<StatDef>.AllDefsListForReading.Count ? DefDatabase<StatDef>.AllDefsListForReading.FirstOrDefault(d => d.index == i)?.defName ?? ("#" + i) : ("#" + i);
+            var defs = DefDatabase<StatDef>.AllDefsListForReading; // v1.0.29 (audit F28): index is the list position
+            string name = i < defs.Count && defs[i].index == i ? defs[i].defName : (defs.FirstOrDefault(d => d.index == i)?.defName ?? ("#" + i));
             rows.Add((name, c, t, tc, tt, rp, rpt, ch, ij, inf));
             totalTopMs += tt * 1000.0 / Stopwatch.Frequency;
         }

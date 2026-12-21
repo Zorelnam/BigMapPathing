@@ -69,7 +69,7 @@ public static class Hitches
             // v0.25: at high speed a frame runs 20+ ticks and is long by design, so a hitch is a single slow
             // tick, or a slow frame outside the ticks (drawing, UI, saving, loading).
             double f0 = 1000.0 / Stopwatch.Frequency;
-            // v1.0.27 (audit E7): with steady frame rate a frame always lasts 1000/FPS ms, the limiter's wait included;
+            // v1.0.28 (audit E7): with steady frame rate a frame always lasts 1000/FPS ms, the limiter's wait included;
             // a frame counts as slow outside the ticks only if it also came in late by half the limit
             double cap = FrameCap.TargetFrameMs;
             bool slowOutside = frameMs - simTicks * f0 >= limit && (cap <= 0 || frameMs - cap >= limit * 0.5);

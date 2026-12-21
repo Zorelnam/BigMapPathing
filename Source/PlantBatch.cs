@@ -27,7 +27,7 @@ public static class PlantBatch
         unlitRef = AccessTools.FieldRefAccess<Plant, int>("unlitTicks");
         cultivated = AccessTools.MethodDelegate<Func<Plant, bool>>(AccessTools.Method(typeof(Plant), "CurrentlyCultivated"));
         h.Patch(AccessTools.Method(typeof(Plant), nameof(Plant.TickLong)),
-            prefix: new HarmonyMethod(typeof(PlantBatch), nameof(TickLong_Prefix)) { priority = Priority.High },
+            prefix: new HarmonyMethod(typeof(PlantBatch), nameof(TickLong_Prefix)) { priority = Priority.First + 200 }, // v1.0.29 (audit F7): before the plant timer (800), like wildlife LOD
             finalizer: new HarmonyMethod(typeof(PlantBatch), nameof(TickLong_Finalizer)));
         h.Patch(AccessTools.PropertyGetter(typeof(Plant), "GrowthPerTick"),
             postfix: new HarmonyMethod(typeof(PlantBatch), nameof(Scaled_Postfix)));

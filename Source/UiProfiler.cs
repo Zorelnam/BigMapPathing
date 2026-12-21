@@ -19,6 +19,7 @@ public static class UiProfiler
     public static void Apply(Harmony h)
     {
         var s = Profiler.NewScope("ui", "profile_ui.csv", () => BigMapPathingMod.Settings.profileUi);
+        s.PerFrame = true; // v1.0.29 (audit F1)
 
         // Root.OnGUI wraps the interface; mods (camera, markers) also add their own drawing to it.
         Profiler.AddRoot(h, s, "Root.OnGUI (everything drawn in OnGUI)", AccessTools.Method(typeof(Root), "OnGUI"));
@@ -141,19 +142,8 @@ public static class UiProfiler
         return __exception;
     }
 
-    // Each other mod's patch on these methods gets its own row, named by mod.
+    // Each other mod's patch on these methods gets its own row, named by mod. v1.0.29 (audit F14): read once loading
+    // has finished, so mods later in the load order and start-up patchers are included.
     private static void OtherMods(Harmony h, Profiler.Scope s, System.Type type, string method, int depth)
-    {
-        try
-        {
-            var info = Harmony.GetPatchInfo(AccessTools.Method(type, method));
-            if (info == null) return;
-            foreach (var p in info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers))
-            {
-                if (p.owner.StartsWith("gabri.bigmappathing")) continue;
-                Profiler.Add(h, s, depth, new string(' ', 2 * (depth - 1)) + $"[patch by {p.owner}] {type.Name}.{method}: {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name}", p.PatchMethod);
-            }
-        }
-        catch { }
-    }
+        => Profiler.AddPatchesOf(h, s, depth, AccessTools.Method(type, method), type.Name + "." + method);
 }

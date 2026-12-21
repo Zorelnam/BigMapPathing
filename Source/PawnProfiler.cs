@@ -71,22 +71,23 @@ public static class PawnProfiler
         All(1, "Need_Beauty", "CurrentInstantBeauty", "[idea] Need_Beauty.CurrentInstantBeauty");
         All(1, "StoreUtility", "TryFindBestBetterStoreCellFor", "[idea] StoreUtility.TryFindBestBetterStoreCellFor (hauling)");
         // v1.0.10: "pawns held in containers" walks every container on the map (~2 ms on the end-game colony); who asks how often
-        All(1, "MapPawns", "get_AllPawnsUnspawned", "[idea] MapPawns.AllPawnsUnspawned (walks every container on the map)");
+        All(1, "MapPawns", "get_AllPawnsUnspawned", "[idea] MapPawns.AllPawnsUnspawned (walks every container on the map; calls from pawn ticks)");
         // v1.0.11, from the end-game colony and the ideas doc: faction relation lookups walk the faction's relation list
         // (78 factions there), the wealth recount, and the two costliest mod ticks found (a leveling component ~0.3 ms per
         // rare tick, a drone station ~0.26 ms per tick) with the mod methods they call
         All(1, "WealthWatcher", "ForceRecount", "[idea] WealthWatcher.ForceRecount (wealth recount)");
-        // v1.0.13: the recount took ~40 ms on the end-game colony: which part
-        All(2, "WealthWatcher", "CalculateWealthItems");
-        All(2, "WealthWatcher", "CalculateWealthFloors");
-        All(2, "WealthWatcher", "GetEquipmentApparelAndInventoryWealth");
-        All(3, "StatWorker_MarketValue", "GetValueUnfinalized");
-        All(3, "StatWorker_MarketValue", "CalculableRecipe");
         // v1.0.14: items were ~26 of the recount's ~35-50 ms: valuing them vs finding them (the rest of CalculateWealthItems)
-        All(3, "Thing", "get_MarketValue", "Thing.MarketValue (one item valued)");
+        All(2, "Thing", "get_MarketValue", "Thing.MarketValue (one item valued, any caller inside pawn ticks)"); // v1.0.29 (audit F15): honest label
         // v1.0.18: ideas from the 2026-12-19 mod updates (claude/mod-updates-2026-12-19.md), timed wherever they run
         void Always(int d, string type, string method, string label) => Profiler.AddAlways(h, s, d, type, method, label);
         Always(1, "WealthWatcher", "ForceRecount", "[idea v1.0.18] WealthWatcher.ForceRecount (every recount, wherever it runs)");
+        // v1.0.13: the recount took ~40 ms on the end-game colony: which part. v1.0.29 (audit F15): timed wherever the
+        // recount runs, so they add up to the line above (they were pawn-tick-only)
+        Always(2, "WealthWatcher", "CalculateWealthItems", "WealthWatcher.CalculateWealthItems");
+        Always(2, "WealthWatcher", "CalculateWealthFloors", "WealthWatcher.CalculateWealthFloors");
+        Always(2, "WealthWatcher", "GetEquipmentApparelAndInventoryWealth", "WealthWatcher.GetEquipmentApparelAndInventoryWealth");
+        Always(3, "StatWorker_MarketValue", "GetValueUnfinalized", "StatWorker_MarketValue.GetValueUnfinalized");
+        Always(3, "StatWorker_MarketValue", "CalculableRecipe", "StatWorker_MarketValue.CalculableRecipe");
         IdeaProbes.ApplyWealth(h, s);
         Always(1, "WorldObjectsHolder", "WorldObjectsHolderTick", "[idea v1.0.18] WorldObjectsHolder.WorldObjectsHolderTick (world map objects)");
         Always(2, "WorldObject", "DoTick", "  WorldObject.DoTick (one world object: settlements, sites, caravans)");
@@ -130,7 +131,7 @@ public static class PawnProfiler
         if (!BigMapPathingMod.Settings.profileDetail)
         {
             Profiler.Finish(s);
-            return; // roots only: cheap enough to leave on
+            return; // detailed timers off (the idea timers above stay on with the pawn profiler: see open.md about removing them, audit F27)
         }
 
         // v0.34: time of the measured pawns' whole Tick / TickInterval split by the job they're doing
@@ -250,13 +251,16 @@ public static class PawnProfiler
     }
 
     private static Profiler.Scope? jobScope;
-    private static readonly System.Collections.Generic.Dictionary<string, Profiler.Slot> jobSlots = new();
+    private static readonly System.Collections.Generic.Dictionary<(Verse.JobDef?, bool, int), Profiler.Slot> jobSlots = new(); // bugcheck: ok R1 job defs, filled while profiling
 
     public static void Job_Prefix(Pawn __instance, bool __runOriginal, out Profiler.St __state)
     {
         __state = default;
         if (!__runOriginal || jobScope == null || !jobScope.Enabled() || !UnityData.IsInMainThread) return;
-        try { if (!Measured(__instance)) return; } catch { return; }
+        // v1.0.29 (audit F13): the pawn root just ran the same filter before its own start stamp; reuse its answer
+        if (Profiler.ActiveScope == jobScope.Id) { if (Profiler.InnerSuppressed) return; }
+        else { try { if (!Measured(__instance)) return; } catch { return; } }
+        __state.O = __instance?.CurJobDef; // the job the tick started with (a new job found in this tick is billed to the old one)
         __state.NT = Profiler.CntThing; __state.NM = Profiler.CntTimer; __state.NI = Profiler.CntIdle; Profiler.CntTimer++;
         __state.A = GC.GetAllocatedBytesForCurrentThread();
         __state.T = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -270,10 +274,11 @@ public static class PawnProfiler
         if (st.T == 0 || jobScope == null) return ex;
         long dt = System.Diagnostics.Stopwatch.GetTimestamp() - st.T;
         long da = GC.GetAllocatedBytesForCurrentThread() - st.A;
-        string job = p?.CurJobDef?.defName ?? "(no job)";
-        string key = what + "|" + job + "|" + BigMapPathingMod.Settings.detailTarget;
+        var jd = st.O as Verse.JobDef;
+        int target = BigMapPathingMod.Settings.detailTarget;
+        var key = (jd, what == "Tick", target); // v1.0.29 (audit F13): no string built per call
         if (!jobSlots.TryGetValue(key, out var slot))
-            jobSlots[key] = slot = Profiler.Manual(jobScope, 1, $"by job: Pawn.{what} while {job} [{TargetName(BigMapPathingMod.Settings.detailTarget)}]");
+            jobSlots[key] = slot = Profiler.Manual(jobScope, 1, $"by job: Pawn.{what} started while {jd?.defName ?? "(no job)"} [{TargetName(target)}]");
         Profiler.Record(slot, dt);
         Profiler.RecordAlloc(slot, da);
         Profiler.RecordNest(slot, st);

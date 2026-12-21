@@ -15,7 +15,7 @@ simulation changes; only the screen updates less often. The estimate from the co
 At 15 FPS the tick budget per frame can go above vanilla's 45 ms limit (up to the frame length). The adaptive budget
 and the smooth camera work the same way.
 
-## Addendum 2026-12-21 (v1.0.27, audit E1-E5)
+## Addendum 2026-12-21 (v1.0.28, audit E1-E5)
 The "nothing in the simulation changes; only the screen updates less often" line was wrong at Speeds 1-2: vanilla
 also stops after 2 x speed ticks per frame (1.7 IL), so at 15 FPS Speed 1 ran at 30 TPS. With steady frame rate on,
 that limit is now max(2, 120/FPS) x speed, which is what 60 FPS allows; per-tick results are unchanged. The time check

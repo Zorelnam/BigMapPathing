@@ -128,7 +128,7 @@ public static class CameraFeatures
     // ---------------- 1. zoom range ----------------
     private static bool Widened(BigMapPathingSettings s) => !ZoomAside && (s.zoomOutMax > 60 || s.zoomInMin < 11);
 
-    // v1.0.27 (audit E20): the GUI pass runs once per GUI event (several per frame); the work is needed again only if the
+    // v1.0.28 (audit E20): the GUI pass runs once per GUI event (several per frame); the work is needed again only if the
     // camera's config changed since this frame's Update did it
     private static int doneFrame = -1;
     private static object? doneCfg;

@@ -58,7 +58,7 @@ public static class MapProfiler
         Profiler.AddPatchesOf(h, s, 3, AccessTools.Method(typeof(SteadyEnvironmentEffects), "DoCellSteadyEffects"), "SteadyEnvironmentEffects.DoCellSteadyEffects");
         // v0.61: "colony buildings by kind" lookups (each walks every colony building)
         foreach (var lb in new[] { "ColonistsHaveBuilding", "ColonistsHaveBuildingWithPowerOn", "ColonistsHaveResearchBench", "AllBuildingsColonistOfDef", "AllBuildingsColonistOfGroup" })
-            Profiler.AddAll(h, s, 1, "ListerBuildings", lb, "ListerBuildings." + lb + " (anywhere)");
+            Profiler.AddAlways(h, s, 1, "ListerBuildings", lb, "ListerBuildings." + lb + " (anywhere)"); // v1.0.29 (audit F15): it said anywhere but only timed inside map ticks
         F("tempTerrain", "Tick");
         F("gasGrid", "Tick");
         F("pollutionGrid", "PollutionTick");
@@ -87,13 +87,8 @@ public static class MapProfiler
         }
         // v0.25: path-cost upkeep per data source (GatherData jumped to 220 ms/s during a shambler fight).
         Profiler.AddAll(h, s, 2, typeof(PathFinderMapData), "GatherData", "  PathFinderMapData.GatherData (path-cost upkeep)");
-        foreach (Type t in GenTypes.AllTypes.Where(t => typeof(IPathFinderDataSource).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface && !t.ContainsGenericParameters).OrderBy(t => t.FullName))
-        {
-            MethodInfo? m = null;
-            try { m = t.GetMethod("UpdateIncrementally", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly); }
-            catch { }
-            if (m != null) Profiler.Add(h, s, 3, $"    {t.Name}.UpdateIncrementally [{t.Assembly.GetName().Name}]", m);
-        }
+        // v1.0.29 (audit F28): the per-source UpdateIncrementally timers are gone: the sources run in Parallel.ForEach on
+        // worker threads, where these timers never record (findings, path data)
         Profiler.AddPatchesOf(h, s, 1, AccessTools.Method(typeof(Map), nameof(Map.MapPostTick)), "MapPostTick");
         // Our own map-tick work too (it was the hidden 45 ms hitch until v0.25.2).
         Profiler.Add(h, s, 1, "[BigMapPathing] all map-tick trims (MapPostTick postfix)", AccessTools.Method(typeof(WorldTrims), nameof(WorldTrims.MapPostTick_Postfix)));
@@ -125,6 +120,7 @@ public static class MapProfiler
     public static void ApplyFrame(Harmony h)
     {
         var s = Profiler.NewScope("frame", "profile_frame.csv", () => BigMapPathingMod.Settings.profileFrame);
+        s.PerFrame = true; // v1.0.29 (audit F1)
         Profiler.AddRoot(h, s, "Map.MapUpdate (per frame)", AccessTools.Method(typeof(Map), nameof(Map.MapUpdate)));
         void F(string field, string method)
         {
@@ -161,21 +157,9 @@ public static class MapProfiler
         Profiler.AddAll(h, s, 3, "PawnRenderer", "EnsureGraphicsInitialized", "    PawnRenderer.EnsureGraphicsInitialized");
         Profiler.AddAll(h, s, 3, "PawnRenderer", "RenderPawnAt", "    PawnRenderer.RenderPawnAt");
         Profiler.AddAll(h, s, 3, "PawnRenderer", "RenderCache", "    PawnRenderer.RenderCache (portraits/cached renders)");
-        try
-        {
-            foreach (var (t, m) in new[] { ("PawnRenderTree", "EnsureInitialized"), ("PawnRenderTree", "SetupDynamicNodes"), ("PawnRenderer", "EnsureGraphicsInitialized"), ("PawnRenderer", "RenderPawnAt"), ("DynamicDrawManager", "DrawDynamicThings"), ("OverlayDrawer", "DrawAllOverlays") })
-            {
-                var mi = AccessTools.Method(AccessTools.TypeByName(t), m);
-                var info = mi == null ? null : Harmony.GetPatchInfo(mi);
-                if (info == null) continue;
-                foreach (var p in info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers))
-                {
-                    if (p.owner.StartsWith("gabri.bigmappathing")) continue;
-                    Profiler.Add(h, s, 4, $"      [patch by {p.owner}] {t}.{m}: {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name}", p.PatchMethod);
-                }
-            }
-        }
-        catch { }
+        // v1.0.29 (audit F14): other mods' patches are read once loading has finished (mods later in the load order too)
+        foreach (var (t, m) in new[] { ("PawnRenderTree", "EnsureInitialized"), ("PawnRenderTree", "SetupDynamicNodes"), ("PawnRenderer", "EnsureGraphicsInitialized"), ("PawnRenderer", "RenderPawnAt"), ("DynamicDrawManager", "DrawDynamicThings"), ("OverlayDrawer", "DrawAllOverlays") })
+            Profiler.AddPatchesOf(h, s, 4, AccessTools.Method(AccessTools.TypeByName(t), m), t + "." + m);
         F("designationManager", "DrawDesignations");
         F("overlayDrawer", "DrawAllOverlays");
         F("flecks", "FleckManagerDraw");
@@ -193,17 +177,7 @@ public static class MapProfiler
         Profiler.AddAll(h, s, 1, "MapEdgeClipDrawer", "DrawClippers");
         Profiler.AddAll(h, s, 2, "MapDrawer", "RegenerateEverythingNow");
         Profiler.AddAll(h, s, 2, "Section", "RegenerateDirtyLayers", "  Section.RegenerateDirtyLayers (map mesh rebuilds)");
-        try
-        {
-            var info = Harmony.GetPatchInfo(AccessTools.Method(typeof(Map), nameof(Map.MapUpdate)));
-            if (info != null)
-                foreach (var p in info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers))
-                {
-                    if (p.owner.StartsWith("gabri.bigmappathing")) continue;
-                    Profiler.Add(h, s, 1, $"[patch by {p.owner}] {p.PatchMethod.DeclaringType?.Name}.{p.PatchMethod.Name}", p.PatchMethod);
-                }
-        }
-        catch { }
+        Profiler.AddPatchesOf(h, s, 1, AccessTools.Method(typeof(Map), nameof(Map.MapUpdate)), "Map.MapUpdate"); // v1.0.29 (audit F14)
         Profiler.Finish(s);
     }
 }

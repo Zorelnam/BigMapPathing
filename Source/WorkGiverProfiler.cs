@@ -16,6 +16,10 @@ namespace BigMapPathing;
 /// its work givers in order; for each one the game first asks PawnCanUseWorkGiver, then runs that giver's scan.
 /// The time from one giver's check to the next giver's check is that giver's cost (its check plus its scan).
 /// The giver that produced the job is read from the job at the end. Only installed while the option is on.
+/// v1.0.29 (audit F18, 1.7 checked): the game makes the job for the best target after the group loop, with no further
+/// giver check, so that job creation is billed to the giver checked last in its priority group. avgMsPerScan now counts
+/// only the givers that scanned (checks that said no have their own column); the file is written from the ~5 s flush,
+/// not inside a pawn's tick; totals restart when the profiler is switched on.
 /// </summary>
 public static class WorkGiverProfiler
 {
@@ -23,7 +27,7 @@ public static class WorkGiverProfiler
     private static Harmony? harmony;
     public static bool Active => harmony != null;
 
-    private sealed class Agg { public string name = "", type = "", cls = "", mod = "", file = ""; public bool logged; public long checks, scans, found, ticks, max; }
+    private sealed class Agg { public string name = "", type = "", cls = "", mod = "", file = ""; public bool logged; public long checks, scans, found, ticks, max, checkTicks; }
     private static readonly Dictionary<WorkGiverDef, Agg> aggs = new();
     private static WorkGiver? cur;
     private static bool curScans;
@@ -47,7 +51,7 @@ public static class WorkGiverProfiler
                 harmony.Patch(AccessTools.Method(typeof(JobGiver_Work), "PawnCanUseWorkGiver"),
                     prefix: new HarmonyMethod(typeof(WorkGiverProfiler), nameof(CanUse_Prefix)) { priority = Priority.First },
                     postfix: new HarmonyMethod(typeof(WorkGiverProfiler), nameof(CanUse_Postfix)) { priority = Priority.Last });
-                depth = 0; cur = null;
+                depth = 0; cur = null; aggs.Clear(); Searches = 0; // v1.0.29 (audit F18): "since switched on" 
             }
             else { harmony?.UnpatchAll(Id); harmony = null; }
         }
@@ -75,8 +79,8 @@ public static class WorkGiverProfiler
         if (cur == null) return;
         long dt = now - curStart;
         var a = For(cur.def);
-        a.ticks += dt;
-        if (curScans) { a.scans++; if (dt > a.max) a.max = dt; }
+        if (curScans) { a.ticks += dt; a.scans++; if (dt > a.max) a.max = dt; }
+        else a.checkTicks += dt;
         cur = null;
     }
 
@@ -95,8 +99,7 @@ public static class WorkGiverProfiler
             Searches++;
             var d = __result.Job?.workGiverDef;
             if (d != null) For(d).found++;
-            float now = Time.realtimeSinceStartup;
-            if (now - lastWrite > 10f || now < lastWrite) { lastWrite = now; Write(); } // bugcheck: ok R2 real-time clock, a backwards jump is handled
+            dirty = true;
         }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Work giver profiler: {e}", 0x5A7E01); }
         return __exception;
@@ -118,20 +121,32 @@ public static class WorkGiverProfiler
         else Close(Stopwatch.GetTimestamp());
     }
 
+    private static bool dirty;
+
+    /// <summary>From Stats.MaybeFlush (main thread, ~5 s), outside any pawn's tick.</summary>
+    public static void Flush()
+    {
+        if (!Active || !dirty) return;
+        float now = Time.realtimeSinceStartup;
+        if (now - lastWrite < 10f && now >= lastWrite) return; // bugcheck: ok R2 real-time clock, a backwards jump is handled
+        lastWrite = now; dirty = false;
+        try { Write(); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Work giver profiler: {e.Message}", 0x5A7E02); }
+    }
+
     private static void Write()
     {
         string path = Path.Combine(Path.GetDirectoryName(Stats.FilePath)!, "work_givers.csv");
-        if (File.Exists(path) && File.ReadLines(path).FirstOrDefault()?.Contains("assemblyFile") != true)
+        if (File.Exists(path) && File.ReadLines(path).FirstOrDefault()?.Contains("msChecksSaidNo") != true)
             File.Move(path, Path.Combine(Path.GetDirectoryName(path)!, $"work_givers_old-{DateTime.Now:yyyyMMdd-HHmmss}.csv"));
         bool fresh = !File.Exists(path);
         double f = 1000.0 / Stopwatch.Frequency;
         using var w = new StreamWriter(path, append: true);
-        if (fresh) w.WriteLine("time,searches,workGiver,workType,checks,scans,foundJob,pctScansFoundNothing,msTotal,avgMsPerScan,maxMsOneScan,class,defFromMod,assemblyFile");
-        string t = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
-        foreach (var a in aggs.Values.OrderByDescending(x => x.ticks).Take(40))
+        if (fresh) w.WriteLine("time,searches,workGiver,workType,checks,scans,foundJob,pctScansFoundNothing,msTotal,avgMsPerScan,maxMsOneScan,class,defFromMod,assemblyFile,msChecksSaidNo");
+        string t = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        foreach (var a in aggs.Values.OrderByDescending(x => x.ticks + x.checkTicks).Take(40))
         {
             double pct = a.scans == 0 ? 0 : 100.0 * Math.Max(0, a.scans - a.found) / a.scans;
-            w.WriteLine($"{t},{Searches},\"{a.name}\",\"{a.type}\",{a.checks},{a.scans},{a.found},{pct:0},{a.ticks * f:0.0},{(a.scans == 0 ? 0 : a.ticks * f / a.scans):0.000},{a.max * f:0.00},\"{a.cls}\",\"{a.mod}\",\"{a.file}\"");
+            w.WriteLine(FormattableString.Invariant($"{t},{Searches},\"{a.name}\",\"{a.type}\",{a.checks},{a.scans},{a.found},{pct:0},{(a.ticks + a.checkTicks) * f:0.0},{(a.scans == 0 ? 0 : a.ticks * f / a.scans):0.000},{a.max * f:0.00},\"{a.cls}\",\"{a.mod}\",\"{a.file}\",{a.checkTicks * f:0.00}"));
             if (!a.logged && a.scans >= 5 && a.ticks * f / a.scans >= 5.0)
             {
                 a.logged = true;

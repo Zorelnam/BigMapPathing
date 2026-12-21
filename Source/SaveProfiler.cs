@@ -142,6 +142,8 @@ public static class SaveProfiler
         }
     }
 
+    private static readonly Dictionary<ThingDef, (string kind, string def, string mod)> defKeys = new(); // bugcheck: ok R1 defs, built once each
+
     public static void Deep<T>(ref T target, string label, params object[] ctorArgs)
     {
         if (!On) { Scribe_Deep.Look(ref target, label, ctorArgs); return; }
@@ -150,9 +152,14 @@ public static class SaveProfiler
         long dt = Stopwatch.GetTimestamp() - t0;
         if (target is Thing th && th.def != null)
         {
-            string kind = th is Pawn p ? (p.RaceProps.Humanlike ? "humanlike pawns" : p.RaceProps.Animal ? "animals" : "other pawns") : th.def.category.ToString().ToLowerInvariant();
-            Add($"things: {kind} (all)", dt);
-            Add($"  thing: {th.def.defName}", dt, th.def.modContentPack?.Name ?? "");
+            // v1.0.29 (audit F22): the two keys are made once per def, not per saved thing
+            if (!defKeys.TryGetValue(th.def, out var k))
+            {
+                string kind = th is Pawn p ? (p.RaceProps.Humanlike ? "humanlike pawns" : p.RaceProps.Animal ? "animals" : "other pawns") : th.def.category.ToString().ToLowerInvariant();
+                defKeys[th.def] = k = ($"things: {kind} (all)", $"  thing: {th.def.defName}", th.def.modContentPack?.Name ?? "");
+            }
+            Add(k.kind, dt);
+            Add(k.def, dt, k.mod);
         }
         else Add($"map: {label}", dt);
     }
