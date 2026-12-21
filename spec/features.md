@@ -209,6 +209,7 @@ that's fine: `spec/overlaps.md`.
 | "Fast plant cluster lookup" (separate) | v0.59.2 | merged into "fast wild plant spawning checks" |
 
 ## Rejected or deferred ideas (don't rebuild without a new reason)
+- **Picture mode for [LFS] UI Rethemed - Colonist Portrait's bar** (2026-12-21, player: cancel; ADR-0075): its whole bar costs ~0.22 ms/frame, so at most ~0.5% TPS to gain; it lays out, registers drag-and-drop and animates (reveal, hover unfold, hover cards) inside its own drawing, so skipping frames would need its internals and would make its animations stutter.
 - **Same-tick stat reuse (WG/PP idea; exact read-only-stretch version and per-tick trim):** measured on the end-game colony 2026-12-16 with the v1.0.12 repeat counters: all stats 0.375 ms/tick top-level, repeats 58/tick costing 0.058 ms/tick at most, 0.00 repeats per tick with a different value, 4/tick inside job choice and 7/tick outside ticks. At most ~1.5% of the tick: not built. The counters stay in the stat profiler to recheck.
 - **Measured on the end-game colony and dropped (2026-12-16, ADR-0056):** each one costs too little to be worth a hook,
   or is real game work.
