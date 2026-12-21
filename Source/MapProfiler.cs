@@ -42,6 +42,14 @@ public static class MapProfiler
         F("mapTemperature", "MapTemperatureTick");
         F("temporaryThingDrawer", "Tick");
         F("pathFinder", "PathFinderTick");
+        // v1.0.34 (audit K7): per path search the game builds a door and pawn cost grid on a worker thread (every door,
+        // every cost provider and every pawn on the map); the lists it walks are gathered once per tick on the main thread
+        Profiler.AddAll(h, s, 2, "PathFinder", "EnsureDoorsPawnsCached", "  PathFinder.EnsureDoorsPawnsCached (door/pawn lists, once per tick)");
+        doorJobSlot = Profiler.Manual(s, 2, "  PathGridDoorsBlockedJob.Execute (door and pawn costs, per path search, worker threads)");
+        var doorJob = AccessTools.Method(typeof(PathGridDoorsBlockedJob), nameof(PathGridDoorsBlockedJob.Execute));
+        if (doorJob != null)
+            h.Patch(doorJob, prefix: new HarmonyMethod(typeof(MapProfiler), nameof(DoorJob_Prefix)) { priority = Priority.First },
+                finalizer: new HarmonyMethod(typeof(MapProfiler), nameof(DoorJob_Finalizer)) { priority = Priority.Last });
 
         // MapPostTick
         F("wildAnimalSpawner", "WildAnimalSpawnerTick");
@@ -179,5 +187,14 @@ public static class MapProfiler
         Profiler.AddAll(h, s, 2, "Section", "RegenerateDirtyLayers", "  Section.RegenerateDirtyLayers (map mesh rebuilds)");
         Profiler.AddPatchesOf(h, s, 1, AccessTools.Method(typeof(Map), nameof(Map.MapUpdate)), "Map.MapUpdate"); // v1.0.29 (audit F14)
         Profiler.Finish(s);
+    }
+
+    private static Profiler.Slot? doorJobSlot;
+    public static void DoorJob_Prefix(out long __state) =>
+        __state = doorJobSlot?.Owner?.Enabled() == true ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+    public static Exception? DoorJob_Finalizer(long __state, Exception? __exception)
+    {
+        if (__state != 0 && doorJobSlot != null) Profiler.Record(doorJobSlot, System.Diagnostics.Stopwatch.GetTimestamp() - __state); // Record is thread-safe (Interlocked)
+        return __exception;
     }
 }

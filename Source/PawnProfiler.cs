@@ -29,7 +29,7 @@ public static class PawnProfiler
         return player ? "colony other" : "other";
     }
 
-    public static string TargetName(int t) => t == 1 ? "hostile pawns" : t == 2 ? "all non-colonist pawns" : "colonists";
+    public static string TargetName(int t) => t == 1 ? "hostile pawns" : t == 2 ? "all non-colonist pawns" : t == 3 ? "colony mechanoids" : "colonists";
 
     private static bool Measured(Pawn p)
     {
@@ -37,6 +37,7 @@ public static class PawnProfiler
         {
             case 1: { var f = Faction.OfPlayerSilentFail; return f != null && !p.IsColonist && p.HostileTo(f); }
             case 2: return !p.IsColonist;
+            case 3: return p.RaceProps.IsMechanoid && p.Faction != null && p.Faction.IsPlayer; // v1.0.34 (audit K7)
             default: return p.IsColonist;
         }
     }
@@ -59,6 +60,12 @@ public static class PawnProfiler
         WildlifeLod.SlotHostile = Profiler.Manual(s, 1, "Hostile LOD: light ticks (far-away hostiles)");
         foreach (WildlifeLod.Reject r in System.Enum.GetValues(typeof(WildlifeLod.Reject)))
             WildlifeLod.RejectSlots[(int)r] = Profiler.Manual(s, 2, "LOD not applied (wild animal): " + r);
+
+        // v1.0.34 (audit K7): colony mechanoids ticked ~36 per tick on the end-game colony (0.42 ms): the overseer check
+        // every tick per mech (feral risk and its effect), wherever it runs. Their work searches: detailed timers on
+        // "colony mechanoids".
+        Profiler.AddAlways(h, s, 1, "CompOverseerSubject", "CompTick", "Colony mechs: CompOverseerSubject.CompTick (feral check, every tick per mech)");
+        Profiler.AddAlways(h, s, 2, "MechanitorUtility", "IsColonyMechRequiringMechanitor", "  MechanitorUtility.IsColonyMechRequiringMechanitor");
 
         // v1.0.33 (audit F27, rule 6): the [idea] timers of v0.11-v1.0.18 are gone; each question they asked is answered
         // (findings 2026-12-07..2026-12-19), and they cost time in every run with the pawn profiler on.

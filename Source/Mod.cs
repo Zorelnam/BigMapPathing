@@ -143,7 +143,7 @@ public class BigMapPathingSettings : ModSettings
     public bool profileMap = false;
     public bool profileStats = false;
     public bool profileDetail = false;
-    public int detailTarget = 0; // v0.29: 0 colonists, 1 hostiles, 2 all other pawns
+    public int detailTarget = 0; // v0.29: 0 colonists, 1 hostiles, 2 all other pawns; v1.0.34: 3 colony mechanoids
     public int settingsVersion = 6; // v1.0.23 (audit A1): a fresh install starts current; the Scribe default stays 0 so old files still migrate
     public bool profileWorld = false;
     public bool profileFrame = false;
@@ -1166,7 +1166,7 @@ public class BigMapPathingMod : Mod
         Check(l, "    Pawn lookups (profile_lookups.csv)", ref s.profileLookups, "Counts how often the game and mods ask a pawn \"do you have this condition / gene / skill / need\" and how many list entries each question walks, to see whether faster lookups would be worth building. Status: " + LookupCounter.Status);
         Check(l, "    Detailed pawn timers (per method, per work type)", ref s.profileDetail, "Needs pawn ticks on.");
         if (s.profileDetail && l.ButtonText("    Detailed timers measure: " + PawnProfiler.TargetName(s.detailTarget) + " (click to change)"))
-            s.detailTarget = (s.detailTarget + 1) % 3;
+            s.detailTarget = (s.detailTarget + 1) % 4; // v1.0.34: + colony mechanoids
         Check(l, "    Map systems (profile_map.csv)", ref s.profileMap);
         Check(l, "    Per-frame drawing incl. lighting (profile_frame.csv)", ref s.profileFrame);
         Check(l, "    Interface (profile_ui.csv)", ref s.profileUi,
