@@ -1,35 +1,32 @@
 # Open items (update every release)
 
-_Last updated: v1.0.30 (2026-12-21). The 2026-12-19 audit was verified item by item and built in eight parts
+_Last updated: v1.0.34 (2026-12-21); before that v1.0.30. The 2026-12-19 audit was verified item by item and built in eight parts
 (v1.0.23-v1.0.30, ADR-0062..0065); every verdict is in spec/audit-2026-12-19/TRACKER.md. Long write-up: claude.ai
 project doc claude/audit-2026-12-19-verification.md. Earlier history below._
 
-## Waiting for the player (2026-12-21, after the audit)
-- (done 2026-12-21) **v1.0.31 (black screen fix):** session 2 ran; see findings.
-  end the settings put back are the backups from 2026-12-19 (v1.0.30 kept them; fixed in v1.0.31 for later test days).
-  Session 1 results are in findings (2026-12-21). Watch for another "Exception ticking Dawn".
-- **One test run with v1.0.30** (nothing in v1.0.23-v1.0.30 was tested in game). Load the colony on 1.7.5041 once
-  (this also records the copied-method fingerprints, Config/BigMapPathing_copy_pins.txt; the Tools tab shows "Copied
-  game methods: ... the build the copies were checked against"). Then a normal "Where the time goes on your own
-  colony" run with steady frame rate at your usual FPS. Read: speed.csv new columns (budgetMsMean/Min, late counts,
-  budgetEndedPct, adaptiveLevel; the old file is kept aside), whether TPS at Speed 1-2 now reaches the target at 15-30
-  FPS (E1), whether the ~4 ms "outside the simulation" shrank (E6), self-check / Guard lines (path search check,
-  outfits, storage, CE), and the log for "not installed on this game build" (should be none on 1.7.5041).
-- **Decisions for the player (audit items verified but not built; each a new feature or design):**
-  - K2 + rest of G6: a calm, interleaved A/B test mode (events paused, features switched in turns, fixed game ticks,
-    warm-up cut, light profilers). A common random seed is not possible cleanly (1.7 Rand.Seed).
-  - K5: a central error guard for replacing prefixes (22 without try/Guard, G17 list), each site reviewed.
-  - K4: reservation speed-up alongside Vehicle Map Framework (transpiler).
-  - K13: trims hooked only while on (own Harmony id per trim group).
-  - K8: beauty/storage caches exact (more change hooks), then drop the age limits (today honest E~).
-  - K12: loosen stand-asides for outer-method postfixes: needs the log's stand-aside lines first.
-  - K6 colonist bar as a picture; K7 mech costs (timers first); K14 shared change counters; K15 copy-report button;
-    K16 fingerprint CE/DBH/VMF/VGE methods (reuse CopyPins); K17 cross-tick stat cache (measure first).
-  - F27 / rule 6: remove the v1.0.11-v1.0.18 idea timers from the pawn profiler?
-  - F8: patch the map generation timer's ~90 hooks only during generation (risky inside an async map generation)?
+## Waiting for the player (2026-12-21, after v1.0.34)
+_v1.0.33-v1.0.34 built the audit suggestions the player picked (F27, K5, K13, K4, K8, K7, K6, K2; ADR-0067..0072).
+Nothing since v1.0.30 is tested in game._
+- **One test run with v1.0.34** on the colony, then:
+  1. Normal play for a few minutes: the Overview tab's "Error guard" line should say "none so far"; the log should
+     show "Fast reservation checks: no other mod hooks them, all on" (or name only transpilers/late prefixes) now
+     that they run after Vehicle Map Framework's (K4); self-check lines for "Beauty memo" and "Full storage cells
+     memo" should pass (they are exact now and turn off on any difference, K8).
+  2. Colonist bar as a picture (K6, Interface tab, off): set 250 ms and **look at the bar closely**: right way up?
+     see-through edges, mood bars, selection brackets, hovering, dragging to reorder, right-click. If anything looks
+     wrong, it gets removed (ADR-0071). The UI profiler's ColonistBarOnGUI row shows the saving.
+  3. Calm A/B (K2, dev-mode tests menu, with the colony loaded): "Calm A/B speed test" (~2-4 real minutes, nine
+     game hours, no events). Result in calm_ab.txt and the log. Don't save the game afterwards.
+  4. Mechanoids (K7): the pawn profiler's "Colony mechs: CompOverseerSubject.CompTick" row, and with detailed timers
+     set to "colony mechanoids", what their work searches cost; the map profiler's door/pawn cost grid rows. Fixes
+     are decided after that run.
+- **Still open from the audit (player decision):** K12 loosen stand-asides for outer-method postfixes (needs the
+  log's stand-aside lines first); K14 shared change counters; K15 copy-report button; K16 fingerprint CE/DBH/VMF/VGE
+  methods (reuse CopyPins); K17 cross-tick stat cache (measure first); F8 map generation timers only during
+  generation.
 - **Known not done (reasoned in the tracker):** E6 work/wait split (needs a coroutine on Waylith), F5 per-pair time
   calibration, F11 lock/Interlocked removal, F18 exact job-creation billing, E15 portrait/weapon caches, E18 dirty
-  section set, K18 Sweep closures, G15 cosmetic test-base items, G17 new bugcheck rules.
+  section set, K18 Sweep closures, G15 cosmetic test-base items.
 - **After a game update (ADR-0058, ADR-0065):** ask the player to decompile, re-check every copied method, then move
   CopyPins.CheckedBuild to the new build (until then those speed-ups stay off on the new build, by design).
 

@@ -533,3 +533,15 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   "Exception ticking Dawn" did not repeat; new game/mod errors: a corpse draw NRE (FieldTents/Kindred render stack,
   55x) and a CE melee NRE, neither with our code beyond profiler timers. Test day finished; settings put back from
   the 2026-12-19 backups.
+- 2026-12-21, 1.7 code facts for K4-K8 (v1.0.33-34): Harmony 3 passes a by-ref `__instance` as the receiver's address
+  and a by-value one as a load of the same storage, so a later prefix sees an earlier prefix's switch. Beauty:
+  CellBeauty reads the room's PsychologicallyOutdoors, Roofed(c), TerrainAt(c) (temp > foundation-without-under > top),
+  pollution, and each thing's Beauty stat = def statBases, stuff factors/offsets (quality-scaled), comps'
+  GetStatOffset/GetStatFactor(StatDef) (overridden in 1.7 by CompAffectedByFacilities and CompUniqueWeapon only),
+  parts StatPart_Quality + StatPart_ContentsBeauty (IBeautyContainer: outfit stands, bookcases). Terrain changes that
+  skip DoTerrainChangedEffects: SetUnderTerrain, RemoveGravshipTerrainUnsafe, ResetGrids; roof: RemoveRoofUnsafe.
+  Stack shrinks on spawned things outside SplitOff/TryAbsorbStack: CompDissolution.TriggerDissolutionEvent,
+  TendUtility.DoTend (medicine), PsychicRitualToil_InvokeHorax.ConsumeRequiredOffering. Building.MaxItemsInCell is
+  virtual. Colony mechs: CompOverseerSubject.CompTick calls CanGoFeral (Spawned, Awake, IsColonyMechRequiringMechanitor)
+  twice every tick per mech. PathFinder builds a PathGridDoorsBlockedJob per path request (every door, cost provider
+  and pawn) on worker threads, with lists gathered once per tick (EnsureDoorsPawnsCached).

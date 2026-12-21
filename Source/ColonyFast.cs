@@ -55,7 +55,7 @@ public static class ColonyFast
             h.Patch(AccessTools.Method(typeof(CompDissolution), nameof(CompDissolution.TriggerDissolutionEvent)), prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Dissolve_Prefix)));
             h.Patch(AccessTools.Method(typeof(TendUtility), nameof(TendUtility.DoTend)), prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Tend_Prefix)));
             h.Patch(AccessTools.Method(typeof(Verse.AI.Group.PsychicRitualToil_InvokeHorax), nameof(Verse.AI.Group.PsychicRitualToil_InvokeHorax.ConsumeRequiredOffering)), prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Offering_Prefix)));
-            CheckBeautyStat();
+            LongEventHandler.ExecuteWhenFinished(CheckBeautyStat); // the stat defs are loaded after this mod's constructor
         });
         tryPatch("BeautyUtility.AverageBeautyPerceptible (beauty cache)", () =>
             h.Patch(AccessTools.Method(typeof(BeautyUtility), nameof(BeautyUtility.AverageBeautyPerceptible)),
@@ -438,7 +438,7 @@ public static class ColonyFast
 
     /// <summary>True when the Beauty stats have parts, factors or a worker beyond the game's own (a mod added one):
     /// then the memo can't see every change and keeps the old 500-tick limit.</summary>
-    public static bool BeautyInexact;
+    public static bool BeautyInexact = true; // until the stat defs are loaded and checked
     public static string BeautyInexactWhy = "";
     private static void CheckBeautyStat()
     {
