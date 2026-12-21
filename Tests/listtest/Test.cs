@@ -30,7 +30,7 @@ static class P {
     var victims=new List<Thing>(); for(int i=0;i<2000;i++) victims.Add(L[r.Next(L.Count)]);
     var hs=new HashSet<Thing>(victims); victims=new List<Thing>(hs);
     var sw=Stopwatch.StartNew(); foreach(var t in victims) VanillaRemoveSwap(L,t); double v=sw.Elapsed.TotalMilliseconds/victims.Count;
-    FastListRemove.RemoveSwap(L2, L2[0]); L.Remove(L2.Count>0?null!:null!); // warm index (first call builds)
+    { var warm=new List<Thing>(L2); FastListRemove.RemoveSwap(warm, warm[0]); } // warm-up on a throwaway copy (v1.0.30, audit G21: the old line removed one element from L2 only)
     sw.Restart(); foreach(var t in victims) FastListRemove.RemoveSwap(L2,t); double f=sw.Elapsed.TotalMilliseconds/victims.Count;
     Console.WriteLine($"300k list: vanilla {v*1000:F1} us/remove, fast {f*1000:F2} us/remove");
     return bad==0?0:1;

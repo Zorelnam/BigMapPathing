@@ -402,7 +402,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.29";
+    public const string ModVersion = "1.0.30";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -1254,6 +1254,8 @@ public class BigMapPathingMod : Mod
             "Keeps a fingerprint of every game method the mod patches (gamewatch.txt). After a game update it compares them and lists any that changed in the log and here. Costs nothing between updates. Takes effect at the next start.");
         Note(l, GameWatch.Status);
         foreach (string c in GameWatch.Changed) Note(l, "    changed: " + c);
+        Note(l, "Copied game methods: " + CopyPins.Status + (CopyPins.Aside.Count == 0 ? "" : $"; {CopyPins.Aside.Count} not installed")); // v1.0.30 (audit B2)
+        foreach (string c in CopyPins.Aside) Note(l, "    " + c);
         bool vBefore = s.verifyMode; int rBefore = s.verifyRate;
         Check(l, "Paranoid mode: double-check a sample of answers against vanilla", ref s.verifyMode,
             "Takes 1 in N of the mod's fast answers, asks vanilla the same question and logs any difference (mismatches.csv). Every few thousand ticks it also checks the gas and ice trackers against the whole map. Costs about 1/N of vanilla's price on top while on; nothing while off. Takes effect at once.");

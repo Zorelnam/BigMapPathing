@@ -25,7 +25,7 @@ public static class RateLog
     public static bool Installed;
 
     public static string FilePath => Path.Combine(Path.GetDirectoryName(Stats.FilePath)!, "rates.csv");
-    private const string Header = "time,gameTick,ticks,groundWeatherFactor,wildlifeLod,lodInterval,cellVisits,snowAddedPerDay,snowMeltedPerDay,filthWashedPerDay,firesPerDay,conditionEffectsPerDay,shamblersRaisedPerDay,wildEggsPerDay,tameEggsPerDay,wildPlantsGrownPerDay,plantsThinnedPerDay";
+    private const string Header = "time,gameTick,ticks,groundWeatherFactor,wildlifeLod,lodInterval,cellVisits,snowAddedPerDay,snowMeltedPerDay,filthWashedPerDay,firesPerDay,conditionEffectsPerDay,shamblersRaisedPerDay,wildEggsPerDay,tameEggsPerDay,wildPlantsGrownPerDay,plantsThinnedPerDay,plantPct,thinExistingPlants,plantBatch,skipFullSnow,herdLod";
 
     public static void Apply(Harmony h)
     {
@@ -86,13 +86,15 @@ public static class RateLog
         int ticks = gameTick - startTick;
         if (ticks <= 0) { Reset(gameTick); return; }
         if (!BigMapPathingMod.Settings.rateLog) { Reset(gameTick); return; }
+        // v1.0.30 (audit G18): a day whose settings changed part-way mixes two rates; it is skipped
+        if (Snapshot() != settingsAtStart) { Reset(gameTick); return; }
         double f = (double)GenDate.TicksPerDay / ticks;
         var s = BigMapPathingMod.Settings;
         var inv = CultureInfo.InvariantCulture;
-        string line = string.Format(inv, "{0:yyyy-MM-dd HH:mm:ss},{1},{2},{3},{4},{5},{6},{7:F1},{8:F1},{9:F1},{10:F2},{11:F1},{12:F2},{13:F2},{14:F2},{15:F1},{16:F1}\n",
+        string line = string.Format(inv, "{0:yyyy-MM-dd HH:mm:ss},{1},{2},{3},{4},{5},{6},{7:F1},{8:F1},{9:F1},{10:F2},{11:F1},{12:F2},{13:F2},{14:F2},{15:F1},{16:F1},{17},{18},{19},{20},{21}\n",
             DateTime.Now, gameTick, ticks, s.groundWeatherFactor, s.wildlifeLod, s.lodInterval, cells,
             snowAdded * f, snowMelted * f, filth * f, fires * f, conditions * f, shamblers * f, wildEggs * f, tameEggs * f, plants * f,
-            (WorldTrims.PlantsThinned - thinnedAtStart) * f);
+            (WorldTrims.PlantsThinned - thinnedAtStart) * f, s.plantPct, s.thinExistingPlants, s.plantBatch, s.skipFullSnow, s.herdLod);
         try
         {
             Stats.CreateDir();
@@ -110,5 +112,13 @@ public static class RateLog
         cells = filth = fires = conditions = shamblers = wildEggs = tameEggs = plants = 0;
         snowAdded = snowMelted = 0;
         thinnedAtStart = WorldTrims.PlantsThinned;
+        settingsAtStart = Snapshot();
+    }
+
+    private static string settingsAtStart = "";
+    private static string Snapshot()
+    {
+        var s = BigMapPathingMod.Settings;
+        return string.Join("|", s.groundWeatherFactor, s.wildlifeLod, s.lodInterval, s.plantPct, s.thinExistingPlants, s.plantBatch, s.skipFullSnow, s.herdLod);
     }
 }

@@ -84,6 +84,18 @@ public static class TestRunner
         startReal = Time.realtimeSinceStartup;
         holdAutosave = false;
         waitingForSave = false;
+        nextSpeedCheck = 0f; stepNow = ""; // v1.0.30 (audit G5): the previous test's values kept speed enforcement off
+        try { StartSteps(k); }
+        catch (Exception e)
+        {
+            // v1.0.30 (audit G15): a failed setup left the test "running" with half its steps
+            Log.Error("[BigMapPathing] Test start failed: " + e);
+            Stop("could not start: " + e.Message);
+        }
+    }
+
+    private static void StartSteps(Kind k)
+    {
         string preset = ProfilerPresets.Current(S);
         Mark("start", $"preset now: {preset} (expected: {PresetFor(k)}); map {map.Size.x}x{map.Size.z}; tick {Find.TickManager.TicksGame}");
         MemoryWatch.TestStarted();
@@ -102,14 +114,14 @@ public static class TestRunner
             case Kind.Freezes:
                 speed = TimeSpeed.Superfast;
                 endAfter = 600f;
-                if (TestDay.Endgame)
                 {
-                    // v1.0.4 (ADR-0052): the player's colony copy: no autosave may overwrite their Autosave-N files, so the
-                    // save timing comes from one ordinary save under a test name instead
+                    // v1.0.4 (ADR-0052): no autosave may overwrite the player's Autosave-N files, so the save timing comes
+                    // from one ordinary save under a test name instead. v1.0.30 (audit G14): for the test base too (its
+                    // autosave went into the player's own rotation; autosave files are shared by all colonies)
                     holdAutosave = true;
-                    Add(300f, "save as " + TestDay.EndgameSaveTest, () => LongEventHandler.QueueLongEvent(() => { GameDataSaveLoader.SaveGame(TestDay.EndgameSaveTest); Mark("saved", TestDay.EndgameSaveTest); }, "Saving", false, null));
+                    string name = TestDay.Endgame ? TestDay.EndgameSaveTest : "BMP-savetest";
+                    Add(300f, "save as " + name, () => LongEventHandler.QueueLongEvent(() => { GameDataSaveLoader.SaveGame(name); Mark("saved", name); }, "Saving", false, null));
                 }
-                else Add(300f, "autosave", () => LongEventHandler.QueueLongEvent(() => Find.Autosaver.DoAutosave(), "Autosaving", false, null));
                 break;
             case Kind.BattleFirst:
             case Kind.BattleRepeat:
@@ -247,7 +259,7 @@ public static class TestRunner
             IntVec3 anchor = anchorPawn?.Position ?? m.Center;
             // v0.96.1: the repeat uses the first run's spots (written next to the other test files)
             IntVec3 savedCenter = IntVec3.Invalid;
-            if (running == Kind.BattleRepeat && TryReadSetup(out var a0, out var c0)) { anchor = a0; savedCenter = c0; }
+            if (running == Kind.BattleRepeat && TryReadSetup(out var a0, out var c0) && a0.InBounds(m)) { anchor = a0; savedCenter = c0; } // v1.0.30 (audit G15): bounds
             var tp = TraverseParms.For(TraverseMode.PassDoors);
 
             // defenders: an armed pawn kind (the game's mercenary gunner, or any humanlike kind that carries guns)
@@ -340,7 +352,7 @@ public static class TestRunner
             using var w = new StreamWriter(path, true);
             if (header) w.WriteLine("realTime,test,second,gameTick,event,detail");
             int tick = Find.TickManager?.TicksGame ?? -1;
-            w.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss},{Title(running)},{(Running ? Elapsed : 0f):F1},{tick},\"{what}\",\"{detail.Replace("\"", "'")}\"");
+            w.WriteLine(FormattableString.Invariant($"{DateTime.Now:yyyy-MM-dd HH:mm:ss},{Title(running)},{(Running ? Elapsed : 0f):F1},{tick},\"{what}\",\"{detail.Replace("\"", "'")}\"")); // v1.0.30 (audit G22)
         }
         catch (Exception e) { Log.Warning($"[BigMapPathing] Test record failed: {e.Message}"); }
         Log.Message($"[BigMapPathing] Test: {what}: {detail}");
@@ -350,7 +362,7 @@ public static class TestRunner
     {
         try
         {
-            string path = Path.Combine(Dir, $"test_{k}_{DateTime.Now:yyyyMMdd-HHmm}.txt");
+            string path = Path.Combine(Dir, $"test_{k}_{DateTime.Now:yyyyMMdd-HHmmss}.txt");
             var sb = new StringBuilder();
             sb.AppendLine($"Big Map Pathing v{BigMapPathingMod.ModVersion}: {Title(k)}, ended {DateTime.Now:yyyy-MM-dd HH:mm:ss} ({why})");
             sb.AppendLine($"Profiler preset: {ProfilerPresets.Current(S)}");
@@ -388,7 +400,7 @@ public static class TestRunner
         {
             string src = Application.consoleLogPath;
             if (string.IsNullOrEmpty(src) || !File.Exists(src)) return "no game log found";
-            string dest = Path.Combine(Path.GetDirectoryName(src)!, $"Player-{k}-{DateTime.Now:yyyyMMdd-HHmm}.log");
+            string dest = Path.Combine(Path.GetDirectoryName(src)!, $"Player-{k}-{DateTime.Now:yyyyMMdd-HHmmss}.log");
             using (var i = new FileStream(src, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             using (var o = new FileStream(dest, FileMode.Create, FileAccess.Write))
                 i.CopyTo(o);

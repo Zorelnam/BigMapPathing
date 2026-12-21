@@ -69,3 +69,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0062](0062-audit-verify-then-fix.md) | The 2026-12-19 audit is verified item by item (tracker in spec/audit-2026-12-19/) before fixes are built | Accepted (2026-12-20, player's request) |
 | [0063](0063-relabels-from-audit.md) | Labels corrected by the 2026-12-19 audit: options that were "exact" but are "same odds, different draw" (freezing check first) | Accepted (2026-12-20) |
 | [0064](0064-beat-catch-up.md) | Long pawn intervals from our trims catch up the need (150) and hediff-giver (60) beats; other beat-gated work is documented as slower (audit D1) | Accepted (2026-12-21) |
+| [0065](0065-copy-pins.md) | Copied game methods are installed on another game build only if their fingerprint matches the checked build (audit B2) | Accepted (2026-12-21) |

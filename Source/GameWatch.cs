@@ -36,6 +36,7 @@ public static class GameWatch
             string? oldGame = null, oldMod = null;
             var oldHashes = new Dictionary<string, string>();
             var oldChanged = new List<string>();
+            string? format = null;
             if (File.Exists(FilePath))
             {
                 foreach (string line in File.ReadAllLines(FilePath))
@@ -43,13 +44,15 @@ public static class GameWatch
                     int tab = line.IndexOf('\t');
                     if (tab < 0) continue;
                     string k = line.Substring(0, tab), v = line.Substring(tab + 1);
-                    if (k == "game") oldGame = v;
+                    if (k == "format") format = v;
+                    else if (k == "game") oldGame = v;
                     else if (k == "mod") oldMod = v;
                     else if (k == "changed") oldChanged.Add(v);
                     else oldHashes[v] = k;
                 }
             }
 
+            if (format != "2") { oldGame = null; oldMod = null; oldHashes.Clear(); oldChanged.Clear(); } // v1.0.30: old names, start fresh
             if (oldGame == game && oldMod == modVersion)
             {
                 Changed.AddRange(oldChanged);
@@ -80,7 +83,10 @@ public static class GameWatch
                         Changed.Add(kv.Key);
             }
 
+            // v1.0.30 (audit G2): methods not patched on this launch (options off) keep their last fingerprint
+            if (!gameChanged) foreach (var kv in oldHashes) if (!hashes.ContainsKey(kv.Key)) hashes[kv.Key] = kv.Value;
             var sb = new StringBuilder();
+            sb.Append("format\t2\n");
             sb.Append("game\t").Append(game).Append('\n');
             sb.Append("mod\t").Append(modVersion).Append('\n');
             foreach (string c in Changed) sb.Append("changed\t").Append(c).Append('\n');
@@ -108,10 +114,25 @@ public static class GameWatch
                     "The mod keeps working, but these optimizations were checked against the old code: " + string.Join(", ", Changed) +
                     ". If anything looks wrong, turn off the related option and report it.");
 
-    private static string Describe(MethodBase m)
+    // v1.0.30 (audit G1): Type.FullName of a generic type carries its arguments' assembly versions, and the game's
+    // assembly version changes with every build (1.7.9846.31964 in 1.7.5041), so the same code got a new fingerprint and
+    // methods on generic types (ThingOwner<Thing>.Remove) a new key. Names are now written without assembly details.
+    public static string TypeName(Type? t)
     {
-        string ps = string.Join(",", m.GetParameters().Select(p => p.ParameterType.Name));
-        return $"{m.DeclaringType?.FullName}::{m.Name}({ps})";
+        if (t == null) return "?";
+        if (t.IsByRef) return TypeName(t.GetElementType()) + "&";
+        if (t.IsPointer) return TypeName(t.GetElementType()) + "*";
+        if (t.IsArray) return TypeName(t.GetElementType()) + "[" + new string(',', t.GetArrayRank() - 1) + "]";
+        if (t.IsGenericParameter) return t.Name;
+        string name = t.IsNested ? TypeName(t.DeclaringType) + "+" + t.Name : (t.Namespace != null ? t.Namespace + "." : "") + t.Name;
+        if (!t.IsGenericType || t.IsGenericTypeDefinition) return name;
+        return name + "[" + string.Join(",", t.GetGenericArguments().Select(TypeName)) + "]";
+    }
+
+    public static string Describe(MethodBase m)
+    {
+        string ps = string.Join(",", m.GetParameters().Select(p => TypeName(p.ParameterType)));
+        return $"{TypeName(m.DeclaringType)}::{m.Name}({ps})";
     }
 
     // ---------------- IL fingerprint ----------------
@@ -177,8 +198,8 @@ public static class GameWatch
                     try
                     {
                         MemberInfo? mi = mod.ResolveMember(tok, targs, margs);
-                        s = mi == null ? "?" : mi is Type t ? t.FullName ?? t.Name : $"{mi.DeclaringType?.FullName}::{mi.Name}";
-                        if (mi is MethodBase mb) s += "(" + string.Join(",", mb.GetParameters().Select(p => p.ParameterType.Name)) + ")";
+                        s = mi == null ? "?" : mi is Type t ? TypeName(t) : $"{TypeName(mi.DeclaringType)}::{mi.Name}";
+                        if (mi is MethodBase mb) s += "(" + string.Join(",", mb.GetParameters().Select(p => TypeName(p.ParameterType))) + ")";
                     }
                     catch { s = "?tok"; }
                     sb.Append(' ').Append(s);

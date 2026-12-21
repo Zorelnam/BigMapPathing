@@ -20,10 +20,10 @@ This repo is the memory of the project. Conversations get summarised and details
 - A new or removed feature → `spec/features.md`. Settings changed → `python3 Tools/gen_settings.py`.
 - A measurement or a fact about the game's code → `spec/findings.md` (short) and the long version in the claude.ai
   project docs (`claude/*.md`).
-- Every release: CHANGELOG.md entry, `spec/open.md` updated, `python3 Tools/bugcheck.py` clean,
+- Every release: CHANGELOG.md entry, `spec/open.md` updated, `python3 Tools/bugcheck.py` clean, `Tools/run_tests.sh` passing,
   `python3 Tools/gen_settings.py` and `python3 Tools/gen_patchmap.py` re-run (new ⚠ rows explained in overlaps.md).
 
 ## Quick facts (details in spec/environment.md)
 - Build: `./build.sh` (Linux, Roslyn csc against the game's .NET 10 DLLs, Harmony and CombatExtended.dll).
-- Bug checker: `python3 Tools/bugcheck.py` (rules R1-R7; deliberate exceptions marked `// bugcheck: ok Rn reason`).
+- Bug checker: `python3 Tools/bugcheck.py` (rules R1-R8; deliberate exceptions marked `// bugcheck: ok Rn reason`).
 - Commit messages end with the Co-Authored-By / Claude-Session lines the session gives.

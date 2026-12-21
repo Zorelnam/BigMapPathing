@@ -27,7 +27,14 @@ public static class SlowPathLog
         public override int GetHashCode() => HashCode.Combine(sx, sz, tx, tz);
     }
 
-    private sealed class Info { public string who = "?"; public string job = "?"; public string mode = "?"; public Map? map; }
+    // v1.0.30 (audit G11): references only; the text is made for the few searches that were slow
+    private sealed class Info
+    {
+        public Pawn? pawn; public JobDef? jobDef; public TraverseMode traverse; public Map? map;
+        public string Who => pawn == null ? "(no pawn)" : $"{pawn.LabelShort} [{pawn.kindDef?.defName}, {(pawn.Faction == null ? "wild" : pawn.Faction.IsPlayer ? "player" : pawn.Faction.Name)}]";
+        public string Job => jobDef?.defName ?? "-";
+        public string Mode => traverse.ToString();
+    }
 
     private sealed class Rec
     {
@@ -58,13 +65,7 @@ public static class SlowPathLog
             try
             {
                 Pawn? p = pawnRef != null ? pawnRef(r) : null;
-                var info = new Info
-                {
-                    who = p == null ? "(no pawn)" : $"{p.LabelShort} [{p.kindDef?.defName}, {(p.Faction == null ? "wild" : p.Faction.IsPlayer ? "player" : p.Faction.Name)}]",
-                    job = p?.CurJob?.def?.defName ?? "-",
-                    mode = r.TraverseParms.mode.ToString(),
-                    map = map,
-                };
+                var info = new Info { pawn = p, jobDef = p?.CurJob?.def, traverse = r.TraverseParms.mode, map = map };
                 requests[new Key(r.Start, r.Target.Cell)] = info;
             }
             catch { }
@@ -77,7 +78,7 @@ public static class SlowPathLog
         int thr = BigMapPathingMod.Settings.slowPathMs;
         if (thr <= 0 || ms < thr) return;
         requests.TryGetValue(new Key(job.start, job.destCell), out var info);
-        try { PathHeatmap.Capture(ref job, ms, expanded, info?.who ?? "unknown", info?.map); } catch { }
+        try { PathHeatmap.Capture(ref job, ms, expanded, info?.Who ?? "unknown", info?.map); } catch { }
         slow.Enqueue(new Rec
         {
             time = DateTime.Now, ms = ms, start = job.start, dest = job.destCell, destArea = job.destRect.Area,
@@ -103,7 +104,7 @@ public static class SlowPathLog
             catch { reach = "err"; }
             int dist = (int)Math.Sqrt((r.start - r.dest).LengthHorizontalSquared);
             sb.Append(string.Format(inv, "{0:yyyy-MM-dd HH:mm:ss},{1:F1},\"{2}\",{3},{4},{5},{6},{7},{8},{9},{10},{11},{12},{13},{14},{15}\n",
-                r.time, r.ms, (r.info?.who ?? "?").Replace("\"", "'"), r.info?.job ?? "?", r.info?.mode ?? "?",
+                r.time, r.ms, (r.info?.Who ?? "?").Replace("\"", "'"), r.info?.Job ?? "?", r.info?.Mode ?? "?",
                 $"{r.start.x};{r.start.z}", $"{r.dest.x};{r.dest.z}", dist, r.destArea, r.found ? "found" : "NOT FOUND", r.pathLen,
                 r.expanded, r.heuristic.ToString("F2", inv), reach, r.moveTicks, (r.speedAware ? "speedAware" : "vanilla13") + (r.terrainAware ? "+terrain" : "")));
             Logged++;

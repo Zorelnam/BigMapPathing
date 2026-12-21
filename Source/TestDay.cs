@@ -36,7 +36,7 @@ public static class TestDay
     private static readonly string[] StepNames = { "build the test colony", "Freezes test", "Arrivals test", "Battle test (first run)", "Battle test (repeat, without the CE Performance Patch: Big Map Pathing's own CE speed-ups instead)", "done" };
     private static readonly int[] StepPreset = { 4, 8, 10, 9, 9 }; // ProfilerPresets.Names: New maps, Freezes test, Stutter test, CE battle test x2
     private static string StepName(int i) =>
-        round && i == Freezes ? (roundPass == 0 ? "round, session 1: where the time goes + drawing (Wildlife LOD off)" : "round, session 2: the same with Wildlife LOD on")
+        round && i == Freezes ? (roundPass == 0 ? $"round, session 1: where the time goes + drawing (Wildlife LOD {(lodFirst ? "on" : "off")})" : $"round, session 2: the same with Wildlife LOD {(lodFirst ? "off" : "on")}")
         : round && i == BattleFirst ? "round, session 3: CE battle"
         : endgame && i == Freezes ? (roundPass == 0 ? "your colony, session 1: where the time goes (Low TPS profilers)" : "your colony, session 2: colonist tick parts, drawing and interface")
         : tpsOnly && i == Freezes ? "where the time goes (10 min at Superfast, Low TPS profilers)" : StepNames[i];
@@ -232,11 +232,19 @@ public static class TestDay
         try
         {
             Directory.CreateDirectory(Dir);
-            File.Copy(SettingsFile(), SettingsBackup, true);
-            if (File.Exists(GenFilePaths.ModsConfigFilePath)) File.Copy(GenFilePaths.ModsConfigFilePath, ModsBackup, true);
+            // v1.0.30 (audit G12): backups left by a test day that never finished hold the player's real settings (the
+            // files on disk may still be the test's): keep them instead of backing up the test settings over them
+            if (File.Exists(SettingsBackup) || File.Exists(ModsBackup))
+                Log.Warning("[BigMapPathing] Test day: settings backups from an unfinished test day were found and kept; they are what will be put back.");
+            else
+            {
+                if (File.Exists(SettingsFile())) File.Copy(SettingsFile(), SettingsBackup, true);
+                if (File.Exists(GenFilePaths.ModsConfigFilePath)) File.Copy(GenFilePaths.ModsConfigFilePath, ModsBackup, true);
+            }
             File.AppendAllText(ResultsPath, $"\n=== Test day started {DateTime.Now:yyyy-MM-dd HH:mm:ss}, Big Map Pathing v{BigMapPathingMod.ModVersion} ===\n");
+            lodFirst = DateTime.Now.DayOfYear % 2 == 1;
             ceppOff = false; done = false; ceOnly = onlyCe; tpsOnly = onlyTps; buildOnly = onlyBuild; round = nextRound; roundPass = 0; endgame = endgameRun;
-            if (nextRound) Result("next round: drawing + world pawns, Wildlife LOD off/on, CE battle");
+            if (nextRound) Result("next round: drawing + world pawns, Wildlife LOD " + (lodFirst ? "on/off" : "off/on") + ", CE battle");
             if (onlyBuild) Result("rebuild the test base only");
             if (onlyCe) Result("CE battle tests only");
             if (onlyTps) Result(endgameRun ? $"where the time goes on \"{EndgameSave}\" (Low TPS profilers, 10 min)" : "where the time goes (Low TPS profilers, 10 min)");
@@ -267,14 +275,21 @@ public static class TestDay
             round = kv.TryGetValue("round", out var rd) && rd == "1";
             roundPass = kv.TryGetValue("roundPass", out var rp) && int.TryParse(rp, out int rpi) ? rpi : 0;
             endgame = kv.TryGetValue("endgame", out var eg) && eg == "1";
+            lodFirst = kv.TryGetValue("lodFirst", out var lf) && lf == "1";
             done = step >= Done;
             return true;
         }
-        catch (Exception e) { Log.Warning($"[BigMapPathing] Test day state unreadable, ignored: {e.Message}"); step = -1; return false; }
+        catch (Exception e)
+        {
+            // v1.0.30 (audit G12): don't end silently with the test settings in place
+            Log.Warning($"[BigMapPathing] Test day state unreadable: {e.Message}; your settings and mod list are put back from the backups (restart to use them).");
+            try { RestoreFiles(); DeleteBackups(); File.Delete(StatePath); } catch { } // bugcheck: ok R3 best effort, already reported
+            step = -1; return false;
+        }
     }
 
     private static void WriteState() =>
-        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\nceOnly={(ceOnly ? 1 : 0)}\ntpsOnly={(tpsOnly ? 1 : 0)}\nbuildOnly={(buildOnly ? 1 : 0)}\nround={(round ? 1 : 0)}\nroundPass={roundPass}\nendgame={(endgame ? 1 : 0)}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
+        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\nceOnly={(ceOnly ? 1 : 0)}\ntpsOnly={(tpsOnly ? 1 : 0)}\nbuildOnly={(buildOnly ? 1 : 0)}\nround={(round ? 1 : 0)}\nroundPass={roundPass}\nendgame={(endgame ? 1 : 0)}\nlodFirst={(lodFirst ? 1 : 0)}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
 
     private static void Result(string line)
     {
@@ -308,7 +323,7 @@ public static class TestDay
             {
                 // v0.99.12: drawing and interface timers on top of the tick breakdown; Wildlife LOD the only difference
                 S.profileFrame = S.profileUi = true;
-                S.wildlifeLod = roundPass == 1;
+                S.wildlifeLod = (roundPass == 1) != lodFirst; // v1.0.30 (audit G6.3): the order alternates between test days
                 S.Write();
                 Result($"round session {roundPass + 1}: Low TPS + frame and interface profilers, Wildlife LOD {(S.wildlifeLod ? "on" : "off")}");
             }
@@ -349,11 +364,19 @@ public static class TestDay
         ceppOff = false;
     }
 
+    /// <summary>v1.0.30 (audit G12): once put back, the backups go, so a later test day backs up the settings of then.</summary>
+    private static void DeleteBackups()
+    {
+        try { if (File.Exists(SettingsBackup)) File.Delete(SettingsBackup); if (File.Exists(ModsBackup)) File.Delete(ModsBackup); }
+        catch (Exception e) { Log.Warning("[BigMapPathing] Test day: couldn't remove the settings backups: " + e.Message); }
+    }
+
     private static void Cancel()
     {
         try
         {
             RestoreFiles();
+            DeleteBackups();
             Result($"cancelled by the player before step {step + 1}; settings and mod list put back");
             File.Delete(StatePath);
             step = -1;
@@ -413,6 +436,7 @@ public static class TestDay
                 {
                     actedThisLaunch = true;
                     File.Delete(StatePath);
+                    DeleteBackups(); // restored at Prepare(Done) in the previous launch
                     step = -1;
                     Find.WindowStack.Add(new Dialog_MessageBox("Big Map Pathing test day finished.\n\nYour settings and mod list are back as they were. The results are in the BigMapPathing folder (testday_results.txt and the test files).\n\nTell Claude \"data ready\"."));
                 }
@@ -544,12 +568,15 @@ public static class TestDay
     // v1.0.18: right-click menu A/B in session 2 of the colony test: a menu is opened for a colonist on its own cell,
     // 15 s with the game's refresh (every 4th frame), then 15 s with a 500 ms limit; rebuilds and their time are reported.
     private static int menuPhase; // bugcheck: ok R8 test state; one session per launch
+    private static float menuPhaseAt, menuLen1;
+    private static bool lodFirst; // bugcheck: ok R8 test state, a bool
     private static long menuR0, menuT0;
     private static FloatMenuMap? menu; // bugcheck: ok R8 test state; closed at the end of the A/B
 
     private static void MenuTest(float since)
     {
         const float Start = 120f, Half = 15f;
+        // (menuPhaseAt / menuLen1: real seconds at the phase switch, v1.0.30)
         if (menuPhase == 3 || since < Start) return; // bugcheck: ok R2 real-time seconds
         try
         {
@@ -568,7 +595,7 @@ public static class TestDay
                 menu = new FloatMenuMap(opts, p.LabelShort, at) { vanishIfMouseDistant = false };
                 Find.WindowStack.Add(menu);
                 FloatMenuLimit.Rebuilds = 0; FloatMenuLimit.RebuildTicks = 0;
-                menuPhase = 1;
+                menuPhase = 1; menuPhaseAt = since;
                 Result($"right-click menu A/B: opened for {p.LabelShort} ({opts.Count} options){(FloatMenuLimit.Aside ? "; limit stands aside: " + FloatMenuLimit.AsideWhy : "")}");
                 return;
             }
@@ -577,6 +604,7 @@ public static class TestDay
                 menuR0 = FloatMenuLimit.Rebuilds; menuT0 = FloatMenuLimit.RebuildTicks;
                 FloatMenuLimit.Rebuilds = 0; FloatMenuLimit.RebuildTicks = 0;
                 FloatMenuLimit.TestMs = 500;
+                menuLen1 = since - menuPhaseAt; menuPhaseAt = since; // v1.0.30 (audit G6.7): the measured length, not the planned 15 s
                 menuPhase = 2;
                 return;
             }
@@ -584,8 +612,9 @@ public static class TestDay
             {
                 menuPhase = 3;
                 double f = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                string Part(long r, long t) => $"{r} rebuilds, {(r == 0 ? 0 : t * f / r):0.00} ms each, {t * f / Half:0.00} ms per second";
-                Result($"right-click menu A/B ({Half:0} s each): game's refresh {Part(menuR0, menuT0)}; 500 ms limit {Part(FloatMenuLimit.Rebuilds, FloatMenuLimit.RebuildTicks)}{(Find.WindowStack.IsOpen(menu) ? "" : " (menu had closed early)")}");
+                float len2 = since - menuPhaseAt;
+                string Part(long r, long t, float secs) => $"{r} rebuilds, {(r == 0 ? 0 : t * f / r):0.00} ms each, {t * f / Math.Max(0.001f, secs):0.00} ms per second";
+                Result($"right-click menu A/B ({menuLen1:0.0} s and {len2:0.0} s): game's refresh {Part(menuR0, menuT0, menuLen1)}; 500 ms limit {Part(FloatMenuLimit.Rebuilds, FloatMenuLimit.RebuildTicks, len2)}{(Find.WindowStack.IsOpen(menu) ? "" : " (menu had closed early)")}");
                 EndMenuTest();
             }
         }
@@ -644,6 +673,15 @@ public static class TestDay
     public static void TestFinished(TestRunner.Kind k, string why, string summary)
     {
         Result($"step {step + 1} ({StepName(step)}) ended: {why}; summary {summary}");
+        // v1.0.30 (audit G13): stopped by the player, or they left the test's game (loading their own save): no automatic
+        // next step and restart (that would close their game unasked); ask instead
+        if (why == "stopped by you" || why == "the game or map was left")
+        {
+            Find.WindowStack.Add(new Dialog_MessageBox(
+                "Big Map Pathing test day: this step was stopped (" + why + ").\n\nEnd the whole test day (your settings and mod list are put back, then the game restarts), or go on with the next step (the game restarts for it)?",
+                "End the test day", () => Cancel(), "Next step", () => { Prepare(step + 1); restartPending = true; }, title: "Test day"));
+            return;
+        }
         if ((round || endgame) && step == Freezes && roundPass == 0) { roundPass = 1; Prepare(Freezes); restartPending = true; return; } // v0.99.12, v1.0.5
         Prepare(step + 1);
         restartPending = true;

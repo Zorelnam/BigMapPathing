@@ -50,7 +50,7 @@ public static class LookupCounter
     private static readonly AccessTools.FieldRef<Pawn_NeedsTracker, Pawn> needsPawn = AccessTools.FieldRefAccess<Pawn_NeedsTracker, Pawn>("pawn");
     private static string Dir => Path.GetDirectoryName(Stats.FilePath)!;
 
-    public static string Status => !BigMapPathingMod.Settings.profileLookups ? "off" : rows.Count == 0 ? "not installed (restart)" : $"on, {rows.Count} methods, {Calls:N0} calls counted";
+    public static string Status => !BigMapPathingMod.Settings.profileLookups ? (rows.Count > 0 ? "off (hooks stay until restart, doing nothing)" : "off") : rows.Count == 0 ? "not installed (restart)" : $"on, {rows.Count} methods, {Calls:N0} calls counted";
 
     public static void Apply(Harmony h)
     {
@@ -76,7 +76,7 @@ public static class LookupCounter
                     if (id >= byId.Length) Array.Resize(ref byId, id + 64);
                     byId[id] = row; rows.Add(row);
                     var (p, f) = Stubs.Pair(pre, fin, id);
-                    h.Patch(m, prefix: new HarmonyMethod(p) { priority = Priority.First }, finalizer: new HarmonyMethod(f) { priority = Priority.Last });
+                    h.Patch(m, prefix: new HarmonyMethod(p) { priority = Priority.First }); // v1.0.30 (audit G16): its empty finalizer only added a try/catch frame per lookup
                 }
                 catch (Exception e) { Log.Warning($"[BigMapPathing] Lookup counter: could not hook {type.Name}.{m.Name}: {e.Message}"); }
             }
@@ -87,6 +87,7 @@ public static class LookupCounter
 
     public static void Pre(int id, object __instance, object __0)
     {
+        if (!BigMapPathingMod.Settings.profileLookups) return; // v1.0.30 (audit G4): nothing once switched off in game
         var ids = byId;
         if ((uint)id >= (uint)ids.Length || ids[id] is not Row r) return;
         if (!UnityData.IsInMainThread) { System.Threading.Interlocked.Increment(ref r.offMain); return; }
@@ -178,7 +179,7 @@ public static class LookupCounter
         {
             header = true;
             if (!File.Exists(path)) sb.Append("time,gameTicks,method,callsPerTick,colonistPerTick,otherHumanPerTick,animalPerTick,otherPerTick,walkedPerCall,avgListLen,maxListLen,missPct,offMainThreadPerTick,nsPerEntry,estMsPerTick\n");
-            sb.Append($"# session start {DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
+            sb.Append($"# session start {DateTime.Now:yyyy-MM-dd HH:mm:ss}; estMsPerTick is the list-walk part only, timed on a hot cache (calls and cache misses not included, audit G16)\n");
         }
         string time = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", inv);
         foreach (var r in rows)

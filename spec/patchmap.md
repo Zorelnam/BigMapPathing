@@ -9,6 +9,7 @@ features hook the same method (fine when intended; check the order/priority and 
 
 | method | features (kind) |
 |---|---|
+| `<every IPathFinderDataSource>.UpdateIncrementally / ComputeAll` | GatherProbe (timer (validator wrapper)) |
 | `<every WorkGiver_Scanner subclass>.PotentialWorkThingsGlobal that filters AllThings by class` | LazyScan (postfix) |
 | `Alert.Recalculate` | UiProfiler (finalizer), UiProfiler (prefix), UiProfiler (timer) |
 | `AlertsReadout.AlertsReadoutOnGUI` | UiProfiler (timer) |
@@ -19,7 +20,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `AttackTargetFinder.BestShootTargetFromCurrentPosition` | CombatProfiler (timer) |
 | `AttackTargetFinder.GetShootingTargetScore` | CombatProfiler (timer) |
 | `AttackTargetsCache.GetPotentialTargetsFor` | CombatProfiler (timer) |
-| ⚠ `Autosaver.AutosaverTick` | AutosaveRealTime (prefix), TestRunner (prefix) |
+| `Autosaver.AutosaverTick` | AutosaveRealTime (prefix), TestRunner (prefix) |
 | `BeautyDrawer.BeautyDrawerOnGUI` | UiProfiler (timer) |
 | `BeautyUtility.AverageBeautyPerceptible` | ColonyFast (prefix) |
 | `BillStack.AddBill` | WorkSkip (postfix) |
@@ -95,12 +96,12 @@ features hook the same method (fine when intended; check the order/priority and 
 | ⚠ `ForbidUtility.SetForbidden` | RefuelWake (patch), WorkSkip (patch) |
 | `FreezeManager.DoCellSteadyEffects` | MapTrims (prefix) |
 | `Game.DeinitAndRemoveMap` | GameReset (postfix) |
-| ⚠ `Game.FinalizeInit` | BigMapPathingMod (postfix), TestDay (postfix) |
+| `Game.FinalizeInit` | BigMapPathingMod (postfix), TestDay (postfix) |
 | ⚠ `GameConditionManager.DoSteadyEffects` | GroundFast (prefix), MapProfiler (timer), MapTrims (prefix), RateLog (postfix) |
 | `GasGrid.SetDirect (int-index overloads)` | FastGas (postfix) |
 | `GasGrid.Tick` | FastGas (prefix) |
 | `GasUtility.DoSteadyEffects` | MapProfiler (timer), MapTrims (prefix) |
-| ⚠ `GenClosest.ClosestThing_Global` | FuelSearchFast (prefix), PawnProfiler (timer), StarvingFoodScan (finalizer), StarvingFoodScan (prefix) |
+| ⚠ `GenClosest.ClosestThing_Global` | FuelSearchFast (prefix), GatherProbe (timer (validator wrapper)), PawnProfiler (timer), StarvingFoodScan (finalizer), StarvingFoodScan (prefix) |
 | `GenClosest.ClosestThing_Global_Reachable` | PawnProfiler (timer) |
 | `GenClosest.ClosestThingReachable` | FuelSearchFast (finalizer), FuelSearchFast (prefix), PawnProfiler (timer) |
 | `GenClosest.EarlyOutSearch` | PawnProfiler (timer) |
@@ -375,8 +376,8 @@ features hook the same method (fine when intended; check the order/priority and 
 | `TraitSet.GainTrait` | SmallFast (prefix (forget memo)) |
 | `TraitSet.RemoveTrait` | SmallFast (prefix (forget memo)) |
 | `TurretTop.TurretTopTick` | CombatProfiler (timer) |
-| ⚠ `UIRoot_Entry.UIRootOnGUI` | FrameCap (postfix), TestDay (postfix) |
-| ⚠ `UIRoot_Play.UIRootOnGUI` | ModCost (postfix), TestDay (postfix), TestRunner (postfix), UiProfiler (timer) |
+| `UIRoot_Entry.UIRootOnGUI` | FrameCap (postfix), TestDay (postfix) |
+| `UIRoot_Play.UIRootOnGUI` | ModCost (postfix), TestDay (postfix), TestRunner (postfix), UiProfiler (timer) |
 | `UIRoot_Play.UIRootUpdate` | UiProfiler (timer) |
 | `Verb.CanHitTarget` | CombatProfiler (timer) |
 | `Verb.TryFindShootLineFromTo` | CombatProfiler (timer) |
@@ -461,6 +462,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **FrameCap**: `TickManager.TickManagerUpdate`, `UIRoot_Entry.UIRootOnGUI`
 - **FuelSearchFast**: `GenClosest.ClosestThing_Global`, `GenClosest.ClosestThingReachable`
 - **GameReset**: `Game.DeinitAndRemoveMap`, `MemoryUtility.ClearAllMapsAndWorld`
+- **GatherProbe**: `<every IPathFinderDataSource>.UpdateIncrementally / ComputeAll`, `GenClosest.ClosestThing_Global`
 - **GroundFast**: `GameConditionManager.DoSteadyEffects`, `SteadyEnvironmentEffects.TryDoDeteriorate`
 - **GroupBar**: `ColonistBar.CheckRecacheEntries`, `ColonistBar.ColonistBarOnGUI`, `ColonistBar.ColonistsOrCorpsesInScreenRect`, `ColonistBar.GetColonistsInOrder`, `ColonistBar.TryGetEntryAt`
 - **HeldPawnsCache**: `MapPawns.get_AllPawnsUnspawned`, `PassingShipManager.AddShip`, `PassingShipManager.RemoveAllShipsOfFaction`, `PassingShipManager.RemoveShip`, `Pawn_HealthTracker.Notify_Resurrected`, `Pawn_HealthTracker.SetDead`, `Thing.DeSpawn`, `Thing.SpawnSetup`, `ThingOwner.NotifyAdded`, `ThingOwner.NotifyRemoved`
@@ -533,10 +535,8 @@ features hook the same method (fine when intended; check the order/priority and 
 | CombatProfiler.cs:61 | `foreach (var m in ms) Profiler.AddRoot(h, s, ms.Count > 1 ? $"{label}({string.Join(",", m.GetParameters().Select(p => p.ParameterType.Name))})" : label, m)` |
 | CombatProfiler.cs:107 | `foreach (Type t in typeof(JobGiver_AIFightEnemy).AllSubclassesNonAbstract().Prepend(typeof(JobGiver_AIFightEnemy)).Distinct()) if (t.GetMethod("TryFindShootingP` |
 | Events.cs:30 | `h.Patch(m, postfix: new HarmonyMethod(typeof(Events), postfix))` |
-| GatherProbe.cs:44 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GatherProbe), nameof(Prefix)), finalizer: new HarmonyMethod(typeof(GatherProbe), nameof(Finalizer)))` |
-| GatherProbe.cs:68 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GatherProbe), nameof(Global_Prefix)), finalizer: new HarmonyMethod(typeof(GatherProbe), nameof(Global_Finalizer)))` |
 | GcEvents.cs:49 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GcEvents), nameof(Collect_Prefix)))` |
-| LookupCounter.cs:80 | `h.Patch(m, prefix: new HarmonyMethod(p), finalizer: new HarmonyMethod(f))` |
+| LookupCounter.cs:80 | `h.Patch(m, prefix: new HarmonyMethod(p))` |
 | MapGenProfiler.cs:43 | `h.Patch(m, prefix: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Prefix)), finalizer: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Finalizer)))` |
 | MapGenProfiler.cs:99 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | MapGenProfiler.cs:151 | `h.Patch(m, prefix: new HarmonyMethod(typeof(MapGenProfiler), prefix), finalizer: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Finalizer)))` |
@@ -551,7 +551,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | MapProfiler.cs:153 | `if (rm != null && !t.ContainsGenericParameters) Profiler.Add(h, s, 3, $" section rebuild: {t.Name} [{t.Assembly.GetName().Name}]", rm)` |
 | MapProfiler.cs:161 | `) Profiler.AddPatchesOf(h, s, 4, AccessTools.Method(AccessTools.TypeByName(t), m), t + "." + m)` |
 | MergeFast.cs:87 | `) if (m != null) h.Patch(m, postfix: regroup)` |
-| ModCost.cs:87 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
+| ModCost.cs:94 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | PathBuffers.cs:61 | `h.Patch(init, transpiler: new HarmonyMethod(typeof(PathBuffers), nameof(Init_Transpiler)))` |
 | PawnProfiler.cs:48 | `void All(int d, string type, string method, string? label = null) => Profiler.AddAll(h, s, d, type, method, label)` |
 | PawnProfiler.cs:80 | `void Always(int d, string type, string method, string label) => Profiler.AddAlways(h, s, d, type, method, label)` |
@@ -585,6 +585,10 @@ features hook the same method (fine when intended; check the order/priority and 
 | StorytellerProfiler.cs:187 | `foreach (var wm in All(typeof(PlayerItemAccessibilityUtility), "CacheAccessibleThings")) Keyed(wm, "what the colony has: list of every thing built (PlayerItemAc` |
 | StorytellerProfiler.cs:190 | `foreach (var wm in All(typeof(PlayerItemAccessibilityUtility), "Accessible")) Keyed(wm, "what the colony has: Accessible")` |
 | StorytellerProfiler.cs:191 | `foreach (var wm in All(typeof(PlayerItemAccessibilityUtility), "PossiblyAccessible")) Keyed(wm, "what the colony has: PossiblyAccessible")` |
+| TestBase.cs:39 | `bool Free(CellRect r) => r.Cells.All(c => c.InBounds(map) && c.Standable(map) && !placed.Contains(c) && c.GetEdifice(map) == null && (map.terrainGrid.TerrainAt(` |
+| TestBase.cs:47 | `if (r.Cells.All(x => x.InBounds(map) && !placed.Contains(x) && x.GetEdifice(map) == null)) foreach (var x in r.Cells) foreach (var old in x.GetThingList(map).To` |
+| TestBase.cs:119 | `if (!r.Cells.All(inner.Contains) // !Free(r)) continue` |
+| TestBase.cs:187 | `foreach (var c in stockRect.Cells) if (c.InBounds(map) && !c.Fogged(map) && !c.InNoZoneEdgeArea(map) && !placed.Contains(c) && map.zoneManager.ZoneAt(c) == null` |
 | ThingProfiler.cs:90 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | TickPhases.cs:50 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | TickPhases.cs:78 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |

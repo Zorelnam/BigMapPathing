@@ -17,7 +17,8 @@ src = root / "Source"
 PROFILER_FILES = {"Profiler", "MapProfiler", "PawnProfiler", "ThingProfiler", "StatProfiler", "UiProfiler", "MapGenProfiler",
                   "WorkGiverProfiler", "BillProfiler", "CombatProfiler", "SpikeProfiler", "TickPhases", "Hitches", "Events",
                   "Diagnostics", "RateLog", "SpeedReadout", "ModCost", "SaveProfiler", "StorytellerProfiler", "PlantProfiler",
-                  "AllocBias", "SlowPathLog", "PathHeatmap", "Verify", "GameWatch", "Stats"}
+                  "AllocBias", "SlowPathLog", "PathHeatmap", "Verify", "GameWatch", "Stats",
+                  "TestDay", "TestRunner", "TestBase", "GatherProbe", "LookupCounter", "GcEvents"}  # v1.0.30 (audit G20): tests and probes
 
 TGT = re.compile(r'AccessTools\.(Method|DeclaredMethod|PropertyGetter|PropertySetter|Constructor|EnumeratorMoveNext|DeclaredPropertyGetter)\(\s*'
                  r'(?:typeof\(([\w.<>]+)\)|AccessTools\.TypeByName\("([\w.]+)"\)|(\w+))\s*(?:,\s*(?:nameof\((?:[\w.<>]+\.)?(\w+)\)|"([\w.<>|]+)"))?')
@@ -29,6 +30,7 @@ PROFADD = re.compile(r'(?:Profiler\.)?(AddAlways|AddAll|AddRoot|Add|Always|All|R
 # file -> (patch class, kind, [targets]). Keep this in sync when those Apply methods change.
 KNOWN = {
     "FastMembership.cs": ("FastMembership", "transpiler", ["District.AddRegion", "District.RemoveRegion", "Room.AddDistrict", "Room.RemoveDistrict"]),
+    "GatherProbe.cs": ("GatherProbe", "timer (validator wrapper)", ["GenClosest.ClosestThing_Global", "<every IPathFinderDataSource>.UpdateIncrementally / ComputeAll"]),  # v1.0.30 (audit G20)
     "LazyScan.cs": ("LazyScan", "postfix", ["<every WorkGiver_Scanner subclass>.PotentialWorkThingsGlobal that filters AllThings by class"]),
     "Patches.cs": ("FastGas", "postfix", ["GasGrid.SetDirect (int-index overloads)"]),
     "ScreenTidy.cs": ("ScreenTidy", "prefix", []),  # targets come from its Pre(typeof(...)) helper calls, read above

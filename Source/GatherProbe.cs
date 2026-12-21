@@ -64,7 +64,8 @@ public static class GatherProbe
         {
             try
             {
-                h.Patch(m, prefix: new HarmonyMethod(typeof(GatherProbe), nameof(Global_Prefix)) { priority = Priority.First },
+                // v1.0.30 (audit G3): innermost, so other prefixes (other mods', ours) see the caller's own validator
+                h.Patch(m, prefix: new HarmonyMethod(typeof(GatherProbe), nameof(Global_Prefix)) { priority = Priority.Last - 2 }, // below every Last prefix (-1 would mean "default" to Harmony)
                     finalizer: new HarmonyMethod(typeof(GatherProbe), nameof(Global_Finalizer)) { priority = Priority.Last });
             }
             catch (Exception e) { Log.Warning("[BigMapPathing] Whole-map search probe: " + e.Message); }
@@ -111,7 +112,9 @@ public static class GatherProbe
     public static void Global_Prefix(System.Collections.IEnumerable searchSet, ref Predicate<Thing> validator, out GState __state)
     {
         __state = default;
-        if (validator != null && UnityData.IsInMainThread && searchSet is System.Collections.ICollection c && c.Count <= TimeUpTo)
+        if (!TickPhases.Collecting) return; // v1.0.30 (audit G3): nothing once the hitch catcher is set to 0
+        int count = searchSet is System.Collections.ICollection c ? c.Count : searchSet is ICollection<Thing> ct ? ct.Count : int.MaxValue;
+        if (validator != null && UnityData.IsInMainThread && count <= TimeUpTo)
         {
             __state.Wrapped = true;
             __state.PrevInner = inner; __state.PrevSlowDef = slowDef; __state.PrevSlowTicks = slowTicks; __state.PrevChecks = checks;
@@ -123,6 +126,7 @@ public static class GatherProbe
 
     public static Exception? Global_Finalizer(System.Collections.IEnumerable searchSet, GState __state, Exception? __exception)
     {
+        if (__state.T == 0) return __exception;
         long dt = Stopwatch.GetTimestamp() - __state.T;
         Predicate<Thing>? mine = inner;
         ThingDef? sDef = slowDef; long sTicks = slowTicks; int nChecks = checks;
@@ -137,7 +141,7 @@ public static class GatherProbe
             string giver = __state.Wrapped ? GiverOf(mine) : "";
             if (seenChains.Add(giver + "|" + chain))
             {
-                int n = searchSet is System.Collections.ICollection c ? c.Count : -1;
+                int n = searchSet is System.Collections.ICollection c ? c.Count : searchSet is ICollection<Thing> ct ? ct.Count : -1;
                 string extra = "";
                 if (__state.Wrapped)
                 {
@@ -214,11 +218,12 @@ public static class GatherProbe
 
     public static void Prefix(object __instance, out long __state)
     {
-        __state = Stopwatch.GetTimestamp();
+        __state = TickPhases.Collecting ? Stopwatch.GetTimestamp() : 0; // v1.0.30 (audit G3)
     }
 
     public static Exception? Finalizer(object __instance, long __state, Exception? __exception)
     {
+        if (__state == 0) return __exception;
         long dt = Stopwatch.GetTimestamp() - __state;
         if (index.TryGetValue(__instance.GetType(), out int i)) Interlocked.Add(ref acc[i], dt);
         return __exception;

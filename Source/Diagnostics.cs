@@ -53,11 +53,17 @@ public static class Diagnostics
     private static AccessTools.FieldRef<RegionAndRoomUpdater, Map>? updaterMap;
     private static long rebuilds, rebuildTicks, rebuildCells;
 
+    private static AccessTools.FieldRef<RegionAndRoomUpdater, bool>? workingRef;
+
     public static void Rebuild_Prefix(RegionAndRoomUpdater __instance, out long __state)
     {
         __state = 0;
         try
         {
+            // v1.0.30 (audit G9, 1.7 checked): the game returns at once while a rebuild is running ("working") or the
+            // updater is disabled; such calls are not rebuilds. Nothing while Diagnostics is switched off (G4).
+            workingRef ??= AccessTools.FieldRefAccess<RegionAndRoomUpdater, bool>("working");
+            if (!BigMapPathingMod.Settings.profileDiag || workingRef(__instance) || !__instance.Enabled) return;
             Map map = updaterMap!(__instance);
             if (map?.regionDirtyer == null || !map.regionDirtyer.AnyDirty) return;
             rebuildCells += map.regionDirtyer.DirtyCells.Count;
@@ -76,13 +82,13 @@ public static class Diagnostics
     private sealed class Work { public string name = ""; public long calls, empty, ticks; }
     private static readonly Dictionary<int, Work> work = new(); // bugcheck: ok R1 diagnostics counters only, emptied every flush
 
-    public static void Work_Prefix(out long __state) => __state = Stopwatch.GetTimestamp();
+    public static void Work_Prefix(out long __state) => __state = BigMapPathingMod.Settings.profileDiag ? Stopwatch.GetTimestamp() : 0; // v1.0.30 (audit G4)
 
     public static Exception? Work_Finalizer(Pawn pawn, ThinkResult __result, long __state, Exception? __exception)
     {
         try
         {
-            if (pawn == null || !pawn.IsColonist) return __exception;
+            if (__state == 0 || pawn == null || !pawn.IsColonist) return __exception;
             // bugcheck: ok R1 diagnostics counters only
             if (!work.TryGetValue(pawn.thingIDNumber, out var w)) work[pawn.thingIDNumber] = w = new Work();
             w.name = pawn.LabelShort;

@@ -25,6 +25,7 @@ public static class TestBase
 
     public static string Build(Map map, IntVec3 start)
     {
+        ammoGiven = false; // v1.0.30 (audit G15)
         var notes = new List<string>();
         int skipped = 0;
         var skippedWhat = new List<string>();

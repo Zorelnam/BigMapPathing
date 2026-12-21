@@ -4,7 +4,7 @@
 Scans Source/*.cs for code patterns that caused real bugs in this mod (or are known to cause them in
 Harmony mods). It reads text only: no game, no build needed. Run it from the repo root:
 
-    python3 Tools/bugcheck.py            # report, exit code 1 if anything is found
+    python3 Tools/bugcheck.py            # report (rules R1-R8), exit code 1 if anything is found
     python3 Tools/bugcheck.py --list     # list the rules
 
 To accept a finding on purpose, put  // bugcheck: ok R1  (the rule's id, optional reason after it) on the
@@ -123,6 +123,20 @@ def check_file(path):
         body = text[hm.end():hm.end() + 2000].split("\n    }")[0]
         if re.search(r"public\s+(?:readonly\s+)?(?:" + base_types + r")\??\s+\w+\s*[;=]|public\s+(?:readonly\s+)?[\w.]*(?:List|Dictionary|HashSet)<[^;=]*\b(?:" + base_types + r")\b", body):
             holders.append(hm.group(1))
+    # v1.0.30 (audit G10/G17): a class holding a holder is a holder too (SlowPathLog.Rec -> Info -> Map): repeat until no new ones
+    while True:
+        known = base_types + "".join("|" + h for h in sorted(set(holders)))
+        more = []
+        for hm in re.finditer(r"class\s+(\w+)\s*\{([^}]*)\}", text):
+            if hm.group(1) not in holders and re.search(r"\b(?:" + known + r")\b\??\s+\w+\s*[;=]", hm.group(2)):
+                more.append(hm.group(1))
+        for hm in re.finditer(r"class\s+(\w+)\s*\n\s*\{", text):
+            body = text[hm.end():hm.end() + 2000].split("\n    }")[0]
+            if hm.group(1) not in holders and re.search(r"public\s+(?:readonly\s+)?(?:" + known + r")\??\s+\w+\s*[;=]", body):
+                more.append(hm.group(1))
+        if not more:
+            break
+        holders.extend(more)
     game_types = "(" + base_types + "".join("|" + h for h in sorted(set(holders))) + ")"
     for i, line in enumerate(lines):
         code = line.split("//")[0]

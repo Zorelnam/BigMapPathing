@@ -35,10 +35,14 @@ public static class Patches
         }
 
         SlowPathLog.Init();
-        Try("PathFinderJob.Execute", () => harmony.Patch(
+        Try("PathFinderJob.Execute", () =>
+        {
+            CopyPins.Require("fast path search", AccessTools.Method(typeof(PathFinderJob), nameof(PathFinderJob.Execute))); // v1.0.30 (audit B2)
+            harmony.Patch(
             AccessTools.Method(typeof(PathFinderJob), nameof(PathFinderJob.Execute)),
             prefix: new HarmonyMethod(typeof(Patches), nameof(Execute_Prefix)) { priority = Priority.Low },
-            postfix: new HarmonyMethod(typeof(Patches), nameof(Execute_Postfix))));
+            postfix: new HarmonyMethod(typeof(Patches), nameof(Execute_Postfix)));
+        });
         // v1.0.23 (audit B2): the game's own search, for the sampled self-check (no check if this fails)
         try
         {
@@ -68,7 +72,11 @@ public static class Patches
             AccessTools.Method(typeof(PathFinderMapData), nameof(PathFinderMapData.GatherData)),
             prefix: new HarmonyMethod(typeof(Patches), nameof(Gather_Prefix)),
             postfix: new HarmonyMethod(typeof(Patches), nameof(Gather_Postfix))));
-        Try("ConnectivitySource.UpdateIncrementally (path-cost upkeep)", () => ConnectivityFast.Apply(harmony));
+        Try("ConnectivitySource.UpdateIncrementally (path-cost upkeep)", () =>
+        {
+            CopyPins.Require("path-cost upkeep", AccessTools.Method(typeof(ConnectivitySource), nameof(ConnectivitySource.UpdateIncrementally)));
+            ConnectivityFast.Apply(harmony);
+        });
         Try("Path-cost upkeep probe (hitch catcher)", () => GatherProbe.Apply(harmony));
         Try("FoodUtility.BestFoodSourceOnMap (starving animals' whole-map food search)", () => StarvingFoodScan.Apply(harmony));
         Try("RefuelWorkGiverUtility.FindBestFuel (refuel: fuel kind first)", () => FuelSearchFast.Apply(harmony));
@@ -77,12 +85,17 @@ public static class Patches
         Try("PawnsFinder all-characters list (reused during pawn generation)", () => PawnListReuse.Apply(harmony));
         Try("MemoryUtility.ClearAllMapsAndWorld (forget the game that was left)", () => GameReset.Apply(harmony));
 
-        Try("ListerThings.RemoveSwap", () => harmony.Patch(
+        Try("ListerThings.RemoveSwap", () =>
+        {
+            CopyPins.Require("fast list removal", AccessTools.Method(typeof(ListerThings), "RemoveSwap"));
+            harmony.Patch(
             AccessTools.Method(typeof(ListerThings), "RemoveSwap"),
-            prefix: new HarmonyMethod(typeof(FastListRemove), nameof(FastListRemove.Prefix)) { priority = Priority.Low }));
+            prefix: new HarmonyMethod(typeof(FastListRemove), nameof(FastListRemove.Prefix)) { priority = Priority.Low });
+        });
 
         Try("ThingOwner<Thing>.Remove", () =>
         {
+            CopyPins.Require("fast spawned-things removal", AccessTools.Method(typeof(ThingOwner<Thing>), "Remove", new[] { typeof(Thing) }));
             FastSpawnedRemove.Init();
             harmony.Patch(
                 AccessTools.Method(typeof(ThingOwner<Thing>), "Remove", new[] { typeof(Thing) }),
@@ -125,6 +138,7 @@ public static class Patches
         {
             harmony.Patch(AccessTools.Method(typeof(RimWorld.FireUtility), nameof(RimWorld.FireUtility.ChanceToStartFireIn)),
                 postfix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.FireChance_Postfix)));
+            CopyPins.Require("ground weather", AccessTools.Method(typeof(RimWorld.GameConditionManager), nameof(RimWorld.GameConditionManager.DoSteadyEffects)));
             harmony.Patch(AccessTools.Method(typeof(RimWorld.GameConditionManager), nameof(RimWorld.GameConditionManager.DoSteadyEffects)),
                 prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.Conditions_Prefix)));
             harmony.Patch(AccessTools.Method(typeof(RimWorld.Filth), nameof(RimWorld.Filth.ThinFilth)),
@@ -137,7 +151,11 @@ public static class Patches
         Try("Off-screen wander jumps", () => WanderJump.Apply(harmony));
         Try("Bills from storage", () => BillScan.Apply(harmony));
         Try("Bill wake-up", () => BillWake.Apply(harmony));
-        Try("Faster map labels", () => OverlayFast.Apply(harmony));
+        Try("Faster map labels", () =>
+        {
+            CopyPins.Require("faster map labels", AccessTools.Method(typeof(ThingOverlays), nameof(ThingOverlays.ThingOverlaysOnGUI)));
+            OverlayFast.Apply(harmony);
+        });
         Try("Fast plant region walks", () => PlantBfs.Apply(harmony));
         Try("Faster ground weather visits", () => GroundFast.Apply(harmony));
         Try("Faster all-things work scans", () => LazyScan.Apply(harmony));
@@ -197,6 +215,7 @@ public static class Patches
         // ---- v0.10 ----
         Try("GasGrid (fast gas)", () =>
         {
+            CopyPins.Require("fast gas", AccessTools.Method(typeof(GasGrid), nameof(GasGrid.Tick)));
             FastGas.Init();
             // v1.0.23 (audit A3): the write hooks first, and both of the game's int-index overloads must be there;
             // the tick replacement skips every cell those hooks didn't mark, so it is installed only after them.
@@ -222,6 +241,7 @@ public static class Patches
         });
         Try("TempTerrainManager.Tick (fast ice)", () =>
         {
+            CopyPins.Require("fast ice", AccessTools.Method(typeof(RimWorld.TempTerrainManager), nameof(RimWorld.TempTerrainManager.Tick)));
             FastIce.Init();
             // v1.0.23 (audit B1): terrain changes reach the candidate set at once; installed before the tick replacement
             harmony.Patch(AccessTools.Method(typeof(TerrainGrid), "DoTerrainChangedEffects"),
@@ -231,7 +251,12 @@ public static class Patches
         });
 
         // ---- v0.12: colony + UI ----
-        Try("ReservationManager (fast reservation checks)", () => ReservationIndex.Apply(harmony));
+        Try("ReservationManager (fast reservation checks)", () =>
+        {
+            CopyPins.Require("fast reservation checks", AccessTools.Method(typeof(Verse.AI.ReservationManager), nameof(Verse.AI.ReservationManager.CanReserve)),
+                AccessTools.Method(typeof(Verse.AI.ReservationManager), nameof(Verse.AI.ReservationManager.CanReserveStack)));
+            ReservationIndex.Apply(harmony);
+        });
         ColonyFast.Apply(harmony, Try);
         Try("Text.CalcSize/CalcHeight (UI text cache)", () => TextCache.Apply(harmony));
         Try("JobGiver_Work (work search memory, hooked in only while on)", () => WorkSkip.Sync());

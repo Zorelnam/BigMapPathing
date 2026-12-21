@@ -266,3 +266,7 @@ that's fine: `spec/overlaps.md`.
 
 See also `claude/other-performance-mods.md`, `claude/hrwo-ideas.md`, `claude/missilegirl-ideas.md`,
 `claude/rimturbo-ideas.md`, `claude/ce-integration.md`.
+
+
+## Safety: copied game methods (v1.0.30, audit B2)
+CopyPins: the speed-ups that replace a game method with our copy are installed on another game build only if the method's fingerprint matches the one recorded on the checked build (1.7.5041). Status on the Tools tab next to the game update watcher.

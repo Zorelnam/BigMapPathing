@@ -57,7 +57,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `fastConnectivity` | bool | true | true | Path-cost upkeep: no table wipe per changed cell | Colony / Colony (exact) |
 | `fastStarvingScan` | bool | true | true | Starving wild animals' food search: edible-now check first | Colony / Colony (exact) |
 | `starvingScanMemo` | bool | false | false | Starving wild animals: don't repeat an empty whole-map food search | Colony / Colony work (trim: timing changes) |
-| `starvingScanMemoTicks` | ? | ? | 2500 |    Wait after an empty search: {s.starvingScanMemoTicks} ticks ({s.starvingScanMemoTicks / | Colony / Colony work (trim: timing changes) |
+| `starvingScanMemoTicks` | int | 2500 | 2500 |    Wait after an empty search: {s.starvingScanMemoTicks} ticks ({s.starvingScanMemoTicks / | Colony / Colony work (trim: timing changes) |
 | `starvingScanShareHerd` | bool | false | false |    Share it with herd-mates | Colony / Colony work (trim: timing changes) |
 | `fastStarvingNearest` | bool | true | true | Starving wild animals' food search: nearest food first | Colony / Colony (exact) |
 | `fastStarvingDiet` | bool | true | true | Starving wild animals' food search: does this species eat it? first | Colony / Colony (exact) |
@@ -65,7 +65,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `fastReqApparel` | bool | true | true | New pawns: required clothes narrowed first | Colony / Colony (exact) |
 | `fastPawnListGen` | bool | true | true | New pawns: all-characters list reused | Colony / Colony (exact) |
 | `refuelWake` | bool | false | false | Refuelling waits until fuel appears | Colony / Colony work (trim: timing changes) |
-| `refuelWakeTicks` | ? | ? | 2500 |     Longest wait: {s.refuelWakeTicks} ticks | Colony / Colony work (trim: timing changes) |
+| `refuelWakeTicks` | int | 2500 | 2500 |     Longest wait: {s.refuelWakeTicks} ticks | Colony / Colony work (trim: timing changes) |
 | `starvingScanShareFind` | bool | false | false |       Also share where food was found | Colony / Colony work (trim: timing changes) |
 | `fastQuestPick` | bool | true | true | Random quests: test-run only the quest that's picked | Colony / Colony (exact) |
 | `fastItemAccess` | bool | true | true | Quests: what the colony has, counted once | Colony / Colony (exact) |
@@ -187,13 +187,13 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `tidyHideFuelIcons` | bool | (type default) | false |     'Out of fuel' icons | Tidy / Map labels and icons |
 | `tidyHideForbiddenIcons` | bool | (type default) | false |     Forbidden marks (red X) | Tidy / Map labels and icons |
 | `portraitLimit` | bool | false | false | Limit how often each colonist's portrait is redrawn | Drawing / Portraits (trim) |
-| `portraitLimitSeconds` | ? | ? | 1 |     At most once every {s.portraitLimitSeconds} s per pawn | Drawing / Portraits (trim) |
+| `portraitLimitSeconds` | int | 1 | 1 |     At most once every {s.portraitLimitSeconds} s per pawn | Drawing / Portraits (trim) |
 | `herdRadius` | int | 10 | 10 |     Herd radius: {s.herdRadius} cells | Nature / Off-screen nature (experimental) |
 | `herdMaxSize` | int | 9 | 9 |     Herd size: up to {s.herdMaxSize} animals (leader included) | Nature / Off-screen nature (experimental) |
 | `herdMixedSpecies` | bool | false | false |     Mixed-species herds | Nature / Off-screen nature (experimental) |
 | `lonerLod` | bool | false | false | Resting loners pause | Nature / Off-screen nature (experimental) |
 | `steadyFps` | bool | false | false | Steady frame rate, everything else goes to TPS | Speed / Game speed and frame rate |
-| `steadyFpsTarget` | ? | ? | 30 |  | (not in window / computed) |
+| `steadyFpsTarget` | int | 30 | 30 |  | (not in window / computed) |
 | `smoothCamera` | bool | false | false | Smooth camera: ticks step back while the camera moves | Speed / Game speed and frame rate |
 | `speedReadout` | bool | false | false | Show a speed readout on screen | Overview / Speed readout |
 | `speedReadoutCorner` | int | 0 | 0 |  | (not in window / computed) |

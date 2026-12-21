@@ -56,11 +56,18 @@ public static class ModCost
         }
     }
 
+    private static readonly Dictionary<Assembly, string> modOfAsm = new(); // v1.0.30 (audit G23): one scan per assembly, not per patch
+
     private static int ModFor(Assembly asm, string fallback)
     {
-        string name = fallback;
-        foreach (var mod in LoadedModManager.RunningModsListForReading)
-            if (mod.assemblies.loadedAssemblies.Contains(asm)) { name = mod.Name; break; }
+        if (!modOfAsm.TryGetValue(asm, out string? found))
+        {
+            found = null;
+            foreach (var mod in LoadedModManager.RunningModsListForReading)
+                if (mod.assemblies.loadedAssemblies.Contains(asm)) { found = mod.Name; break; }
+            modOfAsm[asm] = found!;
+        }
+        string name = found ?? fallback;
         if (!modIndex.TryGetValue(name, out int i)) { i = modNames.Count; modNames.Add(name); modIndex[name] = i; }
         return i;
     }
@@ -220,9 +227,9 @@ public static class ModCost
             var calls = new long[modNames.Count];
             foreach (int id in ids) calls[modOfId[id]] += Interlocked.Read(ref callsOfId[id]);
             foreach (int i in Enumerable.Range(0, tot.Length).OrderByDescending(i => tot[i]))
-                if (tot[i] > 0) w.WriteLine($"{time},{gt},mod,\"{modNames[i]}\",,{tot[i] * f:0.0},{calls[i]},{(calls[i] == 0 ? 0 : tot[i] * f * 1000 / calls[i]):0.00}");
+                if (tot[i] > 0) w.WriteLine(FormattableString.Invariant($"{time},{gt},mod,\"{modNames[i].Replace("\"", "'")}\",,{tot[i] * f:0.0},{calls[i]},{(calls[i] == 0 ? 0 : tot[i] * f * 1000 / calls[i]):0.00}")); // v1.0.30 (audit G22)
             foreach (int id in ids.OrderByDescending(id => ticksOfId[id]).Take(60))
-                if (ticksOfId[id] > 0) w.WriteLine($"{time},{gt},method,\"{modNames[modOfId[id]]}\",\"{labelOfId[id]}\",{ticksOfId[id] * f:0.0},{callsOfId[id]},{(callsOfId[id] == 0 ? 0 : ticksOfId[id] * f * 1000 / callsOfId[id]):0.00}");
+                if (ticksOfId[id] > 0) w.WriteLine(FormattableString.Invariant($"{time},{gt},method,\"{modNames[modOfId[id]].Replace("\"", "'")}\",\"{labelOfId[id].Replace("\"", "'")}\",{ticksOfId[id] * f:0.0},{callsOfId[id]},{(callsOfId[id] == 0 ? 0 : ticksOfId[id] * f * 1000 / callsOfId[id]):0.00}"));
         }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Cost per mod: writing mod_cost.csv failed: {e.Message}", 0x5A7E02); }
     }

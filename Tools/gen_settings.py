@@ -10,13 +10,16 @@ pre = (root / "Source/Presets.cs").read_text()
 
 # field defaults: "public bool a = true, b = false;" / "public int x = 3;"
 fields = {}
-for m in re.finditer(r"^\s*public (bool|int|float|string)\s+([^;]+);(.*)$", mod, re.M):
-    typ, body, rest = m.group(1), m.group(2), m.group(3)
-    for part in re.split(r",(?![^(]*\))", body):
-        kv = part.strip().split("=", 1)
-        name = kv[0].strip()
-        if not re.fullmatch(r"[A-Za-z_]\w*", name): continue
-        fields.setdefault(name, (typ, kv[1].strip() if len(kv) > 1 else "(type default)", rest.strip().lstrip("/").strip()))
+# v1.0.30 (audit G19): a line can hold several declarations ("public bool a = false; public int b = 30;")
+for line in mod.splitlines():
+    code, _, comment = line.partition("//")
+    for m in re.finditer(r"\bpublic (bool|int|float|string)\s+([^;]+);", code):
+        typ, body = m.group(1), m.group(2)
+        for part in re.split(r",(?![^(]*\))", body):
+            kv = part.strip().split("=", 1)
+            name = kv[0].strip()
+            if not re.fullmatch(r"[A-Za-z_]\w*", name): continue
+            fields.setdefault(name, (typ, kv[1].strip() if len(kv) > 1 else "(type default)", comment.strip()))
 scribe = {m.group(1): m.group(3) for m in re.finditer(r'Scribe_Values\.Look\(ref (\w+), "(\w+)", ([^)]+)\)', mod)}
 keys = {m.group(1): m.group(2) for m in re.finditer(r'Scribe_Values\.Look\(ref (\w+), "(\w+)"', mod)}
 
