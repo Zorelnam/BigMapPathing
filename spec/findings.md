@@ -593,3 +593,11 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   (9 cells' things, hostility checks). v1.0.41 adds timers for these.
 
 - 2026-12-21 (v1.0.41 test day): GameWatch.Fingerprint resolves member tokens (Module.ResolveMember); for other mods' code it gave different hashes at start-up and at game start although the DLLs were unchanged (CE dated 6 Dec), so the mod update watch flagged CE and VEF methods. Other mods' code is now fingerprinted without resolving members (ModPins.Shape). Harmony Unpatch costs ~0.5 s per call on this mod list; ~400 timer stubs taken out one by one froze loading for minutes.
+- 2026-12-21 (v1.0.42 test day, session 2, 15:04-15:14, 18 colonists): loading normal, no mod-watch warnings.
+  Meditation ~97 us per meditating pawn per tick (3.4 meditators when any; 0.33 ms/tick then, ~0.14 averaged):
+  safety FailOn lambda 49 us (SafeEnvironmentalConditions 39 us, of which Region.DangerFor -> SafeTemperatureRange,
+  ComfyTemperatureMin 15.5 us + Max 7.1 us, cached by the game for one tick only; CanMeditateNow 7 us);
+  pre-tick action 44 us (MeditationTick 41: joy ~21, skill learning, psyfocus gain 6); anima loop not reached.
+  Waiting: CheckForAutoAttack 0.003 ms/tick (not a cost). The "Wait_MaintainPosture" cost is job choice when the
+  wait ends: 9.4 ms per search, 0.02/tick; job choice overall 5.7 ms per search (0.19 ms/tick), mostly not inside
+  the timed job/work givers (ClosestThingReachable 0.125 ms/tick is the largest named part).
