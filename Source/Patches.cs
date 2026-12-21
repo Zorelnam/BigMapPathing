@@ -144,7 +144,6 @@ public static class Patches
         Try("Combat Extended: faster new maps", () => CEDefer.Apply(harmony));
         Try("Fast district and room bookkeeping", () => FastMembership.Apply(harmony));
         Try("Interface options and trims (hooked in only while on)", UiHooks.Register); // v1.0.33 (audit K13): trims moved there
-        ModPins.Check(); // v1.0.39 (audit K16): other mods' code our hooks rely on, compared with the checked version
         Try("Plant batching", () => PlantBatch.Apply(harmony));
         Try("FreezeManager.DoCellSteadyEffects", () =>
         {

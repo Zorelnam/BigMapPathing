@@ -591,3 +591,5 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   and with a natural focus the anima-tree loop over every cell in FocusObjectSearchRadius; its FailOn checks
   CanMeditateNow and SafeEnvironmentalConditions every tick. JobDriver_Wait runs CheckForAutoAttack every 4 ticks
   (9 cells' things, hostility checks). v1.0.41 adds timers for these.
+
+- 2026-12-21 (v1.0.41 test day): GameWatch.Fingerprint resolves member tokens (Module.ResolveMember); for other mods' code it gave different hashes at start-up and at game start although the DLLs were unchanged (CE dated 6 Dec), so the mod update watch flagged CE and VEF methods. Other mods' code is now fingerprinted without resolving members (ModPins.Shape). Harmony Unpatch costs ~0.5 s per call on this mod list; ~400 timer stubs taken out one by one froze loading for minutes.

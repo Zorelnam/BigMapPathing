@@ -21,3 +21,11 @@ Gravship Expanded, Simple Baby Carry, Dark Ages...). A mod update that changes t
 
 ## Consequences
 A mod update can switch a speed-up off until it is re-checked; nothing runs on unchecked mod code after its first sight.
+
+## Amendment (v1.0.42, 2026-12-21): bug fix, same decision
+The first in-game run showed false "changed" reports (CE and VEF, DLLs unchanged since 6 Dec) and a load that looked
+frozen. Causes: the fingerprint resolved member names, which differ between start-up and game start; timer stubs were
+watched; hooks were taken out one patch class at a time. Now: code-only fingerprint (opcodes, constants, strings,
+branches), one check at game start, speed-up hooks only, one removal pass, new record file
+BigMapPathing_mod_pins2.txt. Trade-off: a mod update that only renames what a method calls, with identical code
+otherwise, is no longer noticed; rare, and the old way was not usable.

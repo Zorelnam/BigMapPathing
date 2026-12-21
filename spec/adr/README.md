@@ -81,4 +81,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0074](0074-bar-picture-skips-whole-bar.md) | Colonist bar picture skips the whole bar call on picture frames and redoes its bookkeeping; stands aside only for transpilers or portrait-replacing prefixes | Accepted (v1.0.38, 2026-12-21) |
 | [0075](0075-no-lfs-bar-picture.md) | No picture mode for LFS Colonist Portrait's bar (~0.5% TPS at most; needs its internals; would stutter its animations); player: cancel | Accepted (2026-12-21) |
 | [0076](0076-no-k12.md) | Stand-asides not loosened (audit K12 dropped; small gains, player's call) | Accepted (2026-12-21) |
-| [0077](0077-mod-update-watch.md) | Mod update watch: other mods' methods we hook are fingerprinted; a change takes that speed-up's hooks out until re-checked and accepted (audit K16) | Accepted (v1.0.39, 2026-12-21) |
+| [0077](0077-mod-update-watch.md) | Mod update watch: other mods' methods we hook are fingerprinted; a change takes that speed-up's hooks out until re-checked and accepted (audit K16) | Accepted (v1.0.39, 2026-12-21; fixed v1.0.42) |

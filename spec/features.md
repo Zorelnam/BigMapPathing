@@ -152,7 +152,7 @@ active and no conflicting mod is; "Default" below means the Auto result when the
 Code: Guard, Verify, Rewrites, LateChecks, GameWatch, GameReset, Presets; profilers in spec/architecture.md (Profilers and logs); tests TestBase, TestRunner, TestDay.
 Self-checks (`selfChecks`, on), watched mode (`watchUnknownHooks`, on), paranoid mode (`verifyMode`, off),
 game-update watcher (`watchGameUpdates`, off), bug finder, profiler presets, cost per mod (slows the game while on).
-Mod update watch (v1.0.39, always on, ADR-0077): other mods' methods we hook are fingerprinted; a changed one takes that speed-up's hooks out until accepted on the Compatibility tab.
+Mod update watch (v1.0.39, always on, ADR-0077): other mods' methods we hook are fingerprinted; a changed one takes that speed-up's hooks out until accepted on the Compatibility tab. v1.0.42: fingerprints the code without resolving member names, checks once at game start, ignores timers, takes hooks out in one pass; record file BigMapPathing_mod_pins2.txt.
 Trims hooked in only while on (v1.0.33, ADR-0068): twelve trim groups are installed and taken out as their settings change.
 Calm A/B speed test (v1.0.34, ADR-0072, mod settings > Tools tab, under "Run a test now", with a save loaded): Vanilla-safe values vs your settings in fixed-tick ABBA blocks with events held; calm_ab.txt.
 Error guard (v1.0.33, always on, no setting, ADR-0067): a speed-up whose replacing prefix throws turns itself off for the

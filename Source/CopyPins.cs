@@ -104,7 +104,10 @@ public static class ModPins
     private static Dictionary<string, string>? pins;
     private static readonly Dictionary<string, string> seen = new();
     private static readonly HashSet<System.Type> removed = new();
-    private static string FilePath => Path.Combine(GenFilePaths.ConfigFolderPath, "BigMapPathing_mod_pins.txt");
+    // v1.0.42: a new file. v1.0.39-v1.0.41 wrote fingerprints at start-up and compared them at game start, and the
+    // member names inside a mod's code don't always resolve the same way at both moments, so every hooked Combat
+    // Extended method looked "changed" and its speed-ups were taken out. The old file is ignored.
+    private static string FilePath => Path.Combine(GenFilePaths.ConfigFolderPath, "BigMapPathing_mod_pins2.txt");
 
     private static Dictionary<Assembly, string>? modOf;
     private static string? ModName(Assembly a)
@@ -119,10 +122,70 @@ public static class ModPins
         return modOf.TryGetValue(a, out var n) ? n : null;
     }
 
-    private static bool Measuring(System.Type? t) => t == null || t.Name.Contains("Profiler") || t.Name.Contains("Probe") || t.Name == "Stubs"
-        || t.Name == "ModCost" || t.Name == "LookupCounter" || t.Name == "Diagnostics" || t.Name == "Hitches" || t.Name == "SlowPathLog";
+    // Only the speed-ups' own hook classes count. Timers are generated stub classes in another assembly, or profiler
+    // and log classes of ours: a changed method only changes what they measure. (v1.0.41 counted the stubs: hundreds of
+    // timer hooks were taken out one by one while a game loaded, which looked like a hang at "spawning items".)
+    private static bool SpeedUp(System.Type? t) => t != null && t.Assembly == typeof(ModPins).Assembly
+        && !(t.Name.Contains("Profiler") || t.Name.Contains("Probe") || t.Name.StartsWith("Stub") || t.Name == "ModCost"
+             || t.Name == "LookupCounter" || t.Name == "Diagnostics" || t.Name == "Hitches" || t.Name == "SlowPathLog");
 
-    /// <summary>Run after our hooks are in (start-up) and again at every game start (late patchers).</summary>
+    /// <summary>A fingerprint that doesn't depend on when it is taken: the opcodes, constants, strings and branch
+    /// offsets of the method's code, without resolving the members it refers to (which needs other assemblies and
+    /// didn't give the same names at start-up and at game start). A real code change almost always changes these.</summary>
+    private static string Shape(MethodBase m)
+    {
+        byte[]? il;
+        try { il = m.GetMethodBody()?.GetILAsByteArray(); } catch { il = null; }
+        if (il == null) return "no-body";
+        var sb = new System.Text.StringBuilder(il.Length * 3);
+        Module mod = m.Module;
+        int i = 0;
+        while (i < il.Length)
+        {
+            short code = il[i++];
+            if (code == 0xFE && i < il.Length) code = (short)(0xFE00 | il[i++]);
+            if (!Ops.TryGetValue(code, out var op)) { sb.Append('?').Append(code).Append('\n'); continue; }
+            sb.Append(op.Name);
+            switch (op.OperandType)
+            {
+                case System.Reflection.Emit.OperandType.InlineNone: break;
+                case System.Reflection.Emit.OperandType.ShortInlineBrTarget:
+                case System.Reflection.Emit.OperandType.ShortInlineI:
+                case System.Reflection.Emit.OperandType.ShortInlineVar: sb.Append(' ').Append(il[i]); i += 1; break;
+                case System.Reflection.Emit.OperandType.InlineVar: sb.Append(' ').Append(BitConverter.ToInt16(il, i)); i += 2; break;
+                case System.Reflection.Emit.OperandType.InlineI:
+                case System.Reflection.Emit.OperandType.InlineBrTarget:
+                case System.Reflection.Emit.OperandType.ShortInlineR: sb.Append(' ').Append(BitConverter.ToInt32(il, i)); i += 4; break;
+                case System.Reflection.Emit.OperandType.InlineI8:
+                case System.Reflection.Emit.OperandType.InlineR: sb.Append(' ').Append(BitConverter.ToInt64(il, i)); i += 8; break;
+                case System.Reflection.Emit.OperandType.InlineSwitch:
+                {
+                    int n = BitConverter.ToInt32(il, i); i += 4;
+                    for (int k = 0; k < n; k++) { sb.Append(' ').Append(BitConverter.ToInt32(il, i)); i += 4; }
+                    break;
+                }
+                case System.Reflection.Emit.OperandType.InlineString:
+                {
+                    int tok = BitConverter.ToInt32(il, i); i += 4;
+                    string str; try { str = mod.ResolveString(tok); } catch { str = "?"; }
+                    sb.Append(" \"").Append(str).Append('"');
+                    break;
+                }
+                default: i += 4; break; // a member, type or signature: left out on purpose
+            }
+            sb.Append('\n');
+        }
+        ulong h = 14695981039346656037UL;
+        foreach (char ch in sb.ToString()) { h ^= ch; h *= 1099511628211UL; }
+        return h.ToString("x16");
+    }
+
+    private static Dictionary<short, System.Reflection.Emit.OpCode>? ops;
+    private static Dictionary<short, System.Reflection.Emit.OpCode> Ops => ops ??= typeof(System.Reflection.Emit.OpCodes)
+        .GetFields(BindingFlags.Public | BindingFlags.Static).Select(f => f.GetValue(null)).OfType<System.Reflection.Emit.OpCode>()
+        .GroupBy(o => o.Value).ToDictionary(g => g.Key, g => g.First());
+
+    /// <summary>Run once every hook is in, at game start (always the same moment).</summary>
     public static void Check()
     {
         try
@@ -139,43 +202,45 @@ public static class ModPins
                 var info = HarmonyLib.Harmony.GetPatchInfo(m);
                 if (info == null) continue;
                 var ours = info.Prefixes.Concat(info.Postfixes).Concat(info.Transpilers).Concat(info.Finalizers)
-                    .Where(p => p.owner.StartsWith("gabri.bigmappathing") && !Measuring(p.PatchMethod.DeclaringType)).ToList();
+                    .Where(p => p.owner.StartsWith("gabri.bigmappathing") && SpeedUp(p.PatchMethod.DeclaringType)).ToList();
                 if (ours.Count == 0) continue;
                 watched++;
-                string key = mod + " | " + GameWatch.Describe(m), fp = GameWatch.Fingerprint(m);
+                string key = mod + " | " + GameWatch.Describe(m), fp = Shape(m);
                 seen[key] = fp;
                 if (!pins!.TryGetValue(key, out var was)) { pins[key] = fp; changedFile = true; continue; }
                 if (was == fp) continue;
-                foreach (var p in ours) if (p.PatchMethod.DeclaringType != null) bad[p.PatchMethod.DeclaringType] = $"{mod} changed {GameWatch.Describe(m)}";
+                foreach (var p in ours)
+                    if (!removed.Contains(p.PatchMethod.DeclaringType!) && !bad.ContainsKey(p.PatchMethod.DeclaringType!))
+                        bad[p.PatchMethod.DeclaringType!] = $"{mod} changed {GameWatch.Describe(m)}";
             }
             Watched = watched;
             if (changedFile) Save();
-            foreach (var kv in bad)
-            {
-                if (!removed.Add(kv.Key)) continue;
-                int n = TakeOut(kv.Key);
-                string line = $"{kv.Key.Name}: {kv.Value} since it was checked; its {n} hook(s) are out for this session";
-                Off.Add(line);
-                Log.Warning("[BigMapPathing] Mod update watch: " + line + ". Ask Claude to re-check it, then press \"Accept the changed mod code\" on the Compatibility tab.");
-            }
+            if (bad.Count == 0) return;
+            foreach (var t in bad.Keys) removed.Add(t);
+            var counts = TakeOut(new HashSet<System.Type>(bad.Keys));
+            var lines = bad.Select(kv => $"{kv.Key.Name}: {kv.Value} since it was checked ({(counts.TryGetValue(kv.Key, out int n) ? n : 0)} hooks out)").ToList();
+            Off.AddRange(lines);
+            Log.Warning("[BigMapPathing] Mod update watch: these speed-ups are off for this session because the mod code they rely on changed: "
+                + string.Join("; ", lines) + ". Ask Claude to re-check, then press \"Accept the changed mod code\" on the Compatibility tab.");
         }
         catch (Exception e) { Log.Warning("[BigMapPathing] Mod update watch failed (nothing changed): " + e.Message); }
     }
 
-    /// <summary>Takes every hook whose patch method is in this class out of every method (all Harmony ids of ours).</summary>
-    private static int TakeOut(System.Type t)
+    /// <summary>Takes every hook of ours whose patch method is in one of these classes out, in one pass.</summary>
+    private static Dictionary<System.Type, int> TakeOut(HashSet<System.Type> types)
     {
-        int n = 0;
+        var n = new Dictionary<System.Type, int>();
         foreach (var m in HarmonyLib.Harmony.GetAllPatchedMethods().ToList())
         {
             var info = HarmonyLib.Harmony.GetPatchInfo(m);
             if (info == null) continue;
             foreach (var p in info.Prefixes.Concat(info.Postfixes).Concat(info.Transpilers).Concat(info.Finalizers).ToList())
-                if (p.PatchMethod.DeclaringType == t && p.owner.StartsWith("gabri.bigmappathing"))
-                {
-                    try { new HarmonyLib.Harmony(p.owner).Unpatch(m, p.PatchMethod); n++; }
-                    catch (Exception e) { Log.Warning($"[BigMapPathing] Mod update watch: couldn't take {t.Name} out of {m.Name}: {e.Message}"); }
-                }
+            {
+                var t = p.PatchMethod.DeclaringType;
+                if (t == null || !types.Contains(t) || !p.owner.StartsWith("gabri.bigmappathing")) continue;
+                try { new HarmonyLib.Harmony(p.owner).Unpatch(m, p.PatchMethod); n[t] = (n.TryGetValue(t, out int k) ? k : 0) + 1; }
+                catch (Exception e) { Log.Warning($"[BigMapPathing] Mod update watch: couldn't take {t.Name} out of {m.Name}: {e.Message}"); }
+            }
         }
         return n;
     }
