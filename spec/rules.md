@@ -39,6 +39,10 @@ rule names where it came from. If a rule seems to conflict with a request, ask.
   ADR-0009); say when something is unmeasured.
 - The player wants **plain explanations**; profiler outputs are read by Claude from the device.
 - **Expensive or ambiguous work: ask first** (e.g. the CE patch replacement scope, ADR-0014).
+- **Speed only, no quality-of-life features** (player, 2026-12-19, ADR-0059).
+- **Don't patch other mods' bugs** (ADR-0049); report them to the player instead.
+- **No clean-up of existing code for its own sake** (ADR-0051); remove code only with a measured gain or the player's go.
+- **Don't edit README.md** (the player keeps it).
 
 ## Commit
 - Push with `git push https://github.com/Zorelnam/BigMapPathing.git HEAD` (the repo moved).

@@ -38,3 +38,11 @@ Goal: maximum TPS on huge maps. Simulation detail may be trimmed where it doesn'
 | Long-trip stutters around big obstacles (~1 per 2–3 min, ~180 ms) | landmark (ALT) heuristic |
 | Stress test (raid, many colonists, long session) | correctness |
 | Workshop release | docs, description |
+
+## Since 2026-12-19 (details in CHANGELOG.md and spec/open.md)
+- v1.0.23-v1.0.30: the 2026-12-19 audit, checked item by item against the 1.7.5041 code and fixed (189 items).
+- v1.0.31-v1.0.32: black-screen fix; colonist bar groups removed.
+- v1.0.33-v1.0.34: error guard, trims hooked only while on, reservations alongside Vehicle Map Framework, exact
+  beauty/storage memos, mechanoid timers, colonist bar as a picture (experimental), calm A/B test.
+- Next (after the player's v1.0.34 run): K12 (fewer needless stand-asides, from the log) and K16 (update protection
+  for the CE/DBH/VMF/VGE code we rely on). K14, K15, K17 and F8 judged not worth it for now.

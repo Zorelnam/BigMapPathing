@@ -24,6 +24,11 @@ Read in this order at the start of every session (CLAUDE.md says the same):
   walking every container on the map for every request (~2.9 ms each; Isekai and Kindred ask it constantly). The
   container cache (ADR-0054) took it to ~0.01 ms/tick. Stat reuse was measured and isn't worth it (ADR-0053).
 
+- 2026-12-21: the 2026-12-19 audit was verified item by item (v1.0.23-v1.0.30, TRACKER in spec/audit-2026-12-19/),
+  then the player's picks from its suggestions were built (v1.0.33-v1.0.34, ADR-0067..0072): error guard, trims
+  hooked only while on, reservations after other mods' prefixes, exact beauty/storage memos, mech timers, colonist bar
+  as a picture (experimental), calm A/B test.
+
 Long write-ups (profiling sessions, reviews, other mods' ideas) live in the claude.ai project "Rimworld modding
 project" as `claude/*.md`; findings.md lists them. CHANGELOG.md has every version's details.
 

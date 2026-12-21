@@ -20,6 +20,9 @@ Nothing since v1.0.30 is tested in game._
   4. Mechanoids (K7): the pawn profiler's "Colony mechs: CompOverseerSubject.CompTick" row, and with detailed timers
      set to "colony mechanoids", what their work searches cost; the map profiler's door/pawn cost grid rows. Fixes
      are decided after that run.
+- **Proposed next (2026-12-21, decide together after the run):** K12 from the log's stand-aside lines, and K16 (CopyPins
+  fingerprints for the CE/DBH/VMF/VGE methods we rely on). K14 (refactor, ADR-0051), K15 (convenience), K17 (stat
+  values can change unhooked, ADR-0053) and F8 (profiler-only, risky during async generation) judged not worth it.
 - **Still open from the audit (player decision):** K12 loosen stand-asides for outer-method postfixes (needs the
   log's stand-aside lines first); K14 shared change counters; K15 copy-report button; K16 fingerprint CE/DBH/VMF/VGE
   methods (reuse CopyPins); K17 cross-tick stat cache (measure first); F8 map generation timers only during
