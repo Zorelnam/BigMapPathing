@@ -56,7 +56,7 @@ public static class GameReset
         (typeof(PathHeatmap), "queue"), (typeof(SectionSpread), "waiting"), (typeof(MergeFast), "pendingCheck"), (typeof(HeldPawnsCache), "walked"), (typeof(StatProfiler), "seen"),
         // 2026-12-19 audit (A5, F19, G10): more statics that kept the left game alive until next used
         (typeof(WorkSkip), "keyed"), (typeof(WorkSkip), "until"), (typeof(IdeoTrims), "live"), 
-        (typeof(UiProfiler), "recalcSeen"), (typeof(SlowPathLog), "slow"), (typeof(LowerOrderMemo), "spawner"), (typeof(ReservationIndex), "lastRm"), (typeof(ReservationIndex), "lastIx"), (typeof(WorkScanFilter), "suckleMap"), (typeof(WorkScanFilter), "suckleList"), (typeof(ColonyFast), "lastCellsMap"), (typeof(ColonyFast), "lastCells"),
+        (typeof(SlowPathLog), "slow"), (typeof(LowerOrderMemo), "spawner"), (typeof(ReservationIndex), "lastRm"), (typeof(ReservationIndex), "lastIx"), (typeof(WorkScanFilter), "suckleMap"), (typeof(WorkScanFilter), "suckleList"), (typeof(ColonyFast), "lastCellsMap"), (typeof(ColonyFast), "lastCells"),
         (typeof(Beats), "stretched"), (typeof(WorldTrims), "lastPawn"), // v1.0.27
     };
 

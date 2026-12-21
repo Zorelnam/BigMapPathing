@@ -98,16 +98,8 @@ public static class UiProfiler
                 alerts++;
             }
         }
-        // v1.0.18: RimTurbo recalculates each alert at most once per tick. Vanilla rechecks 1/24 of the alerts per frame,
-        // plus quest, precept and scenario alerts every 20th frame: how often is one alert recalculated twice in a frame?
-        alertRepeat = Profiler.Manual(s, 2, "  [idea v1.0.18] Alert.Recalculate run again for the same alert in the same frame");
         var recalc = AccessTools.Method(typeof(Alert), nameof(Alert.Recalculate));
-        if (recalc != null)
-        {
-            Profiler.Add(h, s, 2, "  Alert.Recalculate (all alerts)", recalc);
-            h.Patch(recalc, prefix: new HarmonyMethod(typeof(UiProfiler), nameof(Recalc_Prefix)) { priority = Priority.First },
-                finalizer: new HarmonyMethod(typeof(UiProfiler), nameof(Recalc_Finalizer)) { priority = Priority.Last });
-        }
+        if (recalc != null) Profiler.Add(h, s, 2, "  Alert.Recalculate (all alerts)", recalc); // v1.0.33: the v1.0.18 repeat probe is gone (F27)
         Profiler.AddAll(h, s, 1, "MapInterface", "MapInterfaceUpdate");
         Profiler.AddAll(h, s, 1, "WorldInterface", "WorldInterfaceUpdate");
         Profiler.AddAll(h, s, 1, "WindowStack", "WindowsUpdate");
@@ -115,25 +107,6 @@ public static class UiProfiler
 
         Profiler.AddRoot(h, s, "CameraDriver.Update (camera)", AccessTools.Method(typeof(CameraDriver), "Update"));
         Profiler.Finish(s);
-    }
-
-    private static Profiler.Slot? alertRepeat;
-    private static readonly System.Collections.Generic.HashSet<Alert> recalcSeen = new(); // bugcheck: ok R1 cleared every frame
-    private static int recalcFrame = -1;
-
-    public static void Recalc_Prefix(Alert __instance, out long __state)
-    {
-        __state = 0;
-        if (__instance == null || alertRepeat?.Owner?.Enabled() != true || !UnityData.IsInMainThread) return;
-        int frame = UnityEngine.Time.frameCount;
-        if (frame != recalcFrame) { recalcSeen.Clear(); recalcFrame = frame; }
-        if (!recalcSeen.Add(__instance)) __state = System.Diagnostics.Stopwatch.GetTimestamp();
-    }
-
-    public static System.Exception? Recalc_Finalizer(long __state, System.Exception? __exception)
-    {
-        if (__state != 0 && alertRepeat != null) Profiler.Record(alertRepeat, System.Diagnostics.Stopwatch.GetTimestamp() - __state);
-        return __exception;
     }
 
     // Each other mod's patch on these methods gets its own row, named by mod. v1.0.29 (audit F14): read once loading
