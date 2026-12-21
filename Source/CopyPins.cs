@@ -133,7 +133,8 @@ public static class ModPins
             var bad = new Dictionary<System.Type, string>();
             foreach (var m in HarmonyLib.Harmony.GetAllPatchedMethods().ToList())
             {
-                string? mod = m.DeclaringType == null ? null : ModName(m.DeclaringType.Assembly);
+                if (m.DeclaringType == null || m.DeclaringType.Assembly == typeof(ModPins).Assembly) continue; // our own code changes with every release
+                string? mod = ModName(m.DeclaringType.Assembly);
                 if (mod == null) continue; // the game's own code: CopyPins and the game-update watcher
                 var info = HarmonyLib.Harmony.GetPatchInfo(m);
                 if (info == null) continue;

@@ -577,3 +577,10 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   calls/tick, 0.009 ms/tick (mostly ForbidUtility); door/pawn cost grid per path search 0.004 ms/tick, its per-tick
   lists 0.001: nothing worth building. The overseer CompTick row was missing (short type name; v1.0.38 uses the full
   name). The picture stood aside for Simple Baby Carry at start (v1.0.37 rule too strict; ADR-0074).
+- 2026-12-21 review of v1.0.31-v1.0.39 (player's request): one bug, fixed in v1.0.40: ModPins counted our own assembly as
+  "another mod", so any release of ours would have looked like a mod update and taken out hooks of ours. Checked and
+  fine: K5 wraps (stateful ones rethrow; ReserversOf fills a HashSet, so a retry adds nothing twice), trim group gates
+  match their hooks' settings, K8 hook parameter names against 1.7.5041 (DoTend medicine, SetPolluted cell,
+  SetUnderTerrain c, RemoveGravshipTerrainUnsafe cell, ConsumeRequiredOffering psychicRitual), vanilla beauty average
+  order and float sums identical, BarPicture bookkeeping in vanilla's order (Entries before DrawLocs), CompatAuto never
+  re-patches at run time (so hooks taken out by ModPins stay out), watched mode doesn't patch other mods' methods.
