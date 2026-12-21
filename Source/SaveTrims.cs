@@ -38,7 +38,8 @@ public static class SaveTrims
             vacGrid = AccessTools.Field(vge, "vacBarrierColorGrid");
             vacBase = AccessTools.Field(vacUtil, "BaseColor");
             var m = AccessTools.Method(vge, "ExposeData");
-            if (vacGrid?.FieldType == typeof(List<Color>) && vacBase?.FieldType == typeof(Color) && Small(m, 140))
+            if (vacGrid?.FieldType == typeof(List<Color>) && vacBase?.FieldType == typeof(Color) && Small(m, 140)
+                && Known(m!, "vacBarrierColorGrid", vacGrid, "MapComponent.ExposeData", "Array.Empty", "Scribe_Collections.Look", "List`1.get_Count", "CellIndices.get_NumGridCells", "MaintenanceAndDeterioration_MapComponent.GetDefaultList", "List`1.set_Capacity"))
             { h.Patch(m, prefix: new HarmonyMethod(typeof(SaveTrims), nameof(Vac_Prefix))); n++; }
             else Log.Warning("[BigMapPathing] Skip empty save grids: vacuum-barrier grid not patched (mod changed)");
         }
@@ -51,7 +52,8 @@ public static class SaveTrims
             var m = AccessTools.Method(light, "Expose_MuzzleGrid");
             var created = AccessTools.Field(rec, "createdAt");
             var intensity = AccessTools.Field(rec, "intensity");
-            if (muzzleGrid?.FieldType == rec.MakeArrayType() && created?.FieldType == typeof(int) && intensity?.FieldType == typeof(float) && Small(m, 160))
+            if (muzzleGrid?.FieldType == rec.MakeArrayType() && created?.FieldType == typeof(int) && intensity?.FieldType == typeof(float) && Small(m, 160)
+                && Known(m!, "muzzle_grid", muzzleGrid, "Enumerable.ToList", "List`1..ctor", "Array.Empty", "Scribe_Collections.Look", "List`1.get_Count", "LightingTracker.get_NumGridCells", "List`1.ToArray", "List`1.Clear"))
             {
                 anyRecentFlash = BuildAnyRecent(rec, created, intensity);
                 h.Patch(m, prefix: new HarmonyMethod(typeof(SaveTrims), nameof(Muzzle_Prefix))); n++;
@@ -64,7 +66,8 @@ public static class SaveTrims
         {
             dangerArray = AccessTools.Field(danger, "dangerArray");
             var m = AccessTools.Method(danger, "ExposeData");
-            if (dangerArray?.FieldType == typeof(int[]) && Small(m, 130))
+            if (dangerArray?.FieldType == typeof(int[]) && Small(m, 130)
+                && Known(m!, "dangerList", dangerArray, "MapComponent.ExposeData", "Enumerable.ToList", "Array.Empty", "Scribe_Collections.Look", "List`1.get_Count", "CellIndices.get_NumGridCells"))
             { h.Patch(m, prefix: new HarmonyMethod(typeof(SaveTrims), nameof(Danger_Prefix))); n++; }
             else Log.Warning("[BigMapPathing] Skip empty save grids: danger grid not patched (mod changed)");
         }
@@ -76,6 +79,36 @@ public static class SaveTrims
         if (m == null || m.DeclaringType == null) return false;
         try { var b = m.GetMethodBody()?.GetILAsByteArray(); return b != null && b.Length <= maxIl; }
         catch { return false; }
+    }
+
+    // v1.0.27 (audit D7): the size check alone would accept one more Scribe line (15-25 bytes). The method must call
+    // nothing outside the list checked against (2026-12-20: VGE 1.7, CE), exactly one Scribe call (the grid's), use
+    // only the grid's save key and store only into the grid field. Anything else: not patched, the grid is saved.
+    private static bool Known(MethodInfo m, string key, FieldInfo? grid, params string[] allowed)
+    {
+        try
+        {
+            int scribes = 0;
+            foreach (var ci in PatchProcessor.GetOriginalInstructions(m))
+            {
+                if (ci.operand is MethodBase mb)
+                {
+                    string name = $"{mb.DeclaringType?.Name}.{mb.Name}";
+                    if (Array.IndexOf(allowed, name) < 0) return Reject(m, "calls " + name);
+                    if (mb.DeclaringType != null && mb.DeclaringType.Name.StartsWith("Scribe")) scribes++;
+                }
+                else if (ci.operand is string str && str != key) return Reject(m, "uses the key " + str);
+                else if (ci.opcode == System.Reflection.Emit.OpCodes.Stfld && !(ci.operand is FieldInfo f && grid != null && f.Name == grid.Name && f.DeclaringType == grid.DeclaringType)) return Reject(m, "stores " + ci.operand);
+            }
+            return scribes == 1 || Reject(m, scribes + " Scribe calls");
+        }
+        catch (Exception e) { return Reject(m, e.Message); }
+    }
+
+    private static bool Reject(MethodInfo m, string why)
+    {
+        Log.Warning($"[BigMapPathing] Skip empty save grids: {m.DeclaringType?.Name}.{m.Name} changed ({why}); that grid is saved as usual.");
+        return false;
     }
 
     // (object array, int now) => any record with intensity > 0, createdAt >= 0 and now - createdAt <= 500

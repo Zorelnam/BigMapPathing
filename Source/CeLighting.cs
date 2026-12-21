@@ -92,6 +92,7 @@ public static class CeLighting
             Log.Message("[BigMapPathing] CE cover/light lookups speed-up stands aside: patched by " + AsideBy);
             return;
         }
+        CeCompat.Prepare(typeof(CeLighting), nameof(Cover_Prefix), nameof(Glow_Prefix), nameof(Before));
         h.Patch(cover, prefix: new HarmonyMethod(typeof(CeLighting), nameof(Cover_Prefix)) { priority = Priority.First - 1 });
         h.Patch(glow, prefix: new HarmonyMethod(typeof(CeLighting), nameof(Glow_Prefix)) { priority = Priority.First - 1 });
         LateChecks.Add("CE cover/light lookups", () =>
@@ -125,6 +126,10 @@ public static class CeLighting
                 bool fill = ins.Any(i => i.operand is System.Reflection.MethodInfo mi && mi.Name == "Fill" && mi.DeclaringType == typeof(Array));
                 bool minus1 = ins.Any(i => i.opcode == System.Reflection.Emit.OpCodes.Ldc_R4 && (float)i.operand == -1f);
                 if (!fill || !minus1) return "CE's " + m.Name + " differs from the version this was checked against";
+                // v1.0.27 (audit D9): CE must key the cache by the clock we write (TicksAbs); another clock would wipe on every lookup
+                bool abs = ins.Any(i => i.operand is System.Reflection.MethodInfo mi && mi.Name == "get_TicksAbs");
+                bool other = ins.Any(i => i.operand is System.Reflection.MethodInfo mi && mi.Name == "get_TicksGame");
+                if (!abs || other) return "CE's " + m.Name + " keys its cache by another clock";
             }
             return null;
         }

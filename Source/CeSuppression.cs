@@ -65,6 +65,7 @@ public static class CeSuppression
             Log.Message("[BigMapPathing] CE suppression speed-up stands aside: patched by " + string.Join(", ", others));
             return;
         }
+        CeCompat.Prepare(typeof(CeSuppression), nameof(Prefix));
         h.Patch(m, prefix: new HarmonyMethod(typeof(CeSuppression), nameof(Prefix)) { priority = Priority.First - 1 });
         LateChecks.Add("CE suppression along a bullet's path", () =>
         {
@@ -89,6 +90,13 @@ public static class CeSuppression
             var inRange = ins.Where(i => i.operand is MethodInfo mi && mi.Name == "PawnsInRange").Select(i => (MethodInfo)i.operand).First();
             if (near.DeclaringType != typeof(CEClosest) || inRange.DeclaringType != typeof(CEClosest) || inRange.GetParameters().Length != 3)
                 return "CE's lookups differ from the version this was checked against";
+            // v1.0.27 (audit D23): our copy passes (radius, behind: false, infront: true); CE must too
+            var np = near.GetParameters();
+            if (np.Length != 6 || np[3].ParameterType != typeof(float) || np[4].ParameterType != typeof(bool) || np[5].ParameterType != typeof(bool))
+                return "CE's segment lookup has other parameters";
+            int nAt = ins.FindIndex(i => i.operand is MethodInfo mi && mi.Name == "PawnsNearSegment");
+            if (nAt < 2 || ins[nAt - 2].opcode != OpCodes.Ldc_I4_0 || ins[nAt - 1].opcode != OpCodes.Ldc_I4_1)
+                return "CE's segment lookup flags differ from the version this was checked against";
             // the float pushed last before each lookup is its radius; the one before ApplySuppression its multiplier
             float? Before(string name)
             {
@@ -118,6 +126,7 @@ public static class CeSuppression
         map ??= __instance.Map;
         Calls++;
         busy = true;
+        bool applied = false;
         try
         {
             near.Clear(); // bugcheck: ok R6 re-entry is refused by 'busy' (Ready)
@@ -130,12 +139,18 @@ public static class CeSuppression
                 List<Thing> ce = CEClosest.PawnsNearSegment(muzzle, destination, map, radius, false, true).Except<Thing>(CEClosest.PawnsInRange(muzzle, map, radius)).ToList();
                 if (!ce.SequenceEqual(mine))
                     Guard.Trip($"pawns to suppress: ours [{string.Join(", ", mine.Select(t => t?.LabelShort ?? "null"))}], CE [{string.Join(", ", ce.Select(t => t?.LabelShort ?? "null"))}]");
-                foreach (var t in ce) apply!(__instance, (Pawn)t, 1f);
+                foreach (var t in ce) { applied = true; apply!(__instance, (Pawn)t, 1f); }
                 return false;
             }
             foreach (var t in CEClosest.PawnsNearSegment(muzzle, destination, map, radius, false, true))
-                if (near.Add(t)) apply!(__instance, (Pawn)t, 1f);
+                if (near.Add(t)) { applied = true; apply!(__instance, (Pawn)t, 1f); }
             return false;
+        }
+        catch (Exception e)
+        {
+            // v1.0.27 (audit D8): turn off once; CE's own pass only if nothing was applied yet (else pawns would get it twice)
+            Guard.Trip("error: " + e.Message);
+            return !applied;
         }
         finally { busy = false; near.Clear(); mine.Clear(); }
     }

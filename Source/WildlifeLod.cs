@@ -33,26 +33,23 @@ public static class WildlifeLod
     public const int HostileFarCells = 50;
 
     // Positions of spawned player-faction pawns on each map, refreshed once per tick (hostile LOD).
-    private static int playerPosTick = -1;
+    // v1.0.27 (audit D13): each map's list is kept and refilled once per tick instead of a new list per map per tick.
     private static readonly System.Collections.Generic.Dictionary<Map, System.Collections.Generic.List<IntVec3>> playerPos = new();
+    private static readonly System.Collections.Generic.Dictionary<Map, int> playerPosAt = new();
 
     private static bool NearPlayer(Pawn p) => NearPlayer(p, HostileFarCells);
 
     private static bool NearPlayer(Pawn p, int cells)
     {
         int now = Find.TickManager.TicksGame;
-        if (now != playerPosTick)
-        {
-            playerPosTick = now;
-            foreach (var l in playerPos.Values) l.Clear();
-            playerPos.Clear();
-        }
         Map map = p.Map;
-        if (!playerPos.TryGetValue(map, out var list))
+        if (!playerPos.TryGetValue(map, out var list)) playerPos[map] = list = new System.Collections.Generic.List<IntVec3>();
+        if (!playerPosAt.TryGetValue(map, out int at) || at != now)
         {
-            list = new System.Collections.Generic.List<IntVec3>();
-            foreach (Pawn o in map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer)) list.Add(o.Position);
-            playerPos[map] = list;
+            playerPosAt[map] = now;
+            list.Clear();
+            var mine = map.mapPawns.SpawnedPawnsInFaction(Faction.OfPlayer);
+            for (int i = 0; i < mine.Count; i++) list.Add(mine[i].Position);
         }
         IntVec3 c = p.Position;
         int r2 = cells * cells;
@@ -117,7 +114,7 @@ public static class WildlifeLod
 
     private static int viewRectTick = -1;
     private static Map? viewMap;
-    internal static void ForgetMap(Map map) { playerPos.Remove(map); if (ReferenceEquals(viewMap, map)) viewMap = null; } // v1.0.23 (B10)
+    internal static void ForgetMap(Map map) { playerPos.Remove(map); playerPosAt.Remove(map); if (ReferenceEquals(viewMap, map)) viewMap = null; } // v1.0.23 (B10)
     private static CellRect viewRect;
 
     /// <summary>Is this cell inside the camera view (+4 cells) of the map the player is looking at? Cached per tick.</summary>

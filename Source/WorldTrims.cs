@@ -45,7 +45,8 @@ public static class WorldTrims
         var candidates = map.mapPawns.AllPawnsSpawned
             .Where(p => p.Faction == null && p.RaceProps.Animal && !p.Dead && !p.InMentalState && !WildlifeLod.IsOnScreen(p)
                         && !Find.Selector.IsSelected(p) && !map.reservationManager.IsReservedByAnyoneOf(p, Faction.OfPlayer)
-                        && !map.designationManager.HasMapDesignationOn(p))
+                        && !map.designationManager.HasMapDesignationOn(p)
+                        && Verse.AI.Group.LordUtility.GetLord(p) == null && (p.questTags == null || p.questTags.Count == 0)) // v1.0.27 (audit D26a): herd migrations, quest animals
             .OrderByDescending(Dist)
             .ToList();
         int removed = 0;
@@ -144,6 +145,8 @@ public static class WorldTrims
         if (p.sown) return false;
         if (map.zoneManager.ZoneAt(p.Position) is Zone_Growing) return false;
         if (map.areaManager.Home[p.Position]) return false;
+        // v1.0.27 (audit D6): only plants the game regrows here; special ones (anima tree, Gauranlen, quest plants) never come back
+        if (!p.def.plant.cavePlant && map.Biome.CommonalityOfPlant(p.def) <= 0f) return false;
         return true;
     }
 
@@ -320,21 +323,34 @@ public static class WorldTrims
     }
 
     // Pawn.UpdateRateTicks (animals: 15) decides how often TickInterval runs; MaxTickIntervalRate caps it (15).
+    // Thing.DoTick reads both every tick, one right after the other: v1.0.27 (audit D14) works the answer out once.
+    private static Pawn? lastPawn;
+    private static int lastTick = -1, lastDeep;
+
+    private static int Deep(Pawn p)
+    {
+        int now = Find.TickManager.TicksGame;
+        if (ReferenceEquals(p, lastPawn) && now == lastTick) return lastDeep;
+        int baseInterval = BigMapPathingMod.Settings.deepWildInterval;
+        int deep = baseInterval <= 15 ? 0 : (int)(baseInterval * Adaptive.DeepFactor);
+        if (deep != 0 && !DeepEligible(p)) deep = 0;
+        if (deep > 60) Beats.Mark(p); // v1.0.27 (audit D1): its long interval update also runs the need/hediff-giver beats it missed
+        lastPawn = p; lastTick = now; lastDeep = deep;
+        return deep;
+    }
+
     public static void UpdateRate_Postfix(Pawn __instance, ref int __result)
     {
         if (HerdLod.Any && HerdLod.IsFollower(__instance)) { if (__result < HerdLod.FollowerInterval) __result = HerdLod.FollowerInterval; return; }
-        int baseInterval = BigMapPathingMod.Settings.deepWildInterval;
-        if (baseInterval <= 15) return;
-        int deep = (int)(baseInterval * Adaptive.DeepFactor);
-        if (deep > __result && DeepEligible(__instance)) __result = deep;
+        if (BigMapPathingMod.Settings.deepWildInterval <= 15) return;
+        int deep = Deep(__instance);
+        if (deep > __result) __result = deep;
     }
 
     public static void MaxRate_Postfix(Thing __instance, ref int __result)
     {
         if (HerdLod.Any && __instance is Pawn hp && HerdLod.IsFollower(hp)) { if (__result < HerdLod.FollowerInterval) __result = HerdLod.FollowerInterval; return; }
-        int baseInterval = BigMapPathingMod.Settings.deepWildInterval;
-        if (baseInterval <= 15) return;
-        int deep = (int)(baseInterval * Adaptive.DeepFactor);
-        if (deep > __result && __instance is Pawn p && DeepEligible(p)) __result = deep;
+        if (BigMapPathingMod.Settings.deepWildInterval <= 15) return;
+        if (__instance is Pawn p) { int deep = Deep(p); if (deep > __result) __result = deep; }
     }
 }

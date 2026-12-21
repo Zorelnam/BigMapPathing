@@ -26,10 +26,21 @@ public static class CeCompat
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void ApplyCe(Harmony h)
     {
-        CeFast.Apply(h);
+        try { CeFast.Apply(h); } catch (System.Exception e) { CeFast.AmmoAside = true; CeFast.AmmoAsideBy = "setup failed"; Log.Warning("[BigMapPathing] CE ammo-to-projectile speed-up off: " + e.Message); } // v1.0.27: audit D8
         try { CeLighting.Apply(h); } catch (System.Exception e) { CeLighting.Aside = true; CeLighting.AsideBy = "setup failed"; Log.Warning("[BigMapPathing] CE cover/light lookups speed-up off: " + e.Message); }
         try { CeLoadoutReuse.Apply(h); } catch (System.Exception e) { CeLoadoutReuse.Aside = true; CeLoadoutReuse.AsideBy = "setup failed"; Log.Warning("[BigMapPathing] CE loadout check reuse off: " + e.Message); }
         try { CeSuppression.Apply(h); } catch (System.Exception e) { CeSuppression.Aside = true; CeSuppression.AsideBy = "setup failed"; Log.Warning("[BigMapPathing] CE suppression speed-up off: " + e.Message); }
+    }
+
+    /// <summary>v1.0.27 (audit D8): compile our CE-typed patch methods now, so a CE member that changed fails here (and the
+    /// speed-up stays off) instead of at its first call inside CE's code.</summary>
+    public static void Prepare(System.Type t, params string[] names)
+    {
+        foreach (var n in names)
+        {
+            var m = AccessTools.Method(t, n) ?? throw new System.MissingMethodException(t.Name, n);
+            RuntimeHelpers.PrepareMethod(m.MethodHandle);
+        }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

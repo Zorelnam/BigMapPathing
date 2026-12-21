@@ -120,11 +120,13 @@ public static class WorldPawnTrims
         return null;
     }
 
-    public static void ShouldMothball_Postfix(Pawn p, ref bool __result)
+    public static void ShouldMothball_Postfix(WorldPawns __instance, Pawn p, ref bool __result)
     {
-        if (__result || !BigMapPathingMod.Settings.aggressiveMothball) return;
+        if (__result || !BigMapPathingMod.Settings.aggressiveMothball || preventing == null) return;
         try
         {
+            // v1.0.27 (audit D24): override only the hediff blocker; any other "no" (from the game or a mod) stands
+            if (preventing(__instance, p) == null) return;
             if (Protection(p) != null) return;
             __result = true;
             ExtraMothballed++;
@@ -138,9 +140,10 @@ public static class WorldPawnTrims
         var wp = Find.WorldPawns;
         if (wp == null || shouldMothball == null) return 0;
         ResetIfNewGame();
-        if (mothballedAt.Count > 5000) mothballedAt.Clear(); // pawns discarded before the game's next check
         var alive = aliveRef(wp);
         var moth = mothballedRef(wp);
+        // pawns discarded before the game's next check; v1.0.27 (audit D26b): drop only those, not the ones still waiting
+        if (mothballedAt.Count > 5000) foreach (var gone in mothballedAt.Keys.Where(k => !moth.Contains(k)).ToList()) mothballedAt.Remove(gone);
         int n = 0, now = Find.TickManager.TicksGame;
         foreach (var p in alive.ToList())
         {

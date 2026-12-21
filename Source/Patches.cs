@@ -190,6 +190,8 @@ public static class Patches
                 postfix: new HarmonyMethod(typeof(WorldTrims), nameof(WorldTrims.UpdateRate_Postfix)));
             harmony.Patch(AccessTools.PropertyGetter(typeof(Thing), "MaxTickIntervalRate"),
                 postfix: new HarmonyMethod(typeof(WorldTrims), nameof(WorldTrims.MaxRate_Postfix)));
+            harmony.Patch(AccessTools.Method(typeof(Pawn), "TickInterval", new[] { typeof(int) }), // v1.0.27: audit D1
+                postfix: new HarmonyMethod(typeof(Beats), nameof(Beats.TickInterval_Postfix)));
         });
 
         // ---- v0.10 ----

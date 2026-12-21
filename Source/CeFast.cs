@@ -39,10 +39,20 @@ public static class CeFast
             Log.Message("[BigMapPathing] CE ammo-to-projectile speed-up stands aside" + (others.Count > 0 ? ": patched by " + AmmoAsideBy : ": CE code not found"));
             return;
         }
+        CeCompat.Prepare(typeof(CeFast), nameof(Cur_Prefix), nameof(Sel_Prefix), nameof(Find), nameof(Check_Postfix));
         h.Patch(cur, prefix: new HarmonyMethod(typeof(CeFast), nameof(Cur_Prefix)) { priority = Priority.First },
             postfix: new HarmonyMethod(typeof(CeFast), nameof(Check_Postfix)) { priority = Priority.Last });
         h.Patch(sel, prefix: new HarmonyMethod(typeof(CeFast), nameof(Sel_Prefix)) { priority = Priority.First },
             postfix: new HarmonyMethod(typeof(CeFast), nameof(Check_Postfix)) { priority = Priority.Last });
+        // v1.0.27 (audit D22): a mod that patches these later (at game start) is noticed too
+        LateChecks.Add("CE ammo to projectile", () =>
+        {
+            if (AmmoAside) return;
+            var late = LateChecks.Others(cur, sel);
+            if (late.Count == 0) return;
+            AmmoAside = true; AmmoAsideBy = string.Join(", ", late);
+            Log.Message("[BigMapPathing] CE ammo-to-projectile speed-up stands aside (seen at game start): patched by " + AmmoAsideBy);
+        });
     }
 
     public struct AmmoState { public bool check; public ThingDef? mine; }
@@ -63,7 +73,7 @@ public static class CeFast
             __result = r;
             return false;
         }
-        catch { return true; }
+        catch (Exception e) { AmmoGuard.Trip("error: " + e.Message); return true; } // v1.0.27 (audit D8): once, not on every call
     }
 
     // CE: Props.ammoSet?.ammoTypes?.FirstOrDefault(x => x.ammo == SelectedAmmo)?.projectile ?? parent.def.Verbs.FirstOrDefault()?.defaultProjectile
@@ -80,7 +90,7 @@ public static class CeFast
             __result = r;
             return false;
         }
-        catch { return true; }
+        catch (Exception e) { AmmoGuard.Trip("error: " + e.Message); return true; }
     }
 
     private static ThingDef? Find(CompAmmoUser comp, AmmoDef? ammo, bool nullSafeVerbs)
@@ -137,6 +147,7 @@ public static class CeLoadoutReuse
         var gp = AccessTools.Method(typeof(JobGiver_UpdateLoadout), nameof(JobGiver_UpdateLoadout.GetPriority));
         var sorter = AccessTools.Method(typeof(Verse.AI.ThinkNode_PrioritySorter), nameof(Verse.AI.ThinkNode_PrioritySorter.TryIssueJobPackage));
         if (gp == null || sorter == null) { Aside = true; AsideBy = "CE code not found"; return; }
+        CeCompat.Prepare(typeof(CeLoadoutReuse), nameof(Prefix), nameof(Postfix));
         h.Patch(sorter, prefix: new HarmonyMethod(typeof(CeLoadoutReuse), nameof(Sorter_Prefix)) { priority = Priority.First },
             finalizer: new HarmonyMethod(typeof(CeLoadoutReuse), nameof(Sorter_Finalizer)) { priority = Priority.Last });
         h.Patch(gp, prefix: new HarmonyMethod(typeof(CeLoadoutReuse), nameof(Prefix)) { priority = Priority.Last },

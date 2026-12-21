@@ -41,6 +41,8 @@ different method. Reviewed 2026-12-08 (v0.84.1).
 | `Zone.AddCell/RemoveCell`, `ListerMergeables.Notify_SlotGroupChanged`, `StorageGroup.InitFrom/RemoveMember` | MergeFast (postfix, v1.0.26: bumps its storage-group epoch), WorkSkip and RefuelWake (zone postfixes) | Each only marks its own data stale (an int bump or a clear); none reads another's state. |
 | `GenClosest.<ClosestThingReachable>g__GlobalValidator` | ColonyFast (v1.0.26: transpiler reordering job check before reachability; the old prefix only as fallback) | One of the two, never both: the prefix is installed only when the transpiler didn't match. |
 
+| `Pawn.TickInterval` | Beats (postfix, v1.0.27: runs missed need/hediff-giver beats for pawns our trims stretched), PawnProfiler (timer/prefix/finalizer, off by default) | The profiler times the call; the postfix adds a little to the time it measures for marked pawns only. Neither reads the other. |
+
 ## Linked code through different methods
 | Area | Features | Note |
 |---|---|---|

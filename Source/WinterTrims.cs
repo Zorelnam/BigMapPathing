@@ -1,3 +1,4 @@
+using System;
 using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
@@ -29,6 +30,8 @@ public static class WinterTrims
     public static void Apply(Harmony h)
     {
         steadyMap = AccessTools.FieldRefAccess<SteadyEnvironmentEffects, Map>("map");
+        snowNoise = AccessTools.FieldRefAccess<SteadyEnvironmentEffects, Verse.Noise.ModuleBase>("snowNoise");
+        canHaveSnow = AccessTools.MethodDelegate<Func<SnowGrid, int, bool>>(AccessTools.Method(typeof(SnowGrid), "CanHaveSnow"));
         h.Patch(AccessTools.Method(typeof(SteadyEnvironmentEffects), "AddFallenSnowAt"),
             prefix: new HarmonyMethod(typeof(WinterTrims), nameof(FallenSnow_Prefix)));
     }
@@ -40,13 +43,19 @@ public static class WinterTrims
             prefix: new HarmonyMethod(typeof(WinterTrims), nameof(CreateFleck_Prefix)));
     }
 
+    private static AccessTools.FieldRef<SteadyEnvironmentEffects, Verse.Noise.ModuleBase>? snowNoise;
+    private static Func<SnowGrid, int, bool>? canHaveSnow;
+
     public static bool FallenSnow_Prefix(SteadyEnvironmentEffects __instance, IntVec3 c, float baseAmount, bool __runOriginal)
     {
         if (!__runOriginal) return false;
         if (!BigMapPathingMod.Settings.skipFullSnow || baseAmount <= 0f || steadyMap == null) return true;
         Map map = steadyMap(__instance);
         if (map?.snowGrid == null) return true;
-        if (map.snowGrid.GetDepth(c) >= 0.999f)
+        // v1.0.27 (audit D20 and more, 1.7 checked): skip only when the game's call would change nothing. Below 1.0 it
+        // still tops the cell up to 1.0 (with a Rand draw in the mesh check); on a cell that can't hold snow it zeroes
+        // it; and its first call makes the noise with a Rand draw. The old 0.999 test skipped all three.
+        if (snowNoise!(__instance) != null && map.snowGrid.GetDepth(c) >= 1f && canHaveSnow!(map.snowGrid, map.cellIndices.CellToIndex(c)))
         {
             SnowSkips++;
             return false;

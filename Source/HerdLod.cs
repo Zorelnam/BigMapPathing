@@ -110,7 +110,9 @@ public static class HerdLod
         lastInterval.Remove(f);
         if (f.Destroyed || !f.Spawned) return; // despawning deregisters it anyway; spawning registers it again
         tickDeltaRef!(f) = Math.Max(0, pending); // its next normal tick does the interval update with the time it missed
+        if (pending > 60) Beats.Mark(f); // v1.0.27 (audit D1): that one update also runs the need/hediff-giver beats it missed
         Find.TickManager.RegisterAllTickabilityFor(f);
+        if (WanderJump.Stalled(f)) WanderJump.Resume(f); // v1.0.27 (audit D4): a teleported follower lost its wander path
     }
 
     // After a rebuild: followers go off the tick list, everything else we took off goes back.
@@ -171,7 +173,7 @@ public static class HerdLod
         for (int i = 0; i < herd.Count; i++)
         {
             Pawn f = herd[i];
-            if (f.Destroyed || !f.Spawned || f.Map != map || f.Dead) return true;
+            if (f.Destroyed || !f.Spawned || f.Map != map || f.Dead || f.Faction != null || f.Downed || f.InMentalState) return true; // v1.0.27: audit D10
             int dx = f.Position.x - lp.x, dz = f.Position.z - lp.z;
             if (dx * dx + dz * dz > r2) return true; // the leader walked off: the herd wakes and follows normally
         }
@@ -191,7 +193,8 @@ public static class HerdLod
             {
                 f.TickMothballed(delta); // age (and its effects), records
                 CopyNeeds(leader, f);
-                if (f.health.hediffSet.hediffs.Count != 0) f.health.HealthTickInterval(delta); // pregnancy, illness...
+                f.health.HealthTickInterval(delta); // pregnancy, illness, and (v1.0.27, audit D12) hediff givers: cold, heat
+                Beats.CatchUp(f, delta, needs: false, suspended: false); // the giver beats one call doesn't count (needs are copied)
                 FollowerTicks++;
             }
             catch (Exception e)
@@ -443,6 +446,7 @@ public static class HerdLod
         JobDef? j = p.CurJobDef;
         // v0.43.1: grazing/eating and resting animals may join too (a follower shares the leader's needs)
         if (j == JobDefOf.LayDown || j == JobDefOf.Ingest) return true;
+        if (j == null && off.Contains(p)) return true; // v1.0.27 (audit D11): a follower whose meal we ended has no job; it stays in its herd
         return j == JobDefOf.GotoWander || j == JobDefOf.Wait_Wander || j == JobDefOf.Wait || j == JobDefOf.Wait_MaintainPosture;
     }
 

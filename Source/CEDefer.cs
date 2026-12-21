@@ -15,6 +15,10 @@ namespace BigMapPathing;
 /// to CE in spawn order, stably sorted by x. CE's insertion is a stable sort by x of the spawn order, so its lists
 /// come out exactly the same, but each insertion now finds its place at once. Things removed in between are skipped
 /// (CE's own removal ignores things it doesn't track yet).
+/// Checked 2026-12-21 (audit D25): CE reads these lists only from projectiles, suppression, verbs and two AI comps, none
+/// of which run during map generation. One thing differs: CE registers a held thing early if its Position is set while
+/// spawned (Notify_ThingPositionChanged registers unknown things); the lists still end sorted by x, only the order of
+/// things with the same x can differ.
 /// </summary>
 public static class CEDefer
 {

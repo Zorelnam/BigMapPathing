@@ -29,7 +29,7 @@ public static class WanderJump
     private const int CheckInterval = 30, ScreenMargin = 15;
     private const float MaxJumpCells = 40f;
 
-    private sealed class Trip { public Pawn pawn = null!; public Job job = null!; public IntVec3 start, dest; public PathEndMode peMode; public int startTick, arriveTick; }
+    private sealed class Trip { public Pawn pawn = null!; public Job job = null!; public int jobId; public IntVec3 start, dest; public PathEndMode peMode; public int startTick, arriveTick; }
 
     private static readonly Dictionary<Pawn, Trip> trips = new();
     private static readonly List<Trip> buf = new();
@@ -78,7 +78,7 @@ public static class WanderJump
             int now = Find.TickManager.TicksGame;
             int ticks = Mathf.Max(1, Mathf.CeilToInt(dist * p.TicksPerMoveCardinal * TerrainFactor));
             __instance.StopDead();
-            trips[p] = new Trip { pawn = p, job = job, start = start, dest = cell, peMode = peMode, startTick = now, arriveTick = now + ticks };
+            trips[p] = new Trip { pawn = p, job = job, jobId = job.loadID, start = start, dest = cell, peMode = peMode, startTick = now, arriveTick = now + ticks };
             return false; // no path search, no walking
         }
         catch (Exception e)
@@ -89,13 +89,16 @@ public static class WanderJump
         }
     }
 
+    // v1.0.27 (audit D3): the game reuses Job objects from a pool; the same object can come back as a different job.
+    private static bool SameJob(Pawn p, Trip t) => ReferenceEquals(p.CurJob, t.job) && t.job.loadID == t.jobId;
+
     private static bool Near(Map map, IntVec3 c) => WildlifeLod.IsNearScreen(map, c, ScreenMargin);
 
     // ---------------- every tick (Map.MapPostTick) ----------------
     public static void MapTick(Map map)
     {
         if (!ReferenceEquals(game, Current.Game)) { trips.Clear(); game = Current.Game; healed = false; }
-        if (!healed) { healed = true; Heal(map); }
+        if (!healed && (S.wanderJump || S.herdLod)) { healed = true; Heal(map); } // v1.0.27 (audit D18): never with both off
         if (trips.Count == 0) return;
         if (!(S.wanderJump && SelfChecks.Wander.Active)) { FinishAll(); return; }
         int now = Find.TickManager.TicksGame;
@@ -106,7 +109,7 @@ public static class WanderJump
             Trip t = buf[i];
             Pawn p = t.pawn;
             if (!trips.TryGetValue(p, out var cur) || cur != t) continue;
-            if (p.Destroyed || !p.Spawned || p.CurJob != t.job || p.Dead || p.Downed) { Remove(p); Abandoned++; continue; }
+            if (p.Destroyed || !p.Spawned || !SameJob(p, t) || p.Dead || p.Downed) { Remove(p); Abandoned++; continue; }
             if (now >= t.arriveTick) { Arrive(t); continue; }
             if ((now + p.thingIDNumber) % CheckInterval == 0 && ShouldInterrupt(t, now)) Interrupt(p);
         }
@@ -185,7 +188,7 @@ public static class WanderJump
         if (!trips.TryGetValue(p, out var t)) return;
         trips.Remove(p);
         Interrupted++;
-        if (!p.Spawned || p.Destroyed || p.CurJob != t.job) return;
+        if (!p.Spawned || p.Destroyed || !SameJob(p, t)) return;
         Map map = p.Map;
         IntVec3 c = Along(t, Find.TickManager.TicksGame);
         if (c != p.Position && c.InBounds(map) && c.Standable(map) && map.reachability.CanReach(p.Position, c, PathEndMode.OnCell, TraverseParms.For(p)))
@@ -208,7 +211,7 @@ public static class WanderJump
     /// <summary>The pawn started another job (or is leaving the map): drop the trip, it stays where it is.</summary>
     public static void JobChanged(Pawn p, Job newJob)
     {
-        if (trips.TryGetValue(p, out var t) && t.job != newJob) { trips.Remove(p); Abandoned++; }
+        if (trips.TryGetValue(p, out var t) && (!ReferenceEquals(t.job, newJob) || newJob.loadID != t.jobId)) { trips.Remove(p); Abandoned++; }
     }
 
     public static void Remove(Pawn p) => trips.Remove(p);
@@ -234,14 +237,28 @@ public static class WanderJump
                 Pawn p = pawns[i];
                 try
                 {
-                    if (p.Faction != null || !p.RaceProps.Animal || p.CurJob?.def != JobDefOf.GotoWander || p.pather == null || p.pather.Moving) continue;
-                    IntVec3 c = p.CurJob.targetA.Cell;
-                    if (!c.IsValid || c == p.Position) continue;
-                    p.pather.StartPath(c, PathEndMode.OnCell);
+                    if (p.Faction != null || !p.RaceProps.Animal || !Stalled(p)) continue;
+                    p.pather.StartPath(p.CurJob!.targetA.Cell, PathEndMode.OnCell);
                 }
                 catch { }
             }
         }
+    }
+
+    /// <summary>A wild animal on a wander job whose path is gone (teleported by a herd jump, or saved mid-trip).</summary>
+    public static bool Stalled(Pawn p)
+    {
+        if (!p.Spawned || p.Dead || p.pather == null || p.pather.Moving || p.CurJob?.def != JobDefOf.GotoWander) return false;
+        if (trips.Count != 0 && trips.ContainsKey(p)) return false; // waiting on its own trip
+        IntVec3 c = p.CurJob.targetA.Cell;
+        return c.IsValid && c != p.Position;
+    }
+
+    /// <summary>v1.0.27 (audit D4): give a stalled animal its path again (off-screen this simply starts a new trip).</summary>
+    public static void Resume(Pawn p)
+    {
+        try { p.pather.StartPath(p.CurJob!.targetA.Cell, PathEndMode.OnCell); }
+        catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Wander path restart failed for {p}: {e.Message}", 77140464); }
     }
 
     // Paranoid mode: an animal that jumped must stand on a valid, standable cell.

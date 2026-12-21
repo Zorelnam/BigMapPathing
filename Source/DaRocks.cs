@@ -37,6 +37,19 @@ public static class DaRocks
     private static Type? compType;
     private static FieldInfo? fEmerging, fNatural, fCanEmerge, fSustainer, fThreshold;
     private static bool wasOn;
+    // v1.0.27 (audit D15): compiled field reads (the types exist only at runtime) instead of boxing FieldInfo.GetValue
+    private static Func<object, int>? gEmerging, gNatural;
+    private static Func<object, bool>? gCanEmerge;
+    private static Func<object, object?>? gSustainer;
+    private static Func<object, float>? gThreshold;
+
+    private static Func<object, T> Getter<T>(FieldInfo f)
+    {
+        var o = System.Linq.Expressions.Expression.Parameter(typeof(object));
+        var body = System.Linq.Expressions.Expression.Convert(
+            System.Linq.Expressions.Expression.Field(System.Linq.Expressions.Expression.Convert(o, f.DeclaringType!), f), typeof(T));
+        return System.Linq.Expressions.Expression.Lambda<Func<object, T>>(body, o).Compile();
+    }
 
     public static int ParkedNow => parked.Count;
     public static int LastSeen;
@@ -66,6 +79,10 @@ public static class DaRocks
         var damage = AccessTools.DeclaredMethod(compType, "PostPostApplyDamage");
         if (fEmerging == null || fNatural == null || fCanEmerge == null || fSustainer == null || fThreshold == null || tick == null || interval == null || damage == null)
         { AsideBy = "the mod's code differs from the version this was checked against"; return; }
+        if (fEmerging.FieldType != typeof(int) || fNatural.FieldType != typeof(int) || fCanEmerge.FieldType != typeof(bool) || fThreshold.FieldType != typeof(float))
+        { AsideBy = "the mod's field types differ from the version this was checked against"; return; }
+        gEmerging = Getter<int>(fEmerging); gNatural = Getter<int>(fNatural); gCanEmerge = Getter<bool>(fCanEmerge);
+        gSustainer = Getter<object>(fSustainer); gThreshold = Getter<float>(fThreshold);
         // the rock's own tick: ThingWithComps.Tick/TickInterval → its one part
         var watched = new MethodBase?[] { tick, interval, AccessTools.DeclaredMethod(compType, "DamageCheck"),
             AccessTools.DeclaredMethod(typeof(ThingWithComps), "Tick"), AccessTools.DeclaredMethod(typeof(ThingWithComps), "TickInterval") };
@@ -127,11 +144,11 @@ public static class DaRocks
             if (Ticks(c.GetType())) return "another part that ticks: " + c.GetType().Name;
         }
         if (comp == null) return "no emerging-animal part";
-        if ((int)fEmerging!.GetValue(comp) > 0) return "emerging";
-        if ((int)fNatural!.GetValue(comp) > 0) return "natural emergence countdown";
-        if (fSustainer!.GetValue(comp) != null) return "sound playing";
-        if (!(bool)fCanEmerge!.GetValue(comp)) return null;
-        float threshold = (float)fThreshold!.GetValue(comp.props);
+        if (gEmerging!(comp) > 0) return "emerging";
+        if (gNatural!(comp) > 0) return "natural emergence countdown";
+        if (gSustainer!(comp) != null) return "sound playing";
+        if (!gCanEmerge!(comp)) return null;
+        float threshold = gThreshold!(comp.props);
         return (float)t.HitPoints / t.MaxHitPoints < threshold ? "health below the emerge threshold" : null; // the game's own test
     }
 
@@ -151,8 +168,7 @@ public static class DaRocks
     /// <summary>From our MapPostTick postfix: every 250 ticks (offset by map) check parked rocks and park quiet ones.</summary>
     public static void MapTick(Map map)
     {
-        if (Aside) return;
-        bool on = S.compatDaRocks;
+        bool on = S.compatDaRocks && !Aside; // v1.0.27 (audit D26c): standing aside later also gives the rocks their ticks back
         if (!on)
         {
             if (wasOn) { buf.AddRange(parked); foreach (var t in buf) Unpark(t); buf.Clear(); wasOn = false; }
