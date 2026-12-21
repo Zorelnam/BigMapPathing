@@ -30,6 +30,21 @@ public static class Presets
         cachedFrame = -1;
     }
 
+    /// <summary>v1.0.34 (audit K2): a speed preset's values on a copy, nothing applied or written.</summary>
+    public static BigMapPathingSettings ValuesOn(BigMapPathingSettings src, int level) { var t = src.Copy(); Values(t, level); return t; }
+
+    /// <summary>v1.0.34 (audit K2): puts every setting of <paramref name="src"/> into the live settings and runs the
+    /// same "settings changed" steps as a preset, without writing the file.</summary>
+    public static void Use(BigMapPathingSettings src)
+    {
+        var s = BigMapPathingMod.Settings;
+        foreach (var fi in settingFields) fi.SetValue(s, fi.GetValue(src));
+        SectionSpread.Sync(); UiHooks.Sync(); WorkSkip.Sync(); BillScan.SyncUsable();
+        FastSearch.SpeedAware = s.speedAwareHeuristic; FastSearch.TerrainAware = s.terrainAwareHeuristic;
+        FastSearch.LongTripColonist = s.longTripColonist; NearCellFast.Enabled = s.fastNearCellSearch;
+        cachedFrame = -1;
+    }
+
     /// <summary>v1.0.23 (audit A12): the values a preset writes, with no side effects. Apply and Current both use it,
     /// so "Current" compares every option the preset sets.</summary>
     private static void Values(BigMapPathingSettings s, int level)

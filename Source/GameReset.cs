@@ -38,7 +38,7 @@ public static class GameReset
         (typeof(AutosaveRealTime), "game"),
         (typeof(BillWake), "game"), (typeof(BillWake), "sleeping"),
         (typeof(WorldPawnTrims), "mothGame"),
-        (typeof(StarvingFoodScan), "memoGame"), (typeof(StarvingFoodScan), "emptyAt"), (typeof(StarvingFoodScan), "ctx"), (typeof(RefuelWake), "sleeping"), (typeof(PawnListReuse), "cached"), (typeof(ReqApparelFast), "cacheFor"), (typeof(ReqApparelFast), "cache"), (typeof(RefuelWake), "wakeDefs"), (typeof(RefuelWake), "buf"), (typeof(RefuelWake), "game"), (typeof(RefuelWake), "searching"), (typeof(StarvingFoodScan), "dietPawn"), (typeof(StarvingFoodScan), "dietRejects"), (typeof(StarvingFoodScan), "fromMate"), (typeof(StarvingFoodScan), "foundNear"), (typeof(StarvingFoodScan), "nearCheck"), (typeof(TestRunner), "map"), (typeof(TestRunner), "game"),
+        (typeof(StarvingFoodScan), "memoGame"), (typeof(StarvingFoodScan), "emptyAt"), (typeof(StarvingFoodScan), "ctx"), (typeof(RefuelWake), "sleeping"), (typeof(PawnListReuse), "cached"), (typeof(ReqApparelFast), "cacheFor"), (typeof(ReqApparelFast), "cache"), (typeof(RefuelWake), "wakeDefs"), (typeof(RefuelWake), "buf"), (typeof(RefuelWake), "game"), (typeof(RefuelWake), "searching"), (typeof(StarvingFoodScan), "dietPawn"), (typeof(StarvingFoodScan), "dietRejects"), (typeof(StarvingFoodScan), "fromMate"), (typeof(StarvingFoodScan), "foundNear"), (typeof(StarvingFoodScan), "nearCheck"), (typeof(TestRunner), "map"), (typeof(TestRunner), "game"), (typeof(CalmAB), "game"),
         (typeof(HerdLod), "mateOf"), (typeof(HerdLod), "mateBuf"),
         (typeof(SmallFast), "memoWorld"), (typeof(SmallFast), "comfyTm"), (typeof(SmallFast), "comfy"), (typeof(SmallFast), "tileHasRock"),
         (typeof(TurretIdle), "tmSeen"),
@@ -96,6 +96,7 @@ public static class GameReset
 
     public static void Postfix()
     {
+        try { CalmAB.GameLeft(); } catch (Exception e) { Log.Warning("[BigMapPathing] Calm A/B: " + e.Message); } // v1.0.34: puts your settings back
         foreach (var fi in resolved)
         {
             try

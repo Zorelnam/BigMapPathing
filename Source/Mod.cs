@@ -1139,6 +1139,15 @@ public class BigMapPathingMod : Mod
             }
             l.Gap(4f);
             Note(l, "    Automated test: " + TestRunner.Status);
+            // v1.0.34 (audit K2, ADR-0072): calm A/B inside one game
+            if (Current.ProgramState == ProgramState.Playing && !TestRunner.Running)
+            {
+                if (CalmAB.Running ? l.ButtonText("    Stop the calm A/B test") : l.ButtonText("    Calm A/B speed test: Vanilla-safe values vs your settings (~9 game hours)"))
+                {
+                    if (CalmAB.Running) CalmAB.Stop(); else CalmAB.Start();
+                }
+                if (CalmAB.Status.Length > 0) Note(l, "        " + CalmAB.Status);
+            }
             s.testDefenders = IntSlider(l, $"        Battle test: {s.testDefenders} armed colonists", s.testDefenders, 5, 60, "How many armed, drafted colonists the battle test spawns. Default 20.");
             s.testRaidPoints = IntSlider(l, $"        Battle test: raid of {s.testRaidPoints} points", s.testRaidPoints, 500, 20000, "Raid strength. Default 5,000.") / 100 * 100;
             s.testBattleSeconds = IntSlider(l, $"        Battle test: {s.testBattleSeconds} s of fighting", s.testBattleSeconds, 60, 900, "Real seconds at normal speed after the spawn. Default 300.");

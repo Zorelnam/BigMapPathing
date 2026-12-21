@@ -20,7 +20,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `AttackTargetFinder.BestShootTargetFromCurrentPosition` | CombatProfiler (timer) |
 | `AttackTargetFinder.GetShootingTargetScore` | CombatProfiler (timer) |
 | `AttackTargetsCache.GetPotentialTargetsFor` | CombatProfiler (timer) |
-| `Autosaver.AutosaverTick` | AutosaveRealTime (prefix), TestRunner (prefix) |
+| ⚠ `Autosaver.AutosaverTick` | AutosaveRealTime (prefix), CalmAB (prefix), TestRunner (prefix) |
 | `BeautyDrawer.BeautyDrawerOnGUI` | UiProfiler (timer) |
 | `BeautyUtility.AverageBeautyPerceptible` | ColonyFast (prefix) |
 | `BillStack.AddBill` | WorkSkip (postfix) |
@@ -316,7 +316,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | ⚠ `SteadyEnvironmentEffects.TryDoDeteriorate` | GroundFast (prefix), MapProfiler (timer), MapTrims (prefix) |
 | `StoreUtility.NoStorageBlockersIn` | ColonyFast (postfix), ColonyFast (prefix), ColonyFast (transpiler) |
 | `StoreUtility.TryFindBestBetterStorageFor` | PawnProfiler (timer) |
-| `Storyteller.StorytellerTick` | StorytellerProfiler (finalizer), StorytellerProfiler (prefix) |
+| `Storyteller.StorytellerTick` | CalmAB (prefix), StorytellerProfiler (finalizer), StorytellerProfiler (prefix) |
 | `SuppressionUtility.GetCoverPositionFrom` | CombatProfiler (timer) |
 | `SuppressionUtility.GetRunForCoverJob` | CombatProfiler (timer) |
 | `SuppressionUtility.TryRequestHelp` | CombatProfiler (timer) |
@@ -355,9 +355,9 @@ features hook the same method (fine when intended; check the order/priority and 
 | `ThinkNode_PrioritySorter.TryIssueJobPackage` | CeLoadoutReuse (finalizer), CeLoadoutReuse (prefix), PawnProfiler (timer) |
 | `ThoughtHandler.TotalMoodOffset` | MoodTotalFast (prefix), PawnProfiler (timer) |
 | `TickList.Tick` | TickPhases (finalizer), TickPhases (prefix) |
-| `TickManager.DoSingleTick` | SpeedTrims (finalizer), SpeedTrims (prefix), StatProfiler (finalizer), StatProfiler (prefix) |
+| ⚠ `TickManager.DoSingleTick` | CalmAB (postfix), SpeedTrims (finalizer), SpeedTrims (prefix), StatProfiler (finalizer), StatProfiler (prefix) |
 | `TickManager.get_TickRateMultiplier` | SpeedTrims (postfix) |
-| ⚠ `TickManager.TickManagerUpdate` | FrameCap (postfix), FrameCap (transpiler), Hitches (prefix), SpeedTrims (postfix) |
+| ⚠ `TickManager.TickManagerUpdate` | CalmAB (postfix), FrameCap (postfix), FrameCap (transpiler), Hitches (prefix), SpeedTrims (postfix) |
 | `TimeSlower.get_ForcedNormalSpeed` | SpeedTrims (postfix) |
 | `TooltipGiverList.DispenseAllThingTooltips` | UiProfiler (timer) |
 | `TraitSet.GainTrait` | SmallFast (prefix (forget memo)) |
@@ -422,6 +422,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **BillProfiler**: `WorkGiver_DoBill.IsUsableIngredient`, `WorkGiver_DoBill.JobOnThing`, `WorkGiver_DoBill.TryFindBestBillIngredients`
 - **BillScan**: `WorkGiver_DoBill.IsUsableIngredient`, `WorkGiver_DoBill.TryFindBestBillIngredients`
 - **BillWake**: `Dialog_BillConfig.DoWindowContents`, `ListerThings.Add`, `Thing.TryAbsorbStack`, `WorkGiver_DoBill.StartOrResumeBillJob`
+- **CalmAB**: `Autosaver.AutosaverTick`, `Storyteller.StorytellerTick`, `TickManager.DoSingleTick`, `TickManager.TickManagerUpdate`
 - **CameraFeatures**: `CameraDriver.CameraDriverOnGUI`, `CameraDriver.Expose`, `CameraDriver.get_CurrentZoom`, `CameraDriver.Update`, `DynamicDrawManager.DrawDynamicThings`, `Pawn.DynamicDrawPhaseAt`, `RememberedCameraPos.ExposeData`, `ThingOverlays.ThingOverlaysOnGUI`
 - **CEDefer**: `Harmony_Thing_SpawnSetup.Postfix`, `MapGenerator.GenerateMap`
 - **CeFast**: `CompAmmoUser.get_CurAmmoProjectile`, `CompAmmoUser.get_SelectedAmmoProjectile`

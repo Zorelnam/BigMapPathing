@@ -76,3 +76,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0069](0069-reservations-run-last.md) | Fast reservation checks run last (Priority.Last), so they work alongside prefixes that redirect `__instance`; stand aside only for transpilers or later prefixes (audit K4) | Accepted (2026-12-21) |
 | [0070](0070-exact-beauty-and-storage-memos.md) | Beauty and full-storage memos exact: all 1.7 change paths hooked, things with variable beauty never cached, no age limit; self-checks turn them off (audit K8) | Accepted (2026-12-21) |
 | [0071](0071-colonist-bar-picture.md) | Colonist bar drawn as a picture every N ms (experimental interface trim, off; needs the player's visual check) (audit K6) | Accepted (2026-12-21) |
+| [0072](0072-calm-ab-test.md) | Calm A/B speed test in one game: events and autosaves held, profilers off, fixed-tick ABBA blocks with warm-up and settle cut, cap flags (audit K2, G6) | Accepted (2026-12-21) |
