@@ -504,3 +504,13 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   0.999-1.0 cell up to 1.0 with a Rand draw; AddFallenSnowAt makes its noise lazily with Rand.Range. MapDrawer never
   clears `globalDirtyFlags`. AlertsReadoutUpdate checks quest alerts only on `frameCount % 20 == 0`. SimplePool (jobs) is
   a FIFO queue. Details in the claude.ai project doc audit-2026-12-19-verification.md.
+- 2026-12-21, more 1.7 code facts (audit parts 7-8): TickList.Tick sends every list (normal, rare, long) through
+  Thing.DoTick, which dispatches TickRare/TickLong itself. A carried pawn is ticked from the carrier's Thing.DoTick
+  held-things loop, after the carrier's Tick/TickInterval returned (not nested in Pawn.Tick). WorldPawns.WorldPawnsTick
+  calls DoTick (inside World.WorldTick). JobGiver_Work makes the job for the best target of a priority group after the
+  group loop, via scannerWhoProvidedTarget, with no further PawnCanUseWorkGiver call. RegionAndRoomUpdater
+  .TryRebuildDirtyRegionsAndRooms returns at once when `working` or disabled. CultureInfoUtility sets the main thread to
+  InvariantCulture. Assembly-CSharp's version is 1.7.9846.31964 for 1.7.5041 (VersionControl: build = days since
+  2000 - 4805, rev = seconds*2/60), so it changes every build. Rand.Seed's setter logs an error unless a state was pushed.
+  Harmony 3 (shipped): priority -1 means "default 400"; once a prefix returns false, later prefixes that could change
+  the call (bool return, ref/out or reference-type parameters) aren't called.

@@ -30,7 +30,8 @@ public static class Patches
                 int undone = 0;
                 foreach (var (m, fix) in Ours(harmony))
                     if (!before.Contains((m, fix))) { try { harmony.Unpatch(m, fix); undone++; } catch { } }
-                Log.Error($"[BigMapPathing] Failed to patch {label} ({undone} of its patches taken back, so the game's code runs): {e}");
+                if (e is CopyPinException) Log.Warning($"[BigMapPathing] {label}: not installed on this game build ({e.Message}). It comes back once this mod is checked against the new build.");
+                else Log.Error($"[BigMapPathing] Failed to patch {label} ({undone} of its patches taken back, so the game's code runs): {e}");
             }
         }
 

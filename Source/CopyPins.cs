@@ -17,6 +17,8 @@ namespace BigMapPathing;
 /// or that has nothing to compare with, is not installed ("game code changed since this copy was made"), so the game's
 /// own code runs. After a game update the copies come back once they are checked against the new build (ADR-0058).
 /// </summary>
+public sealed class CopyPinException : Exception { public CopyPinException(string m) : base(m) { } }
+
 public static class CopyPins
 {
     /// <summary>The game build the copies were last checked against (decompiled 1.7.5041).</summary>
@@ -65,7 +67,7 @@ public static class CopyPins
             {
                 string why = was == null ? "no fingerprint from " + CheckedBuild + " to compare with" : "game code changed since this copy was made";
                 Aside.Add($"{feature}: {key} ({why})");
-                throw new Exception($"{key}: {why}; the game's own code runs");
+                throw new CopyPinException($"{key}: {why}; the game's own code runs");
             }
         }
     }

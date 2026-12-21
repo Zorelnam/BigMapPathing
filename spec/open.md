@@ -1,5 +1,36 @@
 # Open items (update every release)
 
+_Last updated: v1.0.30 (2026-12-21). The 2026-12-19 audit was verified item by item and built in eight parts
+(v1.0.23-v1.0.30, ADR-0062..0065); every verdict is in spec/audit-2026-12-19/TRACKER.md. Long write-up: claude.ai
+project doc claude/audit-2026-12-19-verification.md. Earlier history below._
+
+## Waiting for the player (2026-12-21, after the audit)
+- **One test run with v1.0.30** (nothing in v1.0.23-v1.0.30 was tested in game). Load the colony on 1.7.5041 once
+  (this also records the copied-method fingerprints, Config/BigMapPathing_copy_pins.txt; the Tools tab shows "Copied
+  game methods: ... the build the copies were checked against"). Then a normal "Where the time goes on your own
+  colony" run with steady frame rate at your usual FPS. Read: speed.csv new columns (budgetMsMean/Min, late counts,
+  budgetEndedPct, adaptiveLevel; the old file is kept aside), whether TPS at Speed 1-2 now reaches the target at 15-30
+  FPS (E1), whether the ~4 ms "outside the simulation" shrank (E6), self-check / Guard lines (path search check,
+  outfits, storage, CE), and the log for "not installed on this game build" (should be none on 1.7.5041).
+- **Decisions for the player (audit items verified but not built; each a new feature or design):**
+  - K2 + rest of G6: a calm, interleaved A/B test mode (events paused, features switched in turns, fixed game ticks,
+    warm-up cut, light profilers). A common random seed is not possible cleanly (1.7 Rand.Seed).
+  - K5: a central error guard for replacing prefixes (22 without try/Guard, G17 list), each site reviewed.
+  - K4: reservation speed-up alongside Vehicle Map Framework (transpiler).
+  - K13: trims hooked only while on (own Harmony id per trim group).
+  - K8: beauty/storage caches exact (more change hooks), then drop the age limits (today honest E~).
+  - K12: loosen stand-asides for outer-method postfixes: needs the log's stand-aside lines first.
+  - K6 colonist bar as a picture; K7 mech costs (timers first); K14 shared change counters; K15 copy-report button;
+    K16 fingerprint CE/DBH/VMF/VGE methods (reuse CopyPins); K17 cross-tick stat cache (measure first).
+  - F27 / rule 6: remove the v1.0.11-v1.0.18 idea timers from the pawn profiler?
+  - F8: patch the map generation timer's ~90 hooks only during generation (risky inside an async map generation)?
+- **Known not done (reasoned in the tracker):** E6 work/wait split (needs a coroutine on Waylith), F5 per-pair time
+  calibration, F11 lock/Interlocked removal, F18 exact job-creation billing, E15 portrait/weapon caches, E18 dirty
+  section set, K18 Sweep closures, G15 cosmetic test-base items, G17 new bugcheck rules.
+- **After a game update (ADR-0058, ADR-0065):** ask the player to decompile, re-check every copied method, then move
+  CopyPins.CheckedBuild to the new build (until then those speed-ups stay off on the new build, by design).
+
+## Earlier (2026-12-19)
 _Last updated: v1.0.20 (2026-12-19; v1.0.17 published). End-game colony focus (ADR-0052); v1.0.4-1.0.17 measured and built
 from six colony runs: required clothes fix, stack merging (walk skip, mod stacking rules, work list filter), mood total,
 CE loadout reuse, colony bar threshold, pawns-in-containers cache (ADR-0054; trade ships counted since v1.0.17), stat
@@ -7,7 +38,7 @@ reuse not built (ADR-0053), 15/20 FPS steady choices (ADR-0055), measured-and-dr
 lists removed (ADR-0057), damage-flash portrait redraw limit (v1.0.16). Long write-ups: claude/endgame-run-2026-12-15.md,
 claude/endgame-run-2026-12-16.md, claude/endgame-run-2026-12-16-v1013.md. Older history in earlier project docs._
 
-## Waiting for the player (2026-12-19)
+
 - **v1.0.20 confirmed (2026-12-19 16:38/16:50 run, findings):** wealth memo self-checks 532 + 517 passed, recount
   median 36.9 -> 17.0 / 9.9 ms. Next: offer removal of the v1.0.18 idea timers (rule 6); ask about the mechanoids.
 - (done) **v1.0.20:** the player runs "Where the time goes on your own colony" once more to confirm the wealth base-price

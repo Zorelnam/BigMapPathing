@@ -185,21 +185,21 @@ Started 2026-12-20 at the player's request: verify every claim, don't accept the
 
 | ID | Item | Verdict | Status | Notes |
 |---|---|---|---|---|
-| K1 | WorkSkip producing giver (see C1-6) | | — | |
-| K2 | Calm interleaved A/B test mode | | — | |
-| K3 | FrameCap budget (see E2-E6) | | — | |
-| K4 | Reservation speed-up alongside VMF via transpiler | | — | |
-| K5 | Central error guard | | — | |
-| K6 | Colonist bar drawn as a picture | | — | |
-| K7 | Mech costs: timers then fixes | | — | |
-| K8 | Beauty/storage caches exact, counter overflow (see C2-3, C2-11) | | — | |
+| K1 | WorkSkip producing giver (see C1-6) | ⚠️ | fixed v1.0.25 (C1-6) | Mostly wrong as stated: in 1.7 the job is made right after each giver's scan, so the producer is the last giver evaluated (the one that just returned a job), except after the game's 'yielded no actual job' error path. The postfix now also excludes the job's workGiverDef, which covers that case. |
+| K2 | Calm interleaved A/B test mode | ⏸ | player decision | Right that colony state swamps TPS between runs. A calm interleaved A/B mode (events paused, features switched in turns while the game runs) is a new test feature; with G6's remaining parts (fixed ticks, warm-up cut, light profilers) it is a design for the player to approve. |
+| K3 | FrameCap budget (see E2-E6) | ✅ | fixed v1.0.28 (E1-E6) | See E1-E6: the controller and the per-frame limit. |
+| K4 | Reservation speed-up alongside VMF via transpiler | ⏸ | player decision | Plausible (VMF prefixes ReservationManager methods, so the index stands aside). A transpiler that works alongside VMF's prefixes is new exact code on a hot path; needs the player's VMF version and a test. Listed in open.md. |
+| K5 | Central error guard | ⏸ | player decision | Right that many replacing prefixes have no try/Guard (G17 lists 22). A central guard (exception from a patch, feature off) is new infrastructure; each site needs review because an exception the game would also throw must still propagate. Listed in open.md. |
+| K6 | Colonist bar drawn as a picture | ⏸ | player decision | A new drawing feature (bar to a picture, redrawn a few times a second). Measured cost is real (0.66-0.9 ms per pass); needs the player's go-ahead (design and visual tests). |
+| K7 | Mech costs: timers then fixes | ⏸ | player decision | Measure first, as the review says: needs new timers and a run with the 36 mechs. |
+| K8 | Beauty/storage caches exact, counter overflow (see C2-3, C2-11) | ⚠️ | counter fixed v1.0.26; exact hooks not done | Counter overflow handled in C2-11 (restart before wrap). Making beauty/storage exact needs ~12 more change hooks and an uncacheable-thing rule, then a clean run before dropping the age limits; today both are honestly labelled E~ (C2-3, C2-6, ADR-0063). Listed in open.md as an improvement. |
 | K9 | Comfortable-temperature memo key by Pawn | ✅ | fixed v1.0.25 | Dictionary<Pawn, FloatRange> with reference equality, still cleared every tick and on game reset (listed in GameReset). |
-| K10 | GlobalValidator runs the job check twice | ✅ | fixed v1.0.25 | Checked 1.7 IL of GenClosest.<ClosestThingReachable>g__GlobalValidator: CanReach first, then the validator; our prefix ran the validator and then let the game run CanReach and the validator again for every valid candidate. Now a transpiler reorders the game's own code (validator first, counted via JobCheckFirst, then CanReach) after an exact shape check (27 instructions, branch targets verified against the IL listing); the old prefix is only the fallback when the shape differs. Not runnable offline (game DLLs need .NET 10); a bad patch would fail its group and be taken back (A3). |
-| K11 | Late checks once per session (see A6) | | — | |
-| K12 | Stand aside only for patches that can change our answer | | — | |
-| K13 | Hook trims only while on | | — | |
-| K14 | Shared 'what changed' counter service | | — | |
-| K15 | Copy report button | | — | |
-| K16 | Watch target mods for updates | | — | |
-| K17 | Cross-tick stat cache (optional) | | — | |
-| K18 | Small clean-ups | | — | |
+| K10 | GlobalValidator runs the job check twice | ✅ | fixed v1.0.26 | Checked 1.7 IL of GenClosest.<ClosestThingReachable>g__GlobalValidator: CanReach first, then the validator; our prefix ran the validator and then let the game run CanReach and the validator again for every valid candidate. Now a transpiler reorders the game's own code (validator first, counted via JobCheckFirst, then CanReach) after an exact shape check (27 instructions, branch targets verified against the IL listing); the old prefix is only the fallback when the shape differs. Not runnable offline (game DLLs need .NET 10); a bad patch would fail its group and be taken back (A3). |
+| K11 | Late checks once per session (see A6) | ✅ | fixed v1.0.23 (A6) | LateChecks.Run() runs at every load (GameReady_Postfix) and before map generation. |
+| K12 | Stand aside only for patches that can change our answer | ⏸ | player decision | Partly right: a foreign postfix on the outer method runs on our result. But with our replacing prefixes now at Priority.Low (A2), foreign prefixes and finalizers can still matter, and which features stand aside in the player's game isn't known. Needs the player's log (stand-aside lines) before loosening; listed in open.md. |
+| K13 | Hook trims only while on | ⏸ | player decision | Right (off trims stay in the call path). Moving each trim to its own Harmony id with Sync is the UiHooks pattern; ~15 groups, moderate risk of missing a re-install path. Listed in open.md. |
+| K14 | Shared 'what changed' counter service | ⏸ | player decision | A refactor (shared change counters); rule 6 / ADR-0051 say no clean-up for its own sake unless it removes code with a measurable gain. Listed. |
+| K15 | Copy report button | ⏸ | player decision | Tooling (copy report per Guard). Small, but a new feature; ADR-0059 is about QoL for play, this is support tooling: asking. |
+| K16 | Watch target mods for updates | ⏸ | player decision | Extends B2/G1 to CE, DBH, VMF, VGE methods. CopyPins (v1.0.30) is the mechanism to reuse; needs a decision on probation vs stand-aside. |
+| K17 | Cross-tick stat cache (optional) | ⏸ | player decision | Optional trim, measure first (ADR-0053 measured only same-tick repeats). |
+| K18 | Small clean-ups | ⚠️ | part | SequenceEqual replaced in C2-7 (HeldPawnsCache.SameList). Left: FastGas/FastIce Sweep closures (3 small allocations per tick, nothing next to 45-130 MB/s; a generic visitor would change GasScan and its test) and Stats.AddSearch thread-local sums (one Interlocked add per search): not worth it (ADR-0050/0051). |
