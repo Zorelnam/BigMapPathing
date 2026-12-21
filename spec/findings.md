@@ -514,3 +514,14 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   2000 - 4805, rev = seconds*2/60), so it changes every build. Rand.Seed's setter logs an error unless a state was pushed.
   Harmony 3 (shipped): priority -1 means "default 400"; once a prefix returns false, later prefixes that could change
   the call (bool return, ref/out or reference-type parameters) aren't called.
+- 2026-12-21 08:43-08:54, v1.0.30, colony copy session 1 (Low TPS profilers, steady 30 FPS, Superfast x40), vs
+  2026-12-19 16:37 (v1.0.22, same test): sim ms/tick median 4.73 -> 3.36 (-29%) with more pawns (61 -> 78 spawned,
+  15 -> 17 colonists); TPS mean 145 -> 155 (median 138 -> 143); FPS 28.5 -> 27.4; time outside the ticks per frame
+  11.5 -> 16.5 ms, so at 30 FPS drawing now limits TPS. Adaptive LOD sat at level 3 all session (new A7 signal; it
+  never rose before), so part of the per-tick drop is that trim, not exact speed-ups. Frame budget mean 22-29 ms,
+  loop always ended on its budget; late frames ~7-10 per 5 s, all more than 8 ms late (hitches, not limiter jitter).
+  Copy pins written (Config/BigMapPathing_copy_pins.txt). New stand-asides, both correct: reservation index (VMF's
+  prefixes run after ours and would be skipped, audit A2) and CE ammo-to-projectile (three CE add-ons patch it, D22).
+  One "Exception ticking Dawn" NRE inside Thing.DoTick (not seen in the Dec 19 logs; no frame of ours in the trace).
+  Session 2 never ran: v1.0.29's PerFrame check called Find.TickManager at the main menu (no game) inside the UI
+  profiler's Root.OnGUI root, every OnGUI threw, black screen. Fixed in v1.0.31.

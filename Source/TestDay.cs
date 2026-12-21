@@ -234,7 +234,7 @@ public static class TestDay
             Directory.CreateDirectory(Dir);
             // v1.0.30 (audit G12): backups left by a test day that never finished hold the player's real settings (the
             // files on disk may still be the test's): keep them instead of backing up the test settings over them
-            if (File.Exists(SettingsBackup) || File.Exists(ModsBackup))
+            if (File.Exists(StatePath) && (File.Exists(SettingsBackup) || File.Exists(ModsBackup))) // v1.0.31: without a state file they are stale (versions before v1.0.30 never deleted them)
                 Log.Warning("[BigMapPathing] Test day: settings backups from an unfinished test day were found and kept; they are what will be put back.");
             else
             {

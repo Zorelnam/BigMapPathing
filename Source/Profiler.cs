@@ -348,7 +348,7 @@ public static class Profiler
         if (activeScope != r.Scope.Id)
         {
             if (!r.Scope.Enabled()) return;
-            if (r.Scope.PerFrame && Find.TickManager is { Paused: true }) return; // v1.0.29 (audit F1)
+            if (r.Scope.PerFrame && Current.Game?.tickManager is { Paused: true }) return; // v1.0.29 (audit F1); v1.0.31: no game at the main menu (Find.TickManager threw there: black screen)
             if (activeScope != 0)
             {
                 // v1.0.29 (audit F2): used to be dropped (world pawns inside the world profiler, combat inside pawns...)
