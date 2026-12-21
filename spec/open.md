@@ -15,7 +15,7 @@ Nothing since v1.0.30 is tested in game._
   2. Colonist bar as a picture (K6, Interface tab, off): set 250 ms and **look at the bar closely**: right way up?
      see-through edges, mood bars, selection brackets, hovering, dragging to reorder, right-click. If anything looks
      wrong, it gets removed (ADR-0071). The UI profiler's ColonistBarOnGUI row shows the saving.
-  3. Calm A/B (K2, dev-mode tests menu, with the colony loaded): "Calm A/B speed test" (~2-4 real minutes, nine
+  3. Calm A/B (K2, mod settings > Tools tab, under "Run a test now", with the colony loaded): "Calm A/B speed test" (~2-4 real minutes, nine
      game hours, no events). Result in calm_ab.txt and the log. Don't save the game afterwards.
   4. Mechanoids (K7): the pawn profiler's "Colony mechs: CompOverseerSubject.CompTick" row, and with detailed timers
      set to "colony mechanoids", what their work searches cost; the map profiler's door/pawn cost grid rows. Fixes

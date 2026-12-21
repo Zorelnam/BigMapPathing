@@ -8,7 +8,7 @@ ran a fixed real time instead of fixed game ticks, had profilers on and no warm-
 rejected (1.7 Rand.Seed logs an error unless a state is pushed).
 
 ## Decision
-- A "Calm A/B speed test" button in the dev-mode tests menu (ADR-0045), shown while a game is loaded.
+- A "Calm A/B speed test" button in the mod settings, Tools tab, under the "Run a test now" row (next to the other automated tests), shown while a game is loaded; dev mode not needed.
 - While it runs: storyteller and autosaves held (prefixes at Priority.First, own Harmony id, removed at the end);
   profilers and logs off except the speed log; Superfast enforced.
 - Blocks of 2,500 game ticks: one warm-up block, then A B B A A B B A (ABBA cancels slow drift). The first 250 ticks

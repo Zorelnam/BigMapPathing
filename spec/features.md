@@ -153,7 +153,7 @@ Code: Guard, Verify, Rewrites, LateChecks, GameWatch, GameReset, Presets; profil
 Self-checks (`selfChecks`, on), watched mode (`watchUnknownHooks`, on), paranoid mode (`verifyMode`, off),
 game-update watcher (`watchGameUpdates`, off), bug finder, profiler presets, cost per mod (slows the game while on).
 Trims hooked in only while on (v1.0.33, ADR-0068): twelve trim groups are installed and taken out as their settings change.
-Calm A/B speed test (v1.0.34, ADR-0072, dev-mode tests menu): Vanilla-safe values vs your settings in fixed-tick ABBA blocks with events held; calm_ab.txt.
+Calm A/B speed test (v1.0.34, ADR-0072, mod settings > Tools tab, under "Run a test now", with a save loaded): Vanilla-safe values vs your settings in fixed-tick ABBA blocks with events held; calm_ab.txt.
 Error guard (v1.0.33, always on, no setting, ADR-0067): a speed-up whose replacing prefix throws turns itself off for the
 session with one warning; the game's code runs instead (bug checker R9).
 Game reset (v0.89.1, always on, no setting): right after the game's own clean-up when a game is left
