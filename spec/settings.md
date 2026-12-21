@@ -161,6 +161,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `billListSearch` | bool | false | false | Bills search from a list instead of walking the map | Colony / Colony work (trim: timing changes) |
 | `alertCheckMs` | int | 0 | 0 |  | (not in window / computed) |
 | `floatMenuRefreshMs` | int | 0 | 0 |  | (not in window / computed) |
+| `barPictureMs` | int | 0 | 0 |  | (not in window / computed) |
 | `tidyOn` | bool | false | false | Tidy the screen | Tidy / Map labels and icons |
 | `tidyRevealKey` | bool | true | true |     Show everything while holding Left Alt | Tidy / Map labels and icons |
 | `tidyRevealZoomedIn` | bool | true | true |     Show everything when zoomed all the way in | Tidy / Map labels and icons |

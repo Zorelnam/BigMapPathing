@@ -115,6 +115,7 @@ public static class ErrorGuards
     public static readonly Guard Sections = Guard.ForErrors("Map section redraws spread over frames");
     public static readonly Guard WorkSkip = Guard.ForErrors("Work searches skip empty work types");
     public static readonly Guard PlantEdge = Guard.ForErrors("Wild plants spawn from the edges first");
+    public static readonly Guard BarPicture = Guard.ForErrors("Colonist bar as a picture");
 
     public static string Status
     {

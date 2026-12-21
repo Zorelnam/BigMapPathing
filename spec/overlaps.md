@@ -83,3 +83,4 @@ All ~90 hooks of its source (16 modules) compared with the patch map. No conflic
 - PawnGenerator.GeneratePawn (sliced raids throw SliceAbortException): PawnListReuse's finalizer resets cleanly.
 - TickManager.TickManagerUpdate (sliced work resumes in a postfix), Game.FinalizeInit, BillStack.AddBill: additive.
 - FloatMenuMakerMap.GetOptions (its guard): FloatMenuLimit calls the method, so the guard still runs.
+| `ColonistBar.ColonistBarOnGUI`, `ColonistBarColonistDrawer.DrawColonist/DrawGroupFrame`, `Widgets.ThingIcon` | BarPicture (prefix at Priority.Last; skips only the drawing calls inside the bar on picture frames) + UiProfiler timers | v1.0.34: the profiler still times the bar call, so its row shows the saving; ThingIcon is skipped only while the bar is being shown as a picture (a flag set inside the bar call). Portrait limit (PortraitThrottle) is independent: portraits drawn into the picture come from the game's portrait cache as usual. |

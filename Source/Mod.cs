@@ -159,6 +159,7 @@ public class BigMapPathingSettings : ModSettings
     public bool wanderJump = false;
     public bool billStorageFirst = false, billListSearch = false; // v0.56 (storage first replaces v0.42 storage only)
     public int alertCheckMs = 0;
+    public int barPictureMs = 0; // v1.0.34 (audit K6): colonist bar drawn into a picture every N ms (0 = off)
     public int floatMenuRefreshMs = 0; // v1.0.18: right-click menu refresh limit (0 = vanilla, every 4th frame)
     public bool tidyOn = false, tidyRevealKey = true, tidyRevealZoomedIn = true;
     public bool tidyHideColonists, tidyHideColonyAnimals, tidyHidePrisoners, tidyHideHostiles, tidyHideVisitors;
@@ -345,6 +346,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref billListSearch, "billListSearch", false);
         Scribe_Values.Look(ref alertCheckMs, "alertCheckMs", 0);
         Scribe_Values.Look(ref floatMenuRefreshMs, "floatMenuRefreshMs", 0);
+        Scribe_Values.Look(ref barPictureMs, "barPictureMs", 0);
         Scribe_Values.Look(ref tidyOn, "tidyOn", false);
         Scribe_Values.Look(ref tidyRevealKey, "tidyRevealKey", true);
         Scribe_Values.Look(ref tidyRevealZoomedIn, "tidyRevealZoomedIn", true);
@@ -896,6 +898,12 @@ public class BigMapPathingMod : Mod
         s.floatMenuRefreshMs = IntSlider(l, s.floatMenuRefreshMs == 0 ? "Open right-click menu: options rebuilt every 4th frame (vanilla)" : $"Open right-click menu: options rebuilt at most every {s.floatMenuRefreshMs} ms", s.floatMenuRefreshMs, 0, 1000,
             "While a right-click menu is open, the game rebuilds every option the selected pawns could have every 4th frame (with many mods, every option provider and menu patch runs each time) just to grey out options that stopped being possible. With a limit, it rebuilds at most this often. An option can look clickable a little longer after it stopped being possible; clicking it is still checked by the game first, so nothing invalid happens. 0 = vanilla; the Maximum speed preset sets 500 ms. Idea from Float Menu Performance Optimizer (our own code). Measured on an end-game colony with ~164 mods: the game rebuilt the menu 207 times in 15 s at 5 ms each (70 ms of every second); with 500 ms, 30 times (10 ms per second).");
         Note(l, "Right-click menu: " + FloatMenuLimit.Status());
+
+        Section(l, "Colonist bar (trim, experimental)");
+        s.barPictureMs = IntSlider(l, s.barPictureMs == 0 ? "Colonist bar drawn every frame (vanilla)" : $"Colonist bar drawn as a picture, redrawn every {s.barPictureMs} ms", s.barPictureMs, 0, 1000,
+            "The game draws every colonist's portrait, mood bar, icons and name in the bar at the top every frame (~0.3-0.4 ms per frame on a big colony). With this on, the bar is drawn into a picture this often and the picture is shown in between. Clicks, dragging and tooltips work as usual; the bar is drawn live while the mouse is over it, and redrawn at once when the selection, the map, the screen size or the colonists change. Other changes (mood bars, icons, drafting) can show up to this late. New: please look at the bar closely after switching it on (edges of see-through parts may look slightly different).");
+        if (s.barPictureMs > 0 && s.barPictureMs < 100) s.barPictureMs = 100;
+        if (s.barPictureMs > 0) Note(l, $"Colonist bar: {BarPicture.Captures:N0} redraws, {BarPicture.Shown:N0} frames shown as a picture, {BarPicture.Live:N0} frames drawn live" + (ErrorGuards.BarPicture.Active ? "" : "; turned itself off after an error: " + ErrorGuards.BarPicture.Tripped));
 
         Section(l, "Portraits (trim)");
         Check(l, "Limit how often each colonist's portrait is redrawn", ref s.portraitLimit,

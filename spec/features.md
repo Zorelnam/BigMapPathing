@@ -93,7 +93,7 @@ Code: WildlifeLod, Adaptive, HerdLod, WanderJump, PlantBatch, MapTrims, WinterTr
 | Fast wild plant spawning checks (map generation) | fastPlantClusters | E, on | v0.58-v0.64 | ClusterIndex + PlantBfs; v0.94.4: PlantBfs's replayed region walk stands aside when another mod patches RegionTraverser (True Levels' stair links) |
 
 ## Drawing and interface
-Code: DrawFast, NearThings, OverlayFast, PawnPrewarm, MapTrims (edge shading), TextCache, SectionSpread, UiTrims, CameraFeatures, ScreenTidy, GroupBar.
+Code: DrawFast, NearThings, OverlayFast, PawnPrewarm, MapTrims (edge shading), TextCache, SectionSpread, UiTrims, CameraFeatures, ScreenTidy, BarPicture (GroupBar removed v1.0.32).
 | Feature | Key | Type | Default | Since |
 |---|---|---|---|---|
 | Draw only the map near the view | fastMapDraw | E | on | v0.70; v0.94.6: other-mod check re-run every 10 s (SmashTools rewrites DrawMapMesh mid-game) |
@@ -108,6 +108,7 @@ Code: DrawFast, NearThings, OverlayFast, PawnPrewarm, MapTrims (edge shading), T
 | Alert check limit, switched-off alerts | alertCheckMs | U/T | 0 (Balanced 250) | v0.45/v0.52. v1.0.28: frames with frameCount % 20 == 0 always run (quest alerts, E8) |
 | Right-click menu refresh limit (open menu rebuilds its options at most every N ms instead of every 4th frame; clicks still checked by the game; Float Menu Performance Optimizer idea, our code) | floatMenuRefreshMs | U/T | 0 (Maximum 500) | v1.0.18 (preset v1.0.21) |
 | Portrait redraw limit | portraitLimit | U/T | off (Balanced 1 s, Max 2 s) | v0.53; v1.0.16: damage-flash redraws (PortraitsCache.SetAnimatedPortraitsDirty) at most 4 per second, plus one when the flash ends |
+| Colonist bar as a picture | barPictureMs | U/T (experimental) | off (Vanilla-safe sets 0, other presets leave it) | v1.0.34 (ADR-0071, audit K6): bar drawn into a screen-size RenderTexture every N ms (100-1000), shown in between; clicks, reorder and tooltips every frame; live under the mouse, while dragging or highlighting; redrawn at once on selection/map/screen/colonist changes; needs the player's visual check |
 | Camera (own tab since v1.0.0, master switch `cameraFeatures` unhooks everything live, ADR-0046): zoom range, zoom to mouse, pawn markers, hide labels when zoomed out (v1.0.0), stack counts and bed owners up to a chosen zoom (v1.0.1) | cameraFeatures, zoomInMin, zoomOutMax, pawnMarkers, zoomHideLabels, labelShowZoom | U | on; 3/80, rest off | v0.64; v0.99.8 zoom range stands aside for camera mods (ADR-0041) |
 | Tidy screen, resource list hiding | tidy* | U | off | v0.48 |
 

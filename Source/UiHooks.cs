@@ -43,6 +43,7 @@ public static class UiHooks
         Add("markers", "Pawn markers", () => S.cameraFeatures && S.pawnMarkers, CameraFeatures.ApplyMarkers, () => CameraFeatures.MarkersNow = false);
         Add("labels", "Hide labels when zoomed out", () => S.cameraFeatures && S.zoomHideLabels, CameraFeatures.ApplyLabels);
         Add("tidy", "Tidy screen", () => S.tidyOn, ScreenTidy.Apply);
+        Add("barpicture", "Colonist bar as a picture", () => S.barPictureMs > 0, BarPicture.Apply, BarPicture.Release); // v1.0.34 (audit K6)
         // v1.0.33 (audit K13): trims too. A switched-off trim then costs nothing at all (its hook isn't in the game's
         // code) and doesn't show up in other mods' compatibility checks. "Any" terms keep a hook until the state it
         // looks after is gone (herd followers released).
