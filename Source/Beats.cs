@@ -18,6 +18,7 @@ public static class Beats
     public static long NeedBeats, GiverBeats;
 
     public static void Mark(Pawn p) => stretched.Add(p);
+    public static void Clear() => stretched.Clear(); // v1.0.33: the catch-up hook was taken out (K13)
     public static void ForgetMap(Map map) { if (stretched.Count != 0) stretched.RemoveWhere(p => p.Destroyed || p.MapHeld == map); }
 
     // Pawn.TickInterval postfix (installed with the deep wildlife LOD patches).

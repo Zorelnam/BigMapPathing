@@ -20,6 +20,54 @@ namespace BigMapPathing;
 /// </summary>
 public static class MapTrims
 {
+    // v1.0.33 (audit K13): each trim is hooked in only while it is on (UiHooks), so a switched-off trim costs nothing
+    // and doesn't show up in other mods' compatibility checks. Installed by UiHooks.Sync with its own Harmony id.
+    public static void ApplyWind(Harmony h)
+    {
+        InitWind();
+        h.Patch(AccessTools.Method(typeof(WindManager), nameof(WindManager.WindManagerTick)),
+            prefix: new HarmonyMethod(typeof(MapTrims), nameof(Wind_Prefix)));
+        h.Patch(AccessTools.Method(typeof(Map), nameof(Map.MapUpdate)),
+            postfix: new HarmonyMethod(typeof(MapTrims), nameof(MapUpdate_Postfix)));
+    }
+
+    public static void ApplyGround(Harmony h)
+    {
+        InitGround();
+        h.Patch(AccessTools.Method(typeof(SteadyEnvironmentEffects), nameof(SteadyEnvironmentEffects.SteadyEnvironmentEffectsTick)),
+            prefix: new HarmonyMethod(typeof(MapTrims), nameof(Steady_Prefix)),
+            finalizer: new HarmonyMethod(typeof(MapTrims), nameof(Steady_Finalizer)));
+        var snowM = AccessTools.Method(typeof(SnowGrid), nameof(SnowGrid.AddDepth));
+        var sandM = AccessTools.Method(typeof(SandGrid), nameof(SandGrid.AddDepth));
+        h.Patch(snowM, prefix: new HarmonyMethod(typeof(MapTrims), nameof(SnowAddDepth_Prefix)));
+        h.Patch(sandM, prefix: new HarmonyMethod(typeof(MapTrims), nameof(SandAddDepth_Prefix)));
+        snowAdd = AccessTools.MethodDelegate<Action<SnowGrid, IntVec3, float>>(snowM);
+        sandAdd = AccessTools.MethodDelegate<Action<SandGrid, IntVec3, float>>(sandM);
+        h.Patch(AccessTools.Method(typeof(GenTemperature), nameof(GenTemperature.PushHeat), new[] { typeof(IntVec3), typeof(Map), typeof(float) }),
+            prefix: new HarmonyMethod(typeof(MapTrims), nameof(PushHeat_Prefix)));
+        h.Patch(AccessTools.Method(typeof(SteadyEnvironmentEffects), "TryDoDeteriorate"),
+            prefix: new HarmonyMethod(typeof(MapTrims), nameof(Deteriorate_Prefix)));
+        // fires, rain on filth, game conditions, deadlife dust
+        h.Patch(AccessTools.Method(typeof(FireUtility), nameof(FireUtility.ChanceToStartFireIn)),
+            postfix: new HarmonyMethod(typeof(MapTrims), nameof(FireChance_Postfix)));
+        CopyPins.Require("ground weather", AccessTools.Method(typeof(GameConditionManager), nameof(GameConditionManager.DoSteadyEffects)));
+        h.Patch(AccessTools.Method(typeof(GameConditionManager), nameof(GameConditionManager.DoSteadyEffects)),
+            prefix: new HarmonyMethod(typeof(MapTrims), nameof(Conditions_Prefix)));
+        h.Patch(AccessTools.Method(typeof(Filth), nameof(Filth.ThinFilth)),
+            prefix: new HarmonyMethod(typeof(MapTrims), nameof(ThinFilth_Prefix)));
+        h.Patch(AccessTools.Method(typeof(GasUtility), nameof(GasUtility.DoSteadyEffects)),
+            prefix: new HarmonyMethod(typeof(MapTrims), nameof(Gas_Prefix)));
+    }
+
+    public static void ApplyFish(Harmony h) => h.Patch(AccessTools.Method(typeof(FishShadowComponent), nameof(FishShadowComponent.MapComponentTick)),
+        prefix: new HarmonyMethod(typeof(MapTrims), nameof(Fish_Prefix)));
+
+    public static void ApplyClippers(Harmony h) => h.Patch(AccessTools.Method(typeof(MapEdgeClipDrawer), nameof(MapEdgeClipDrawer.DrawClippers)),
+        prefix: new HarmonyMethod(typeof(MapTrims), nameof(Clippers_Prefix)));
+
+    public static void ApplyHaulables(Harmony h) => h.Patch(AccessTools.Method(typeof(ListerHaulables), nameof(ListerHaulables.ListerHaulablesTick)),
+        prefix: new HarmonyMethod(typeof(MapTrims), nameof(Haulables_Prefix)));
+
     // v0.16.1: the dark "outside the map" planes only matter when the camera can see a map edge.
     // Measured at ~4.7 ms per frame in winter; on a 1000x1000 map the edge is almost never in view.
     public static long ClipperSkips;

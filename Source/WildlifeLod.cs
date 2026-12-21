@@ -28,6 +28,10 @@ namespace BigMapPathing;
 /// </summary>
 public static class WildlifeLod
 {
+    // v1.0.33 (audit K13): hooked in only while a light-update option is on (UiHooks)
+    public static void ApplyTick(Harmony h) => h.Patch(AccessTools.Method(typeof(Pawn), "Tick"),
+        prefix: new HarmonyMethod(typeof(WildlifeLod), nameof(Prefix)) { priority = 1000 });
+
     public static long LightTicks, LightTicksMoving, FullTicks, HostileLightTicks, DownedLightTicks, PrisonerLightTicks;
     public const int PrisonerQuietCells = 12;
     public const int HostileFarCells = 50;

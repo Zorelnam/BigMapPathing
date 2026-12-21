@@ -39,7 +39,8 @@
   lists all of them.
 - `Presets.cs`: Vanilla-safe (exact only), Balanced (adds main trims), Maximum speed (adds herds, wander jumps, bill
   storage-first/list search, aggressive mothball, steady 30 FPS...). `Presets.Current()` names the matching preset.
-- Interface options hook in only while on (`UiHooks.Sync`, ADR-0011).
+- Interface options hook in only while on (`UiHooks.Sync`, ADR-0011); since v1.0.33 the trims too, each group with its own
+  Harmony id `gabri.bigmappathing.trim.*` (ADR-0068, audit K13).
 
 ## Combat Extended code (v0.84, ADR-0015)
 - `CeCompat.cs` is the gate (`Loaded`, NoInlining calls). `CeFast.cs` is compiled against CombatExtended.dll and only

@@ -103,50 +103,8 @@ public static class Patches
                 prefix: new HarmonyMethod(typeof(FastSpawnedRemove), nameof(FastSpawnedRemove.Prefix)) { priority = Priority.Low });
         });
 
-        Try("Pawn.Tick (wildlife LOD)", () =>
-        {
-            harmony.Patch(AccessTools.Method(typeof(Pawn), "Tick"),
-                prefix: new HarmonyMethod(typeof(WildlifeLod), nameof(WildlifeLod.Prefix)) { priority = 1000 });
-        });
 
         // ---- v0.8: map systems ----
-        Try("WindManager.WindManagerTick", () =>
-        {
-            MapTrims.InitWind();
-            harmony.Patch(AccessTools.Method(typeof(WindManager), nameof(WindManager.WindManagerTick)),
-                prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.Wind_Prefix)));
-            harmony.Patch(AccessTools.Method(typeof(Map), nameof(Map.MapUpdate)),
-                postfix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.MapUpdate_Postfix)));
-        });
-        Try("SteadyEnvironmentEffects (ground weather)", () =>
-        {
-            MapTrims.InitGround();
-            harmony.Patch(AccessTools.Method(typeof(RimWorld.SteadyEnvironmentEffects), nameof(RimWorld.SteadyEnvironmentEffects.SteadyEnvironmentEffectsTick)),
-                prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.Steady_Prefix)),
-                finalizer: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.Steady_Finalizer)));
-            var snowM = AccessTools.Method(typeof(SnowGrid), nameof(SnowGrid.AddDepth));
-            var sandM = AccessTools.Method(typeof(SandGrid), nameof(SandGrid.AddDepth));
-            harmony.Patch(snowM, prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.SnowAddDepth_Prefix)));
-            harmony.Patch(sandM, prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.SandAddDepth_Prefix)));
-            MapTrims.snowAdd = AccessTools.MethodDelegate<System.Action<SnowGrid, IntVec3, float>>(snowM);
-            MapTrims.sandAdd = AccessTools.MethodDelegate<System.Action<SandGrid, IntVec3, float>>(sandM);
-            harmony.Patch(AccessTools.Method(typeof(GenTemperature), nameof(GenTemperature.PushHeat), new[] { typeof(IntVec3), typeof(Map), typeof(float) }),
-                prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.PushHeat_Prefix)));
-            harmony.Patch(AccessTools.Method(typeof(RimWorld.SteadyEnvironmentEffects), "TryDoDeteriorate"),
-                prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.Deteriorate_Prefix)));
-        });
-        Try("Ground weather: fires, rain on filth, game conditions, deadlife dust", () =>
-        {
-            harmony.Patch(AccessTools.Method(typeof(RimWorld.FireUtility), nameof(RimWorld.FireUtility.ChanceToStartFireIn)),
-                postfix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.FireChance_Postfix)));
-            CopyPins.Require("ground weather", AccessTools.Method(typeof(RimWorld.GameConditionManager), nameof(RimWorld.GameConditionManager.DoSteadyEffects)));
-            harmony.Patch(AccessTools.Method(typeof(RimWorld.GameConditionManager), nameof(RimWorld.GameConditionManager.DoSteadyEffects)),
-                prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.Conditions_Prefix)));
-            harmony.Patch(AccessTools.Method(typeof(RimWorld.Filth), nameof(RimWorld.Filth.ThinFilth)),
-                prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.ThinFilth_Prefix)));
-            harmony.Patch(AccessTools.Method(typeof(GasUtility), nameof(GasUtility.DoSteadyEffects)),
-                prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.Gas_Prefix)));
-        });
         Try("Herd simulation (wake-up hooks)", () => HerdLod.Apply(harmony));
         Try("Pawn graphics warm-up", () => PawnPrewarm.Apply(harmony));
         Try("Off-screen wander jumps", () => WanderJump.Apply(harmony));
@@ -185,7 +143,7 @@ public static class Patches
         Try("Lower-order plant memo", () => LowerOrderMemo.Apply(harmony));
         Try("Combat Extended: faster new maps", () => CEDefer.Apply(harmony));
         Try("Fast district and room bookkeeping", () => FastMembership.Apply(harmony));
-        Try("Interface options (hooked in only while on)", UiHooks.Register);
+        Try("Interface options and trims (hooked in only while on)", UiHooks.Register); // v1.0.33 (audit K13): trims moved there
         Try("Plant batching", () => PlantBatch.Apply(harmony));
         Try("FreezeManager.DoCellSteadyEffects", () =>
         {
@@ -193,25 +151,10 @@ public static class Patches
             harmony.Patch(AccessTools.Method(typeof(FreezeManager), nameof(FreezeManager.DoCellSteadyEffects)),
                 prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.Freeze_Prefix)));
         });
-        Try("FishShadowComponent", () => harmony.Patch(AccessTools.Method(typeof(FishShadowComponent), nameof(FishShadowComponent.MapComponentTick)),
-            prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.Fish_Prefix))));
 
         // ---- v0.8: world size + new ideas ----
-        Try("WildAnimalSpawner.DesiredTotalAnimalWeight", () => harmony.Patch(AccessTools.PropertyGetter(typeof(RimWorld.WildAnimalSpawner), "DesiredTotalAnimalWeight"),
-            postfix: new HarmonyMethod(typeof(WorldTrims), nameof(WorldTrims.DesiredAnimalWeight_Postfix))));
-        Try("WildPlantSpawner.CurrentPlantDensityFactor", () => harmony.Patch(AccessTools.PropertyGetter(typeof(RimWorld.WildPlantSpawner), nameof(RimWorld.WildPlantSpawner.CurrentPlantDensityFactor)),
-            postfix: new HarmonyMethod(typeof(WorldTrims), nameof(WorldTrims.PlantDensity_Postfix))));
         Try("Map.MapPostTick (plant thinning, corpse cleanup)", () => harmony.Patch(AccessTools.Method(typeof(Map), nameof(Map.MapPostTick)),
             postfix: new HarmonyMethod(typeof(WorldTrims), nameof(WorldTrims.MapPostTick_Postfix))));
-        Try("Deep wildlife LOD (update rate)", () =>
-        {
-            harmony.Patch(AccessTools.PropertyGetter(typeof(Pawn), nameof(Pawn.UpdateRateTicks)),
-                postfix: new HarmonyMethod(typeof(WorldTrims), nameof(WorldTrims.UpdateRate_Postfix)));
-            harmony.Patch(AccessTools.PropertyGetter(typeof(Thing), "MaxTickIntervalRate"),
-                postfix: new HarmonyMethod(typeof(WorldTrims), nameof(WorldTrims.MaxRate_Postfix)));
-            harmony.Patch(AccessTools.Method(typeof(Pawn), "TickInterval", new[] { typeof(int) }), // v1.0.27: audit D1
-                postfix: new HarmonyMethod(typeof(Beats), nameof(Beats.TickInterval_Postfix)));
-        });
 
         // ---- v0.10 ----
         Try("GasGrid (fast gas)", () =>
@@ -234,12 +177,6 @@ public static class Patches
                 prefix: new HarmonyMethod(typeof(FastGas), nameof(FastGas.Tick_Prefix)) { priority = Priority.Low });
         });
 
-        Try("WildPlantSpawner.CheckSpawnWildPlantAt (edge-first plants)", () =>
-        {
-            WorldTrims.plantSpawnerMapRef = AccessTools.FieldRefAccess<RimWorld.WildPlantSpawner, Map>("map");
-            harmony.Patch(AccessTools.Method(typeof(RimWorld.WildPlantSpawner), "CheckSpawnWildPlantAt"),
-                prefix: new HarmonyMethod(typeof(WorldTrims), nameof(WorldTrims.CheckSpawn_Prefix)));
-        });
         Try("TempTerrainManager.Tick (fast ice)", () =>
         {
             CopyPins.Require("fast ice", AccessTools.Method(typeof(RimWorld.TempTerrainManager), nameof(RimWorld.TempTerrainManager.Tick)));
@@ -261,19 +198,10 @@ public static class Patches
         ColonyFast.Apply(harmony, Try);
         Try("Text.CalcSize/CalcHeight (UI text cache)", () => TextCache.Apply(harmony));
         Try("JobGiver_Work (work search memory, hooked in only while on)", () => WorkSkip.Sync());
-        Try("MapEdgeClipDrawer.DrawClippers (edge shading off-screen)", () =>
-            harmony.Patch(AccessTools.Method(typeof(MapEdgeClipDrawer), nameof(MapEdgeClipDrawer.DrawClippers)),
-                prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.Clippers_Prefix))));
-        Try("ListerHaulables.ListerHaulablesTick (stored item re-check)", () =>
-            harmony.Patch(AccessTools.Method(typeof(RimWorld.ListerHaulables), nameof(RimWorld.ListerHaulables.ListerHaulablesTick)),
-                prefix: new HarmonyMethod(typeof(MapTrims), nameof(MapTrims.Haulables_Prefix))));
 
         Try("CellFinder.TryFindRandomReachableCellNearPosition (swarm stragglers)", () => NearCellFast.Apply(harmony));
         Try("PawnApparelGenerator (faster outfit picks)", () => ApparelFast.Apply(harmony));
-        Try("Ideo.IdeoTick (idle ideologies)", () => IdeoTrims.Apply(harmony));
         Try("Mod grids on save (skip empty)", () => SaveTrims.Apply(harmony));
-        Try("SteadyEnvironmentEffects.AddFallenSnowAt (full snow)", () => WinterTrims.Apply(harmony));
-        Try("FleckManager.CreateFleck (off-screen particles)", () => WinterTrims.ApplyFlecks(harmony));
 
         Status = failed.Count == 0 ? $"all {ok.Count} patches OK" : $"{ok.Count} OK, FAILED: {string.Join(", ", failed)}";
         // v0.29: show the garbage collector's settings once (to check RimWorld.runtimeconfig.json GC changes took effect).

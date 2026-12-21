@@ -21,6 +21,33 @@ namespace BigMapPathing;
 /// </summary>
 public static class WorldTrims
 {
+    // v1.0.33 (audit K13): hooked in only while on (UiHooks)
+    public static void ApplyPopulation(Harmony h)
+    {
+        h.Patch(AccessTools.PropertyGetter(typeof(WildAnimalSpawner), "DesiredTotalAnimalWeight"),
+            postfix: new HarmonyMethod(typeof(WorldTrims), nameof(DesiredAnimalWeight_Postfix)));
+        h.Patch(AccessTools.PropertyGetter(typeof(WildPlantSpawner), nameof(WildPlantSpawner.CurrentPlantDensityFactor)),
+            postfix: new HarmonyMethod(typeof(WorldTrims), nameof(PlantDensity_Postfix)));
+    }
+
+    public static void ApplyEdgePlants(Harmony h)
+    {
+        plantSpawnerMapRef = AccessTools.FieldRefAccess<WildPlantSpawner, Map>("map");
+        h.Patch(AccessTools.Method(typeof(WildPlantSpawner), "CheckSpawnWildPlantAt"),
+            prefix: new HarmonyMethod(typeof(WorldTrims), nameof(CheckSpawn_Prefix)));
+    }
+
+    /// <summary>Deep LOD and herd followers: longer update intervals, and the beats they missed caught up.</summary>
+    public static void ApplyDeepRate(Harmony h)
+    {
+        h.Patch(AccessTools.PropertyGetter(typeof(Pawn), nameof(Pawn.UpdateRateTicks)),
+            postfix: new HarmonyMethod(typeof(WorldTrims), nameof(UpdateRate_Postfix)));
+        h.Patch(AccessTools.PropertyGetter(typeof(Thing), "MaxTickIntervalRate"),
+            postfix: new HarmonyMethod(typeof(WorldTrims), nameof(MaxRate_Postfix)));
+        h.Patch(AccessTools.Method(typeof(Pawn), "TickInterval", new[] { typeof(int) }), // v1.0.27: audit D1
+            postfix: new HarmonyMethod(typeof(Beats), nameof(Beats.TickInterval_Postfix)));
+    }
+
     // ---------------- Wildlife population ----------------
     public static void DesiredAnimalWeight_Postfix(ref float __result)
     {

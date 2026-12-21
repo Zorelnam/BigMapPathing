@@ -29,6 +29,9 @@ public static class UiHooks
     private static void Add(string id, string name, Func<bool> want, Action<Harmony> apply, Action? off = null) =>
         options.Add(new Option { id = "gabri.bigmappathing.ui." + id, name = name, want = want, apply = apply, off = off });
 
+    private static void Trim(string id, string name, Func<bool> want, Action<Harmony> apply, Action? off = null) =>
+        options.Add(new Option { id = "gabri.bigmappathing.trim." + id, name = name, want = want, apply = apply, off = off });
+
     public static void Register()
     {
         Add("alertlimit", "Alert check limit", () => S.alertCheckMs > 0, UiTrims.Apply);
@@ -40,6 +43,21 @@ public static class UiHooks
         Add("markers", "Pawn markers", () => S.cameraFeatures && S.pawnMarkers, CameraFeatures.ApplyMarkers, () => CameraFeatures.MarkersNow = false);
         Add("labels", "Hide labels when zoomed out", () => S.cameraFeatures && S.zoomHideLabels, CameraFeatures.ApplyLabels);
         Add("tidy", "Tidy screen", () => S.tidyOn, ScreenTidy.Apply);
+        // v1.0.33 (audit K13): trims too. A switched-off trim then costs nothing at all (its hook isn't in the game's
+        // code) and doesn't show up in other mods' compatibility checks. "Any" terms keep a hook until the state it
+        // looks after is gone (herd followers released).
+        Trim("lighttick", "Light updates (wildlife, hostiles, prisoners, herds)", () => S.wildlifeLod || S.lodPrisoners || S.herdLod || S.lonerLod || HerdLod.Any, WildlifeLod.ApplyTick);
+        Trim("deeprate", "Long update intervals (deep LOD, herds)", () => S.deepWildInterval > 15 || S.herdLod || S.lonerLod || HerdLod.Any, WorldTrims.ApplyDeepRate, Beats.Clear);
+        Trim("wind", "Wind every N ticks", () => S.windInterval > 1, MapTrims.ApplyWind);
+        Trim("ground", "Ground weather in bigger steps", () => S.groundWeatherFactor > 1, MapTrims.ApplyGround);
+        Trim("fish", "Fewer fish shadows", () => S.fewerFishShadows, MapTrims.ApplyFish);
+        Trim("clippers", "Edge shading off-screen", () => S.skipEdgeClippers, MapTrims.ApplyClippers);
+        Trim("haul", "Stored item re-check every N ticks", () => S.haulRecheckInterval > 1, MapTrims.ApplyHaulables);
+        Trim("population", "Wildlife and plant population", () => S.wildlifePct < 100 || S.plantPct < 100, WorldTrims.ApplyPopulation);
+        Trim("edgeplants", "Wild plants from the edges first", () => S.plantEdgeFirst && S.plantPct < 100, WorldTrims.ApplyEdgePlants);
+        Trim("snow", "Skip full snow", () => S.skipFullSnow, WinterTrims.Apply);
+        Trim("flecks", "Off-screen particles", () => S.skipOffscreenFlecks, WinterTrims.ApplyFlecks);
+        Trim("ideo", "Idle ideologies", () => S.idleIdeoSkip, IdeoTrims.Apply);
         Sync();
     }
 
@@ -67,7 +85,8 @@ public static class UiHooks
             }
             catch (Exception e)
             {
-                Log.Error($"[BigMapPathing] {o.name} failed (other options unaffected): {e}");
+                if (e is CopyPinException) Log.Warning($"[BigMapPathing] {o.name}: not installed on this game build ({e.Message}).");
+                else Log.Error($"[BigMapPathing] {o.name} failed (other options unaffected): {e}");
                 try { o.harmony?.UnpatchAll(o.id); } catch { }
                 o.harmony = null;
                 o.failed = true; // not retried every frame; a restart tries again

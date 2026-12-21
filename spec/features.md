@@ -151,6 +151,7 @@ active and no conflicting mod is; "Default" below means the Auto result when the
 Code: Guard, Verify, Rewrites, LateChecks, GameWatch, GameReset, Presets; profilers in spec/architecture.md (Profilers and logs); tests TestBase, TestRunner, TestDay.
 Self-checks (`selfChecks`, on), watched mode (`watchUnknownHooks`, on), paranoid mode (`verifyMode`, off),
 game-update watcher (`watchGameUpdates`, off), bug finder, profiler presets, cost per mod (slows the game while on).
+Trims hooked in only while on (v1.0.33, ADR-0068): twelve trim groups are installed and taken out as their settings change.
 Error guard (v1.0.33, always on, no setting, ADR-0067): a speed-up whose replacing prefix throws turns itself off for the
 session with one warning; the game's code runs instead (bug checker R9).
 Game reset (v0.89.1, always on, no setting): right after the game's own clean-up when a game is left
