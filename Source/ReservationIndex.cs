@@ -54,7 +54,7 @@ public static class ReservationIndex
     private static int lastCheckMs = int.MinValue / 2;
     public static string AsideFor = "";
 
-    // Who else hooks these methods (their prefixes may redirect or answer the question; transpilers change it).
+    // Who else hooks these methods in a way our answer can't follow (transpilers, or prefixes that run after ours).
     private static void CheckOthers()
     {
         lastCheckMs = Environment.TickCount;
@@ -64,8 +64,18 @@ public static class ReservationIndex
             var info = patched[i] == null ? null : Harmony.GetPatchInfo(patched[i]!);
             bool a = false;
             if (info != null)
-                foreach (var p in info.Prefixes.Concat(info.Transpilers))
+            {
+                // v1.0.33 (audit K4): our prefixes run last (Priority.Last), so other mods' prefixes have already run:
+                // one that switches `ref __instance` to another map's manager has done so, and we answer for that
+                // manager; one that answered and skipped means we are never called. Only a transpiler (changes the
+                // game's code we repeat) or a prefix sorted after ours (we would answer before it) makes us stand aside.
+                Patch? ours = null;
+                foreach (var p in info.Prefixes) if (p.PatchMethod.DeclaringType == typeof(ReservationIndex)) ours = p;
+                foreach (var p in info.Transpilers)
                     if (!p.owner.StartsWith("gabri.bigmappathing")) { a = true; owners.Add(p.owner); }
+                foreach (var p in info.Prefixes)
+                    if (!p.owner.StartsWith("gabri.bigmappathing") && (ours == null || Rewrites.Before(ours, p))) { a = true; owners.Add(p.owner + " (its prefix runs after ours)"); }
+            }
             if (a) names.Add(Methods[i]);
             aside[i] = a;
         }
@@ -87,7 +97,7 @@ public static class ReservationIndex
         void P(string name, string prefix, System.Type[]? args = null)
         {
             var m = args == null ? AccessTools.Method(t, name) : AccessTools.Method(t, name, args);
-            h.Patch(m, prefix: new HarmonyMethod(typeof(ReservationIndex), prefix));
+            h.Patch(m, prefix: new HarmonyMethod(typeof(ReservationIndex), prefix) { priority = Priority.Last }); // v1.0.33 (K4): after other mods' prefixes
             patched[Array.IndexOf(Methods, name)] = m;
         }
         P(nameof(ReservationManager.IsReserved), nameof(IsReserved_Prefix));

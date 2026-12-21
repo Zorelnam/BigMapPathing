@@ -90,7 +90,7 @@ public static class Rewrites
         }
     }
 
-    private static bool Before(Patch a, Patch b) => a.priority != b.priority ? a.priority > b.priority : a.index < b.index;
+    internal static bool Before(Patch a, Patch b) => a.priority != b.priority ? a.priority > b.priority : a.index < b.index;
 
     internal static bool AffectsOriginal(MethodInfo fix)
     {

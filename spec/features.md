@@ -36,7 +36,7 @@ Code: FastListRemove, FastSpawnedRemove, FastGas + GasScan, FastIce, FastMembers
 | Freezing: only water and cells near ice | freezeWaterOnly | E~ | on | v0.11 | without Odyssey: just advances the cycle (v0.82). v1.0.23 (audit B1, B15): new ice/water join the candidate set at once (terrain-change postfix), one start-up pass instead of two; relabelled E~ (ADR-0063): 1.7 FreezeManager.DoIceMelting rolls Rand.Chance on every visited cell at 2 °C or warmer, so skipping cells changes later draws (same odds). Gas/ice whole-map checks now trip a Guard (A8) |
 | Fast district and room bookkeeping | fastDistricts | E | on | v0.59 | one rebuild 35 s → 1.7 s at map generation |
 | Faster ground weather visits | fastGroundVisits | E | on | v0.62 | game conditions 0.22 → 0.01 ms/tick |
-| Fast reservation checks | fastReservations | E | on | v0.12 | index updated incrementally (v0.75); v0.94.3: per check, stands aside while another mod has a prefix or transpiler on it (Vehicle Map Framework cross-map bug), re-checked every 10 s |
+| Fast reservation checks | fastReservations | E | on | v0.12 | index updated incrementally (v0.75); v0.94.3: per check, stands aside while another mod has a prefix or transpiler on it (Vehicle Map Framework cross-map bug), re-checked every 10 s; v1.0.33 (ADR-0069): runs after other mods' prefixes, stands aside only for transpilers or prefixes sorted after ours |
 | Fast region moves | fastRegionMoves | E~ | on | v0.12 | stands aside: CE rewrites the Position setter. v1.0.25 relabelled E~ (ADR-0063, audit C2-6): vanilla re-appends a moving pawn to each region list; searches break distance ties by list order (GenClosest `num < closest`) |
 
 ## Colony (exact) and colony work (trims)
