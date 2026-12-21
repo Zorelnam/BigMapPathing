@@ -23,7 +23,7 @@ public static class GameReset
     private static readonly (Type type, string field)[] Fields =
     {
         (typeof(BillScan), "game"), (typeof(BillScan), "inner"), (typeof(BillScan), "seen"), (typeof(BillScan), "cands"), (typeof(BillScan), "pick"),
-        (typeof(GroupBar), "loadedFor"), (typeof(ItemAccessFast), "haveList"), (typeof(WorkScanFilter), "lists"), (typeof(DaRocks), "parked"),
+        (typeof(ItemAccessFast), "haveList"), (typeof(WorkScanFilter), "lists"), (typeof(DaRocks), "parked"),
         (typeof(HerdLod), "game"), (typeof(HerdLod), "off"), (typeof(HerdLod), "lastInterval"), (typeof(HerdLod), "driveBuf"), (typeof(HerdLod), "leaderOf"),
         (typeof(HerdLod), "herdOf"), (typeof(HerdLod), "napUntil"), (typeof(HerdLod), "napRecheck"), (typeof(HerdLod), "napBuf"), (typeof(HerdLod), "candidates"),
         (typeof(HerdLod), "assigned"), (typeof(HerdLod), "leaderBuf"),
@@ -31,7 +31,7 @@ public static class GameReset
         (typeof(SectionSpread), "game"),
         (typeof(PortraitThrottle), "game"), (typeof(PortraitThrottle), "last"), (typeof(PortraitThrottle), "counts"), (typeof(PortraitThrottle), "pending"), (typeof(PortraitThrottle), "buf"), (typeof(PortraitThrottle), "flashing"),
         (typeof(ApparelFast), "pawn"), (typeof(BillPrecheck), "checkPawn"), (typeof(BillScan), "lastOutside"), (typeof(BillScan), "existsYes"),
-        (typeof(BillWake), "pending"), (typeof(BillWake), "buf"), (typeof(GroupBar), "dragPawn"), (typeof(HerdLod), "buckets"), (typeof(HerdLod), "bucketPool"),
+        (typeof(BillWake), "pending"), (typeof(BillWake), "buf"), (typeof(HerdLod), "buckets"), (typeof(HerdLod), "bucketPool"),
         (typeof(PawnPrewarm), "failed"), (typeof(WorkSkip), "searchingPawn"), (typeof(WorldPawnTrims), "mothballedAt"),
         (typeof(WanderJump), "game"), (typeof(WanderJump), "trips"),
         (typeof(WorkSkip), "lastGame"),
@@ -53,9 +53,9 @@ public static class GameReset
         // 2026-12-11 review: these kept the old map (or its things and pawns) alive until the next game used them, so
         // the old 1000x1000 map stayed in memory while the next save loaded
         (typeof(NearThings), "current"), (typeof(FastGas), "lastGrid"), (typeof(FastGas), "lastState"), (typeof(DrawFast), "reachFor"),
-        (typeof(GroupBar), "boxes"), (typeof(PathHeatmap), "queue"), (typeof(SectionSpread), "waiting"), (typeof(MergeFast), "pendingCheck"), (typeof(GroupBar), "thresholds"), (typeof(HeldPawnsCache), "walked"), (typeof(StatProfiler), "seen"),
+        (typeof(PathHeatmap), "queue"), (typeof(SectionSpread), "waiting"), (typeof(MergeFast), "pendingCheck"), (typeof(HeldPawnsCache), "walked"), (typeof(StatProfiler), "seen"),
         // 2026-12-19 audit (A5, F19, G10): more statics that kept the left game alive until next used
-        (typeof(WorkSkip), "keyed"), (typeof(WorkSkip), "until"), (typeof(IdeoTrims), "live"), (typeof(GroupBar), "barRef"), (typeof(GroupBar), "hiddenInOrder"),
+        (typeof(WorkSkip), "keyed"), (typeof(WorkSkip), "until"), (typeof(IdeoTrims), "live"), 
         (typeof(UiProfiler), "recalcSeen"), (typeof(SlowPathLog), "slow"), (typeof(LowerOrderMemo), "spawner"), (typeof(ReservationIndex), "lastRm"), (typeof(ReservationIndex), "lastIx"), (typeof(WorkScanFilter), "suckleMap"), (typeof(WorkScanFilter), "suckleList"), (typeof(ColonyFast), "lastCellsMap"), (typeof(ColonyFast), "lastCells"),
         (typeof(Beats), "stretched"), (typeof(WorldTrims), "lastPawn"), // v1.0.27
     };

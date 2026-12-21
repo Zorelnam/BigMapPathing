@@ -161,18 +161,6 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `billListSearch` | bool | false | false | Bills search from a list instead of walking the map | Colony / Colony work (trim: timing changes) |
 | `alertCheckMs` | int | 0 | 0 |  | (not in window / computed) |
 | `floatMenuRefreshMs` | int | 0 | 0 |  | (not in window / computed) |
-| `groupedBar` | bool | false | false | Colonist bar groups | ColonistBar / Groups |
-| `colonyRowCollapsed` | bool | false | false |     Whole colonist bar: hide everyone except the first colonist | ColonistBar / Groups |
-| `barMiniPct` | int | 50 | 50 | Small portraits: {s.barMiniPct}% of a normal portrait | ColonistBar / Sizes |
-| `barMiniRows` | int | 2 | 2 | Rows of small portraits per group: {s.barMiniRows} | ColonistBar / Sizes |
-| `barMiniWeaponPct` | int | 70 | 70 |     Weapon under small portraits: {s.barMiniWeaponPct}% of a small portrait | ColonistBar / Weapons and mood |
-| `barIconWeaponPct` | int | 55 | 55 |     Weapon under the group icon: {s.barIconWeaponPct}% of a portrait | ColonistBar / Weapons and mood |
-| `barBoxSpacing` | int | 25 | 25 | Space between groups: {s.barBoxSpacing} px | ColonistBar / Sizes |
-| `barBoxPad` | int | 6 | 6 | Padding inside a group box: {s.barBoxPad} px | ColonistBar / Sizes |
-| `barMiniGap` | int | 2 | 2 | Space between small portraits: {s.barMiniGap} px | ColonistBar / Sizes |
-| `barShowWeapons` | bool | true | true | Show weapons under group portraits | ColonistBar / Weapons and mood |
-| `barMoodColors` | bool | true | true | Mood colors on small portraits (red / yellow / green) | ColonistBar / Weapons and mood |
-| `barGroupOutline` | bool | true | true |     Colored outline around each group | ColonistBar / Groups |
 | `tidyOn` | bool | false | false | Tidy the screen | Tidy / Map labels and icons |
 | `tidyRevealKey` | bool | true | true |     Show everything while holding Left Alt | Tidy / Map labels and icons |
 | `tidyRevealZoomedIn` | bool | true | true |     Show everything when zoomed all the way in | Tidy / Map labels and icons |

@@ -60,7 +60,7 @@ Line counts from `wc -l`; regenerate the numbers when files move.
 | Storyteller | 129 | QuestPickFast (129) |
 | Combat | 768 | TurretIdle (88), CeCompat (47: the CE gate), CeFast (205: ammo lookups, CeLoadoutReuse), CEDefer (83), CeLighting (203), CeSuppression (142) |
 | Drawing | 1,254 | DrawFast (465), NearThings (484), OverlayFast (133), SectionSpread (68), TextCache (104) |
-| Interface options | 1,755 | UiTrims (290: alerts, portraits), ScreenTidy (205), CameraFeatures (323), GroupBar (709), SpeedReadout (228) |
+| Interface options | 1,755 | UiTrims (290: alerts, portraits), ScreenTidy (205), CameraFeatures (323), SpeedReadout (228); GroupBar (709) removed in v1.0.32 |
 | Game speed, saves, memory | 696 | FrameCap (147), SpeedTrims (115), AutosaveRealTime (64), SaveTrims (160), GcTuner (210) |
 | Compatibility tab (mod-specific) | 340 | SbcCompat (33), VmfCompat (41), DaRocks (182), DbhCompat (84); CE entries live under Combat, the bill corrections in BillScan |
 | Profilers and logs | 4,844 | Profiler (375) + Stubs (79) + AllocBias (96) + Stats (179) = the engine; MapProfiler (209), PawnProfiler (268), ThingProfiler (204), StatProfiler (209), UiProfiler (127), MapGenProfiler (403), WorkGiverProfiler (142), BillProfiler (118), CombatProfiler (123), SpikeProfiler (54), SaveProfiler (197), StorytellerProfiler (371), PlantProfiler (56), TickPhases (161), Hitches (136), Events (96), Diagnostics (263), RateLog (114), ModCost (222), LookupCounter (224), GatherProbe (287: path-cost upkeep and region timers, only with the hitch catcher), GcEvents (131) |

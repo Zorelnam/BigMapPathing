@@ -82,6 +82,4 @@ All ~90 hooks of its source (16 modules) compared with the patch map. No conflic
   calls itself, so both agree.
 - PawnGenerator.GeneratePawn (sliced raids throw SliceAbortException): PawnListReuse's finalizer resets cleanly.
 - TickManager.TickManagerUpdate (sliced work resumes in a postfix), Game.FinalizeInit, BillStack.AddBill: additive.
-- ColonistBar.CheckRecacheEntries / ColonistBarOnGUI: its crash guard trims cachedEntries/cachedDrawLocs to equal length;
-  GroupBar always computes the locations for its entries, so the trim never acts.
 - FloatMenuMakerMap.GetOptions (its guard): FloatMenuLimit calls the method, so the guard still runs.

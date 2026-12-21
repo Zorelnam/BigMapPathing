@@ -3,7 +3,7 @@
   <name>Big Map Pathing</name>
   <author>gabri, Claude</author>
   <packageId>gabri.bigmappathing</packageId>
-  <modVersion>1.0.31</modVersion>
+  <modVersion>1.0.32</modVersion>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
@@ -39,7 +39,7 @@ Compatibility tab (switches itself on when the other mod is in your list): Comba
 
 Trims (labelled in the settings, presets: Vanilla-safe / Balanced / Maximum speed): lighter updates for off-screen calm wildlife, far hostiles and idle prisoners, calmer turret searches while no enemy is around, buildings wait for fuel to appear before colonists search for it again, starving animals don't repeat an empty whole-map food search (and herd-mates share it), wind and ground weather in coarser steps, work search memory, path estimates that account for speed and terrain, optional herds, plant batching and more.
 
-Also: higher game speed caps, steady frame rate (15, 20, 30 or 60 FPS, the rest of each second goes to ticks), autosave by real time, camera zoom range and pawn markers, colonist bar groups, tidy screen, and profilers (all off) that write CSV files for finding what is slow.
+Also: higher game speed caps, steady frame rate (15, 20, 30 or 60 FPS, the rest of each second goes to ticks), autosave by real time, camera zoom range and pawn markers, tidy screen, and profilers (all off) that write CSV files for finding what is slow.
 
 The mod keeps no data of its own in your save; the only change to what gets written is that empty grids from Combat Extended and Vanilla Gravship Expanded are left out of it (those mods rebuild the same empty grid on load; each can be turned off on the Compatibility tab, under that mod).
 

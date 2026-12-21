@@ -47,11 +47,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `CastPositionFinder.EvaluateCell` | CombatProfiler (timer), HuntCheckFast (postfix), HuntCheckFast (prefix) |
 | `CastPositionFinder.TryFindCastPosition` | CombatProfiler (timer) |
 | `CellFinder.TryFindRandomReachableCellNearPosition` | NearCellFast (prefix), PawnProfiler (timer) |
-| `ColonistBar.CheckRecacheEntries` | GroupBar (postfix), GroupBar (prefix) |
-| `ColonistBar.ColonistBarOnGUI` | GroupBar (postfix), GroupBar (prefix), UiProfiler (timer) |
-| `ColonistBar.ColonistsOrCorpsesInScreenRect` | GroupBar (postfix) |
-| `ColonistBar.GetColonistsInOrder` | GroupBar (postfix) |
-| `ColonistBar.TryGetEntryAt` | GroupBar (postfix) |
+| `ColonistBar.ColonistBarOnGUI` | UiProfiler (timer) |
 | `ColonistBarColonistDrawer.DrawColonist` | UiProfiler (timer) |
 | `CompAmmoUser.get_CurAmmoProjectile` | CeFast (postfix), CeFast (prefix), CombatProfiler (timer) |
 | `CompAmmoUser.get_SelectedAmmoProjectile` | CeFast (postfix), CeFast (prefix) |
@@ -114,7 +110,6 @@ features hook the same method (fine when intended; check the order/priority and 
 | `GenTemperature.PushHeat` | Patches (patch), PawnProfiler (timer) |
 | `GlobalControls.GlobalControlsOnGUI` | UiProfiler (timer) |
 | `GlobalRendererUtility.UpdateGlobalShadersParams` | MapProfiler (timer) |
-| `GroupBar.?` | UiProfiler (timer) |
 | `Harmony_Thing_SpawnSetup.Postfix` | CEDefer (prefix) |
 | `HaulAIUtility.HaulToStorageJob` | PawnProfiler (timer) |
 | `HaulAIUtility.PawnCanAutomaticallyHaulFast` | PawnProfiler (timer) |
@@ -464,7 +459,6 @@ features hook the same method (fine when intended; check the order/priority and 
 - **GameReset**: `Game.DeinitAndRemoveMap`, `MemoryUtility.ClearAllMapsAndWorld`
 - **GatherProbe**: `<every IPathFinderDataSource>.UpdateIncrementally / ComputeAll`, `GenClosest.ClosestThing_Global`
 - **GroundFast**: `GameConditionManager.DoSteadyEffects`, `SteadyEnvironmentEffects.TryDoDeteriorate`
-- **GroupBar**: `ColonistBar.CheckRecacheEntries`, `ColonistBar.ColonistBarOnGUI`, `ColonistBar.ColonistsOrCorpsesInScreenRect`, `ColonistBar.GetColonistsInOrder`, `ColonistBar.TryGetEntryAt`
 - **HeldPawnsCache**: `MapPawns.get_AllPawnsUnspawned`, `PassingShipManager.AddShip`, `PassingShipManager.RemoveAllShipsOfFaction`, `PassingShipManager.RemoveShip`, `Pawn_HealthTracker.Notify_Resurrected`, `Pawn_HealthTracker.SetDead`, `Thing.DeSpawn`, `Thing.SpawnSetup`, `ThingOwner.NotifyAdded`, `ThingOwner.NotifyRemoved`
 - **HerdLod**: `DesignationManager.AddDesignation`, `MentalStateHandler.TryStartMentalState`, `Pawn.DeSpawn`, `Pawn_JobTracker.JobTrackerTickInterval`, `Pawn_JobTracker.StartJob`, `Selector.Select`, `Thing.TakeDamage`
 - **Hitches**: `TickManager.TickManagerUpdate`
@@ -513,7 +507,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **ThingProfiler**: `CalibThing.RunThing`, `Thing.DoTick`
 - **TickPhases**: `Thing.DoTick`, `TickList.Tick`
 - **TurretIdle**: `Building_TurretGun.TryFindNewTarget`, `Building_TurretGunCE.TryFindNewTarget`
-- **UiProfiler**: `Alert.Recalculate`, `AlertsReadout.AlertsReadoutOnGUI`, `AlertsReadout.AlertsReadoutUpdate`, `BeautyDrawer.BeautyDrawerOnGUI`, `CameraDriver.Update`, `ColonistBar.ColonistBarOnGUI`, `ColonistBarColonistDrawer.DrawColonist`, `DesignatorManager.DesignationManagerOnGUI`, `DragBox.DragBoxOnGUI`, `EnvironmentStatsDrawer.EnvironmentStatsOnGUI`, `FleckManager.FleckManagerOnGUI`, `FloatMenuMakerMap.GetOptions`, `FloatMenuMap.DoWindowContents`, `GenMapUI.DrawPawnLabel`, `GenMapUI.DrawThingLabel`, `GlobalControls.GlobalControlsOnGUI`, `GroupBar.?`, `LetterStack.LettersOnGUI`, `MainButtonsRoot.MainButtonsOnGUI`, `Map.MapOnGUI`, `MapComponentUtility.MapComponentOnGUI`, `MapGizmoUtility.MapUIOnGUI`, `MapInterface.MapInterfaceOnGUI_AfterMainTabs`, `MapInterface.MapInterfaceOnGUI_BeforeMainTabs`, `MapInterface.MapInterfaceUpdate`, `MouseoverReadout.MouseoverReadoutOnGUI`, `PortraitsCache.Get`, `ResourceReadout.ResourceReadoutOnGUI`, `Root.OnGUI`, `ScreenshotModeHandler.ScreenshotModesOnGUI`, `SelectionDrawer.DrawSelectionOverlays`, `Selector.SelectorOnGUI_BeforeMainTabs`, `Targeter.TargeterOnGUI`, `ThingOverlays.ThingOverlaysOnGUI`, `TooltipGiverList.DispenseAllThingTooltips`, `UIRoot_Play.UIRootOnGUI`, `UIRoot_Play.UIRootUpdate`, `Widgets.ThingIcon`, `WindowStack.WindowStackOnGUI`, `WindowStack.WindowsUpdate`, `WorldInterface.WorldInterfaceOnGUI`, `WorldInterface.WorldInterfaceUpdate`
+- **UiProfiler**: `Alert.Recalculate`, `AlertsReadout.AlertsReadoutOnGUI`, `AlertsReadout.AlertsReadoutUpdate`, `BeautyDrawer.BeautyDrawerOnGUI`, `CameraDriver.Update`, `ColonistBar.ColonistBarOnGUI`, `ColonistBarColonistDrawer.DrawColonist`, `DesignatorManager.DesignationManagerOnGUI`, `DragBox.DragBoxOnGUI`, `EnvironmentStatsDrawer.EnvironmentStatsOnGUI`, `FleckManager.FleckManagerOnGUI`, `FloatMenuMakerMap.GetOptions`, `FloatMenuMap.DoWindowContents`, `GenMapUI.DrawPawnLabel`, `GenMapUI.DrawThingLabel`, `GlobalControls.GlobalControlsOnGUI`, `LetterStack.LettersOnGUI`, `MainButtonsRoot.MainButtonsOnGUI`, `Map.MapOnGUI`, `MapComponentUtility.MapComponentOnGUI`, `MapGizmoUtility.MapUIOnGUI`, `MapInterface.MapInterfaceOnGUI_AfterMainTabs`, `MapInterface.MapInterfaceOnGUI_BeforeMainTabs`, `MapInterface.MapInterfaceUpdate`, `MouseoverReadout.MouseoverReadoutOnGUI`, `PortraitsCache.Get`, `ResourceReadout.ResourceReadoutOnGUI`, `Root.OnGUI`, `ScreenshotModeHandler.ScreenshotModesOnGUI`, `SelectionDrawer.DrawSelectionOverlays`, `Selector.SelectorOnGUI_BeforeMainTabs`, `Targeter.TargeterOnGUI`, `ThingOverlays.ThingOverlaysOnGUI`, `TooltipGiverList.DispenseAllThingTooltips`, `UIRoot_Play.UIRootOnGUI`, `UIRoot_Play.UIRootUpdate`, `Widgets.ThingIcon`, `WindowStack.WindowStackOnGUI`, `WindowStack.WindowsUpdate`, `WorldInterface.WorldInterfaceOnGUI`, `WorldInterface.WorldInterfaceUpdate`
 - **UiTrims**: `AlertsReadout.AlertsReadoutUpdate`
 - **WanderJump**: `Pawn_PathFollower.StartPath`
 - **WealthPriceMemo**: `StatWorker_MarketValue.CalculatedBaseMarketValue`, `WealthWatcher.ForceRecount`
@@ -593,10 +587,10 @@ features hook the same method (fine when intended; check the order/priority and 
 | TickPhases.cs:50 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | TickPhases.cs:78 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | UiProfiler.cs:33 | `if (rp != null) Profiler.Add(h, s, 3, " PortraitsCache.RenderPortrait (portrait re-rendered: new, changed or flashing)", rp)` |
-| UiProfiler.cs:55 | `if (dm != null && !dm.IsAbstract) Profiler.Add(h, s, 3, $" {t.Name}.DrawGUIOverlay [{t.Assembly.GetName().Name}]", dm)` |
-| UiProfiler.cs:65 | `if (m != null && !m.IsAbstract) Profiler.Add(h, s, 3, $" map component: {t.Name}.MapComponentOnGUI [{t.Assembly.GetName().Name}]", m)` |
-| UiProfiler.cs:104 | `Profiler.Add(h, s, 2, $" alert: {t.Name}.{(name == "get_Active" ? "Active" : name)}{mod}", m)` |
-| UiProfiler.cs:145 | `private static void OtherMods(Harmony h, Profiler.Scope s, System.Type type, string method, int depth) => Profiler.AddPatchesOf(h, s, depth, AccessTools.Method(` |
+| UiProfiler.cs:49 | `if (dm != null && !dm.IsAbstract) Profiler.Add(h, s, 3, $" {t.Name}.DrawGUIOverlay [{t.Assembly.GetName().Name}]", dm)` |
+| UiProfiler.cs:59 | `if (m != null && !m.IsAbstract) Profiler.Add(h, s, 3, $" map component: {t.Name}.MapComponentOnGUI [{t.Assembly.GetName().Name}]", m)` |
+| UiProfiler.cs:98 | `Profiler.Add(h, s, 2, $" alert: {t.Name}.{(name == "get_Active" ? "Active" : name)}{mod}", m)` |
+| UiProfiler.cs:139 | `private static void OtherMods(Harmony h, Profiler.Scope s, System.Type type, string method, int depth) => Profiler.AddPatchesOf(h, s, depth, AccessTools.Method(` |
 | WorkScanFilter.cs:95 | `h.Patch(M(typeof(WorkGiver_FeedPatient), "PotentialWorkThingsGlobal"), prefix: hungryPre)` |
 | WorkScanFilter.cs:96 | `h.Patch(M(typeof(WorkGiver_Breastfeed), "PotentialWorkThingsGlobal"), prefix: hungryPre)` |
 | WorkScanFilter.cs:97 | `h.Patch(M(typeof(WorkGiver_FeedBabyManually), "PotentialWorkThingsGlobal"), prefix: hungryPre)` |

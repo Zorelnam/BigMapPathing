@@ -30,12 +30,6 @@ public static class UiProfiler
         var pp = AccessTools.Inner(typeof(PortraitsCache), "PortraitParams");
         var rp = pp == null ? null : AccessTools.Method(pp, "RenderPortrait");
         if (rp != null) Profiler.Add(h, s, 3, "    PortraitsCache.RenderPortrait (portrait re-rendered: new, changed or flashing)", rp);
-        // v1.0.7: our grouped colonist bar's drawing (~1.8 ms per frame in the end-game colony run, mostly not in DrawColonist)
-        foreach (var mn in new[] { "OnGUI_Postfix", "DrawMini", "DrawWeapon", "MoodColor", "DrawCollapsedRows" })
-        {
-            var gm = AccessTools.Method(typeof(GroupBar), mn);
-            if (gm != null) Profiler.Add(h, s, 2, $"  [BigMapPathing] grouped bar: GroupBar.{mn}", gm);
-        }
         Profiler.AddAll(h, s, 3, "PortraitsCache", "Get", "    PortraitsCache.Get (portrait lookup)");
         Profiler.AddAll(h, s, 3, "Widgets", "ThingIcon", "    Widgets.ThingIcon (item icons, e.g. weapons under portraits)");
         Profiler.AddAll(h, s, 1, "AlertsReadout", "AlertsReadoutOnGUI");

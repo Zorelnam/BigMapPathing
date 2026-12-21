@@ -39,7 +39,6 @@ public static class UiHooks
         Add("camera", "Camera zoom range", () => S.cameraFeatures, CameraFeatures.Apply, CameraFeatures.Restore);
         Add("markers", "Pawn markers", () => S.cameraFeatures && S.pawnMarkers, CameraFeatures.ApplyMarkers, () => CameraFeatures.MarkersNow = false);
         Add("labels", "Hide labels when zoomed out", () => S.cameraFeatures && S.zoomHideLabels, CameraFeatures.ApplyLabels);
-        Add("groups", "Colonist bar groups", () => S.groupedBar, GroupBar.Apply, GroupBar.MarkDirty);
         Add("tidy", "Tidy screen", () => S.tidyOn, ScreenTidy.Apply);
         Sync();
     }

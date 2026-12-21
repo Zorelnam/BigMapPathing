@@ -160,10 +160,6 @@ public class BigMapPathingSettings : ModSettings
     public bool billStorageFirst = false, billListSearch = false; // v0.56 (storage first replaces v0.42 storage only)
     public int alertCheckMs = 0;
     public int floatMenuRefreshMs = 0; // v1.0.18: right-click menu refresh limit (0 = vanilla, every 4th frame)
-    public bool groupedBar = false;
-    public bool colonyRowCollapsed = false;
-    public int barMiniPct = 50, barMiniRows = 2, barMiniWeaponPct = 70, barIconWeaponPct = 55, barBoxSpacing = 25, barBoxPad = 6, barMiniGap = 2;
-    public bool barShowWeapons = true, barMoodColors = true, barGroupOutline = true;
     public bool tidyOn = false, tidyRevealKey = true, tidyRevealZoomedIn = true;
     public bool tidyHideColonists, tidyHideColonyAnimals, tidyHidePrisoners, tidyHideHostiles, tidyHideVisitors;
     public bool tidyHideItemLabels, tidyHideBedLabels, tidyHidePowerIcons, tidyHideFuelIcons, tidyHideForbiddenIcons;
@@ -349,18 +345,6 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref billListSearch, "billListSearch", false);
         Scribe_Values.Look(ref alertCheckMs, "alertCheckMs", 0);
         Scribe_Values.Look(ref floatMenuRefreshMs, "floatMenuRefreshMs", 0);
-        Scribe_Values.Look(ref groupedBar, "groupedBar", false);
-        Scribe_Values.Look(ref colonyRowCollapsed, "colonyRowCollapsed", false);
-        Scribe_Values.Look(ref barMiniPct, "barMiniPct", 50);
-        Scribe_Values.Look(ref barMiniRows, "barMiniRows", 2);
-        Scribe_Values.Look(ref barMiniWeaponPct, "barMiniWeaponPct", 70);
-        Scribe_Values.Look(ref barIconWeaponPct, "barIconWeaponPct", 55);
-        Scribe_Values.Look(ref barBoxSpacing, "barBoxSpacing", 25);
-        Scribe_Values.Look(ref barBoxPad, "barBoxPad", 6);
-        Scribe_Values.Look(ref barMiniGap, "barMiniGap", 2);
-        Scribe_Values.Look(ref barShowWeapons, "barShowWeapons", true);
-        Scribe_Values.Look(ref barMoodColors, "barMoodColors", true);
-        Scribe_Values.Look(ref barGroupOutline, "barGroupOutline", true);
         Scribe_Values.Look(ref tidyOn, "tidyOn", false);
         Scribe_Values.Look(ref tidyRevealKey, "tidyRevealKey", true);
         Scribe_Values.Look(ref tidyRevealZoomedIn, "tidyRevealZoomedIn", true);
@@ -402,7 +386,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.31";
+    public const string ModVersion = "1.0.32";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -510,7 +494,7 @@ public class BigMapPathingMod : Mod
     public override string SettingsCategory() => "Big Map Pathing";
 
     // ---------------- settings window (v0.42.1: four tabs, short labels, details in tooltips) ----------------
-    private static readonly string[] TabNames = { "Overview", "Speed", "Colony", "Nature", "Drawing and UI", "Camera", "Colonist bar", "Compatibility", "Tools" };
+    private static readonly string[] TabNames = { "Overview", "Speed", "Colony", "Nature", "Drawing and UI", "Camera", "Compatibility", "Tools" }; // v1.0.32: the Colonist bar tab went with the groups (ADR-0066)
     private static readonly Vector2[] scrolls = new Vector2[9];
     private static readonly float[] heights = { 2000f, 2000f, 2000f, 2000f, 2000f, 2000f, 2000f, 2000f, 2000f };
     private static readonly Color Dim = new Color(0.65f, 0.65f, 0.65f);
@@ -564,8 +548,7 @@ public class BigMapPathingMod : Mod
             case 3: DrawNature(l, s); break;
             case 4: DrawDrawing(l, s); break;
             case 5: DrawCamera(l, s); break; // v1.0.0: the camera options have their own tab
-            case 6: DrawColonistBar(l, s); break;
-            case 7: DrawCompatibility(l, s); break;
+            case 6: DrawCompatibility(l, s); break;
             default: DrawTools(l, s); break;
         }
         heights[tab] = l.CurHeight + 40f;
@@ -931,49 +914,6 @@ public class BigMapPathingMod : Mod
         SectionSpread.Sync();
         DrawTidy(l, s);
         DrawAlerts(l, s);
-    }
-
-    private static void DrawColonistBar(Listing_Standard l, BigMapPathingSettings s)
-    {
-
-        Note(l, "Groups on the colonist bar. Right-click a portrait to make groups; changes here show at once.");
-
-        Section(l, "Groups");
-        bool gb = s.groupedBar;
-        Check(l, "Colonist bar groups", ref s.groupedBar,
-            "Put colonists in named groups beside the game's own colonist bar. Right-click a portrait to move it (or all selected colonists) to a group or a new one; click a group's name to select the group; right-click the name to rename, recolor, collapse, add selected or disband. Drag portraits to reorder or move them. Groups are kept in the mod's own folder per world, not in your save. Turn off other mods that replace the colonist bar.");
-        bool col = s.colonyRowCollapsed;
-        if (s.groupedBar) // v0.82: works through the groups' hooks, so it is only offered with them
-            Check(l, "    Whole colonist bar: hide everyone except the first colonist", ref s.colonyRowCollapsed, "Hides the entire bar, all groups included, behind the first colonist with a +N badge (click the badge to show everyone again). Not the same as shrinking a single group to its icon, which is in each group's right-click menu.");
-        if (s.groupedBar) Check(l, "    Colored outline around each group", ref s.barGroupOutline);
-        if (gb != s.groupedBar || col != s.colonyRowCollapsed) GroupBar.MarkDirty();
-
-        Section(l, "Sizes");
-        int before = s.barMiniPct + s.barMiniRows * 1000 + s.barMiniWeaponPct * 7 + s.barIconWeaponPct * 13 + s.barBoxSpacing * 17 + s.barBoxPad * 19 + s.barMiniGap * 23 + (s.barShowWeapons ? 1 : 0) + (s.barMoodColors ? 2 : 0);
-        s.barMiniPct = IntSlider(l, $"Small portraits: {s.barMiniPct}% of a normal portrait", s.barMiniPct, 30, 100);
-        s.barMiniRows = IntSlider(l, $"Rows of small portraits per group: {s.barMiniRows}", s.barMiniRows, 1, 4);
-        s.barMiniGap = IntSlider(l, $"Space between small portraits: {s.barMiniGap} px", s.barMiniGap, 0, 10);
-        s.barBoxSpacing = IntSlider(l, $"Space between groups: {s.barBoxSpacing} px", s.barBoxSpacing, 0, 60);
-        s.barBoxPad = IntSlider(l, $"Padding inside a group box: {s.barBoxPad} px", s.barBoxPad, 0, 16);
-
-        Section(l, "Weapons and mood");
-        Check(l, "Show weapons under group portraits", ref s.barShowWeapons);
-        if (s.barShowWeapons)
-        {
-            s.barIconWeaponPct = IntSlider(l, $"    Weapon under the group icon: {s.barIconWeaponPct}% of a portrait", s.barIconWeaponPct, 20, 100);
-            s.barMiniWeaponPct = IntSlider(l, $"    Weapon under small portraits: {s.barMiniWeaponPct}% of a small portrait", s.barMiniWeaponPct, 20, 100);
-        }
-        Check(l, "Mood colors on small portraits (red / yellow / green)", ref s.barMoodColors);
-        int after = s.barMiniPct + s.barMiniRows * 1000 + s.barMiniWeaponPct * 7 + s.barIconWeaponPct * 13 + s.barBoxSpacing * 17 + s.barBoxPad * 19 + s.barMiniGap * 23 + (s.barShowWeapons ? 1 : 0) + (s.barMoodColors ? 2 : 0);
-        if (before != after) GroupBar.Relayout();
-
-        l.Gap(8f);
-        if (l.ButtonText("Reset colonist bar sizes to defaults"))
-        {
-            s.barMiniPct = 50; s.barMiniRows = 2; s.barMiniWeaponPct = 70; s.barIconWeaponPct = 55; s.barBoxSpacing = 25; s.barBoxPad = 6; s.barMiniGap = 2;
-            s.barShowWeapons = true; s.barMoodColors = true; s.barGroupOutline = true;
-            GroupBar.Relayout();
-        }
     }
 
     // v0.64 camera

@@ -114,7 +114,7 @@ def check_file(path):
     gr = os.path.join(os.path.dirname(path), "GameReset.cs")
     reset = open(gr, encoding="utf-8").read() if os.path.exists(gr) else ""
     base_types = r"Game|Map|World|TickManager|Pawn|Thing|Building|Plant|Region|Bill|Area|Faction|Lord|Quest|GasGrid|MapDrawer|DynamicDrawManager|Section"
-    # 2026-12-11 review: our own small classes that hold game objects (NearThings.State, GroupBar.Box) count too
+    # 2026-12-11 review: our own small classes that hold game objects (NearThings.State; GroupBar.Box until v1.0.32) count too
     holders = []
     for hm in re.finditer(r"class\s+(\w+)\s*\{([^}]*)\}", text):
         if re.search(r"\b(?:" + base_types + r")\b\??\s+\w+\s*[;=]|<(?:[^<>]*\b(?:" + base_types + r")\b[^<>]*)>\s+\w+\s*[;=]", hm.group(2)):
