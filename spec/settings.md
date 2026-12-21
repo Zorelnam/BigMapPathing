@@ -38,8 +38,8 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `profileThings` | bool | false | false |     Thing ticks (profile_things.csv) | Tools / Profiling and logs |
 | `profileLookups` | bool | false | false |     Pawn lookups (profile_lookups.csv) | Tools / Profiling and logs |
 | `profileSpikes` | bool | false | false |     Rare spikes and saves (profile_spikes.csv, saves.csv) | Tools / Profiling and logs |
-| `fastBeauty` | bool | true | true | Beauty cell cache (at most 500 ticks old) | Colony / Colony (exact) |
-| `fastStorageCells` | bool | true | true | Skip full storage cells when hauling (rechecked within 250 ticks) | Colony / Colony (exact) |
+| `fastBeauty` | bool | true | true | Beauty cell cache | Colony / Colony (exact) |
+| `fastStorageCells` | bool | true | true | Skip full storage cells when hauling | Colony / Colony (exact) |
 | `fastMood` | bool | true | true | Fast mood thought update | Colony / Colony (exact) |
 | `fastWorkScans` | bool | true | true | Map-wide work search: job check before path check | Colony / Colony (exact) |
 | `guiTextCache` | bool | true | true | Cache UI text measurement | Drawing / Drawing (exact) |

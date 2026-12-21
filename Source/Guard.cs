@@ -108,8 +108,6 @@ public sealed class Guard
 public static class ErrorGuards
 {
     public static readonly Guard Zoom = Guard.ForErrors("Camera zoom bands and far labels");
-    public static readonly Guard Beauty = Guard.ForErrors("Beauty memo");
-    public static readonly Guard Store = Guard.ForErrors("Full storage cells memo");
     public static readonly Guard WorkScan = Guard.ForErrors("Work-scan pre-check");
     public static readonly Guard SpawnedRemove = Guard.ForErrors("Fast removal from the map's thing list");
     public static readonly Guard ListRemove = Guard.ForErrors("Fast lister removal");
@@ -145,6 +143,9 @@ public static class SelfChecks
     // v1.0.23 (audit A8/B8): the gas and ice whole-map comparisons now turn their speed-up off on a mismatch
     public static readonly Guard Gas = Std("Fast gas grid", () => S.fastGas, () => Rewrites.Gas);
     public static readonly Guard Ice = Std("Freeze checks only where ice can form or melt", () => S.freezeWaterOnly, () => Rewrites.Ice);
+    // v1.0.34 (audit K8): the beauty and storage memos are exact now, so a difference turns them off
+    public static readonly Guard Beauty = Std("Beauty memo", () => S.fastBeauty, () => Rewrites.Beauty);
+    public static readonly Guard Storage = Std("Full storage cells memo", () => S.fastStorageCells, () => ColonyFast.StoreAside);
 
     private static readonly Dictionary<string, Guard> byCheck = new Dictionary<string, Guard>
     {
@@ -158,6 +159,8 @@ public static class SelfChecks
         ["wander jump"] = Wander,
         ["gas tracker"] = Gas,
         ["ice tracker"] = Ice,
+        ["beauty cache"] = Beauty,
+        ["full storage cells"] = Storage,
     };
 
     private static Guard BillsGuard()

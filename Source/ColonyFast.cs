@@ -42,6 +42,20 @@ public static class ColonyFast
             h.Patch(AccessTools.Method(typeof(TerrainGrid), "DoTerrainChangedEffects"), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(Terrain_Postfix)));
             h.Patch(AccessTools.Method(typeof(RoofGrid), nameof(RoofGrid.SetRoof)), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(Roof_Postfix)));
             h.Patch(AccessTools.Method(typeof(RegionAndRoomUpdater), nameof(RegionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms)), prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Rooms_Prefix)));
+            // v1.0.34 (audit K8): everything else that changes what the two memos read, found in the 1.7 code
+            pollutionGridMap = AccessTools.FieldRefAccess<PollutionGrid, Map>("map");
+            h.Patch(AccessTools.Method(typeof(TerrainGrid), nameof(TerrainGrid.SetUnderTerrain)), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(UnderTerrain_Postfix)));
+            h.Patch(AccessTools.Method(typeof(TerrainGrid), nameof(TerrainGrid.RemoveGravshipTerrainUnsafe)), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(GravshipTerrain_Postfix)));
+            h.Patch(AccessTools.Method(typeof(TerrainGrid), nameof(TerrainGrid.ResetGrids)), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(TerrainReset_Postfix)));
+            h.Patch(AccessTools.Method(typeof(RoofGrid), nameof(RoofGrid.RemoveRoofUnsafe)), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(Roof_Postfix)));
+            h.Patch(AccessTools.Method(typeof(PollutionGrid), nameof(PollutionGrid.SetPolluted)), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(Pollution_Postfix)));
+            h.Patch(AccessTools.Method(typeof(CompQuality), nameof(CompQuality.SetQuality)), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(Quality_Postfix)));
+            h.Patch(AccessTools.Method(typeof(Thing), nameof(Thing.SetStuffDirect)), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(Stuff_Postfix)));
+            // stacks on the map that shrink without SplitOff (the game's other "stackCount -=" on spawned things)
+            h.Patch(AccessTools.Method(typeof(CompDissolution), nameof(CompDissolution.TriggerDissolutionEvent)), prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Dissolve_Prefix)));
+            h.Patch(AccessTools.Method(typeof(TendUtility), nameof(TendUtility.DoTend)), prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Tend_Prefix)));
+            h.Patch(AccessTools.Method(typeof(Verse.AI.Group.PsychicRitualToil_InvokeHorax), nameof(Verse.AI.Group.PsychicRitualToil_InvokeHorax.ConsumeRequiredOffering)), prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Offering_Prefix)));
+            CheckBeautyStat();
         });
         tryPatch("BeautyUtility.AverageBeautyPerceptible (beauty cache)", () =>
             h.Patch(AccessTools.Method(typeof(BeautyUtility), nameof(BeautyUtility.AverageBeautyPerceptible)),
@@ -186,7 +200,7 @@ public static class ColonyFast
     // ================= Cell change tracking =================
     private sealed class Cells
     {
-        public int counter = 1, global;
+        public int counter = 1, global, storeGlobal; // global: rooms/roofs (beauty); storeGlobal: v1.0.34 any cell's storage
         public int[] stamp = null!;
         public float[] beauty = null!; public int[] beautyAt = null!, beautyTick = null!;
         public byte[] store = null!; public int[] storeAt = null!, storeTick = null!; // store: 1 = blocked for every item, 2 = not
@@ -197,6 +211,7 @@ public static class ColonyFast
     private static AccessTools.FieldRef<TerrainGrid, Map> terrainGridMap = null!;
     private static AccessTools.FieldRef<RoofGrid, Map> roofGridMap = null!;
     private static AccessTools.FieldRef<RegionAndRoomUpdater, Map> updaterMap = null!;
+    private static AccessTools.FieldRef<PollutionGrid, Map> pollutionGridMap = null!;
 
     // v1.0.25 (audit C2-11): the last map's cells, so most calls skip the weak-table lookup
     private static Map? lastCellsMap;
@@ -238,13 +253,21 @@ public static class ColonyFast
         cs.stamp[map.cellIndices.CellToIndex(c)] = ++cs.counter;
     }
 
-    private static void BumpAll(Map? map)
+    private static void BumpAll(Map? map, bool storage = false)
     {
         if (map == null) return;
         if (!Tracking) { Untrack(map); return; }
         var cs = For(map);
         if (cs.counter >= int.MaxValue - 1) Restart(cs);
         cs.global = ++cs.counter;
+        if (storage) cs.storeGlobal = cs.global;
+    }
+
+    private static void BumpHeld(Thing? t)
+    {
+        if (t == null) return;
+        Map? map = t.MapHeld;
+        if (map != null) Bump(map, t.PositionHeld);
     }
 
     /// <summary>v1.0.25 (audit C2-11 / Kaj #8): the change counter would wrap after ~2^31 cell changes (months of play
@@ -253,14 +276,17 @@ public static class ColonyFast
     private static void Restart(Cells cs)
     {
         Array.Clear(cs.stamp); Array.Clear(cs.beautyAt); Array.Clear(cs.storeAt);
-        cs.counter = 1; cs.global = 0;
+        cs.counter = 1; cs.global = 0; cs.storeGlobal = 0;
     }
 
     // v1.0.25 (audit C2-3, checked against 1.7): the room/roof stamp (global) matters for beauty only. CellBeauty reads
     // the cell's room (PsychologicallyOutdoors) and roof, so a roof or region change anywhere can change it;
     // NoStorageBlockersIn reads only the things in the cell and the cell's item limit, which bump the cell itself.
+    // v1.0.34 (audit K8): exact, no age limit (maxAge 0 = none). The beauty memo keeps its old 500-tick limit only when
+    // the Beauty stat has parts or a worker we don't know (BeautyInexact), because those can change a thing's beauty
+    // without any change we can see.
     private static bool Fresh(Cells cs, int idx, int at, int tick, int maxAge, int now, bool roomsMatter) =>
-        at != 0 && cs.stamp[idx] <= at && (!roomsMatter || cs.global <= at) && (uint)(now - tick) < (uint)maxAge;
+        at != 0 && cs.stamp[idx] <= at && (roomsMatter ? cs.global <= at : cs.storeGlobal <= at) && (maxAge == 0 || (uint)(now - tick) < (uint)maxAge);
 
     public static void GridCell_Postfix(ThingGrid __instance, IntVec3 c) => Bump(thingGridMap(__instance), c);
 
@@ -280,6 +306,17 @@ public static class ColonyFast
 
     public static void Roof_Postfix(RoofGrid __instance) => BumpAll(roofGridMap(__instance)); // rooms may become (un)roofed
 
+    // v1.0.34 (audit K8): the other ways a cell's beauty or room for items changes, from the 1.7 code
+    public static void UnderTerrain_Postfix(TerrainGrid __instance, IntVec3 c) => Bump(terrainGridMap(__instance), c);
+    public static void GravshipTerrain_Postfix(TerrainGrid __instance, IntVec3 cell) => Bump(terrainGridMap(__instance), cell);
+    public static void TerrainReset_Postfix(TerrainGrid __instance) => BumpAll(terrainGridMap(__instance), storage: true);
+    public static void Pollution_Postfix(PollutionGrid __instance, IntVec3 cell) => Bump(pollutionGridMap(__instance), cell);
+    public static void Quality_Postfix(CompQuality __instance) => BumpHeld(__instance.parent);
+    public static void Stuff_Postfix(Thing __instance) => BumpHeld(__instance);
+    public static void Dissolve_Prefix(ThingComp __instance) => BumpHeld(__instance.parent);
+    public static void Tend_Prefix(Medicine medicine) => BumpHeld(medicine);
+    public static void Offering_Prefix(Verse.AI.Group.PsychicRitual psychicRitual) => BumpAll(psychicRitual?.Map, storage: true);
+
     public static void Rooms_Prefix(RegionAndRoomUpdater __instance)
     {
         Map map = updaterMap(__instance);
@@ -292,13 +329,14 @@ public static class ColonyFast
 
     /// <summary>
     /// Vanilla AverageBeautyPerceptible, but each cell's beauty is remembered until something in
-    /// that cell changes (things, stacks, terrain), roofs or rooms change anywhere, or 500 ticks pass.
+    /// that cell changes (things, stacks, quality, stuff, terrain, pollution) or roofs or rooms change anywhere
+    /// (v1.0.34, audit K8: exact; the 500-tick limit only when a mod changed the beauty stat).
     /// Cells holding multi-cell buildings or corpses (shared or changing beauty) are always computed live.
     /// </summary>
     public static bool Beauty_Prefix(IntVec3 root, Map map, ref float __result, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!S.fastBeauty || Rewrites.Beauty || !ErrorGuards.Beauty.Active || Verify.Vanilla || map == null || !root.IsValid || !root.InBounds(map)) return true;
+        if (!S.fastBeauty || Rewrites.Beauty || !SelfChecks.Beauty.Active || Verify.Vanilla || map == null || !root.IsValid || !root.InBounds(map)) return true;
         try
         {
             var cs = For(map);
@@ -313,7 +351,7 @@ public static class ColonyFast
             {
                 IntVec3 c = cells[i];
                 int idx = ci.CellToIndex(c);
-                if (Fresh(cs, idx, cs.beautyAt[idx], cs.beautyTick[idx], BeautyMaxAge, now, true))
+                if (Fresh(cs, idx, cs.beautyAt[idx], cs.beautyTick[idx], BeautyInexact ? BeautyMaxAge : 0, now, true))
                 {
                     sum += cs.beauty[idx];
                     BeautyHits++;
@@ -336,15 +374,17 @@ public static class ColonyFast
             if (Verify.Sample()) CheckBeauty(root, map, __result); // v1.0.25 (audit E9 and an IL scan of every method): a lambda capturing a parameter makes the compiler allocate its closure at the method's start, i.e. on every call; the check is in its own method
             return false;
         }
-        catch (System.Exception e) { countedThings.Clear(); return ErrorGuards.Beauty.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
+        catch (System.Exception e) { countedThings.Clear(); return SelfChecks.Beauty.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static void CheckBeauty(IntVec3 root, Map map, float fast)
     {
         float vanilla = Verify.AsVanilla(() => BeautyUtility.AverageBeautyPerceptible(root, map));
-        // Cached cells may lag up to 500 ticks by design; report clear differences only.
-        if (Math.Abs(vanilla - fast) > 0.05f + 0.02f * Math.Abs(vanilla)) Verify.Bad("beauty cache", $"cell {root}: fast {fast:F3}, vanilla {vanilla:F3}");
+        // v1.0.34 (audit K8): exact, so any difference is a miss (it turns the memo off); with a mod-changed beauty stat
+        // cells may lag up to 500 ticks, and only clear differences are reported
+        bool bad = BeautyInexact ? Math.Abs(vanilla - fast) > 0.05f + 0.02f * Math.Abs(vanilla) : vanilla != fast;
+        if (bad) Verify.Bad("beauty cache", $"cell {root}: fast {fast:R}, vanilla {vanilla:R}");
         else Verify.Ok("beauty cache");
     }
 
@@ -356,12 +396,68 @@ public static class ColonyFast
             Thing t = list[i];
             if (t is Corpse) return false;
             if (t.def.size.x > 1 || t.def.size.z > 1) return false;
+            if (!BeautyUtility.BeautyRelevant(t.def.category)) continue;
+            if (t is MinifiedThing mt && mt.InnerThing != null && !FixedBeauty(mt.InnerThing)) return false;
+            if (!FixedBeauty(t)) return false;
         }
         return true;
     }
 
+    // v1.0.34 (audit K8): a thing's beauty is fixed by its def, stuff and quality (StatWorker.GetValueUnfinalized and
+    // the Beauty stat's parts in 1.7), whose changes we hook. Not fixed: containers whose contents add beauty
+    // (StatPart_ContentsBeauty), classes with their own GetBeauty, and comps that add stat offsets or factors (linked
+    // facilities, weapon traits, any mod's comp): those cells are always computed live.
+    private static readonly Dictionary<Type, bool> fixedByType = new();
+    private static bool FixedBeauty(Thing t)
+    {
+        if (t is IBeautyContainer) return false;
+        Type type = t.GetType();
+        if (!fixedByType.TryGetValue(type, out bool ok))
+        {
+            ok = AccessTools.Method(type, nameof(Thing.GetBeauty), new[] { typeof(bool) })?.DeclaringType == typeof(Thing);
+            fixedByType[type] = ok;
+        }
+        if (!ok) return false;
+        if (t is ThingWithComps twc)
+        {
+            var comps = twc.AllComps;
+            for (int i = 0; i < comps.Count; i++)
+            {
+                Type ct = comps[i].GetType();
+                if (!fixedByType.TryGetValue(ct, out bool cok))
+                {
+                    cok = AccessTools.Method(ct, nameof(ThingComp.GetStatOffset), new[] { typeof(StatDef) })?.DeclaringType == typeof(ThingComp)
+                       && AccessTools.Method(ct, nameof(ThingComp.GetStatFactor), new[] { typeof(StatDef) })?.DeclaringType == typeof(ThingComp);
+                    fixedByType[ct] = cok;
+                }
+                if (!cok) return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>True when the Beauty stats have parts, factors or a worker beyond the game's own (a mod added one):
+    /// then the memo can't see every change and keeps the old 500-tick limit.</summary>
+    public static bool BeautyInexact;
+    public static string BeautyInexactWhy = "";
+    private static void CheckBeautyStat()
+    {
+        var why = new List<string>();
+        foreach (var st in new[] { StatDefOf.Beauty, StatDefOf.BeautyOutdoors })
+        {
+            if (st == null) continue;
+            if (st.Worker.GetType() != typeof(StatWorker)) why.Add(st.defName + " worker " + st.Worker.GetType().Name);
+            if (st.parts != null)
+                foreach (var part in st.parts)
+                    if (part is not StatPart_Quality && part is not StatPart_ContentsBeauty) why.Add(st.defName + " part " + part.GetType().Name);
+            if (!st.statFactors.NullOrEmpty() || !st.postProcessStatFactors.NullOrEmpty()) why.Add(st.defName + " stat factors");
+        }
+        BeautyInexact = why.Count > 0;
+        BeautyInexactWhy = string.Join(", ", why);
+        if (BeautyInexact) Log.Message("[BigMapPathing] Beauty memo: the beauty stat was changed by a mod (" + BeautyInexactWhy + "); cached cells are also recomputed every 500 ticks.");
+    }
+
     // ================= Storage cells =================
-    private const int StoreMaxAge = 250;
 
     private static Func<IntVec3, Map, Thing, bool>? noStorageBlockersIn;
 
@@ -369,12 +465,12 @@ public static class ColonyFast
     public static bool Store_Prefix(IntVec3 c, Map map, Thing thing, ref bool __result, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!S.fastStorageCells || StoreAside || !ErrorGuards.Store.Active || Verify.Vanilla || map == null) return true;
+        if (!S.fastStorageCells || StoreAside || !SelfChecks.Storage.Active || Verify.Vanilla || map == null) return true;
         try
         {
             var cs = For(map);
             int idx = map.cellIndices.CellToIndex(c);
-            if (cs.store[idx] == 1 && Fresh(cs, idx, cs.storeAt[idx], cs.storeTick[idx], StoreMaxAge, Find.TickManager.TicksGame, false))
+            if (cs.store[idx] == 1 && Fresh(cs, idx, cs.storeAt[idx], cs.storeTick[idx], 0, Find.TickManager.TicksGame, false))
             {
                 __result = false; StoreHits++;
                 if (noStorageBlockersIn != null && Verify.Sample()) CheckStore(c, map, thing); // v1.0.25 (audit E9 and an IL scan of every method): a lambda capturing a parameter makes the compiler allocate its closure at the method's start, i.e. on every call; the check is in its own method
@@ -382,7 +478,7 @@ public static class ColonyFast
             }
             return true;
         }
-        catch (System.Exception e) { return ErrorGuards.Store.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
+        catch (System.Exception e) { return SelfChecks.Storage.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -398,16 +494,28 @@ public static class ColonyFast
         if (__result || !S.fastStorageCells || StoreAside || Verify.Vanilla || map == null) return;
         var cs = For(map);
         int idx = map.cellIndices.CellToIndex(c);
-        if (cs.store[idx] != 0 && Fresh(cs, idx, cs.storeAt[idx], cs.storeTick[idx], StoreMaxAge, Find.TickManager.TicksGame, false)) return;
+        if (cs.store[idx] != 0 && Fresh(cs, idx, cs.storeAt[idx], cs.storeTick[idx], 0, Find.TickManager.TicksGame, false)) return;
         cs.store[idx] = BlockedForEverything(c, map) ? (byte)1 : (byte)2;
         cs.storeAt[idx] = cs.counter;
         cs.storeTick[idx] = Find.TickManager.TicksGame;
+    }
+
+    private static readonly Dictionary<Type, bool> fixedLimit = new();
+    private static bool FixedLimit(Building b)
+    {
+        Type type = b.GetType();
+        if (!fixedLimit.TryGetValue(type, out bool ok))
+            fixedLimit[type] = ok = AccessTools.PropertyGetter(type, nameof(Building.MaxItemsInCell))?.DeclaringType == typeof(Building);
+        return ok;
     }
 
     /// <summary>True if vanilla NoStorageBlockersIn returns false for any item at all.</summary>
     private static bool BlockedForEverything(IntVec3 c, Map map)
     {
         List<Thing> list = map.thingGrid.ThingsListAt(c);
+        // v1.0.34 (audit K8): a building whose item limit is its own code (not the def's) can change it any time
+        var edifice = c.GetEdifice(map);
+        if (edifice != null && !FixedLimit(edifice)) return false;
         int maxItems = c.GetMaxItemsAllowedInCell(map);
         bool anyRoom = false;
         for (int i = 0; i < list.Count; i++)

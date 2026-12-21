@@ -52,10 +52,12 @@ features hook the same method (fine when intended; check the order/priority and 
 | `CompAmmoUser.get_CurAmmoProjectile` | CeFast (postfix), CeFast (prefix), CombatProfiler (timer) |
 | `CompAmmoUser.get_SelectedAmmoProjectile` | CeFast (postfix), CeFast (prefix) |
 | `CompDeepDrill.CanDrillNow` | SmallFast (prefix) |
+| `CompDissolution.TriggerDissolutionEvent` | ColonyFast (prefix) |
 | `CompEggLayer.ProduceEgg` | RateLog (postfix) |
 | `CompEmergingAnimal.PostPostApplyDamage` | DaRocks (postfix) |
 | `CompFragments.Throw` | CombatProfiler (timer) |
 | `CompInventory.UpdateInventory` | CombatProfiler (timer) |
+| `CompQuality.SetQuality` | ColonyFast (postfix) |
 | `CompSuppressable.AddSuppression` | CombatProfiler (timer) |
 | `CompSuppressable.CompTickInterval` | CombatProfiler (timer) |
 | `CompTacticalManager.TryStartCastChecks` | CombatProfiler (timer) |
@@ -264,6 +266,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `PlantFallColors.SetFallShaderGlobals` | MapProfiler (timer) |
 | `PlayerItemAccessibilityUtility.Accessible` | ItemAccessFast (prefix) |
 | `PlayerItemAccessibilityUtility.PossiblyAccessible` | ItemAccessFast (prefix) |
+| `PollutionGrid.SetPolluted` | ColonyFast (postfix) |
 | `PollutionUtility.PawnPollutionTickInterval` | PawnProfiler (timer) |
 | `PortraitsCache.Get` | UiProfiler (timer) |
 | `PortraitsCache.PortraitsCacheUpdate` | PortraitThrottle (postfix) |
@@ -275,6 +278,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `ProjectileCE.RayCastSuppression` | CeSuppression (prefix), CombatProfiler (timer) |
 | `ProjectileCE.Tick` | CombatProfiler (timer) |
 | `ProjectileCE.TryCollideWith` | CombatProfiler (timer) |
+| `PsychicRitualToil_InvokeHorax.ConsumeRequiredOffering` | ColonyFast (prefix) |
 | `Reachability.CanReach` | CombatProfiler (timer), PawnProfiler (timer) |
 | `RefuelWorkGiverUtility.CanRefuel` | RefuelWake (finalizer), RefuelWake (prefix) |
 | `RefuelWorkGiverUtility.FindAllFuel` | RefuelWake (postfix) |
@@ -284,6 +288,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `ReservationManager.?` | ReservationIndex (prefix) |
 | `ResourceReadout.DoReadoutSimple` | ScreenTidy (prefix) |
 | `ResourceReadout.ResourceReadoutOnGUI` | UiProfiler (timer) |
+| `RoofGrid.RemoveRoofUnsafe` | ColonyFast (postfix) |
 | `RoofGrid.SetRoof` | ColonyFast (postfix) |
 | `Room.AddDistrict` | FastMembership (transpiler) |
 | `Room.RemoveDistrict` | FastMembership (transpiler) |
@@ -313,7 +318,11 @@ features hook the same method (fine when intended; check the order/priority and 
 | `Sustainer.Maintain` | PawnProfiler (timer) |
 | `Targeter.TargeterOnGUI` | UiProfiler (timer) |
 | `TempTerrainManager.Tick` | FastIce (prefix) |
+| `TendUtility.DoTend` | ColonyFast (prefix) |
 | ⚠ `TerrainGrid.DoTerrainChangedEffects` | ColonyFast (postfix), FastIce (postfix) |
+| `TerrainGrid.RemoveGravshipTerrainUnsafe` | ColonyFast (postfix) |
+| `TerrainGrid.ResetGrids` | ColonyFast (postfix) |
+| `TerrainGrid.SetUnderTerrain` | ColonyFast (postfix) |
 | `Text.CalcHeight` | TextCache (patch) |
 | `Text.CalcSize` | TextCache (patch) |
 | `Thing.DeSpawn` | HeldPawnsCache (prefix) |
@@ -321,6 +330,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `Thing.DrawGUIOverlay` | ScreenTidy (prefix) |
 | `Thing.get_MaxTickIntervalRate` | WorldTrims (postfix) |
 | ⚠ `Thing.set_Position` | ColonyFast (prefix), NearThings (postfix) |
+| `Thing.SetStuffDirect` | ColonyFast (postfix) |
 | `Thing.SpawnSetup` | HeldPawnsCache (prefix) |
 | `Thing.SplitOff` | ColonyFast (postfix) |
 | `Thing.TakeDamage` | HerdLod (postfix) |
@@ -413,7 +423,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **CeLoadoutReuse**: `JobGiver_UpdateLoadout.GetPriority`, `ThinkNode_PrioritySorter.TryIssueJobPackage`
 - **CeSuppression**: `ProjectileCE.RayCastSuppression`
 - **ClusterIndex**: `ThingGrid.Deregister`, `ThingGrid.Register`, `WildPlantSpawner.CalculateDistancesToNearbyClusters`
-- **ColonyFast**: `BeautyUtility.AverageBeautyPerceptible`, `RegionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms`, `RoofGrid.SetRoof`, `SituationalThoughtHandler.UpdateAllMoodThoughts`, `StoreUtility.NoStorageBlockersIn`, `TerrainGrid.DoTerrainChangedEffects`, `Thing.set_Position`, `Thing.SplitOff`, `Thing.TryAbsorbStack`, `ThingGrid.DeregisterInCell`, `ThingGrid.RegisterInCell`
+- **ColonyFast**: `BeautyUtility.AverageBeautyPerceptible`, `CompDissolution.TriggerDissolutionEvent`, `CompQuality.SetQuality`, `PollutionGrid.SetPolluted`, `PsychicRitualToil_InvokeHorax.ConsumeRequiredOffering`, `RegionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms`, `RoofGrid.RemoveRoofUnsafe`, `RoofGrid.SetRoof`, `SituationalThoughtHandler.UpdateAllMoodThoughts`, `StoreUtility.NoStorageBlockersIn`, `TendUtility.DoTend`, `TerrainGrid.DoTerrainChangedEffects`, `TerrainGrid.RemoveGravshipTerrainUnsafe`, `TerrainGrid.ResetGrids`, `TerrainGrid.SetUnderTerrain`, `Thing.set_Position`, `Thing.SetStuffDirect`, `Thing.SplitOff`, `Thing.TryAbsorbStack`, `ThingGrid.DeregisterInCell`, `ThingGrid.RegisterInCell`
 - **CombatProfiler**: `AttackTargetFinder.BestAttackTarget`, `AttackTargetFinder.BestShootTargetFromCurrentPosition`, `AttackTargetFinder.GetShootingTargetScore`, `AttackTargetsCache.GetPotentialTargetsFor`, `Building_TurretGun.Tick`, `Building_TurretGun.TryFindNewTarget`, `Building_TurretGun.TryStartShootSomething`, `Building_TurretGunCE.Tick`, `Building_TurretGunCE.TryFindNewTarget`, `Building_TurretGunCE.TryOrderReload`, `Building_TurretGunCE.TryReloadViaAutoLoader`, `Building_TurretGunCE.TryStartShootSomething`, `BulletCE.Impact`, `CastPositionFinder.CastPositionPreference`, `CastPositionFinder.EvaluateCell`, `CastPositionFinder.TryFindCastPosition`, `CompAmmoUser.get_CurAmmoProjectile`, `CompFragments.Throw`, `CompInventory.UpdateInventory`, `CompSuppressable.AddSuppression`, `CompSuppressable.CompTickInterval`, `CompTacticalManager.TryStartCastChecks`, `CoverUtility.CalculateOverallBlockChance`, `ExplosionCE.Tick`, `Fire.TrySpread`, `FireUtility.TryStartFireIn`, `GenSight.LineOfSight`, `GenSight.LineOfSightToThing`, `IncendiaryFuel.TickInterval`, `JobGiver_AIFightEnemy.TryGiveJob`, `JobGiver_AIFightEnemy.UpdateEnemyTarget`, `LightingTracker.GameGlowAt`, `LightingTracker.HighestCoverAt`, `NonSnapAttackTargetFinder.BestShootTargetFromCurrentPosition`, `PawnDestinationReservationManager.CanReserve`, `PawnUtility.KnownDangerAt`, `ProjectileCE.CheckForCollisionBetween`, `ProjectileCE.Impact`, `ProjectileCE.RayCastSuppression`, `ProjectileCE.Tick`, `ProjectileCE.TryCollideWith`, `Reachability.CanReach`, `SuppressionUtility.GetCoverPositionFrom`, `SuppressionUtility.GetRunForCoverJob`, `SuppressionUtility.TryRequestHelp`, `TurretTop.TurretTopTick`, `Verb.CanHitTarget`, `Verb.TryFindShootLineFromTo`, `Verb_LaunchProjectile.TryCastShot`, `Verb_LaunchProjectileCE.CanHitFromCellIgnoringRange`, `Verb_LaunchProjectileCE.CanHitTargetFrom`, `Verb_LaunchProjectileCE.TryCastShot`, `Verb_LaunchProjectileCE.TryFindCEShootLineFromTo`, `Verb_LaunchProjectileCE.TryStartCastOn`, `VerbTracker.VerbsTick`
 - **ConnectivityFast**: `ConnectivitySource.UpdateIncrementally`
 - **DaRocks**: `CompEmergingAnimal.PostPostApplyDamage`
