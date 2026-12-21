@@ -525,3 +525,11 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   One "Exception ticking Dawn" NRE inside Thing.DoTick (not seen in the Dec 19 logs; no frame of ours in the trace).
   Session 2 never ran: v1.0.29's PerFrame check called Find.TickManager at the main menu (no game) inside the UI
   profiler's Root.OnGUI root, every OnGUI threw, black screen. Fixed in v1.0.31.
+- 2026-12-21 09:06-09:17, v1.0.31, colony copy session 2 (detail profilers): a raid was on (17 hostiles, 109 pawns,
+  18 colonists; Dec 19's session 2 had 72 pawns, no hostiles), so not comparable: TPS mean 121 / median 86 (Dec 19:
+  130 / 132), sim ms/tick median 4.33 (4.25). During the fight the time outside the ticks was ~20-30 ms per frame and
+  the steady-FPS controller cut the tick budget to 8-17 ms to hold ~27 FPS; after it, TPS 185-238 with budgets ~28 ms.
+  Menu A/B skipped (no free colonist). Black screen fix confirmed (the interface profiler ran). No errors of ours;
+  "Exception ticking Dawn" did not repeat; new game/mod errors: a corpse draw NRE (FieldTents/Kindred render stack,
+  55x) and a CE melee NRE, neither with our code beyond profiler timers. Test day finished; settings put back from
+  the 2026-12-19 backups.

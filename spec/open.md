@@ -5,7 +5,7 @@ _Last updated: v1.0.30 (2026-12-21). The 2026-12-19 audit was verified item by i
 project doc claude/audit-2026-12-19-verification.md. Earlier history below._
 
 ## Waiting for the player (2026-12-21, after the audit)
-- **v1.0.31 (black screen fix):** the test day is waiting at step 2 session 2. Starting the game continues it. At its
+- (done 2026-12-21) **v1.0.31 (black screen fix):** session 2 ran; see findings.
   end the settings put back are the backups from 2026-12-19 (v1.0.30 kept them; fixed in v1.0.31 for later test days).
   Session 1 results are in findings (2026-12-21). Watch for another "Exception ticking Dawn".
 - **One test run with v1.0.30** (nothing in v1.0.23-v1.0.30 was tested in game). Load the colony on 1.7.5041 once
