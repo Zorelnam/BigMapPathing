@@ -545,3 +545,6 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   virtual. Colony mechs: CompOverseerSubject.CompTick calls CanGoFeral (Spawned, Awake, IsColonyMechRequiringMechanitor)
   twice every tick per mech. PathFinder builds a PathGridDoorsBlockedJob per path request (every door, cost provider
   and pawn) on worker threads, with lists gathered once per tick (EnsureDoorsPawnsCached).
+- Long versions of the 2026-12-21 work: claude/audit-2026-12-19-verification.md (the audit, v1.0.23-v1.0.34) and
+  claude/audit-suggestions-built-2026-12-21.md (the player's picks, v1.0.33-v1.0.34); claude/spec-index.md mirrors
+  rules, ADRs and open items at v1.0.34.
