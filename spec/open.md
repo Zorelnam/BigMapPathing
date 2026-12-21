@@ -4,7 +4,8 @@ _Last updated: v1.0.39 (2026-12-21, mod update watch); before that v1.0.35 (pres
 (v1.0.23-v1.0.30, ADR-0062..0065); every verdict is in spec/audit-2026-12-19/TRACKER.md. Long write-up: claude.ai
 project doc claude/audit-2026-12-19-verification.md. Earlier history below._
 
-## Waiting for the player (2026-12-21, after v1.0.42)
+## Waiting for the player (2026-12-21, after v1.0.43)
+- **v1.0.43 meditation trim**: off unless set (Colony tab) or Maximum speed pressed again. Optional check: a test day with it at 30 should show the "Meditate toil step <MakeNewToils>b__16_2" row drop to about 1/30.
 - **v1.0.41 test day spoiled** by the mod update watch bug (fixed in v1.0.42): session 1 ran without four CE speed-ups, session 2 hung loading. Re-run it with v1.0.42.
 - **Test day with v1.0.41** ("where the time goes" on your colony, both sessions): the new Meditate / Wait timers in
   the pawn profile (session 2, detailed timers on colonists) decide the next exact fix. Also: a normal play session on

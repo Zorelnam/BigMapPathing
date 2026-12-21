@@ -68,6 +68,7 @@ public static class Presets
         s.groundWeatherFactor = bal ? 4 : 1;
         s.workSkipTicks = bal ? 600 : 0;
         s.haulRecheckInterval = bal ? 4 : 1;
+        s.meditateCheckTicks = max ? 30 : 1; // v1.0.43 (ADR-0078) trim, Maximum speed only
         s.longTripColonist = bal;
         s.alertCheckMs = bal ? 250 : 0;
         s.floatMenuRefreshMs = max ? 500 : 0; // v1.0.21 right-click menu limit (player: in Maximum speed)

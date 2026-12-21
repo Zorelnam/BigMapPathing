@@ -59,6 +59,7 @@ public static class UiHooks
         Trim("snow", "Skip full snow", () => S.skipFullSnow, WinterTrims.Apply);
         Trim("flecks", "Off-screen particles", () => S.skipOffscreenFlecks, WinterTrims.ApplyFlecks);
         Trim("ideo", "Idle ideologies", () => S.idleIdeoSkip, IdeoTrims.Apply);
+        Trim("meditate", "Meditation stop check every N ticks", () => S.meditateCheckTicks > 1, MeditateTrim.Apply, () => MeditateTrim.Status = "not hooked (off)");
         Sync();
     }
 

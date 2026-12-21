@@ -601,3 +601,4 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   Waiting: CheckForAutoAttack 0.003 ms/tick (not a cost). The "Wait_MaintainPosture" cost is job choice when the
   wait ends: 9.4 ms per search, 0.02/tick; job choice overall 5.7 ms per search (0.19 ms/tick), mostly not inside
   the timed job/work givers (ClosestThingReachable 0.125 ms/tick is the largest named part).
+- 2026-12-21 (same run, work_givers.csv 15:04-15:14): 5,510 work searches, 15.8 s total, 2.9 ms per search, ~0.24 ms/tick (≈ the 0.19 ms/tick job choice row). Top: Exosuit MF_CarryPilotToGantry_Haul 3.8 s (1.7 ms per scan), BuildRoofs 1.35 s, DBH LoadWashing 1.0 s; Exosuit gantry givers together ~5.7 s (~0.09 ms/tick). Exosuit's PotentialWorkThingsGlobal walks every maintenance bay and asks PilotToFetch (auto-assist, capability checks). Not patched (ADR-0078).

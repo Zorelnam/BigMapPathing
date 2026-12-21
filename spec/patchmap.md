@@ -541,6 +541,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | MapProfiler.cs:138 | `Profiler.AddAll(h, s, 1, fi.FieldType, method, field + "." + method)` |
 | MapProfiler.cs:161 | `if (rm != null && !t.ContainsGenericParameters) Profiler.Add(h, s, 3, $" section rebuild: {t.Name} [{t.Assembly.GetName().Name}]", rm)` |
 | MapProfiler.cs:169 | `) Profiler.AddPatchesOf(h, s, 4, AccessTools.Method(AccessTools.TypeByName(t), m), t + "." + m)` |
+| MeditateTrim.cs:40 | `h.Patch(target, prefix: new HarmonyMethod(typeof(MeditateTrim), nameof(Prefix)))` |
 | MergeFast.cs:87 | `) if (m != null) h.Patch(m, postfix: regroup)` |
 | ModCost.cs:94 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | PathBuffers.cs:61 | `h.Patch(init, transpiler: new HarmonyMethod(typeof(PathBuffers), nameof(Init_Transpiler)))` |

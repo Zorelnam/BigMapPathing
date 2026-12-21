@@ -125,6 +125,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `profileEvents` | bool | false | false | Event timeline (events.csv) | Tools / Profiling and logs |
 | `profileDiag` | bool | false | false | Diagnostics (diag.csv, herds.csv, work_searches.csv, mods.csv) | Tools / Profiling and logs |
 | `haulRecheckInterval` | int | 1 | 4 |  | (not in window / computed) |
+| `meditateCheckTicks` | int | 1 | 1 |  | (not in window / computed) |
 | `wildlifeLod` | bool | false | true | Wildlife LOD: light updates for off-screen calm wild animals | Nature / Wildlife detail (trim) |
 | `lodInterval` | int | 4 | 4 |     Full update every {s.lodInterval} ticks | Nature / Wildlife detail (trim) |
 | `lodMoving` | bool | true | true |     Include walking animals | Nature / Wildlife detail (trim) |

@@ -153,6 +153,7 @@ public class BigMapPathingSettings : ModSettings
     public bool profileEvents = false;
     public bool profileDiag = false;
     public int haulRecheckInterval = 1;
+    public int meditateCheckTicks = 1; // v1.0.43 (ADR-0078) trim: meditation's stop check every N ticks
 
     // Off-screen nature in groups (v0.38, experimental, off by default)
     public bool herdLod = false;
@@ -310,6 +311,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref profileEvents, "profileEvents", false);
         Scribe_Values.Look(ref profileDiag, "profileDiag", false);
         Scribe_Values.Look(ref haulRecheckInterval, "haulRecheckInterval", 4);
+        Scribe_Values.Look(ref meditateCheckTicks, "meditateCheckTicks", 1);
         Scribe_Values.Look(ref wildlifeLod, "wildlifeLod", true);
         Scribe_Values.Look(ref lodInterval, "lodInterval", 4);
         Scribe_Values.Look(ref lodMoving, "lodMoving", true);
@@ -388,7 +390,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.42";
+    public const string ModVersion = "1.0.43";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -770,6 +772,8 @@ public class BigMapPathingMod : Mod
                 "For kinds of work whose candidates come straight from one of the game's lists of things (frames, blueprints, corpses, plants...), a kind that found nothing stays skipped while that list hasn't changed at all (nothing added or removed), up to this long. Orders, forbidding, zones and areas reset it. Changes to things already on the list (materials delivered to a frame, a reservation released) are noticed when the time is up. 0 = off. Skipped so far: " + WorkSkip.KeyedSkipped.ToString("N0"));
         s.haulRecheckInterval = IntSlider(l, s.haulRecheckInterval <= 1 ? "Better-storage re-check: every tick (vanilla)" : $"Better-storage re-check: every {s.haulRecheckInterval} ticks", s.haulRecheckInterval, 1, 15,
             "Every tick the game re-checks 4 stockpile cells and 4 storage buildings: for each item there, it searches all your storage for a better place (~0.11 ms per tick measured). This only matters when a better spot opens up for an item that's already stored; new, dropped, unforbidden or haul-designated items are still noticed immediately. 1 = vanilla.");
+        s.meditateCheckTicks = IntSlider(l, s.meditateCheckTicks <= 1 ? "Meditation stop check: every tick (vanilla)" : $"Meditation stop check: every {s.meditateCheckTicks} ticks (trim)", s.meditateCheckTicks, 1, 60,
+            "Trim, changes timing slightly. Every tick each meditating colonist checks whether to stop: too tired or hungry, or the spot is no longer safe (toxic fallout, haze, dangerous temperature, vacuum). Working out the safe temperature range is about half the cost of meditating (~0.05 ms per meditator per tick measured on your colony). With this above 1 the check runs every N ticks, so a meditator may notice danger, hunger or tiredness up to N ticks later (60 ticks = 1 game second). Psyfocus, joy and learning are unchanged. 1 = vanilla. " + MeditateTrim.Status + ", checks skipped: " + MeditateTrim.Skipped.ToString("N0"));
         Check(l, "Bills wake up when ingredients appear", ref s.billWake,
             "A bill that failed because its ingredients don't exist would retry every ~10 seconds (500-600 ticks). With this on it sleeps instead and wakes the moment something it could use appears on its map (spawned, dropped, hauled, or a usable stack grows), while you have its bill window open, or after 2500 ticks at the latest. Bills that failed because ingredients were forbidden, reserved or unreachable keep the normal retry. Nothing is saved.");
         Check(l, "Refuelling waits until fuel appears", ref s.refuelWake,

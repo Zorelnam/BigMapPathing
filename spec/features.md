@@ -62,6 +62,7 @@ Code: ColonyFast (mood, beauty, storage cells, GenClosest), LazyScan, HuntCheckF
 | Deep drill base-resource memo | fastDeepDrill | E | on | v0.84 | per world tile |
 | Repair list skip | fastRepairList | E | on | v0.84. v1.0.26: damaged and already listed skips the list scan (C2-17) |
 | Comfortable temperature memo within a tick | comfyTempMemo | E | on | v0.84 | forgotten on apparel/equipment/hediff/gene/trait/life-stage change. v1.0.26: keyed by pawn object (Kaj #9); stands aside if a forget hook is missing (C2-8) |
+| Meditation stop check every N ticks | meditateCheckTicks | T | off (1); Maximum 30 | v1.0.43 | ADR-0078: the meditate toil's CanMeditateNow/SafeEnvironmentalConditions FailOn runs every N ticks per pawn; danger noticed up to N ticks late |
 | No fire start where a fire burns | fastFireStart | E | on | v0.84 | generic; covers CE incendiary fuel |
 | Random quests: test-run only the picked quest | fastQuestPick | E~ | on | v0.84 | same odds, different draw (ADR-0013) |
 | Quests: what the colony has, counted once | fastItemAccess | E | on | v0.96.1 | PlayerItemAccessibilityUtility.Accessible/PossiblyAccessible: per-rebuild def→count tables instead of a walk over every thing per item (test day: 15 s trade request); self-checked; stands aside |
