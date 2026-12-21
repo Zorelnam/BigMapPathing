@@ -132,11 +132,13 @@ public static class ModPins
     /// <summary>A fingerprint that doesn't depend on when it is taken: the opcodes, constants, strings and branch
     /// offsets of the method's code, without resolving the members it refers to (which needs other assemblies and
     /// didn't give the same names at start-up and at game start). A real code change almost always changes these.</summary>
-    private static string Shape(MethodBase m)
+    private static string Shape(MethodBase m) => Shape(m, out _);
+
+    private static string Shape(MethodBase m, out string text)
     {
         byte[]? il;
         try { il = m.GetMethodBody()?.GetILAsByteArray(); } catch { il = null; }
-        if (il == null) return "no-body";
+        if (il == null) { text = "no-body"; return "no-body"; }
         var sb = new System.Text.StringBuilder(il.Length * 3);
         Module mod = m.Module;
         int i = 0;
@@ -175,8 +177,9 @@ public static class ModPins
             }
             sb.Append('\n');
         }
+        text = sb.ToString();
         ulong h = 14695981039346656037UL;
-        foreach (char ch in sb.ToString()) { h ^= ch; h *= 1099511628211UL; }
+        foreach (char ch in text) { h ^= ch; h *= 1099511628211UL; }
         return h.ToString("x16");
     }
 
@@ -194,6 +197,7 @@ public static class ModPins
             int watched = 0;
             bool changedFile = false;
             var bad = new Dictionary<System.Type, string>();
+            var dump = new System.Text.StringBuilder();
             foreach (var m in HarmonyLib.Harmony.GetAllPatchedMethods().ToList())
             {
                 if (m.DeclaringType == null || m.DeclaringType.Assembly == typeof(ModPins).Assembly) continue; // our own code changes with every release
@@ -205,8 +209,11 @@ public static class ModPins
                     .Where(p => p.owner.StartsWith("gabri.bigmappathing") && SpeedUp(p.PatchMethod.DeclaringType)).ToList();
                 if (ours.Count == 0) continue;
                 watched++;
-                string key = mod + " | " + GameWatch.Describe(m), fp = Shape(m);
+                string key = mod + " | " + GameWatch.Describe(m), fp = Shape(m, out string text);
                 seen[key] = fp;
+                string? asmLoc = null; try { asmLoc = m.DeclaringType.Assembly.Location; } catch { }
+                dump.Append("=== ").Append(key).Append(" | ").Append(fp).Append(" | mvid ").Append(m.Module.ModuleVersionId)
+                    .Append(" | ").Append(asmLoc ?? "?").Append('\n').Append(text).Append('\n');
                 if (!pins!.TryGetValue(key, out var was)) { pins[key] = fp; changedFile = true; continue; }
                 if (was == fp) continue;
                 foreach (var p in ours)
@@ -215,13 +222,15 @@ public static class ModPins
             }
             Watched = watched;
             if (changedFile) Save();
+            WriteDump(dump.ToString());
             if (bad.Count == 0) return;
-            foreach (var t in bad.Keys) removed.Add(t);
-            var counts = TakeOut(new HashSet<System.Type>(bad.Keys));
-            var lines = bad.Select(kv => $"{kv.Key.Name}: {kv.Value} since it was checked ({(counts.TryGetValue(kv.Key, out int n) ? n : 0)} hooks out)").ToList();
+            // v1.0.44: report only. v1.0.42's fingerprints still came out different between a test-day session and normal
+            // play for Combat Extended, whose file hadn't changed, and took its speed-ups out. Until the cause is found
+            // (the code listings written next to the record file are compared between two starts), nothing is taken out.
+            var lines = bad.Select(kv => $"{kv.Key.Name}: {kv.Value}").ToList();
             Off.AddRange(lines);
-            Log.Warning("[BigMapPathing] Mod update watch: these speed-ups are off for this session because the mod code they rely on changed: "
-                + string.Join("; ", lines) + ". Ask Claude to re-check, then press \"Accept the changed mod code\" on the Compatibility tab.");
+            Log.Warning("[BigMapPathing] Mod update watch (report only, nothing switched off): the code these speed-ups rely on looks different from the checked version: "
+                + string.Join("; ", lines) + ". Tell Claude; the listings are in BigMapPathing_mod_pins_now.txt and _prev.txt in the Config folder.");
         }
         catch (Exception e) { Log.Warning("[BigMapPathing] Mod update watch failed (nothing changed): " + e.Message); }
     }
@@ -245,7 +254,7 @@ public static class ModPins
         return n;
     }
 
-    public static string Status => Off.Count > 0 ? "off after a mod update: " + string.Join("; ", Off)
+    public static string Status => Off.Count > 0 ? "looks changed (report only, nothing switched off): " + string.Join("; ", Off)
         : $"{Watched} methods of other mods watched, none changed since they were checked";
 
     /// <summary>The player's Claude re-checked the changed code: keep what is installed now as the checked version.
@@ -256,6 +265,18 @@ public static class ModPins
         foreach (var kv in seen) pins![kv.Key] = kv.Value;
         Save();
         Messages.Message("Big Map Pathing: the changed mod code is accepted; those speed-ups come back after a restart.", MessageTypeDefOf.NeutralEvent, false);
+    }
+
+    private static void WriteDump(string text)
+    {
+        try
+        {
+            string now = Path.Combine(GenFilePaths.ConfigFolderPath, "BigMapPathing_mod_pins_now.txt");
+            string prev = Path.Combine(GenFilePaths.ConfigFolderPath, "BigMapPathing_mod_pins_prev.txt");
+            if (File.Exists(now)) File.Copy(now, prev, true);
+            File.WriteAllText(now, text);
+        }
+        catch (Exception e) { Log.Warning("[BigMapPathing] Mod update watch: couldn't write the code listings: " + e.Message); }
     }
 
     private static void Load()

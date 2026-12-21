@@ -153,7 +153,7 @@ public class BigMapPathingSettings : ModSettings
     public bool profileEvents = false;
     public bool profileDiag = false;
     public int haulRecheckInterval = 1;
-    public int meditateCheckTicks = 1; // v1.0.43 (ADR-0078) trim: meditation's stop check every N ticks
+    public int meditateCheckTicks = 1; // v1.0.44 (ADR-0078) trim: meditation's stop check every N ticks
 
     // Off-screen nature in groups (v0.38, experimental, off by default)
     public bool herdLod = false;
@@ -390,7 +390,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.43";
+    public const string ModVersion = "1.0.44";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 

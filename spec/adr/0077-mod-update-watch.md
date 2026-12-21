@@ -29,3 +29,6 @@ watched; hooks were taken out one patch class at a time. Now: code-only fingerpr
 branches), one check at game start, speed-up hooks only, one removal pass, new record file
 BigMapPathing_mod_pins2.txt. Trade-off: a mod update that only renames what a method calls, with identical code
 otherwise, is no longer noticed; rare, and the old way was not usable.
+
+## Amendment 2 (v1.0.44, 2026-12-21): report only until the cause is found
+The v1.0.42 fingerprint still gave a false change for 5 Combat Extended methods (record from a test-day session, compare in normal play). Taking speed-ups out on a false report costs the player speed, so the watch now only reports; it writes the full listings (with module mvid and assembly path) each start so the next mismatch can be diffed. Taking hooks out comes back only once the fingerprint is shown stable.
