@@ -57,6 +57,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `CompEmergingAnimal.PostPostApplyDamage` | DaRocks (postfix) |
 | `CompFragments.Throw` | CombatProfiler (timer) |
 | `CompInventory.UpdateInventory` | CombatProfiler (timer) |
+| `CompMeditationFocus.Used` | PawnProfiler (timer) |
 | `CompOverseerSubject.CompTick` | PawnProfiler (timer) |
 | `CompQuality.SetQuality` | ColonyFast (postfix) |
 | `CompSuppressable.AddSuppression` | CombatProfiler (timer) |
@@ -118,12 +119,15 @@ features hook the same method (fine when intended; check the order/priority and 
 | `IncendiaryFuel.TickInterval` | CombatProfiler (timer) |
 | `IncidentWorker.TryExecute` | SpikeProfiler (timer) |
 | `JobDriver.DriverTick` | PawnProfiler (timer) |
+| `JobDriver_Meditate.MeditationTick` | PawnProfiler (timer) |
+| `JobDriver_Wait.CheckForAutoAttack` | PawnProfiler (timer) |
 | `JobGiver_AIFightEnemy.TryGiveJob` | CombatProfiler (timer) |
 | `JobGiver_AIFightEnemy.UpdateEnemyTarget` | CombatProfiler (timer) |
 | `JobGiver_UpdateLoadout.GetPriority` | CeLoadoutReuse (postfix), CeLoadoutReuse (prefix) |
 | `JobGiver_Work.PawnCanUseWorkGiver` | WorkGiverProfiler (postfix), WorkGiverProfiler (prefix), WorkSkip (postfix), WorkSkip (prefix) |
 | ⚠ `JobGiver_Work.TryIssueJobPackage` | Diagnostics (finalizer), Diagnostics (prefix), WorkGiverProfiler (finalizer), WorkGiverProfiler (prefix), WorkScanFilter (finalizer), WorkScanFilter (prefix), WorkSkip (finalizer), WorkSkip (postfix), WorkSkip (prefix) |
 | `JobUtility.TryStartErrorRecoverJob` | PawnProfiler (timer) |
+| `JoyUtility.JoyTickCheckEnd` | PawnProfiler (timer) |
 | `LetterStack.LettersOnGUI` | UiProfiler (timer) |
 | `LightingTracker.GameGlowAt` | CeLighting (prefix), CombatProfiler (timer) |
 | `LightingTracker.HighestCoverAt` | CeLighting (prefix), CombatProfiler (timer) |
@@ -159,6 +163,10 @@ features hook the same method (fine when intended; check the order/priority and 
 | `MapPawns.get_AllPawnsUnspawned` | HeldPawnsCache (postfix), HeldPawnsCache (prefix) |
 | `MapPawns.RegisterPawn` | PawnListReuse (postfix) |
 | `MechanitorUtility.IsColonyMechRequiringMechanitor` | PawnProfiler (timer) |
+| `MeditationFocusDef.CanPawnUse` | PawnProfiler (timer) |
+| `MeditationUtility.CanMeditateNow` | PawnProfiler (timer) |
+| `MeditationUtility.PsyfocusGainPerTick` | PawnProfiler (timer) |
+| `MeditationUtility.SafeEnvironmentalConditions` | PawnProfiler (timer) |
 | `MemoryUtility.ClearAllMapsAndWorld` | GameReset (postfix) |
 | `MentalStateHandler.TryStartMentalState` | HerdLod (postfix) |
 | `MouseoverReadout.MouseoverReadoutOnGUI` | UiProfiler (timer) |
@@ -185,6 +193,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `Pawn.DeSpawn` | HerdLod (prefix) |
 | `Pawn.DrawGUIOverlay` | ScreenTidy (prefix) |
 | `Pawn.DynamicDrawPhaseAt` | CameraFeatures (prefix) |
+| `Pawn.GainComfortFromCellIfPossible` | PawnProfiler (timer) |
 | `Pawn.get_UpdateRateTicks` | WorldTrims (postfix) |
 | `Pawn.Kill` | PawnListReuse (postfix) |
 | `Pawn.Tick` | PawnProfiler (finalizer), PawnProfiler (prefix), PawnProfiler (timer), WildlifeLod (prefix) |
@@ -243,6 +252,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `Pawn_RopeTracker.RopingTick` | PawnProfiler (timer) |
 | `Pawn_RotationTracker.RotationTrackerTick` | PawnProfiler (timer) |
 | `Pawn_RoyaltyTracker.RoyaltyTrackerTickInterval` | PawnProfiler (timer) |
+| `Pawn_SkillTracker.Learn` | PawnProfiler (timer) |
 | `Pawn_SkillTracker.SkillsTickInterval` | PawnProfiler (timer) |
 | `Pawn_StanceTracker.StanceTrackerTick` | PawnProfiler (timer) |
 | `Pawn_StoryTracker.StoryTrackerTickInterval` | PawnProfiler (timer) |
@@ -468,7 +478,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **Patches**: `PathFinder.PathFinderTick`, `PathFinder.ScheduleBatchedPathJobs`, `PathFinder.ScheduleGridJob`, `PathFinderJob.Execute`, `PathFinderMapData.GatherData`, `ThingOwner<Thing>.Remove`
 - **PawnListReuse**: `MapPawns.DeRegisterPawn`, `MapPawns.RegisterPawn`, `Pawn.Kill`, `PawnGenerator.GeneratePawn`, `PawnsFinder.get_AllMapsWorldAndTemporary_AliveOrDead`, `WorldPawns.AddPawn`, `WorldPawns.RemovePawn`
 - **PawnPrewarm**: `Map.MapUpdate`
-- **PawnProfiler**: `BloodRainUtility.BloodRainTick`, `CompOverseerSubject.CompTick`, `ForbidUtility.IsForbidden`, `GenClosest.ClosestThing_Global_Reachable`, `GenClosest.ClosestThingReachable`, `GenTemperature.PushHeat`, `HaulAIUtility.HaulToStorageJob`, `HaulAIUtility.PawnCanAutomaticallyHaulFast`, `HediffSet.DirtyCache`, `JobDriver.DriverTick`, `JobUtility.TryStartErrorRecoverJob`, `MechanitorUtility.IsColonyMechRequiringMechanitor`, `Pawn.Tick`, `Pawn.TickInterval`, `Pawn.TickRare`, `Pawn_AbilityTracker.AbilitiesTick`, `Pawn_AgeTracker.AgeTickInterval`, `Pawn_ApparelTracker.ApparelTrackerTickInterval`, `Pawn_ApparelTracker.ApparelTrackerTickRare`, `Pawn_CallTracker.CallTrackerTick`, `Pawn_CallTracker.CallTrackerTickInterval`, `Pawn_CarryTracker.CarryHandsTickInterval`, `Pawn_DraftController.DraftControllerTickInterval`, `Pawn_DrawTracker.DrawTrackerTick`, `Pawn_EquipmentTracker.EquipmentTrackerTick`, `Pawn_FlightTracker.FlightTick`, `Pawn_GeneTracker.GeneTrackerTick`, `Pawn_GeneTracker.GeneTrackerTickInterval`, `Pawn_GuestTracker.GuestTrackerTickInterval`, `Pawn_HealthTracker.HealthTick`, `Pawn_HealthTracker.HealthTickInterval`, `Pawn_IdeoTracker.IdeoTrackerTickInterval`, `Pawn_InteractionsTracker.InteractionsTrackerTickInterval`, `Pawn_InventoryTracker.InventoryTrackerTick`, `Pawn_JobTracker.CheckForJobOverride`, `Pawn_JobTracker.DetermineNextJob`, `Pawn_JobTracker.JobTrackerTick`, `Pawn_JobTracker.JobTrackerTickInterval`, `Pawn_JobTracker.TryFindAndStartJob`, `Pawn_LearningTracker.LearningTickInterval`, `Pawn_MindState.MindStateTick`, `Pawn_MindState.MindStateTickInterval`, `Pawn_MutantTracker.MutantTrackerTick`, `Pawn_NativeVerbs.NativeVerbsTick`, `Pawn_NeedsTracker.NeedsTrackerTickInterval`, `Pawn_PathFollower.GenerateNewPathRequest`, `Pawn_PathFollower.NeedNewPath`, `Pawn_PathFollower.PatherTick`, `Pawn_PathFollower.SetupMoveIntoNextCell`, `Pawn_PathFollower.TryEnterNextPathCell`, `Pawn_PathFollower.TrySetNewPath`, `Pawn_PsychicEntropyTracker.PsychicEntropyTrackerTickInterval`, `Pawn_RecordsTracker.RecordsTickInterval`, `Pawn_RelationsTracker.RelationsTrackerTickInterval`, `Pawn_RopeTracker.RopingTick`, `Pawn_RotationTracker.RotationTrackerTick`, `Pawn_RoyaltyTracker.RoyaltyTrackerTickInterval`, `Pawn_SkillTracker.SkillsTickInterval`, `Pawn_StanceTracker.StanceTrackerTick`, `Pawn_StoryTracker.StoryTrackerTickInterval`, `Pawn_StyleObserverTracker.StyleObserverTickInterval`, `Pawn_StyleTracker.StyleTrackerTickInterval`, `Pawn_SurroundingsTracker.SurroundingsTrackerTickInterval`, `Pawn_TrainingTracker.TrainingTrackerTickRare`, `PawnRenderer.EffectersTick`, `PawnUtility.PawnBlockingPathAt`, `PhysicalInteractionReservationManager.FirstReserverOf`, `PollutionUtility.PawnPollutionTickInterval`, `Reachability.CanReach`, `StoreUtility.TryFindBestBetterStorageFor`, `Sustainer.Maintain`, `ThingWithComps.Tick`, `ThingWithComps.TickInterval`, `ThinkNode_PrioritySorter.TryIssueJobPackage`, `ThoughtHandler.TotalMoodOffset`, `VerbTracker.VerbsTick`, `WorkGiver_HaulCorpses.JobOnThing`
+- **PawnProfiler**: `BloodRainUtility.BloodRainTick`, `CompMeditationFocus.Used`, `CompOverseerSubject.CompTick`, `ForbidUtility.IsForbidden`, `GenClosest.ClosestThing_Global_Reachable`, `GenClosest.ClosestThingReachable`, `GenTemperature.PushHeat`, `HaulAIUtility.HaulToStorageJob`, `HaulAIUtility.PawnCanAutomaticallyHaulFast`, `HediffSet.DirtyCache`, `JobDriver.DriverTick`, `JobDriver_Meditate.MeditationTick`, `JobDriver_Wait.CheckForAutoAttack`, `JobUtility.TryStartErrorRecoverJob`, `JoyUtility.JoyTickCheckEnd`, `MechanitorUtility.IsColonyMechRequiringMechanitor`, `MeditationFocusDef.CanPawnUse`, `MeditationUtility.CanMeditateNow`, `MeditationUtility.PsyfocusGainPerTick`, `MeditationUtility.SafeEnvironmentalConditions`, `Pawn.GainComfortFromCellIfPossible`, `Pawn.Tick`, `Pawn.TickInterval`, `Pawn.TickRare`, `Pawn_AbilityTracker.AbilitiesTick`, `Pawn_AgeTracker.AgeTickInterval`, `Pawn_ApparelTracker.ApparelTrackerTickInterval`, `Pawn_ApparelTracker.ApparelTrackerTickRare`, `Pawn_CallTracker.CallTrackerTick`, `Pawn_CallTracker.CallTrackerTickInterval`, `Pawn_CarryTracker.CarryHandsTickInterval`, `Pawn_DraftController.DraftControllerTickInterval`, `Pawn_DrawTracker.DrawTrackerTick`, `Pawn_EquipmentTracker.EquipmentTrackerTick`, `Pawn_FlightTracker.FlightTick`, `Pawn_GeneTracker.GeneTrackerTick`, `Pawn_GeneTracker.GeneTrackerTickInterval`, `Pawn_GuestTracker.GuestTrackerTickInterval`, `Pawn_HealthTracker.HealthTick`, `Pawn_HealthTracker.HealthTickInterval`, `Pawn_IdeoTracker.IdeoTrackerTickInterval`, `Pawn_InteractionsTracker.InteractionsTrackerTickInterval`, `Pawn_InventoryTracker.InventoryTrackerTick`, `Pawn_JobTracker.CheckForJobOverride`, `Pawn_JobTracker.DetermineNextJob`, `Pawn_JobTracker.JobTrackerTick`, `Pawn_JobTracker.JobTrackerTickInterval`, `Pawn_JobTracker.TryFindAndStartJob`, `Pawn_LearningTracker.LearningTickInterval`, `Pawn_MindState.MindStateTick`, `Pawn_MindState.MindStateTickInterval`, `Pawn_MutantTracker.MutantTrackerTick`, `Pawn_NativeVerbs.NativeVerbsTick`, `Pawn_NeedsTracker.NeedsTrackerTickInterval`, `Pawn_PathFollower.GenerateNewPathRequest`, `Pawn_PathFollower.NeedNewPath`, `Pawn_PathFollower.PatherTick`, `Pawn_PathFollower.SetupMoveIntoNextCell`, `Pawn_PathFollower.TryEnterNextPathCell`, `Pawn_PathFollower.TrySetNewPath`, `Pawn_PsychicEntropyTracker.PsychicEntropyTrackerTickInterval`, `Pawn_RecordsTracker.RecordsTickInterval`, `Pawn_RelationsTracker.RelationsTrackerTickInterval`, `Pawn_RopeTracker.RopingTick`, `Pawn_RotationTracker.RotationTrackerTick`, `Pawn_RoyaltyTracker.RoyaltyTrackerTickInterval`, `Pawn_SkillTracker.Learn`, `Pawn_SkillTracker.SkillsTickInterval`, `Pawn_StanceTracker.StanceTrackerTick`, `Pawn_StoryTracker.StoryTrackerTickInterval`, `Pawn_StyleObserverTracker.StyleObserverTickInterval`, `Pawn_StyleTracker.StyleTrackerTickInterval`, `Pawn_SurroundingsTracker.SurroundingsTrackerTickInterval`, `Pawn_TrainingTracker.TrainingTrackerTickRare`, `PawnRenderer.EffectersTick`, `PawnUtility.PawnBlockingPathAt`, `PhysicalInteractionReservationManager.FirstReserverOf`, `PollutionUtility.PawnPollutionTickInterval`, `Reachability.CanReach`, `StoreUtility.TryFindBestBetterStorageFor`, `Sustainer.Maintain`, `ThingWithComps.Tick`, `ThingWithComps.TickInterval`, `ThinkNode_PrioritySorter.TryIssueJobPackage`, `ThoughtHandler.TotalMoodOffset`, `VerbTracker.VerbsTick`, `WorkGiver_HaulCorpses.JobOnThing`
 - **PlantBatch**: `Plant.get_CurrentDyingDamagePerTick`, `Plant.get_GrowthPerTick`, `Plant.TickLong`
 - **PlantBfs**: `WildPlantSpawner.?`, `WildPlantSpawner.CheckSpawnWildPlantAt`
 - **PlantProfiler**: `Plant.TickLong`
@@ -535,7 +545,9 @@ features hook the same method (fine when intended; check the order/priority and 
 | ModCost.cs:94 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | PathBuffers.cs:61 | `h.Patch(init, transpiler: new HarmonyMethod(typeof(PathBuffers), nameof(Init_Transpiler)))` |
 | PawnProfiler.cs:49 | `void All(int d, string type, string method, string? label = null) => Profiler.AddAll(h, s, d, type, method, label)` |
-| PawnProfiler.cs:168 | `Profiler.Add(h, s, depth, $"{t.Name}.{mn} [{t.Assembly.GetName().Name}]", m)` |
+| PawnProfiler.cs:117 | `foreach (var lm in LateChecks.HelpersOf(typeof(JobDriver_Meditate), "MakeNewToils")) Profiler.Add(h, s, 3, " Meditate toil step " + lm.Name, lm)` |
+| PawnProfiler.cs:120 | `foreach (var lm in LateChecks.HelpersOf(typeof(JobDriver_Wait), "MakeNewToils")) Profiler.Add(h, s, 3, " Wait toil step " + lm.Name, lm)` |
+| PawnProfiler.cs:184 | `Profiler.Add(h, s, depth, $"{t.Name}.{mn} [{t.Assembly.GetName().Name}]", m)` |
 | PlantProfiler.cs:22 | `void A(int d, string label, MethodBase? m) => Profiler.Add(h, s, d, label, m)` |
 | PlantProfiler.cs:34 | `Profiler.AddAll(h, s, 1, typeof(PlantUtility), nameof(PlantUtility.GrowthSeasonNow))` |
 | PlantProfiler.cs:47 | `Profiler.AddAll(h, s, 2, typeof(Thing), nameof(Thing.Destroy))` |

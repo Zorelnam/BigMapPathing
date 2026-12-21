@@ -4,7 +4,12 @@ _Last updated: v1.0.39 (2026-12-21, mod update watch); before that v1.0.35 (pres
 (v1.0.23-v1.0.30, ADR-0062..0065); every verdict is in spec/audit-2026-12-19/TRACKER.md. Long write-up: claude.ai
 project doc claude/audit-2026-12-19-verification.md. Earlier history below._
 
-## Waiting for the player (2026-12-21, after v1.0.34)
+## Waiting for the player (2026-12-21, after v1.0.41)
+- **Test day with v1.0.41** ("where the time goes" on your colony, both sessions): the new Meditate / Wait timers in
+  the pawn profile (session 2, detailed timers on colonists) decide the next exact fix. Also: a normal play session on
+  v1.0.40+ before preparing a new GitHub release (last published v1.0.17).
+
+## Earlier the same day (after v1.0.34)
 _v1.0.33-v1.0.34 built the audit suggestions the player picked (F27, K5, K13, K4, K8, K7, K6, K2; ADR-0067..0072).
 Nothing since v1.0.30 is tested in game._
 - (partly done 2026-12-21 10:02-10:27: no errors, K4 confirmed, calm A/B +10.4% but noisy; see findings. Colonist bar picture: player saw no

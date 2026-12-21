@@ -584,3 +584,10 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   SetUnderTerrain c, RemoveGravshipTerrainUnsafe cell, ConsumeRequiredOffering psychicRitual), vanilla beauty average
   order and float sums identical, BarPicture bookkeeping in vanilla's order (Entries before DrawLocs), CompatAuto never
   re-patches at run time (so hooks taken out by ModPins stay out), watched mode doesn't patch other mods' methods.
+- 2026-12-21 12:35-12:45 colonist detail (18 colonists): by job, Meditate 0.305 ms/tick (Pawn.Tick), Wait_MaintainPosture
+  0.221 (TickInterval), job choice 0.215, PatherTick 0.141, needs 0.136 (mood 0.110). 1.7 code: the Meditate toil's
+  pre-tick action runs every tick: time assignment, MeditationTick (skill, comfort, joy, Notify_Meditated, psyfocus gain =
+  two GetStatValue calls (MeditationFocusGain, MeditationFocusStrength of the focus thing) plus CompMeditationFocus.Used),
+  and with a natural focus the anima-tree loop over every cell in FocusObjectSearchRadius; its FailOn checks
+  CanMeditateNow and SafeEnvironmentalConditions every tick. JobDriver_Wait runs CheckForAutoAttack every 4 ticks
+  (9 cells' things, hostility checks). v1.0.41 adds timers for these.

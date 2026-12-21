@@ -102,6 +102,22 @@ public static class PawnProfiler
         All(2, "Pawn_JobTracker", "TryFindAndStartJob");
         All(3, "Pawn_JobTracker", "DetermineNextJob");
         All(2, "Pawn_JobTracker", "CheckForJobOverride");
+        // v1.0.41: meditating (0.31 ms/tick) and waiting in position (0.22 ms/tick) were the costliest colonist jobs on
+        // 2026-12-21: what inside them. Meditation's per-tick action is a lambda (with the anima-tree cell loop in it).
+        All(3, "RimWorld.JobDriver_Meditate", "MeditationTick", "    Meditate: MeditationTick");
+        All(4, "RimWorld.MeditationUtility", "PsyfocusGainPerTick", "      Meditate: psyfocus gain per tick (two stat values)");
+        All(4, "RimWorld.CompMeditationFocus", "Used", "      Meditate: focus object marked used");
+        All(4, "RimWorld.JoyUtility", "JoyTickCheckEnd", "      Meditate: joy tick");
+        All(4, "Verse.Pawn", "GainComfortFromCellIfPossible", "      comfort from the cell");
+        All(4, "RimWorld.Pawn_SkillTracker", "Learn", "      skill learned (any job)");
+        All(3, "RimWorld.MeditationUtility", "CanMeditateNow", "    Meditate: can meditate now (checked every tick)");
+        All(3, "RimWorld.MeditationUtility", "SafeEnvironmentalConditions", "    Meditate: safe conditions (checked every tick)");
+        All(3, "RimWorld.MeditationFocusDef", "CanPawnUse", "    Meditate: can use natural focus (anima tree cell loop follows)");
+        foreach (var lm in LateChecks.HelpersOf(typeof(JobDriver_Meditate), "MakeNewToils"))
+            Profiler.Add(h, s, 3, "    Meditate toil step " + lm.Name, lm);
+        All(3, "Verse.AI.JobDriver_Wait", "CheckForAutoAttack", "    Wait: check for something to attack or a fire to beat");
+        foreach (var lm in LateChecks.HelpersOf(typeof(JobDriver_Wait), "MakeNewToils"))
+            Profiler.Add(h, s, 3, "    Wait toil step " + lm.Name, lm);
         All(1, "Pawn_HealthTracker", "HealthTick");
         All(1, "Pawn_EquipmentTracker", "EquipmentTrackerTick");
         All(1, "Pawn_AbilityTracker", "AbilitiesTick");
