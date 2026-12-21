@@ -96,41 +96,45 @@ public static class ConnectivityFast
     {
         __state = default;
         if (!__runOriginal || !S.fastConnectivity || Aside || mismatch || !Guard.Active || compute == null || dataRef == null || mapRef == null) return true;
-        Map map = mapRef(__instance);
-        var data = dataRef(__instance);
-        if (map == null || cellDeltas.Count == 0) return true;
-        int sx = map.Size.x, sz = map.Size.z, n = sx * sz;
-        var st = stamps.GetValue(__instance, _ => new Stamps());
-        if (st.cell.Length != n) { st.cell = new int[n]; st.gen = 0; }
-        if (++st.gen == int.MaxValue) { Array.Clear(st.cell); st.gen = 1; }
-        int gen = st.gen;
-        bool check = Guard.Due();
-        List<(int, CellConnection)>? ours = check ? new List<(int, CellConnection)>() : null;
-        long cells = 0, skipped = 0;
-        var cellIndices = map.cellIndices;
-        for (int k = 0; k < cellDeltas.Count; k++)
+        try
         {
-            IntVec3 d = cellDeltas[k];
-            int x0 = Math.Max(d.x - 1, 0), x1 = Math.Min(d.x + 1, sx - 1);
-            int z0 = Math.Max(d.z - 1, 0), z1 = Math.Min(d.z + 1, sz - 1);
-            for (int z = z0; z <= z1; z++)
-                for (int x = x0; x <= x1; x++)
-                {
-                    var c = new IntVec3(x, 0, z);
-                    int idx = cellIndices.CellToIndex(c);
-                    if (st.cell[idx] == gen) { skipped++; continue; }
-                    st.cell[idx] = gen;
-                    var v = compute(__instance, c);
-                    if (check) ours!.Add((idx, v)); else data[idx] = v;
-                    cells++;
-                }
+            Map map = mapRef(__instance);
+            var data = dataRef(__instance);
+            if (map == null || cellDeltas.Count == 0) return true;
+            int sx = map.Size.x, sz = map.Size.z, n = sx * sz;
+            var st = stamps.GetValue(__instance, _ => new Stamps());
+            if (st.cell.Length != n) { st.cell = new int[n]; st.gen = 0; }
+            if (++st.gen == int.MaxValue) { Array.Clear(st.cell); st.gen = 1; }
+            int gen = st.gen;
+            bool check = Guard.Due();
+            List<(int, CellConnection)>? ours = check ? new List<(int, CellConnection)>() : null;
+            long cells = 0, skipped = 0;
+            var cellIndices = map.cellIndices;
+            for (int k = 0; k < cellDeltas.Count; k++)
+            {
+                IntVec3 d = cellDeltas[k];
+                int x0 = Math.Max(d.x - 1, 0), x1 = Math.Min(d.x + 1, sx - 1);
+                int z0 = Math.Max(d.z - 1, 0), z1 = Math.Min(d.z + 1, sz - 1);
+                for (int z = z0; z <= z1; z++)
+                    for (int x = x0; x <= x1; x++)
+                    {
+                        var c = new IntVec3(x, 0, z);
+                        int idx = cellIndices.CellToIndex(c);
+                        if (st.cell[idx] == gen) { skipped++; continue; }
+                        st.cell[idx] = gen;
+                        var v = compute(__instance, c);
+                        if (check) ours!.Add((idx, v)); else data[idx] = v;
+                        cells++;
+                    }
+            }
+            System.Threading.Interlocked.Increment(ref Updates);
+            System.Threading.Interlocked.Add(ref Cells, cells);
+            System.Threading.Interlocked.Add(ref Skipped, skipped);
+            if (check) { __state.ours = ours; return true; } // the game's own update runs too, then they're compared
+            __result = false; // the game's update always returns false
+            return false;
         }
-        System.Threading.Interlocked.Increment(ref Updates);
-        System.Threading.Interlocked.Add(ref Cells, cells);
-        System.Threading.Interlocked.Add(ref Skipped, skipped);
-        if (check) { __state.ours = ours; return true; } // the game's own update runs too, then they're compared
-        __result = false; // the game's update always returns false
-        return false;
+        catch (System.Exception e) { __state = default; return Guard.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     public static void Postfix(ConnectivitySource __instance, CheckState __state)

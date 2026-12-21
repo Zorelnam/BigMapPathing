@@ -114,13 +114,17 @@ public static class WorldTrims
     {
         if (!__runOriginal) return false;
         var s = BigMapPathingMod.Settings;
-        if (!s.plantEdgeFirst || s.plantPct >= 100) return true;
-        Map? map = plantSpawnerMapRef?.Invoke(__instance);
-        if (map == null) return true;
-        float w = EdgeWeight(c, map);
-        if (w >= 1f || (w > 0f && CellKeep(c) < w)) return true;
-        __result = false;
-        return false;
+        if (!s.plantEdgeFirst || s.plantPct >= 100 || !ErrorGuards.PlantEdge.Active) return true;
+        try
+        {
+            Map? map = plantSpawnerMapRef?.Invoke(__instance);
+            if (map == null) return true;
+            float w = EdgeWeight(c, map);
+            if (w >= 1f || (w > 0f && CellKeep(c) < w)) return true;
+            __result = false;
+            return false;
+        }
+        catch (System.Exception e) { return ErrorGuards.PlantEdge.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     public static AccessTools.FieldRef<WildPlantSpawner, Map>? plantSpawnerMapRef;

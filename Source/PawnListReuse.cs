@@ -97,11 +97,15 @@ public static class PawnListReuse
     {
         checking = false;
         if (!__runOriginal || depth <= 0 || !S.fastPawnListGen || Aside || !Guard.Active || !UnityData.IsInMainThread) return true;
-        if (!valid || cached == null) return true; // the game builds it; the postfix keeps a copy
-        if (Guard.Due()) { checking = true; return true; } // the game builds it again; the postfix compares
-        Reused++;
-        __result = cached;
-        return false;
+        try
+        {
+            if (!valid || cached == null) return true; // the game builds it; the postfix keeps a copy
+            if (Guard.Due()) { checking = true; return true; } // the game builds it again; the postfix compares
+            Reused++;
+            __result = cached;
+            return false;
+        }
+        catch (System.Exception e) { checking = false; return Guard.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     public static void Get_Postfix(List<Pawn> __result, bool __runOriginal)

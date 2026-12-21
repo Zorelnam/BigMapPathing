@@ -56,22 +56,26 @@ public static class SectionSpread
     {
         if (!__runOriginal) return false;
         int max = BigMapPathingMod.Settings.sectionsPerFrame;
-        if (max <= 0 || __instance.dirtyFlags == 0 || !__instance.Bounds.Overlaps(view)) return true;
-        int f = Time.frameCount;
-        if (f != frame)
+        if (max <= 0 || !ErrorGuards.Sections.Active || __instance.dirtyFlags == 0 || !__instance.Bounds.Overlaps(view)) return true;
+        try
         {
-            frame = f; used = 0;
-            // v0.87.1: also forget the sections of a game that was left (they keep its whole map in memory)
-            if (waiting.Count > 20000 || !ReferenceEquals(game, Current.Game)) { waiting.Clear(); game = Current.Game; } // bugcheck: ok R6 safety valve, sections just get redrawn on time
+            int f = Time.frameCount;
+            if (f != frame)
+            {
+                frame = f; used = 0;
+                // v0.87.1: also forget the sections of a game that was left (they keep its whole map in memory)
+                if (waiting.Count > 20000 || !ReferenceEquals(game, Current.Game)) { waiting.Clear(); game = Current.Game; } // bugcheck: ok R6 safety valve, sections just get redrawn on time
+            }
+            if (waiting.TryGetValue(__instance, out int since))
+            {
+                if (f - since >= MaxWaitFrames || f < since) { waiting.Remove(__instance); Forced++; used++; return true; } // bugcheck: ok R2 frame counter, a smaller value is handled
+            }
+            if (used < max) { used++; waiting.Remove(__instance); return true; }
+            if (!waiting.ContainsKey(__instance)) waiting[__instance] = f;
+            Deferred++;
+            __result = false;
+            return false;
         }
-        if (waiting.TryGetValue(__instance, out int since))
-        {
-            if (f - since >= MaxWaitFrames || f < since) { waiting.Remove(__instance); Forced++; used++; return true; } // bugcheck: ok R2 frame counter, a smaller value is handled
-        }
-        if (used < max) { used++; waiting.Remove(__instance); return true; }
-        if (!waiting.ContainsKey(__instance)) waiting[__instance] = f;
-        Deferred++;
-        __result = false;
-        return false;
+        catch (System.Exception e) { return ErrorGuards.Sections.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 }

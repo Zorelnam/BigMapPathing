@@ -184,13 +184,18 @@ public static class CameraFeatures
     public static bool CurrentZoom_Prefix(CameraDriver __instance, ref CameraZoomRange __result, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        // v1.0.0: inside the map-label pass only, stack counts and bed owners (drawn at "Closest" only) show further out
-        if (inLabelPass && __instance.RootSize < BigMapPathingMod.Settings.labelShowZoom) { __result = CameraZoomRange.Closest; return false; }
-        if (!Widened(BigMapPathingMod.Settings)) return true;
-        float size = __instance.RootSize, min = lastVanilla.min, max = lastVanilla.max;
-        __result = size < min + 1f ? CameraZoomRange.Closest : size < max * 0.23f ? CameraZoomRange.Close : size < max * 0.7f ? CameraZoomRange.Middle
-            : size < max * 0.95f ? CameraZoomRange.Far : CameraZoomRange.Furthest;
-        return false;
+        if (!ErrorGuards.Zoom.Active) return true;
+        try
+        {
+            // v1.0.0: inside the map-label pass only, stack counts and bed owners (drawn at "Closest" only) show further out
+            if (inLabelPass && __instance.RootSize < BigMapPathingMod.Settings.labelShowZoom) { __result = CameraZoomRange.Closest; return false; }
+            if (!Widened(BigMapPathingMod.Settings)) return true;
+            float size = __instance.RootSize, min = lastVanilla.min, max = lastVanilla.max;
+            __result = size < min + 1f ? CameraZoomRange.Closest : size < max * 0.23f ? CameraZoomRange.Close : size < max * 0.7f ? CameraZoomRange.Middle
+                : size < max * 0.95f ? CameraZoomRange.Far : CameraZoomRange.Furthest;
+            return false;
+        }
+        catch (System.Exception e) { return ErrorGuards.Zoom.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     // Saves only ever hold a vanilla zoom.

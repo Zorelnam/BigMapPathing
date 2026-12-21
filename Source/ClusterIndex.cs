@@ -248,22 +248,26 @@ public static class LowerOrderMemo
         __state = false;
         if (!__runOriginal) return false;
         if (!BigMapPathingMod.Settings.fastPlantClusters || !SelfChecks.Plants.Active || __3?.plant == null) return true;
-        if (__0 != cell || !ReferenceEquals(__instance, spawner)) { memo.Clear(); cell = __0; spawner = __instance; }
-        var k = new Key { c = __0, density = __1, radius = __2, order = __3.plant.wildOrder };
-        for (int i = 0; i < memo.Count; i++)
+        try
         {
-            var e = memo[i].k;
-            if (e.c == k.c && e.density == k.density && e.radius == k.radius && e.order == k.order)
+            if (__0 != cell || !ReferenceEquals(__instance, spawner)) { memo.Clear(); cell = __0; spawner = __instance; }
+            var k = new Key { c = __0, density = __1, radius = __2, order = __3.plant.wildOrder };
+            for (int i = 0; i < memo.Count; i++)
             {
-                Hits++;
-                __result = memo[i].v;
-                if (Verify.Sample()) { __state = true; return true; } // paranoid: let the game answer too and compare in the postfix
-                return false;
+                var e = memo[i].k;
+                if (e.c == k.c && e.density == k.density && e.radius == k.radius && e.order == k.order)
+                {
+                    Hits++;
+                    __result = memo[i].v;
+                    if (Verify.Sample()) { __state = true; return true; } // paranoid: let the game answer too and compare in the postfix
+                    return false;
+                }
             }
+            Misses++;
+            __state = true;
+            return true;
         }
-        Misses++;
-        __state = true;
-        return true;
+        catch (System.Exception e) { memo.Clear(); __state = false; return SelfChecks.Plants.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     public static void Postfix(IntVec3 __0, float __1, float __2, ThingDef __3, bool __result, bool __state)

@@ -124,39 +124,43 @@ public static class ColonyFast
         if (!__runOriginal) return false;
         var t = __instance;
         if (!S.fastRegionMoves || Rewrites.Position || !SelfChecks.RegionMoves.Active || t is not Pawn || !t.Spawned || value == t.Position || t.def.AffectsRegions) return true;
-        Map map = t.Map;
-        bool listable = ListerThings.EverListable(t.def, ListerThingsUse.Region);
-        dirtyMesh(t, map);
-        if (listable) RegionListersUpdater.GetTouchableRegions(t, map, oldRegions, allowAdjacentEvenIfCantTouch: true);
-        map.thingGrid.Deregister(t);
-        map.coverGrid.DeRegister(t);
-        positionRef(t) = value;
-        map.thingGrid.Register(t);
-        map.coverGrid.Register(t);
-        map.gasGrid.Notify_ThingSpawned(t);
-        if (listable)
+        try
         {
-            RegionListersUpdater.GetTouchableRegions(t, map, newRegions);
-            for (int i = 0; i < oldRegions.Count; i++)
+            Map map = t.Map;
+            bool listable = ListerThings.EverListable(t.def, ListerThingsUse.Region);
+            dirtyMesh(t, map);
+            if (listable) RegionListersUpdater.GetTouchableRegions(t, map, oldRegions, allowAdjacentEvenIfCantTouch: true);
+            map.thingGrid.Deregister(t);
+            map.coverGrid.DeRegister(t);
+            positionRef(t) = value;
+            map.thingGrid.Register(t);
+            map.coverGrid.Register(t);
+            map.gasGrid.Notify_ThingSpawned(t);
+            if (listable)
             {
-                Region r = oldRegions[i];
-                if (newRegions.Contains(r)) continue;
-                var lt = r.ListerThings;
-                if (lt.Contains(t)) lt.Remove(t);
+                RegionListersUpdater.GetTouchableRegions(t, map, newRegions);
+                for (int i = 0; i < oldRegions.Count; i++)
+                {
+                    Region r = oldRegions[i];
+                    if (newRegions.Contains(r)) continue;
+                    var lt = r.ListerThings;
+                    if (lt.Contains(t)) lt.Remove(t);
+                }
+                bool same = true;
+                for (int i = 0; i < newRegions.Count; i++)
+                {
+                    var lt = newRegions[i].ListerThings;
+                    if (!lt.Contains(t)) { lt.Add(t); same = false; }
+                }
+                if (same) RegionMovesSkipped++;
+                oldRegions.Clear(); newRegions.Clear();
             }
-            bool same = true;
-            for (int i = 0; i < newRegions.Count; i++)
-            {
-                var lt = newRegions[i].ListerThings;
-                if (!lt.Contains(t)) { lt.Add(t); same = false; }
-            }
-            if (same) RegionMovesSkipped++;
-            oldRegions.Clear(); newRegions.Clear();
+            dirtyMesh(t, map);
+            if (t.def.AffectsReachability) map.reachability.ClearCache();
+            if (listable && Verify.Sample()) CheckRegions(t, map);
+            return false;
         }
-        dirtyMesh(t, map);
-        if (t.def.AffectsReachability) map.reachability.ClearCache();
-        if (listable && Verify.Sample()) CheckRegions(t, map);
-        return false;
+        catch (System.Exception e) { oldRegions.Clear(); newRegions.Clear(); SelfChecks.RegionMoves.Failed(e); throw; } // v1.0.33 (K5): half done: report it once, never run the game's code on top
     }
 
     // Paranoid mode: after a move the pawn must be listed in exactly the regions vanilla would list it in.
@@ -294,41 +298,45 @@ public static class ColonyFast
     public static bool Beauty_Prefix(IntVec3 root, Map map, ref float __result, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!S.fastBeauty || Rewrites.Beauty || Verify.Vanilla || map == null || !root.IsValid || !root.InBounds(map)) return true;
-        var cs = For(map);
-        var ci = map.cellIndices;
-        int now = Find.TickManager.TicksGame;
-        countedThings.Clear(); // bugcheck: ok R6 nothing inside can re-enter the beauty average
-        BeautyUtility.FillBeautyRelevantCells(root, map);
-        var cells = BeautyUtility.beautyRelevantCells;
-        float sum = 0f;
-        int n = 0;
-        for (int i = 0; i < cells.Count; i++)
+        if (!S.fastBeauty || Rewrites.Beauty || !ErrorGuards.Beauty.Active || Verify.Vanilla || map == null || !root.IsValid || !root.InBounds(map)) return true;
+        try
         {
-            IntVec3 c = cells[i];
-            int idx = ci.CellToIndex(c);
-            if (Fresh(cs, idx, cs.beautyAt[idx], cs.beautyTick[idx], BeautyMaxAge, now, true))
+            var cs = For(map);
+            var ci = map.cellIndices;
+            int now = Find.TickManager.TicksGame;
+            countedThings.Clear(); // bugcheck: ok R6 nothing inside can re-enter the beauty average
+            BeautyUtility.FillBeautyRelevantCells(root, map);
+            var cells = BeautyUtility.beautyRelevantCells;
+            float sum = 0f;
+            int n = 0;
+            for (int i = 0; i < cells.Count; i++)
             {
-                sum += cs.beauty[idx];
-                BeautyHits++;
-            }
-            else
-            {
-                float v = BeautyUtility.CellBeauty(c, map, countedThings);
-                sum += v;
-                BeautyMisses++;
-                if (Cacheable(c, map))
+                IntVec3 c = cells[i];
+                int idx = ci.CellToIndex(c);
+                if (Fresh(cs, idx, cs.beautyAt[idx], cs.beautyTick[idx], BeautyMaxAge, now, true))
                 {
-                    cs.beauty[idx] = v; cs.beautyAt[idx] = cs.counter; cs.beautyTick[idx] = now;
+                    sum += cs.beauty[idx];
+                    BeautyHits++;
                 }
-                else cs.beautyAt[idx] = 0;
+                else
+                {
+                    float v = BeautyUtility.CellBeauty(c, map, countedThings);
+                    sum += v;
+                    BeautyMisses++;
+                    if (Cacheable(c, map))
+                    {
+                        cs.beauty[idx] = v; cs.beautyAt[idx] = cs.counter; cs.beautyTick[idx] = now;
+                    }
+                    else cs.beautyAt[idx] = 0;
+                }
+                n++;
             }
-            n++;
+            countedThings.Clear();
+            __result = n == 0 ? 0f : sum / n;
+            if (Verify.Sample()) CheckBeauty(root, map, __result); // v1.0.25 (audit E9 and an IL scan of every method): a lambda capturing a parameter makes the compiler allocate its closure at the method's start, i.e. on every call; the check is in its own method
+            return false;
         }
-        countedThings.Clear();
-        __result = n == 0 ? 0f : sum / n;
-        if (Verify.Sample()) CheckBeauty(root, map, __result); // v1.0.25 (audit E9 and an IL scan of every method): a lambda capturing a parameter makes the compiler allocate its closure at the method's start, i.e. on every call; the check is in its own method
-        return false;
+        catch (System.Exception e) { countedThings.Clear(); return ErrorGuards.Beauty.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -361,16 +369,20 @@ public static class ColonyFast
     public static bool Store_Prefix(IntVec3 c, Map map, Thing thing, ref bool __result, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!S.fastStorageCells || StoreAside || Verify.Vanilla || map == null) return true;
-        var cs = For(map);
-        int idx = map.cellIndices.CellToIndex(c);
-        if (cs.store[idx] == 1 && Fresh(cs, idx, cs.storeAt[idx], cs.storeTick[idx], StoreMaxAge, Find.TickManager.TicksGame, false))
+        if (!S.fastStorageCells || StoreAside || !ErrorGuards.Store.Active || Verify.Vanilla || map == null) return true;
+        try
         {
-            __result = false; StoreHits++;
-            if (noStorageBlockersIn != null && Verify.Sample()) CheckStore(c, map, thing); // v1.0.25 (audit E9 and an IL scan of every method): a lambda capturing a parameter makes the compiler allocate its closure at the method's start, i.e. on every call; the check is in its own method
-            return false;
+            var cs = For(map);
+            int idx = map.cellIndices.CellToIndex(c);
+            if (cs.store[idx] == 1 && Fresh(cs, idx, cs.storeAt[idx], cs.storeTick[idx], StoreMaxAge, Find.TickManager.TicksGame, false))
+            {
+                __result = false; StoreHits++;
+                if (noStorageBlockersIn != null && Verify.Sample()) CheckStore(c, map, thing); // v1.0.25 (audit E9 and an IL scan of every method): a lambda capturing a parameter makes the compiler allocate its closure at the method's start, i.e. on every call; the check is in its own method
+                return false;
+            }
+            return true;
         }
-        return true;
+        catch (System.Exception e) { return ErrorGuards.Store.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -527,9 +539,13 @@ public static class ColonyFast
     public static bool GlobalValidator_Prefix(object __instance, Thing t, ref bool __result, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (!S.fastWorkScans) return true;
-        if (gvGet(__instance) is Predicate<Thing> v && !v(t)) { __result = false; WorkPrechecksRejected++; return false; }
-        return true;
+        if (!S.fastWorkScans || !ErrorGuards.WorkScan.Active) return true;
+        try
+        {
+            if (gvGet(__instance) is Predicate<Thing> v && !v(t)) { __result = false; WorkPrechecksRejected++; return false; }
+            return true;
+        }
+        catch (System.Exception e) { return ErrorGuards.WorkScan.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     // GenClosest.ClosestThing_Global_Reachable's per-candidate check, vanilla shape:

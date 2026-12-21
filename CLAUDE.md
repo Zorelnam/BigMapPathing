@@ -25,5 +25,5 @@ This repo is the memory of the project. Conversations get summarised and details
 
 ## Quick facts (details in spec/environment.md)
 - Build: `./build.sh` (Linux, Roslyn csc against the game's .NET 10 DLLs, Harmony and CombatExtended.dll).
-- Bug checker: `python3 Tools/bugcheck.py` (rules R1-R8; deliberate exceptions marked `// bugcheck: ok Rn reason`).
+- Bug checker: `python3 Tools/bugcheck.py` (rules R1-R9; deliberate exceptions marked `// bugcheck: ok Rn reason`).
 - Commit messages end with the Co-Authored-By / Claude-Session lines the session gives.

@@ -47,14 +47,18 @@ public static class TextCache
         __state = false;
         if (!__runOriginal) return false;
         if (!BigMapPathingMod.Settings.guiTextCache || !SelfChecks.Text.Active || Verify.Vanilla || text == null) return true;
-        if (sizes.TryGetValue(new Key(Text.CurFontStyle, text, -1f), out __result))
+        try
         {
-            Hits++;
-            if (Verify.Sample()) VerifySize(text, __result); // v1.0.25 (audit E9 and an IL scan of every method): a lambda capturing a parameter makes the compiler allocate its closure at the method's start, i.e. on every call; the check is in its own method
-            return false;
+            if (sizes.TryGetValue(new Key(Text.CurFontStyle, text, -1f), out __result))
+            {
+                Hits++;
+                if (Verify.Sample()) VerifySize(text, __result); // v1.0.25 (audit E9 and an IL scan of every method): a lambda capturing a parameter makes the compiler allocate its closure at the method's start, i.e. on every call; the check is in its own method
+                return false;
+            }
+            __state = true; Misses++;
+            return true;
         }
-        __state = true; Misses++;
-        return true;
+        catch (System.Exception e) { __state = false; return SelfChecks.Text.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -85,14 +89,18 @@ public static class TextCache
         __state = false;
         if (!__runOriginal) return false;
         if (!BigMapPathingMod.Settings.guiTextCache || !SelfChecks.Text.Active || Verify.Vanilla || text == null) return true;
-        if (heights.TryGetValue(new Key(Text.CurFontStyle, text, width), out __result))
+        try
         {
-            Hits++;
-            if (Verify.Sample()) VerifyHeight(text, width, __result);
-            return false;
+            if (heights.TryGetValue(new Key(Text.CurFontStyle, text, width), out __result))
+            {
+                Hits++;
+                if (Verify.Sample()) VerifyHeight(text, width, __result);
+                return false;
+            }
+            __state = true; Misses++;
+            return true;
         }
-        __state = true; Misses++;
-        return true;
+        catch (System.Exception e) { __state = false; return SelfChecks.Text.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     public static void CalcHeight_Postfix(string text, float width, float __result, bool __state)

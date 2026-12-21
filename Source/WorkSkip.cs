@@ -185,23 +185,27 @@ public static class WorkSkip
     public static bool CanUse_Prefix(Pawn pawn, WorkGiver giver, ref bool __result, bool __runOriginal)
     {
         if (!__runOriginal) return false;
-        if (searchingPawn != pawn || Protected(giver)) return true;
-        int now = Find.TickManager.TicksGame;
-        if (until.TryGetValue(Key(pawn, giver), out int t) && now < t && t - now <= BigMapPathingMod.Settings.workSkipTicks)
+        if (searchingPawn != pawn || !ErrorGuards.WorkSkip.Active || Protected(giver)) return true;
+        try
         {
-            __result = false;
-            Skipped++;
-            return false;
+            int now = Find.TickManager.TicksGame;
+            if (until.TryGetValue(Key(pawn, giver), out int t) && now < t && t - now <= BigMapPathingMod.Settings.workSkipTicks)
+            {
+                __result = false;
+                Skipped++;
+                return false;
+            }
+            int max = BigMapPathingMod.Settings.workSkipKeyedTicks;
+            if (max > 0 && keyed.TryGetValue(Key(pawn, giver), out var k) && now - k.tick >= 0 && now - k.tick < max // bugcheck: ok R2 cleared on game change, negative age rejected
+                && SourceList(giver, pawn) is List<Thing> l && ReferenceEquals(l, k.list) && listVersion!(l) == k.version)
+            {
+                __result = false;
+                KeyedSkipped++;
+                return false;
+            }
+            return true;
         }
-        int max = BigMapPathingMod.Settings.workSkipKeyedTicks;
-        if (max > 0 && keyed.TryGetValue(Key(pawn, giver), out var k) && now - k.tick >= 0 && now - k.tick < max // bugcheck: ok R2 cleared on game change, negative age rejected
-            && SourceList(giver, pawn) is List<Thing> l && ReferenceEquals(l, k.list) && listVersion!(l) == k.version)
-        {
-            __result = false;
-            KeyedSkipped++;
-            return false;
-        }
-        return true;
+        catch (System.Exception e) { return ErrorGuards.WorkSkip.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     /// <summary>The ListerThings list a scanner's candidates come from, or null when they come from anywhere else.</summary>

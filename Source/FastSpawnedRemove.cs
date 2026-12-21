@@ -51,61 +51,65 @@ public static class FastSpawnedRemove
     public static bool Prefix(ThingOwner __instance, Thing item, ref bool __result, bool __runOriginal)
     {
         if (!__runOriginal) return false; // another mod already replaced this call
-        if (!BigMapPathingMod.Settings.fastSpawnedRemove || Rewrites.SpawnedRemove || innerListRef == null || notifyRemoved == null) return true;
+        if (!BigMapPathingMod.Settings.fastSpawnedRemove || Rewrites.SpawnedRemove || !ErrorGuards.SpawnedRemove.Active || innerListRef == null || notifyRemoved == null) return true;
         // v1.0.23 (audit A13): with both visible options off (strict vanilla), let the game's own Remove run, unless the
         // plant profiler is timing the parts of it
         if (!BigMapPathingMod.Settings.fastSpawnedSearch && !BigMapPathingMod.Settings.spawnedUnordered && !PlantProfiler.Active) return true;
         if (__instance is not ThingOwner<Thing> owner || __instance.GetType() != typeof(ThingOwner<Thing>)) return true;
         List<Thing> inner = innerListRef(owner);
         if (inner.Count < MinCount) return true;
+        try
+        {
 
-        // --- vanilla ThingOwner<T>.Remove, with only the search replaced ---
-        if (!owner.Contains(item))
-        {
-            __result = false;
-            return false;
-        }
-        // Unordered mode: O(1) swap-removal through a position index (map.spawnedThings only).
-        if (BigMapPathingMod.Settings.spawnedUnordered && owner.Owner is Map)
-        {
-            bool profU = PlantProfiler.Active && SlotSearch != null;
-            long u0 = profU ? Stopwatch.GetTimestamp() : 0;
-            if (item.holdingOwner == owner) item.holdingOwner = null;
-            int idx = FastListRemove.RemoveSwap(inner, item);
-            if (idx < 0)
+            // --- vanilla ThingOwner<T>.Remove, with only the search replaced ---
+            if (!owner.Contains(item))
             {
-                item.holdingOwner = owner; // restore and let vanilla handle the inconsistent state exactly as before
-                return true;
+                __result = false;
+                return false;
             }
+            // Unordered mode: O(1) swap-removal through a position index (map.spawnedThings only).
+            if (BigMapPathingMod.Settings.spawnedUnordered && owner.Owner is Map)
+            {
+                bool profU = PlantProfiler.Active && SlotSearch != null;
+                long u0 = profU ? Stopwatch.GetTimestamp() : 0;
+                if (item.holdingOwner == owner) item.holdingOwner = null;
+                int idx = FastListRemove.RemoveSwap(inner, item);
+                if (idx < 0)
+                {
+                    item.holdingOwner = owner; // restore and let vanilla handle the inconsistent state exactly as before
+                    return true;
+                }
+                notifyRemoved(owner, item);
+                if (profU) Profiler.Record(SlotSearch!, Stopwatch.GetTimestamp() - u0);
+                FastRemovals++;
+                UnorderedRemovals++;
+                __result = true;
+                return false;
+            }
+
+            bool prof = PlantProfiler.Active && SlotSearch != null;
+            long t0 = prof ? Stopwatch.GetTimestamp() : 0;
+            int index = BigMapPathingMod.Settings.fastSpawnedSearch ? LastIndexOfRef(inner, item) : inner.LastIndexOf(item);
+            long t1 = prof ? Stopwatch.GetTimestamp() : 0;
+            if (index < 0) return true; // inconsistent state: let vanilla handle it exactly as before
+            if (item.holdingOwner == owner)
+            {
+                item.holdingOwner = null;
+            }
+            inner.RemoveAt(index);
+            long t2 = prof ? Stopwatch.GetTimestamp() : 0;
             notifyRemoved(owner, item);
-            if (profU) Profiler.Record(SlotSearch!, Stopwatch.GetTimestamp() - u0);
+            if (prof)
+            {
+                long t3 = Stopwatch.GetTimestamp();
+                Profiler.Record(SlotSearch!, t1 - t0);
+                Profiler.Record(SlotRemoveAt!, t2 - t1);
+                Profiler.Record(SlotNotify!, t3 - t2);
+            }
             FastRemovals++;
-            UnorderedRemovals++;
             __result = true;
             return false;
         }
-
-        bool prof = PlantProfiler.Active && SlotSearch != null;
-        long t0 = prof ? Stopwatch.GetTimestamp() : 0;
-        int index = BigMapPathingMod.Settings.fastSpawnedSearch ? LastIndexOfRef(inner, item) : inner.LastIndexOf(item);
-        long t1 = prof ? Stopwatch.GetTimestamp() : 0;
-        if (index < 0) return true; // inconsistent state: let vanilla handle it exactly as before
-        if (item.holdingOwner == owner)
-        {
-            item.holdingOwner = null;
-        }
-        inner.RemoveAt(index);
-        long t2 = prof ? Stopwatch.GetTimestamp() : 0;
-        notifyRemoved(owner, item);
-        if (prof)
-        {
-            long t3 = Stopwatch.GetTimestamp();
-            Profiler.Record(SlotSearch!, t1 - t0);
-            Profiler.Record(SlotRemoveAt!, t2 - t1);
-            Profiler.Record(SlotNotify!, t3 - t2);
-        }
-        FastRemovals++;
-        __result = true;
-        return false;
+        catch (System.Exception e) { ErrorGuards.SpawnedRemove.Failed(e); throw; } // v1.0.33 (K5): the removal may be half done: report it once, never run the game's code on top
     }
 }

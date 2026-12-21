@@ -71,3 +71,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0064](0064-beat-catch-up.md) | Long pawn intervals from our trims catch up the need (150) and hediff-giver (60) beats; other beat-gated work is documented as slower (audit D1) | Accepted (2026-12-21) |
 | [0065](0065-copy-pins.md) | Copied game methods are installed on another game build only if their fingerprint matches the checked build (audit B2) | Accepted (2026-12-21) |
 | [0066](0066-remove-colonist-bar-groups.md) | Colonist bar groups removed (interface option, ~0.5 ms/frame cost, player asked to trim) | Accepted (2026-12-21) |
+| [0067](0067-central-error-guard.md) | Central error guard: a replacing prefix that throws turns its speed-up off once (rethrows where state may be half changed); bug checker R9 (audit K5) | Accepted (2026-12-21) |

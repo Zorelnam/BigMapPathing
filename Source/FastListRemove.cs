@@ -122,8 +122,12 @@ public static class FastListRemove
     public static bool Prefix(List<Thing> list, Thing t, bool __runOriginal)
     {
         if (!__runOriginal) return false; // another mod already replaced this call
-        if (!BigMapPathingMod.Settings.fastListRemove || Rewrites.ListRemove) return true;
-        RemoveSwap(list, t);
-        return false;
+        if (!BigMapPathingMod.Settings.fastListRemove || Rewrites.ListRemove || !ErrorGuards.ListRemove.Active) return true;
+        try
+        {
+            RemoveSwap(list, t);
+            return false;
+        }
+        catch (System.Exception e) { return ErrorGuards.ListRemove.Failed(e); } // v1.0.33 (K5): the game's Remove finds the thing if it is still there
     }
 }

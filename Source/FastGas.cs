@@ -118,47 +118,51 @@ public static class FastGas
     {
         if (!__runOriginal) return false; // another mod already replaced this call
         if (!BigMapPathingMod.Settings.fastGas || Rewrites.Gas || !SelfChecks.Gas.Active || StepAside()) return true;
-        var g = __instance;
-        if (!g.CalculateGasEffects) return false;
-        Map map = mapRef(g);
-        int area = map.Area;
-        List<IntVec3> list = map.cellsInRandomOrder.GetAll();
-        listRef(g) = list;
-        if (list.Count != area) return true; // unexpected; let vanilla handle it
-        var s = Ensure(g, map, list);
-        var scan = s.scan;
-        uint[] density = densityRef(g);
-        int w = map.Size.x;
-        Ticks++;
-
-        int num = Mathf.CeilToInt(area * (1f / 64f));
-        int cycle = cycleDisRef(g);
-        scan.Sweep(ref cycle, num, r =>
+        try
         {
-            int idx = CellIndicesUtility.CellToIndex(list[r], w);
-            dissipate(g, idx);
-            Visits++;
-            if (density[idx] == 0) scan.ClearRank(r);
-        });
-        cycleDisRef(g) = cycle;
+            var g = __instance;
+            if (!g.CalculateGasEffects) return false;
+            Map map = mapRef(g);
+            int area = map.Area;
+            List<IntVec3> list = map.cellsInRandomOrder.GetAll();
+            listRef(g) = list;
+            if (list.Count != area) return true; // unexpected; let vanilla handle it
+            var s = Ensure(g, map, list);
+            var scan = s.scan;
+            uint[] density = densityRef(g);
+            int w = map.Size.x;
+            Ticks++;
 
-        num = Mathf.CeilToInt(area * (1f / 32f));
-        cycle = cycleDifRef(g);
-        scan.Sweep(ref cycle, num, r =>
-        {
-            IntVec3 c = list[r];
-            diffuse(g, c);
-            Visits++;
-            if (density[CellIndicesUtility.CellToIndex(c, w)] == 0) scan.ClearRank(r);
-        });
-        cycleDifRef(g) = cycle;
+            int num = Mathf.CeilToInt(area * (1f / 64f));
+            int cycle = cycleDisRef(g);
+            scan.Sweep(ref cycle, num, r =>
+            {
+                int idx = CellIndicesUtility.CellToIndex(list[r], w);
+                dissipate(g, idx);
+                Visits++;
+                if (density[idx] == 0) scan.ClearRank(r);
+            });
+            cycleDisRef(g) = cycle;
 
-        if (map.IsHashIntervalTick(600))
-        {
-            g.RecalculateEverHadGas();
-            scan.Rebuild(density); // self-heal in case anything wrote gas without SetDirect
+            num = Mathf.CeilToInt(area * (1f / 32f));
+            cycle = cycleDifRef(g);
+            scan.Sweep(ref cycle, num, r =>
+            {
+                IntVec3 c = list[r];
+                diffuse(g, c);
+                Visits++;
+                if (density[CellIndicesUtility.CellToIndex(c, w)] == 0) scan.ClearRank(r);
+            });
+            cycleDifRef(g) = cycle;
+
+            if (map.IsHashIntervalTick(600))
+            {
+                g.RecalculateEverHadGas();
+                scan.Rebuild(density); // self-heal in case anything wrote gas without SetDirect
+            }
+            return false;
         }
-        return false;
+        catch (System.Exception e) { SelfChecks.Gas.Failed(e); throw; } // v1.0.33 (K5): the grid may be half updated: report it once, never run the game's code on top
     }
 }
 

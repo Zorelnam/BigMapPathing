@@ -4,7 +4,7 @@
 Scans Source/*.cs for code patterns that caused real bugs in this mod (or are known to cause them in
 Harmony mods). It reads text only: no game, no build needed. Run it from the repo root:
 
-    python3 Tools/bugcheck.py            # report (rules R1-R8), exit code 1 if anything is found
+    python3 Tools/bugcheck.py            # report (rules R1-R9), exit code 1 if anything is found
     python3 Tools/bugcheck.py --list     # list the rules
 
 To accept a finding on purpose, put  // bugcheck: ok R1  (the rule's id, optional reason after it) on the
@@ -34,6 +34,8 @@ RULES = {
           "loads another save. Add it to GameReset.Fields (reassignable fields are nulled, readonly collections "
           "emptied), or mark it ok with the reason (ThreadStatic and cleared after each call, weak table...). Also "
           "covers GasGrid / MapDrawer / DynamicDrawManager and this mod's own small classes that hold game objects.",
+    "R9": "Prefix that replaces the game's answer (sets __result, returns false) with no try/catch: an error in our "
+          "code would repeat on every call. Wrap the work in try and call a Guard's Failed(e) in the catch (ADR-0067).",
 }
 
 SUPPRESS = re.compile(r"//\s*bugcheck:\s*ok\s+(R\d+)")
@@ -174,6 +176,10 @@ def check_file(path):
                 if "Depth" not in "\n".join(body) and "depth" not in "\n".join(body):
                     add("R6", start + k, f"{name}: clears static '{m.group(1)}'")
                 break
+        # R9 (v1.0.33, audit K5): a prefix that replaces the game's answer must contain its own errors
+        joined = "\n".join(l.split("//")[0] for l in body)
+        if returns_bool and "__result" in joined and "return false" in joined and "try" not in joined:
+            add("R9", start, f"{name}: replaces the game's answer with no try/catch calling Guard.Failed")
     return out
 
 

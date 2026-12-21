@@ -381,6 +381,7 @@ public static class TestRunner
                 try { st = g.StatusText?.Invoke() ?? (g.Active ? $"on, {g.Checks} checks" : "turned itself off: " + g.Tripped); } catch { st = "?"; }
                 sb.AppendLine($"  {g.Name}: {st}");
             }
+            sb.AppendLine("  Error guard: " + ErrorGuards.Status);
             sb.AppendLine().AppendLine("Standing aside for other mods:");
             sb.AppendLine("  Rewrites: " + Rewrites.Status);
             sb.AppendLine("  Reservation checks: " + (ReservationIndex.AsideFor.Length > 0 ? ReservationIndex.AsideFor : "none"));

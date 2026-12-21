@@ -186,54 +186,86 @@ public static class ReservationIndex
 
     public static bool IsReserved_Prefix(ReservationManager __instance, LocalTargetInfo target, ref bool __result, bool __runOriginal)
     {
-        if (!Skip(MIsReserved, __instance, target, __runOriginal)) return __runOriginal;
-        __result = false; FastAnswers++; return false;
+        try
+        {
+            if (!Skip(MIsReserved, __instance, target, __runOriginal)) return __runOriginal;
+            __result = false; FastAnswers++; return false;
+        }
+        catch (System.Exception e) { SelfChecks.Reservations.Failed(e); return __runOriginal; } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     public static bool TryGetReserver_Prefix(ReservationManager __instance, LocalTargetInfo target, ref Pawn? reserver, ref bool __result, bool __runOriginal)
     {
-        if (!Skip(MTryGetReserver, __instance, target, __runOriginal)) return __runOriginal;
-        reserver = null; __result = false; FastAnswers++; return false;
+        try
+        {
+            if (!Skip(MTryGetReserver, __instance, target, __runOriginal)) return __runOriginal;
+            reserver = null; __result = false; FastAnswers++; return false;
+        }
+        catch (System.Exception e) { SelfChecks.Reservations.Failed(e); return __runOriginal; } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     public static bool FirstRespected_Prefix(ReservationManager __instance, LocalTargetInfo target, ref Pawn? __result, bool __runOriginal)
     {
-        if (!Skip(MFirstRespected, __instance, target, __runOriginal)) return __runOriginal;
-        __result = null; FastAnswers++; return false;
+        try
+        {
+            if (!Skip(MFirstRespected, __instance, target, __runOriginal)) return __runOriginal;
+            __result = null; FastAnswers++; return false;
+        }
+        catch (System.Exception e) { SelfChecks.Reservations.Failed(e); return __runOriginal; } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     public static bool ReservedRespectedFaction_Prefix(ReservationManager __instance, LocalTargetInfo target, ref bool __result, bool __runOriginal)
     {
-        if (!Skip(MReservedRespected, __instance, target, __runOriginal)) return __runOriginal;
-        __result = false; FastAnswers++; return false;
+        try
+        {
+            if (!Skip(MReservedRespected, __instance, target, __runOriginal)) return __runOriginal;
+            __result = false; FastAnswers++; return false;
+        }
+        catch (System.Exception e) { SelfChecks.Reservations.Failed(e); return __runOriginal; } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     public static bool ReservedBy_Prefix(ReservationManager __instance, LocalTargetInfo target, ref bool __result, bool __runOriginal)
     {
-        if (!Skip(MReservedBy, __instance, target, __runOriginal)) return __runOriginal;
-        __result = false; FastAnswers++; return false;
+        try
+        {
+            if (!Skip(MReservedBy, __instance, target, __runOriginal)) return __runOriginal;
+            __result = false; FastAnswers++; return false;
+        }
+        catch (System.Exception e) { SelfChecks.Reservations.Failed(e); return __runOriginal; } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     public static bool OnlyForJobDef_Prefix(ReservationManager __instance, LocalTargetInfo target, bool requireAtLeastOne, ref bool __result, bool __runOriginal)
     {
-        if (!Skip(MOnlyForJobDef, __instance, target, __runOriginal)) return __runOriginal;
-        __result = target.IsValid && !requireAtLeastOne; FastAnswers++; return false;
+        try
+        {
+            if (!Skip(MOnlyForJobDef, __instance, target, __runOriginal)) return __runOriginal;
+            __result = target.IsValid && !requireAtLeastOne; FastAnswers++; return false;
+        }
+        catch (System.Exception e) { SelfChecks.Reservations.Failed(e); return __runOriginal; } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     public static bool ReserversOf_Prefix(ReservationManager __instance, LocalTargetInfo target, HashSet<Pawn> reserversOut, bool __runOriginal)
     {
-        if (!Skip(MReserversOf, __instance, target, __runOriginal)) return __runOriginal;
-        mapRef(__instance).physicalInteractionReservationManager.ReserversOf(target, reserversOut);
-        FastAnswers++; return false;
+        try
+        {
+            if (!Skip(MReserversOf, __instance, target, __runOriginal)) return __runOriginal;
+            mapRef(__instance).physicalInteractionReservationManager.ReserversOf(target, reserversOut);
+            FastAnswers++; return false;
+        }
+        catch (System.Exception e) { SelfChecks.Reservations.Failed(e); return __runOriginal; } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     // Vanilla CanReserve with the reservation scans removed, valid only when nobody reserved the target.
     public static bool CanReserve_Prefix(ReservationManager __instance, Pawn claimant, LocalTargetInfo target, int maxPawns, int stackCount, ReservationLayerDef layer, bool ignoreOtherReservations, ref bool __result, bool __runOriginal)
     {
-        if (claimant == null || !Skip(MCanReserve, __instance, target, __runOriginal)) return __runOriginal;
-        __result = CanReserveFast(__instance, claimant, target, stackCount, ignoreOtherReservations);
-        if (Verify.Sample()) CheckCanReserve(__instance, claimant, target, maxPawns, stackCount, layer, ignoreOtherReservations, __result); // v1.0.25 (audit E9 and an IL scan of every method): a lambda capturing a parameter makes the compiler allocate its closure at the method's start, i.e. on every call; the check is in its own method
-        return false;
+        try
+        {
+            if (claimant == null || !Skip(MCanReserve, __instance, target, __runOriginal)) return __runOriginal;
+            __result = CanReserveFast(__instance, claimant, target, stackCount, ignoreOtherReservations);
+            if (Verify.Sample()) CheckCanReserve(__instance, claimant, target, maxPawns, stackCount, layer, ignoreOtherReservations, __result); // v1.0.25 (audit E9 and an IL scan of every method): a lambda capturing a parameter makes the compiler allocate its closure at the method's start, i.e. on every call; the check is in its own method
+            return false;
+        }
+        catch (System.Exception e) { SelfChecks.Reservations.Failed(e); return __runOriginal; } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -274,20 +306,24 @@ public static class ReservationIndex
 
     public static bool CanReserveStack_Prefix(ReservationManager __instance, Pawn claimant, LocalTargetInfo target, bool ignoreOtherReservations, ref int __result, bool __runOriginal)
     {
-        if (claimant == null || !Skip(MCanReserveStack, __instance, target, __runOriginal)) return __runOriginal;
-        Map map = mapRef(__instance);
-        FastAnswers++;
-        __result = 0;
-        if (!claimant.Spawned || claimant.Map != map) return false;
-        if (!target.IsValid || target.ThingDestroyed) return false;
-        if (target.HasThing && target.Thing.SpawnedOrAnyParentSpawned && target.Thing.MapHeld != map) return false;
-        int num = !target.HasThing ? 1 : target.Thing.stackCount;
-        if (!ignoreOtherReservations)
+        try
         {
-            var pirm = map.physicalInteractionReservationManager;
-            if (pirm.IsReserved(target) && !pirm.IsReservedBy(claimant, target)) return false;
+            if (claimant == null || !Skip(MCanReserveStack, __instance, target, __runOriginal)) return __runOriginal;
+            Map map = mapRef(__instance);
+            FastAnswers++;
+            __result = 0;
+            if (!claimant.Spawned || claimant.Map != map) return false;
+            if (!target.IsValid || target.ThingDestroyed) return false;
+            if (target.HasThing && target.Thing.SpawnedOrAnyParentSpawned && target.Thing.MapHeld != map) return false;
+            int num = !target.HasThing ? 1 : target.Thing.stackCount;
+            if (!ignoreOtherReservations)
+            {
+                var pirm = map.physicalInteractionReservationManager;
+                if (pirm.IsReserved(target) && !pirm.IsReservedBy(claimant, target)) return false;
+            }
+            __result = num < 0 ? 0 : num;
+            return false;
         }
-        __result = num < 0 ? 0 : num;
-        return false;
+        catch (System.Exception e) { SelfChecks.Reservations.Failed(e); return __runOriginal; } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 }

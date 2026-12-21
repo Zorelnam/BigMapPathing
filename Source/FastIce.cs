@@ -95,54 +95,58 @@ public static class FastIce
     {
         if (!__runOriginal) return false;
         if (!BigMapPathingMod.Settings.freezeWaterOnly || Rewrites.Ice || !SelfChecks.Ice.Active) return true;
-        var tm = __instance;
-        Map map = mapRef(tm);
-        if (map == null) return true;
-        int area = map.Area;
-        int num = Mathf.CeilToInt(area * 0.0006f);
-        int cycle = cycleRef(tm);
-        FreezeManager? fm = ModsConfig.OdysseyActive ? freezeRef(tm) : null;
-        if (fm == null)
+        try
         {
-            // Vanilla's per-cell step does nothing without Odyssey: advance the cycle like it does. v0.82: and don't build
-            // or keep a candidate set that nothing uses (it cost two full-map passes per map and 1024 cells every tick).
-            for (int i = 0; i < num; i++) { if (cycle >= area) cycle = 0; cycle++; }
+            var tm = __instance;
+            Map map = mapRef(tm);
+            if (map == null) return true;
+            int area = map.Area;
+            int num = Mathf.CeilToInt(area * 0.0006f);
+            int cycle = cycleRef(tm);
+            FreezeManager? fm = ModsConfig.OdysseyActive ? freezeRef(tm) : null;
+            if (fm == null)
+            {
+                // Vanilla's per-cell step does nothing without Odyssey: advance the cycle like it does. v0.82: and don't build
+                // or keep a candidate set that nothing uses (it cost two full-map passes per map and 1024 cells every tick).
+                for (int i = 0; i < num; i++) { if (cycle >= area) cycle = 0; cycle++; }
+                cycleRef(tm) = cycle;
+                drain!(tm, map.terrainGrid, Find.TickManager.TicksGame);
+                return false;
+            }
+            List<IntVec3> list = map.cellsInRandomOrder.GetAll();
+            if (list.Count != area) return true;
+            var st = Ensure(tm, map, list);
+            Ticks++;
+            {
+                // Water only freezes at -7 C or colder. When it's clearly warmer outdoors, water cells with no ice
+                // near them that are warm themselves can't change, so they're skipped (cells with or near ice still
+                // melt as usual).
+                bool warm = map.mapTemperature.OutdoorTemp > -2f;
+                var tg = map.terrainGrid;
+                int w = map.Size.x, h = map.Size.z;
+                InSweep = true;
+                try
+                {
+                    st.scan.Sweep(ref cycle, num, r =>
+                    {
+                        IntVec3 c = st.list[r];
+                        // v0.35.4: check the cell's own temperature too (water in a cold room can freeze while it's warm outside).
+                        if (warm && tg.TempTerrainAt(c) == null && !NearIce(st, c, w, h) && c.GetTemperature(map) > -2f) { WarmSkips++; return; }
+                        fm.DoCellSteadyEffects(c);
+                        Visits++;
+                    });
+                }
+                finally { InSweep = false; }
+            }
             cycleRef(tm) = cycle;
-            drain!(tm, map.terrainGrid, Find.TickManager.TicksGame);
+
+            Rebuild(st, map, ChunkPerTick);
+
+            // "Temporary Terrain Removal", exactly as vanilla.
+            drain!(tm, map.terrainGrid, Find.TickManager.TicksGame); // the game's own loop: remove every queued ice whose time has come
             return false;
         }
-        List<IntVec3> list = map.cellsInRandomOrder.GetAll();
-        if (list.Count != area) return true;
-        var st = Ensure(tm, map, list);
-        Ticks++;
-        {
-            // Water only freezes at -7 C or colder. When it's clearly warmer outdoors, water cells with no ice
-            // near them that are warm themselves can't change, so they're skipped (cells with or near ice still
-            // melt as usual).
-            bool warm = map.mapTemperature.OutdoorTemp > -2f;
-            var tg = map.terrainGrid;
-            int w = map.Size.x, h = map.Size.z;
-            InSweep = true;
-            try
-            {
-                st.scan.Sweep(ref cycle, num, r =>
-                {
-                    IntVec3 c = st.list[r];
-                    // v0.35.4: check the cell's own temperature too (water in a cold room can freeze while it's warm outside).
-                    if (warm && tg.TempTerrainAt(c) == null && !NearIce(st, c, w, h) && c.GetTemperature(map) > -2f) { WarmSkips++; return; }
-                    fm.DoCellSteadyEffects(c);
-                    Visits++;
-                });
-            }
-            finally { InSweep = false; }
-        }
-        cycleRef(tm) = cycle;
-
-        Rebuild(st, map, ChunkPerTick);
-
-        // "Temporary Terrain Removal", exactly as vanilla.
-        drain!(tm, map.terrainGrid, Find.TickManager.TicksGame); // the game's own loop: remove every queued ice whose time has come
-        return false;
+        catch (System.Exception e) { InSweep = false; SelfChecks.Ice.Failed(e); throw; } // v1.0.33 (K5): half updated: report it once, never run the game's code on top
     }
 
     /// <summary>Paranoid mode: water/freezable/ice cells, and how many are missing from the candidate set.</summary>

@@ -21,7 +21,7 @@
 - `./build.sh`: Roslyn `csc` with `-nostdlib` against the game's .NET 10 assemblies, Harmony and CombatExtended.dll.
   Output: `1.7/Assemblies/BigMapPathing.dll` (committed).
 - `Tools/run_tests.sh`: builds and runs the stand-alone tests that link real mod code (listtest, gastest, neartest) against .NET 8.
-- `python3 Tools/bugcheck.py`: static bug finder, rules R1-R8 (`--list` explains them; Docs/bug-finder.md).
+- `python3 Tools/bugcheck.py`: static bug finder, rules R1-R9 (`--list` explains them; Docs/bug-finder.md).
 - `python3 Tools/gen_settings.py`: regenerates `spec/settings.md`.
 - IL tools (fallback; ILSpy is available since 2026-12-19, see "Decompiling mod DLLs" below): `Tools/dis.py <dll> "Type::Method"` (type = short name),
   `Tools/listtypes.py <dll> <regex>`, `Tools/members.py <dll> Type[,Type]`, `Tools/params.py`; a copy with

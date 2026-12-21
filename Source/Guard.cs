@@ -73,6 +73,24 @@ public sealed class Guard
         return true;
     }
 
+    /// <summary>v1.0.33 (audit K5): guards that only watch for errors. Listed on one Overview line, not one each.</summary>
+    public static readonly List<Guard> ErrorOnly = new List<Guard>();
+    public static Guard ForErrors(string name) { var g = new Guard(name); ErrorOnly.Add(g); return g; }
+
+    /// <summary>v1.0.33 (audit K5): the central error guard. A replacing prefix wraps its own work in try and calls
+    /// this from the catch: the speed-up turns itself off for the session (like a failed self-check) and returns true
+    /// so the game's own code runs this call. If the error came from game or mod code we called, the game's code meets
+    /// it again and reports it as it always would; only our speed-up is lost. Safe from any thread.</summary>
+    public bool Failed(System.Exception e)
+    {
+        if (Active)
+        {
+            Trip("error " + e.GetType().Name + ": " + e.Message);
+            Log.Warning("[BigMapPathing] Details of the error that turned \"" + Name + "\" off:\n" + e);
+        }
+        return true;
+    }
+
     public void Trip(string reason)
     {
         if (!Active) return;
@@ -86,6 +104,31 @@ public sealed class Guard
 /// self-checks are on. A clear mismatch turns off only the speed-up it belongs to. Checks of caches that lag on
 /// purpose (beauty, full storage cells) are only reported.
 /// </summary>
+/// <summary>v1.0.33 (audit K5): error-only guards for replacing prefixes that have no self-check of their own.</summary>
+public static class ErrorGuards
+{
+    public static readonly Guard Zoom = Guard.ForErrors("Camera zoom bands and far labels");
+    public static readonly Guard Beauty = Guard.ForErrors("Beauty memo");
+    public static readonly Guard Store = Guard.ForErrors("Full storage cells memo");
+    public static readonly Guard WorkScan = Guard.ForErrors("Work-scan pre-check");
+    public static readonly Guard SpawnedRemove = Guard.ForErrors("Fast removal from the map's thing list");
+    public static readonly Guard ListRemove = Guard.ForErrors("Fast lister removal");
+    public static readonly Guard Refuel = Guard.ForErrors("Refuel searches sleep");
+    public static readonly Guard Sections = Guard.ForErrors("Map section redraws spread over frames");
+    public static readonly Guard WorkSkip = Guard.ForErrors("Work searches skip empty work types");
+    public static readonly Guard PlantEdge = Guard.ForErrors("Wild plants spawn from the edges first");
+
+    public static string Status
+    {
+        get
+        {
+            var off = new List<string>();
+            foreach (var g in Guard.ErrorOnly) if (!g.Active) off.Add(g.Name + " (" + g.Tripped + ")");
+            return off.Count == 0 ? $"{Guard.ErrorOnly.Count} more speed-ups watched for errors, none so far" : "turned off after an error: " + string.Join("; ", off);
+        }
+    }
+}
+
 public static class SelfChecks
 {
     private static BigMapPathingSettings S => BigMapPathingMod.Settings;

@@ -189,16 +189,20 @@ public static class CeLoadoutReuse
     {
         __state = default;
         if (!__runOriginal) return false;
-        if (depth <= 0 || pawn == null || !Ready || !UnityData.IsInMainThread) return true;
-        if (scores.TryGetValue((__instance, pawn, pick), out float v))
+        if (depth <= 0 || pawn == null || !Ready || !Guard.Active || !UnityData.IsInMainThread) return true;
+        try
         {
-            if (Guard.Due()) { __state.check = true; __state.had = v; return true; }
-            Reused++;
-            __result = v;
-            return false;
+            if (scores.TryGetValue((__instance, pawn, pick), out float v))
+            {
+                if (Guard.Due()) { __state.check = true; __state.had = v; return true; }
+                Reused++;
+                __result = v;
+                return false;
+            }
+            __state.store = true;
+            return true;
         }
-        __state.store = true;
-        return true;
+        catch (System.Exception e) { __state = default; return Guard.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     public static void Postfix(JobGiver_UpdateLoadout __instance, Pawn pawn, float __result, St __state)

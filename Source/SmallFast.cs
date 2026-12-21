@@ -263,20 +263,24 @@ public static class SmallFast
     {
         __state = default;
         if (!__runOriginal || !S.comfyTempMemo || ComfyAside || !ComfyGuard.Active || p == null || !UnityData.IsInMainThread) return true;
-        var tm = Find.TickManager;
-        if (tm == null) return true;
-        int now = tm.TicksGame;
-        if (now != comfyTick || tm != comfyTm) { comfyTick = now; comfyTm = tm; comfy.Clear(); } // bugcheck: ok R6 cleared only when the tick changes; a re-entrant call is in the same tick
-        if (comfy.TryGetValue(p, out var r))
+        try
         {
-            if (ComfyGuard.Due()) { __state.check = true; __state.cached = r; return true; }
-            ComfyHits++;
-            __result = r;
-            return false;
+            var tm = Find.TickManager;
+            if (tm == null) return true;
+            int now = tm.TicksGame;
+            if (now != comfyTick || tm != comfyTm) { comfyTick = now; comfyTm = tm; comfy.Clear(); } // bugcheck: ok R6 cleared only when the tick changes; a re-entrant call is in the same tick
+            if (comfy.TryGetValue(p, out var r))
+            {
+                if (ComfyGuard.Due()) { __state.check = true; __state.cached = r; return true; }
+                ComfyHits++;
+                __result = r;
+                return false;
+            }
+            ComfyMisses++;
+            __state.store = true;
+            return true;
         }
-        ComfyMisses++;
-        __state.store = true;
-        return true;
+        catch (System.Exception e) { __state = default; return ComfyGuard.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     public static void Comfy_Postfix(Pawn p, FloatRange __result, ComfyState __state)

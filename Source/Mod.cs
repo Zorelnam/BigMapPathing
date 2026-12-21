@@ -586,6 +586,7 @@ public class BigMapPathingMod : Mod
         Note(l, "    Other mods' rewrites: " + Rewrites.Status);
         foreach (var g in Guard.All)
             Note(l, "    " + g.Name + ": " + (g.StatusText?.Invoke() ?? "not installed"));
+        Note(l, "    Error guard: " + ErrorGuards.Status);
 
         Section(l, "Speed readout");
         Check(l, "Show a speed readout on screen", ref s.speedReadout,

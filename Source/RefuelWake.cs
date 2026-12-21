@@ -74,15 +74,19 @@ public static class RefuelWake
     {
         __state = new St { prevSearching = searching, prevNone = foundNone };
         Thing t = __1; bool forced = __2;
-        if (!__runOriginal || t == null || !UnityData.IsInMainThread) return true; // the sleep list is main-thread only
-        if (sleeping.Count != 0 && sleeping.TryGetValue(t, out var sl))
+        if (!__runOriginal || t == null || !UnityData.IsInMainThread || !ErrorGuards.Refuel.Active) return true; // the sleep list is main-thread only
+        try
         {
-            if (!S.refuelWake || forced || t.Destroyed || !t.Spawned || t.Map != sl.map || !Asleep(sl)) Wake(t, timedOut: S.refuelWake && !forced && !Asleep(sl));
-            else { Skipped++; __result = false; return false; }
+            if (sleeping.Count != 0 && sleeping.TryGetValue(t, out var sl))
+            {
+                if (!S.refuelWake || forced || t.Destroyed || !t.Spawned || t.Map != sl.map || !Asleep(sl)) Wake(t, timedOut: S.refuelWake && !forced && !Asleep(sl));
+                else { Skipped++; __result = false; return false; }
+            }
+            if (!S.refuelWake || forced) return true;
+            searching = t; foundNone = false; __state.mine = true;
+            return true;
         }
-        if (!S.refuelWake || forced) return true;
-        searching = t; foundNone = false; __state.mine = true;
-        return true;
+        catch (System.Exception e) { __state.mine = false; return ErrorGuards.Refuel.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
     public static Exception? CanRefuel_Finalizer(Thing __1, bool __result, St __state, Exception? __exception)
