@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -98,15 +99,18 @@ public static class SpeedTrims
             var tm = Find.TickManager;
             float mult = tm.TickRateMultiplier;
             var inv = CultureInfo.InvariantCulture;
-            var line = string.Format(inv, "{0:yyyy-MM-dd HH:mm:ss},{1},{2:F0},{3:F0},{4:F1},{5:F1},{6:F2},{7:F3},{8:F0},{9:F2}\n",
+            var line = string.Format(inv, "{0:yyyy-MM-dd HH:mm:ss},{1},{2:F0},{3:F0},{4:F1},{5:F1},{6:F2},{7:F3},{8:F0},{9:F2},{10},{11}\n",
                 DateTime.Now, tm.CurTimeSpeed, mult, mult * 60f, tps, f / wall, f > 0 ? tf / (double)f : 0,
-                t > 0 ? simMs / t : 0, 100.0 * simMs / 1000.0 / wall, f > 0 ? (wall * 1000.0 - simMs) / f : 0);
+                t > 0 ? simMs / t : 0, 100.0 * simMs / 1000.0 / wall, f > 0 ? (wall * 1000.0 - simMs) / f : 0, FrameCap.TakeCsv(inv), Adaptive.Level);
             Stats.CreateDir();
             if (!header)
             {
                 header = true;
-                if (!File.Exists(FilePath))
-                    File.AppendAllText(FilePath, "time,speed,multiplier,targetTps,tps,fps,ticksPerFrame,simMsPerTick,simBusyPct,otherMsPerFrame\n");
+                // v1.0.27 (audit E3/E6): frame budget columns; an older file with fewer columns is kept aside
+                const string head = "time,speed,multiplier,targetTps,tps,fps,ticksPerFrame,simMsPerTick,simBusyPct,otherMsPerFrame,budgetMsMean,budgetMsMin,lateHalfToOneHalfMs,lateOver1_5Ms,lateOver8Ms,budgetEndedPct,adaptiveLevel\n";
+                if (File.Exists(FilePath) && File.ReadLines(FilePath).FirstOrDefault()?.StartsWith(head.TrimEnd()) != true)
+                    File.Move(FilePath, Path.ChangeExtension(FilePath, null) + "-old-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".csv");
+                if (!File.Exists(FilePath)) File.AppendAllText(FilePath, head);
             }
             File.AppendAllText(FilePath, line);
         }

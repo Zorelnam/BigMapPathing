@@ -130,6 +130,7 @@ public static class Stats
         if (BigMapPathingMod.Settings.profileLookups) try { LookupCounter.Flush(gameTick); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] lookup counter: {e.Message}", 77140440); }
         if (BigMapPathingMod.Settings.profileThings) try { ThingProfiler.Flush(gameTick); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] thing timer: {e.Message}", 77140422); }
         if (BigMapPathingMod.Settings.profileDiag) try { Diagnostics.Flush(); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] diagnostics: {e.Message}", 77140417); }
+        else GcEvents.SyncStream(); // v1.0.27 (audit E12)
         try { SpeedTrims.Flush(tps); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] speed: {e.Message}", 77140406); }
         try { WorldPawnTrims.MaybeCensus(gameTick); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] world census: {e.Message}", 77140404); }
         try { Verify.Flush(); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] mismatches: {e.Message}", 77140432); }

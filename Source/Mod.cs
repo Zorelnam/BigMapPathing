@@ -402,7 +402,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.27";
+    public const string ModVersion = "1.0.28";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -633,7 +633,7 @@ public class BigMapPathingMod : Mod
             "The game never ticks faster than the speed setting. Once your colony simulates faster than that, the spare time is spent drawing extra frames. Raise this to let it run faster. Check speed.csv: if simBusyPct is well below 100, you're held back by this cap. Doubles when nothing is happening.");
         s.ultrafastMultiplier = IntSlider(l, $"Speed 4 (dev): {s.ultrafastMultiplier}x ({s.ultrafastMultiplier * 60} TPS target, vanilla 15x)", s.ultrafastMultiplier, 15, 60);
         Check(l, "Steady frame rate, everything else goes to TPS", ref s.steadyFps,
-            "Vanilla spends up to 45 ms per frame on ticks and then draws, so a busy colony runs at an uneven 15-20 FPS, and a quiet one draws as many frames as your monitor allows. With this on, the game holds the frame rate you pick below and adjusts every frame how long ticks may run: if a frame comes late, ticks get less time; if frames are on time and ticks used all of theirs, they get more. The speed's target TPS is still the upper limit (raise Speed 3 above if TPS sits at the target). Turns off vsync while on. Status: " + FrameCap.Status);
+            "Vanilla spends up to 45 ms per frame on ticks and then draws, so a busy colony runs at an uneven 15-20 FPS, and a quiet one draws as many frames as your monitor allows. With this on, the game holds the frame rate you pick below and adjusts every frame how long ticks may run: if a frame comes late, ticks get less time; if frames are on time and ticks used all of theirs, they get more. The speed's target TPS is still the upper limit (raise Speed 3 above if TPS sits at the target). The game's own limit of 2 x speed ticks per frame is raised to what 60 FPS would allow, so Speed 1 and 2 keep their speed at 15-30 FPS. Turns off vsync while on. Status: " + FrameCap.Status);
         if (s.steadyFps)
         {
             Rect r = l.GetRect(28f);
@@ -812,7 +812,7 @@ public class BigMapPathingMod : Mod
             Check(l, "    Include downed wild animals", ref s.lodDowned,
                 "Wild animals lying downed off-screen get the same light updates. Their health still updates every tick, so freezing, healing and dying happen exactly as normal. Bleeding animals still get full updates.");
             Check(l, "    Stretch light updates while the game can't keep up", ref s.adaptiveLod,
-                "Once a second the game's real TPS is compared with the speed you picked. If it's clearly behind (under 75%) while the simulation is using most of the time, light updates of far-away animals and hostiles happen less often, in up to 3 steps, and go back to normal once the game catches up. Never at normal speed. Current level: " + Adaptive.Level);
+                "Once a second the game's real TPS is compared with the speed you picked. If it's clearly behind (under 75%) while most frames run out of time for ticks, light updates of far-away animals and hostiles happen less often, in up to 3 steps, and go back to normal once the game catches up. Never at normal speed. Current level: " + Adaptive.Level + $" (last second: {Adaptive.LastBudgetShare:P0} of frames out of tick time)");
         }
         s.deepWildInterval = IntSlider(l, $"Slow updates of off-screen wild animals: every {s.deepWildInterval} ticks (vanilla 15)", s.deepWildInterval, 15, 120,
             "Needs, mood, job expiry and danger checks of off-screen wild animals run every N ticks instead of 15. Hunger, rest, age, cold and heat keep the vanilla rate (the game's fixed-beat parts are caught up); they just react up to N ticks later. Other fixed-beat parts (illness progress, gas exposure, some mood and health events) run less often above 60. 15 = off.");

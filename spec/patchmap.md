@@ -49,6 +49,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `ColonistBar.CheckRecacheEntries` | GroupBar (postfix), GroupBar (prefix) |
 | `ColonistBar.ColonistBarOnGUI` | GroupBar (postfix), GroupBar (prefix), UiProfiler (timer) |
 | `ColonistBar.ColonistsOrCorpsesInScreenRect` | GroupBar (postfix) |
+| `ColonistBar.GetColonistsInOrder` | GroupBar (postfix) |
 | `ColonistBar.TryGetEntryAt` | GroupBar (postfix) |
 | `ColonistBarColonistDrawer.DrawColonist` | UiProfiler (timer) |
 | `CompAmmoUser.get_CurAmmoProjectile` | CeFast (postfix), CeFast (prefix), CombatProfiler (timer) |
@@ -461,7 +462,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **FuelSearchFast**: `GenClosest.ClosestThing_Global`, `GenClosest.ClosestThingReachable`
 - **GameReset**: `Game.DeinitAndRemoveMap`, `MemoryUtility.ClearAllMapsAndWorld`
 - **GroundFast**: `GameConditionManager.DoSteadyEffects`, `SteadyEnvironmentEffects.TryDoDeteriorate`
-- **GroupBar**: `ColonistBar.CheckRecacheEntries`, `ColonistBar.ColonistBarOnGUI`, `ColonistBar.ColonistsOrCorpsesInScreenRect`, `ColonistBar.TryGetEntryAt`
+- **GroupBar**: `ColonistBar.CheckRecacheEntries`, `ColonistBar.ColonistBarOnGUI`, `ColonistBar.ColonistsOrCorpsesInScreenRect`, `ColonistBar.GetColonistsInOrder`, `ColonistBar.TryGetEntryAt`
 - **HeldPawnsCache**: `MapPawns.get_AllPawnsUnspawned`, `PassingShipManager.AddShip`, `PassingShipManager.RemoveAllShipsOfFaction`, `PassingShipManager.RemoveShip`, `Pawn_HealthTracker.Notify_Resurrected`, `Pawn_HealthTracker.SetDead`, `Thing.DeSpawn`, `Thing.SpawnSetup`, `ThingOwner.NotifyAdded`, `ThingOwner.NotifyRemoved`
 - **HerdLod**: `DesignationManager.AddDesignation`, `MentalStateHandler.TryStartMentalState`, `Pawn.DeSpawn`, `Pawn_JobTracker.JobTrackerTickInterval`, `Pawn_JobTracker.StartJob`, `Selector.Select`, `Thing.TakeDamage`
 - **Hitches**: `TickManager.TickManagerUpdate`

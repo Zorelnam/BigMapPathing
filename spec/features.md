@@ -80,7 +80,7 @@ Code: WildlifeLod, Adaptive, HerdLod, WanderJump, PlantBatch, MapTrims, WinterTr
 | Feature | Key | Default | Since | Notes |
 |---|---|---|---|---|
 | Wildlife LOD (light ticks for off-screen calm wild animals) | wildlifeLod, lodInterval, lodMoving | off (Balanced+) | v0.6 | job tracker always ticks; TickInterval never touched |
-| + far hostiles / downed animals / adaptive stretch | hostileLod, lodDowned, adaptiveLod | off (Balanced+) | v0.19/v0.22/v0.24 | |
+| + far hostiles / downed animals / adaptive stretch | hostileLod, lodDowned, adaptiveLod | off (Balanced+) | v0.19/v0.22/v0.24 |. v1.0.27: adaptive raises when most frames run out of tick time (A7) |
 | Deep wildlife (slow updates off-screen) | deepWildInterval, deepOthers, deepColonyAnimals | 15 (Balanced 60) | v0.8/v0.11. v1.0.27: needs and hediff givers catch up their missed beats (ADR-0064); answer worked out once per pawn per tick |
 | Herds (followers off the tick list) | herdLod, herdMixedSpecies, herdRadius... | off (Max) | v0.38-v0.47 | riskiest code; removal candidate if Max unused. v1.0.27: followers always get the health update and missed giver beats; null-job followers stay in the herd; teleported followers get their path back; faction/downed/mental-state checks (D4, D10-D12) |
 | Resting loners | lonerLod | off (Max) | | v1.0.27: needs and hediff givers catch up their missed beats (ADR-0064) |
@@ -105,17 +105,17 @@ Code: DrawFast, NearThings, OverlayFast, PawnPrewarm, MapTrims (edge shading), T
 | Interface text size cache | guiTextCache | E | on | v0.12 |
 | Spread map redraws over frames | sectionsPerFrame | T | 0 (Balanced 8, Max 4) | v0.65 |
 | Off-screen pawns don't turn to face | offscreenFacing | T | off (Max) | v0.69 |
-| Alert check limit, switched-off alerts | alertCheckMs | U/T | 0 (Balanced 250) | v0.45/v0.52 |
+| Alert check limit, switched-off alerts | alertCheckMs | U/T | 0 (Balanced 250) | v0.45/v0.52. v1.0.27: frames with frameCount % 20 == 0 always run (quest alerts, E8) |
 | Right-click menu refresh limit (open menu rebuilds its options at most every N ms instead of every 4th frame; clicks still checked by the game; Float Menu Performance Optimizer idea, our code) | floatMenuRefreshMs | U/T | 0 (Maximum 500) | v1.0.18 (preset v1.0.21) |
 | Portrait redraw limit | portraitLimit | U/T | off (Balanced 1 s, Max 2 s) | v0.53; v1.0.16: damage-flash redraws (PortraitsCache.SetAnimatedPortraitsDirty) at most 4 per second, plus one when the flash ends |
 | Camera (own tab since v1.0.0, master switch `cameraFeatures` unhooks everything live, ADR-0046): zoom range, zoom to mouse, pawn markers, hide labels when zoomed out (v1.0.0), stack counts and bed owners up to a chosen zoom (v1.0.1) | cameraFeatures, zoomInMin, zoomOutMax, pawnMarkers, zoomHideLabels, labelShowZoom | U | on; 3/80, rest off | v0.64; v0.99.8 zoom range stands aside for camera mods (ADR-0041) |
 | Tidy screen, resource list hiding | tidy* | U | off | v0.48 |
-| Colonist bar groups (+ sizes, collapse, outline; v1.0.7: mood-color break threshold read once a second per pawn, not every frame) | groupedBar, bar* | U | off | v0.46 |
+| Colonist bar groups (+ sizes, collapse, outline; v1.0.7: mood-color break threshold read once a second per pawn, not every frame) | groupedBar, bar* | U | off | v0.46. v1.0.27: grouped colonists stay in next/previous colonist (E14); threshold read once a second of real time |
 
 ## Game speed and frame rate (Speed tab)
 Code: SpeedTrims, FrameCap, AutosaveRealTime, SpeedReadout.
 Adjustable top speeds (`superfastMultiplier` 6, `ultrafastMultiplier` 15 = vanilla), never slow down for events,
-steady frame rate (`steadyFps`, 15/20/30/60 since v1.0.14, off; Max on at 30), smooth camera (off; Balanced+), autosave by real time
+steady frame rate (`steadyFps`, 15/20/30/60 since v1.0.14, off; Max on at 30; v1.0.27: per-frame tick limit raised to the 60 FPS one, exact-time check with one average tick of headroom, re-tuned controller, budget columns in speed.csv: audit E1-E6), smooth camera (off; Balanced+), autosave by real time
 (`autosaveRealMinutes`), speed readout (off).
 
 ## Memory

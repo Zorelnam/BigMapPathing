@@ -28,7 +28,7 @@ public static class GroupBar
 {
     private sealed class Group { public string name = "Group"; public bool collapsed; public int color; public readonly List<string> ids = new(); }
     // One drawn group box: the first member as the group's icon at full size, the others as small portraits.
-    private sealed class Box { public Group group = null!; public readonly List<Pawn> pawns = new(); public readonly List<Map?> maps = new(); public Rect rect, header, icon; public readonly List<Rect> minis = new(); }
+    private sealed class Box { public Group group = null!; public readonly List<Pawn> pawns = new(); public readonly List<Map?> maps = new(); public Rect rect, header, icon; public readonly List<Rect> minis = new(); public string? title, titleName; public bool titleCollapsed; }
 
     private static readonly Color[] Palette =
     {
@@ -69,6 +69,8 @@ public static class GroupBar
         h.Patch(AccessTools.Method(t, "CheckRecacheEntries"),
             prefix: new HarmonyMethod(typeof(GroupBar), nameof(Recache_Prefix)),
             postfix: new HarmonyMethod(typeof(GroupBar), nameof(Recache_Postfix)));
+        h.Patch(AccessTools.Method(t, nameof(ColonistBar.GetColonistsInOrder)),
+            postfix: new HarmonyMethod(typeof(GroupBar), nameof(InOrder_Postfix)));
         h.Patch(AccessTools.Method(t, nameof(ColonistBar.TryGetEntryAt)),
             postfix: new HarmonyMethod(typeof(GroupBar), nameof(TryGetEntryAt_Postfix)));
         h.Patch(AccessTools.Method(t, nameof(ColonistBar.ColonistsOrCorpsesInScreenRect)),
@@ -85,11 +87,20 @@ public static class GroupBar
     // ---------------- taking grouped colonists out of the bar ----------------
     public static void Recache_Prefix(ColonistBar __instance, out bool __state) => __state = dirtyRef != null && dirtyRef(__instance);
 
+    private static readonly List<Pawn> hiddenInOrder = new();
+
+    public static void InOrder_Postfix(List<Pawn> __result)
+    {
+        if (hiddenInOrder.Count == 0 || !On || __result == null) return;
+        for (int i = 0; i < hiddenInOrder.Count; i++) { var p = hiddenInOrder[i]; if (!p.Destroyed && !__result.Contains(p)) __result.Add(p); }
+    }
+
     public static void Recache_Postfix(ColonistBar __instance, bool __state)
     {
         if (!__state) return;
         boxes.Clear();
         collapsedRows.Clear();
+        hiddenInOrder.Clear();
         layoutScreenW = -1f;
         if (!On || entriesRef == null) return;
         try
@@ -154,6 +165,11 @@ public static class GroupBar
                 box.pawns.Clear(); box.pawns.AddRange(ps); box.maps.Clear(); box.maps.AddRange(ms);
                 boxes.Add(box);
             }
+            // v1.0.27 (audit E14): colonists taken off the bar's entries (in groups or a collapsed row) are remembered in
+            // the bar's own order, so "next/previous colonist" and other users of GetColonistsInOrder still see them
+            var shown = new HashSet<Pawn>();
+            foreach (var e in kept) if (e.pawn != null) shown.Add(e.pawn);
+            foreach (var e in entries) if (e.pawn != null && !shown.Contains(e.pawn)) hiddenInOrder.Add(e.pawn);
             entries.Clear();
             entries.AddRange(kept);
             var reorder = reorderRef!(__instance);
@@ -227,7 +243,16 @@ public static class GroupBar
         return Mathf.Max(w, Mathf.Min(nameW, 160f));
     }
 
-    private static string Title(Box b) => b.group.collapsed ? $"{b.group.name} (+{b.pawns.Count - 1})" : b.group.name;
+    // v1.0.27 (audit E15): made once per box (and again after a rename or a collapse), not every frame
+    private static string Title(Box b)
+    {
+        if (b.title == null || b.titleCollapsed != b.group.collapsed || !ReferenceEquals(b.titleName, b.group.name))
+        {
+            b.titleCollapsed = b.group.collapsed; b.titleName = b.group.name;
+            b.title = b.group.collapsed ? $"{b.group.name} (+{b.pawns.Count - 1})" : b.group.name;
+        }
+        return b.title;
+    }
 
     // The game's selection asks the bar "which colonist is at this point?": answer for the group boxes too,
     // so clicking, shift-clicking and double-clicking work exactly like on the normal bar.
@@ -500,11 +525,11 @@ public static class GroupBar
     // v1.0.7: the break threshold is a stat worked out from traits, health conditions, genes and more (the end-game
     // colony run spent ~1.8 ms per frame in the colonist bar); it is read once a second per pawn instead of every frame.
     // Only the color of the small mood bar can lag by up to a second; nothing in the game reads it.
-    private static readonly Dictionary<int, (int frame, float minor)> thresholds = new(); // bugcheck: ok R1 emptied by GameReset, capped at 512 entries
+    private static readonly Dictionary<int, (float at, float minor)> thresholds = new(); // bugcheck: ok R1 emptied by GameReset, capped at 512 entries
     private static float MinorThreshold(Pawn p)
     {
-        int f = Time.frameCount;
-        if (thresholds.TryGetValue(p.thingIDNumber, out var c) && f - c.frame < 60 && f >= c.frame) return c.minor; // bugcheck: ok R2 frames, not game ticks // bugcheck: ok R1 see the field
+        float f = Time.realtimeSinceStartup; // v1.0.27 (audit E16): once a second as the comment says (60 frames was 4 s at 15 FPS)
+        if (thresholds.TryGetValue(p.thingIDNumber, out var c) && f - c.at < 1f && f >= c.at) return c.minor; // bugcheck: ok R2 real-time seconds, not game ticks // bugcheck: ok R1 see the field
         float minor = p.mindState?.mentalBreaker?.BreakThresholdMinor ?? 0.35f;
         if (thresholds.Count > 512) thresholds.Clear();
         thresholds[p.thingIDNumber] = (f, minor); // bugcheck: ok R1 see the field

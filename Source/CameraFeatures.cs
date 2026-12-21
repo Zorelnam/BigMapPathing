@@ -48,7 +48,7 @@ public static class CameraFeatures
         rootSizeRef = AccessTools.FieldRefAccess<CameraDriver, float>("rootSize");
         rootPosRef = AccessTools.FieldRefAccess<CameraDriver, Vector3>("rootPos");
         h.Patch(AccessTools.Method(typeof(CameraDriver), nameof(CameraDriver.Update)), prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Update_Prefix)));
-        h.Patch(AccessTools.Method(typeof(CameraDriver), nameof(CameraDriver.CameraDriverOnGUI)), prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Update_Prefix)));
+        h.Patch(AccessTools.Method(typeof(CameraDriver), nameof(CameraDriver.CameraDriverOnGUI)), prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(OnGUI_Prefix)));
         h.Patch(AccessTools.PropertyGetter(typeof(CameraDriver), nameof(CameraDriver.CurrentZoom)), prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(CurrentZoom_Prefix)));
         h.Patch(AccessTools.Method(typeof(CameraDriver), nameof(CameraDriver.Expose)),
             prefix: new HarmonyMethod(typeof(CameraFeatures), nameof(Expose_Prefix)), finalizer: new HarmonyMethod(typeof(CameraFeatures), nameof(Expose_Finalizer)));
@@ -128,8 +128,20 @@ public static class CameraFeatures
     // ---------------- 1. zoom range ----------------
     private static bool Widened(BigMapPathingSettings s) => !ZoomAside && (s.zoomOutMax > 60 || s.zoomInMin < 11);
 
+    // v1.0.27 (audit E20): the GUI pass runs once per GUI event (several per frame); the work is needed again only if the
+    // camera's config changed since this frame's Update did it
+    private static int doneFrame = -1;
+    private static object? doneCfg;
+
+    public static void OnGUI_Prefix(CameraDriver __instance)
+    {
+        if (doneFrame == Time.frameCount && ReferenceEquals(doneCfg, __instance.config)) return;
+        Update_Prefix(__instance);
+    }
+
     public static void Update_Prefix(CameraDriver __instance)
     {
+        doneFrame = Time.frameCount; doneCfg = __instance.config;
         var cfg = __instance.config;
         if (cfg is not CameraMapConfig_Normal || ZoomAside) return;
         // someone else set the zoom range: at first sight it isn't the game's own default, or later it isn't what we
@@ -140,7 +152,12 @@ public static class CameraFeatures
             StandAside($"another mod sets the camera's zoom range ({cfg.sizeRange.min:0.#}-{cfg.sizeRange.max:0.#})");
             return;
         }
-        if (!vanillaRange.TryGetValue(cfg, out var v)) { v = cfg.sizeRange; vanillaRange[cfg] = v; }
+        if (!vanillaRange.TryGetValue(cfg, out var v))
+        {
+            // each loaded game brings a new camera config; keep only the current one's entries (audit E notes)
+            if (vanillaRange.Count >= 4) { vanillaRange.Clear(); vanillaMoveScale.Clear(); foreach (var k in new List<CameraMapConfig>(lastWritten.Keys)) if (k != cfg) lastWritten.Remove(k); }
+            v = cfg.sizeRange; vanillaRange[cfg] = v;
+        }
         lastVanilla = v;
         var s = BigMapPathingMod.Settings;
         if (!vanillaMoveScale.TryGetValue(cfg, out float ms)) { ms = cfg.moveSpeedScale; vanillaMoveScale[cfg] = ms; }

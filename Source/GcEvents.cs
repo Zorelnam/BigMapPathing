@@ -51,17 +51,39 @@ public sealed class GcEvents : EventListener
         }
     }
 
+    private static EventSource? runtimeSource;
+    private static volatile bool streamOff;
+
     protected override void OnEventSourceCreated(EventSource source)
     {
         if (source.Name == "Microsoft-Windows-DotNETRuntime")
+        {
+            runtimeSource = source;
             EnableEvents(source, EventLevel.Informational, (EventKeywords)0x1); // GC keyword
+        }
+    }
+
+    /// <summary>v1.0.27 (audit E12): with Diagnostics switched off the runtime's GC event stream is turned off too (it
+    /// kept decoding 10-20 events per collection on its own thread); switched on again, the stream comes back.</summary>
+    public static void SyncStream()
+    {
+        var src = runtimeSource;
+        if (instance == null || src == null) return;
+        bool want = BigMapPathingMod.Settings.profileDiag;
+        if (want == !streamOff) return;
+        try
+        {
+            if (want) instance.EnableEvents(src, EventLevel.Informational, (EventKeywords)0x1); else instance.DisableEvents(src);
+            streamOff = !want;
+        }
+        catch (Exception e) { Log.WarningOnce("[BigMapPathing] GC events: " + e.Message, 77140471); }
     }
 
     protected override void OnEventWritten(EventWrittenEventArgs e)
     {
         try
         {
-            if (!BigMapPathingMod.Settings.profileDiag) return;
+            if (!BigMapPathingMod.Settings.profileDiag) return; // the stream is switched off from the main thread (SyncStream)
             if (e.EventName != null && e.EventName.StartsWith("GCStart"))
             {
                 long count = Convert.ToInt64(e.Payload![0]);
@@ -116,6 +138,7 @@ public sealed class GcEvents : EventListener
     /// <summary>Main thread, from Diagnostics.Flush.</summary>
     public static void Flush()
     {
+        SyncStream();
         string[] lines;
         lock (gate) { if (pending.Count == 0) return; lines = pending.ToArray(); pending.Clear(); }
         try

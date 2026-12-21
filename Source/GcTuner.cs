@@ -94,8 +94,11 @@ public static class GcTuner
 
     public static string StartupStatus()
     {
-        bool f = InFile();
-        long? a = ActiveGen0();
+        // v1.0.27 (audit E11): the window draws on every GUI event; read the file and the runtime once a second
+        float t = Time.realtimeSinceStartup;
+        if (t - drawCacheAt > 1f || t < drawCacheAt) { drawCacheAt = t; cIn = InFile(); cAny = AnyInFile(); cGen = ActiveGen0(); }
+        bool f = cIn;
+        long? a = cGen;
         string active = a.HasValue && a.Value > 0 ? $"runtime reports a {a.Value / (1024 * 1024)} MB gen0 budget" : "runtime still reports the small gen0 budget";
         if (f) return $"GC tuning: in RimWorld.runtimeconfig.json, {active} this session";
         if (AnyInFile()) return "GC tuning: only the first setting is in RimWorld.runtimeconfig.json (it had no effect); use 'Update garbage collector tuning' in the mod settings";
@@ -104,19 +107,26 @@ public static class GcTuner
             : "GC tuning: not applied";
     }
 
+    private static float drawCacheAt = -10f;
+    private static bool cIn, cAny;
+    private static long? cGen;
+
     public static void DrawSettings(Listing_Standard l)
     {
         var p = ConfigPath;
         if (p == null) { l.Label("Garbage collector tuning: RimWorld.runtimeconfig.json not found in the game folder."); return; }
-        bool f = InFile();
-        long? a = ActiveGen0();
+        // v1.0.27 (audit E11): the window draws on every GUI event; read the file and the runtime once a second
+        float t = Time.realtimeSinceStartup;
+        if (t - drawCacheAt > 1f || t < drawCacheAt) { drawCacheAt = t; cIn = InFile(); cAny = AnyInFile(); cGen = ActiveGen0(); }
+        bool f = cIn;
+        long? a = cGen;
         float r = Gen0PerSecond();
         string now = r < 0 ? "measuring..." : r.ToString("F1") + " per second";
         l.Label($"Garbage collector: setting {(f ? "IN the game's runtime file" : "not in the game's runtime file")}; " +
                 $"{(a.HasValue && a.Value > 0 ? $"runtime reports a {a.Value / (1024 * 1024)} MB budget" : "runtime still reports the small budget")}. Small collections right now (only meaningful while unpaused): {now}.");
         if (!f)
         {
-            if (l.ButtonText(AnyInFile() ? "Update garbage collector tuning (adds the second setting; applies after restart)" : "Tune garbage collector: fewer, larger cleanups (edits RimWorld.runtimeconfig.json, applies after restart)"))
+            if (l.ButtonText(cAny ? "Update garbage collector tuning (adds the second setting; applies after restart)" : "Tune garbage collector: fewer, larger cleanups (edits RimWorld.runtimeconfig.json, applies after restart)"))
                 Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
                     "This adds one line to RimWorld.runtimeconfig.json in your game folder (a backup is kept next to it):\n\n" +
                     $"  \"{Key}\": {Gen0Bytes}\n  \"{Key2}\": {Gen0Bytes}\n\n" +
@@ -135,6 +145,7 @@ public static class GcTuner
 
     public static void Apply()
     {
+        drawCacheAt = -10f;
         try
         {
             var p = ConfigPath!;
@@ -146,13 +157,15 @@ public static class GcTuner
             string add = "";
             if (!text.Contains("\"" + Key + "\"")) add += $"\n      \"{Key}\": {Gen0Bytes},";
             if (!text.Contains("\"" + Key2 + "\"")) add += $"\n      \"{Key2}\": {Gen0Bytes},";
+            if (text.Substring(brace + 1).TrimStart().StartsWith("}")) add = add.TrimEnd(','); // v1.0.27 (audit E10): empty object
             string updated = text.Substring(0, brace + 1) + add + text.Substring(brace + 1);
             using (var doc = JsonDocument.Parse(updated))
             {
                 var props = doc.RootElement.GetProperty("runtimeOptions").GetProperty("configProperties");
                 if (props.GetProperty(Key).GetInt64() != Gen0Bytes || props.GetProperty(Key2).GetInt64() != Gen0Bytes) throw new Exception("check failed");
             }
-            if (!File.Exists(BackupPath)) File.Copy(p, BackupPath);
+            // v1.0.27 (audit E10): a file without our keys is the current original (a game update may have replaced it): back that up
+            if (!File.Exists(BackupPath) || (!text.Contains("\"" + Key + "\"") && !text.Contains("\"" + Key2 + "\""))) File.Copy(p, BackupPath, true);
             File.WriteAllText(p, updated);
             BigMapPathingMod.Settings.gcTuneApplied = true;
             BigMapPathingMod.Settings.Write();
@@ -168,17 +181,16 @@ public static class GcTuner
 
     public static void Revert()
     {
+        drawCacheAt = -10f;
         try
         {
             var p = ConfigPath!;
-            string b = File.Exists(BackupPath) ? File.ReadAllText(BackupPath) : "";
-            if (b.Length > 0 && !b.Contains("\"" + Key + "\"") && !b.Contains("\"" + Key2 + "\""))
-                File.Copy(BackupPath, p, true);
-            else
-            {
-                var lines = File.ReadAllLines(p).Where(x => !x.Contains("\"" + Key + "\"") && !x.Contains("\"" + Key2 + "\"")).ToArray();
-                File.WriteAllLines(p, lines);
-            }
+            // v1.0.27 (audit E10): take out our two lines from the current file instead of copying the backup over it
+            // (the backup could be from before a game update); the backup stays for emergencies
+            var lines = File.ReadAllLines(p).Where(x => !x.Contains("\"" + Key + "\"") && !x.Contains("\"" + Key2 + "\"")).ToArray();
+            string result = string.Join("\n", lines);
+            using (JsonDocument.Parse(result)) { } // throws (nothing written) if the result isn't valid
+            File.WriteAllLines(p, lines);
             BigMapPathingMod.Settings.gcTuneApplied = false;
             BigMapPathingMod.Settings.Write();
             lastMessage = "Original settings restored. Restart the game for it to take effect.";

@@ -202,13 +202,19 @@ public static class SpeedReadout
             saved = windowRect.position;
         }
 
+        private Vector2 lastPos;
+        private float movedAt;
+
         public override void DoWindowContents(Rect inRect)
         {
             if (!BigMapPathingMod.Settings.speedReadout) { Close(false); return; }
             float h = Height();
             if (Math.Abs(windowRect.height - h) > 0.5f) windowRect.height = h;
-            // remember where it was dragged to once the mouse button is released
-            if ((windowRect.position - saved).sqrMagnitude > 0.25f && !Input.GetMouseButton(0))
+            // remember where it was dragged to once it has stayed put for half a second (v1.0.27, audit E19: polling the
+            // mouse button may not work on every engine, and if it always said "up" the settings were written every frame)
+            float now = Time.realtimeSinceStartup;
+            if ((windowRect.position - lastPos).sqrMagnitude > 0.25f) { lastPos = windowRect.position; movedAt = now; }
+            if ((windowRect.position - saved).sqrMagnitude > 0.25f && now - movedAt > 0.5f) // bugcheck: ok R2 real-time seconds, not game ticks
             {
                 saved = windowRect.position;
                 var st = BigMapPathingMod.Settings;

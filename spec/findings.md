@@ -495,3 +495,12 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   frame now that the menu test deselects; MapGizmoUtility 0.51 -> 0.05 ms): not in any profiler, so not attributed.
   Right-click A/B (Benjy, 2 options): game 206 rebuilds at 1.46 ms = 20.1 ms per second; 500 ms limit 30 at 1.59 ms =
   3.2 ms per second (GetOptions cost varies with the situation: 5.0 ms each in the 15:54 run).
+
+- 2026-12-21, 1.7 code facts checked during the audit (part 5-6): TickManagerUpdate stops after `tickRateMultiplier * 2`
+  ticks per frame and after `clock.ElapsedMilliseconds > 45.45` (checked after each tick, whole ms); `ticksThisFrame` is
+  reset before the Paused return. `IsHashIntervalTick(n, delta)` = `abs((id hash + TicksGame) % n) < delta`, so beats
+  count at most once per TickInterval call (needs 150, hediff givers 60, ~100 other beat-gated places). Thing.DoTick runs
+  TickInterval when `tickDelta >= interval` (catch-up the next tick, not on the beat). SnowGrid.AddDepth tops a
+  0.999-1.0 cell up to 1.0 with a Rand draw; AddFallenSnowAt makes its noise lazily with Rand.Range. MapDrawer never
+  clears `globalDirtyFlags`. AlertsReadoutUpdate checks quest alerts only on `frameCount % 20 == 0`. SimplePool (jobs) is
+  a FIFO queue. Details in the claude.ai project doc audit-2026-12-19-verification.md.
