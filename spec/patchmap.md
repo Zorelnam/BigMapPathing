@@ -48,8 +48,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `CastPositionFinder.TryFindCastPosition` | CombatProfiler (timer) |
 | `CellFinder.TryFindRandomReachableCellNearPosition` | NearCellFast (prefix) |
 | `ColonistBar.ColonistBarOnGUI` | BarPicture (finalizer), BarPicture (prefix), UiProfiler (timer) |
-| `ColonistBarColonistDrawer.DrawColonist` | BarPicture (prefix), UiProfiler (timer) |
-| `ColonistBarColonistDrawer.DrawGroupFrame` | BarPicture (prefix) |
+| `ColonistBarColonistDrawer.DrawColonist` | UiProfiler (timer) |
 | `CompAmmoUser.get_CurAmmoProjectile` | CeFast (postfix), CeFast (prefix), CombatProfiler (timer) |
 | `CompAmmoUser.get_SelectedAmmoProjectile` | CeFast (postfix), CeFast (prefix) |
 | `CompDeepDrill.CanDrillNow` | SmallFast (prefix) |
@@ -378,7 +377,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `WanderJump.MapTick` | MapProfiler (timer) |
 | `WealthWatcher.ForceRecount` | WealthPriceMemo (finalizer), WealthPriceMemo (prefix) |
 | `WeatherBuildupUtility.AddSnowRadial` | MapProfiler (timer) |
-| `Widgets.ThingIcon` | BarPicture (patch), UiProfiler (timer) |
+| `Widgets.ThingIcon` | UiProfiler (timer) |
 | `WildAnimalSpawner.get_DesiredTotalAnimalWeight` | WorldTrims (postfix) |
 | `WildPlantSpawner.?` | PlantBfs (transpiler) |
 | `WildPlantSpawner.CalculateDistancesToNearbyClusters` | ClusterIndex (transpiler) |
@@ -416,7 +415,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **AllocBias**: `CalibThing.RunTimer`, `ThingProfiler.CompFin`, `ThingProfiler.CompPre`
 - **ApparelFast**: `PawnApparelGenerator.GenerateWorkingPossibleApparelSetFor`
 - **AutosaveRealTime**: `Autosaver.AutosaverTick`
-- **BarPicture**: `ColonistBar.ColonistBarOnGUI`, `ColonistBarColonistDrawer.DrawColonist`, `ColonistBarColonistDrawer.DrawGroupFrame`, `Widgets.ThingIcon`
+- **BarPicture**: `ColonistBar.ColonistBarOnGUI`
 - **BigMapPathingMod**: `Game.FinalizeInit`
 - **BillPrecheck**: `WorkGiver_DoBill.JobOnThing`, `WorkGiver_DoBill.ShouldSkip`
 - **BillProfiler**: `WorkGiver_DoBill.IsUsableIngredient`, `WorkGiver_DoBill.JobOnThing`, `WorkGiver_DoBill.TryFindBestBillIngredients`

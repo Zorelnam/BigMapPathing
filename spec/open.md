@@ -8,7 +8,8 @@ project doc claude/audit-2026-12-19-verification.md. Earlier history below._
 _v1.0.33-v1.0.34 built the audit suggestions the player picked (F27, K5, K13, K4, K8, K7, K6, K2; ADR-0067..0072).
 Nothing since v1.0.30 is tested in game._
 - (partly done 2026-12-21 10:02-10:27: no errors, K4 confirmed, calm A/B +10.4% but noisy; see findings. Colonist bar picture: player saw no
-  difference (passes). Still to see: a profiled run for the mech timers and the bar's cost per frame.)
+  difference (passes). 12:20-12:45 profiled run: mechs not worth building (K7 closed); v1.0.38 lets the picture run
+  alongside Simple Baby Carry and Kindred (ADR-0074); with LFS Colonist Portrait on it stays aside.)
 - **One test run with v1.0.34** on the colony, then:
   1. Normal play for a few minutes: the Overview tab's "Error guard" line should say "none so far"; the log should
      show "Fast reservation checks: no other mod hooks them, all on" (or name only transpilers/late prefixes) now

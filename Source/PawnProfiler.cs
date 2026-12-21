@@ -64,7 +64,7 @@ public static class PawnProfiler
         // v1.0.34 (audit K7): colony mechanoids ticked ~36 per tick on the end-game colony (0.42 ms): the overseer check
         // every tick per mech (feral risk and its effect), wherever it runs. Their work searches: detailed timers on
         // "colony mechanoids".
-        Profiler.AddAlways(h, s, 1, "CompOverseerSubject", "CompTick", "Colony mechs: CompOverseerSubject.CompTick (feral check, every tick per mech)");
+        Profiler.AddAlways(h, s, 1, "RimWorld.CompOverseerSubject", "CompTick", "Colony mechs: CompOverseerSubject.CompTick (feral check, every tick per mech)");
         Profiler.AddAlways(h, s, 2, "MechanitorUtility", "IsColonyMechRequiringMechanitor", "  MechanitorUtility.IsColonyMechRequiringMechanitor");
 
         // v1.0.33 (audit F27, rule 6): the [idea] timers of v0.11-v1.0.18 are gone; each question they asked is answered

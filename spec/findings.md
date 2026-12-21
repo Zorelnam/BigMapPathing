@@ -567,3 +567,13 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   hover-unfold cards, hover cards) then returns true; prefix (800) on ColonistBarColonistDrawer.DrawColonist returns
   false while its bar is on and a postfix draws its PortraitCard; postfix on GetColonistsInOrder (dedup plus tucked
   pawns). Our BarPicture would have double-drawn its cards; v1.0.37 stands aside for it (and any bar-drawing mod).
+- 2026-12-21 12:20-12:45 v1.0.37 test day on a fresh copy of the colony (95 then 82 pawns, no raid; +[LFS] Colonist
+  Portrait): session 1 TPS 210 (v1.0.30 this morning: 147), FPS 28 both; simulation 3.44 ms/tick (3.32 with 78 pawns);
+  time outside the ticks 9.2 ms/frame (17.5). Most of the gain is outside the simulation, and the frame profile shows
+  fewer pawns on screen per frame (about 9 vs 19 in the 09:06 session): the camera position saved in each copy differs,
+  so the drawing gain can't be credited to the mod. Interface drawing 0.54 ms/frame (0.78); colonist bar 0.217
+  ms/frame with LFS's bar (it replaces the portraits; our picture stood aside). No errors or self-check trips.
+  K7: colony mechs 15 ticking, 0.22 ms/tick (Tick 0.137 + TickInterval 0.084); IsColonyMechRequiringMechanitor 380
+  calls/tick, 0.009 ms/tick (mostly ForbidUtility); door/pawn cost grid per path search 0.004 ms/tick, its per-tick
+  lists 0.001: nothing worth building. The overseer CompTick row was missing (short type name; v1.0.38 uses the full
+  name). The picture stood aside for Simple Baby Carry at start (v1.0.37 rule too strict; ADR-0074).
