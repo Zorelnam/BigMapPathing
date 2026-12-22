@@ -696,7 +696,7 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
 - 2026-12-22, **normal play and test days run different garbage collectors.** Started from Steam the game uses workstation GC (1 heap, 8 MB gen0
   budget); log line "GC: server False" in both of today's play sessions, and 17 collections in 292 frames (~10 s) in the 12:25 frame profile.
   RimWorld Loading Optimizer (GcLatency.PassOnServerGc, read) sets DOTNET_gcServer=1 and DOTNET_GCHeapCount for a game that *restarts itself*,
-  which is what the test day does: 43 of 46 saved test logs say "server True" (8 heaps, 200 MB). This is the "source unknown" of 2 Dec, and
+  which is what the test day does: 44 of 47 saved test logs say "server True" (8 heaps, 200 MB). This is the "source unknown" of 2 Dec, and
   HeapCount 8 means the PC has at least 16 logical processors. The three "server False" tests were started by hand; two have speed.csv rows (21 Dec
   09:07 and 15:04) and are the slowest of the twelve (121 and 114 TPS against 155-258). The first had a raid, the second is unexplained: a lead,
   not proof. Expected gain in normal play: a couple of percent (pauses of 3-14 ms measured on 2 and 7 Dec). `System.GC.Server` and
