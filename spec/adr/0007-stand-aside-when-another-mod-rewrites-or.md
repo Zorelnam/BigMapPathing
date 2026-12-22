@@ -11,5 +11,7 @@ After all mods load, Rewrites.cs checks each replaced method for other mods' tra
 ## Consequences
 Known effect: CE rewrites Thing.Position's setter, so the region-move skip stands aside with CE. CEPP patches the same CE code, so our CE stage-1 speed-ups stand aside while CEPP is installed.
 
+Amended v1.0.54 (player, 2026-12-22): "Skip map-edge shading when no edge is on screen" is taken out at game start when any other mod patches `MapEdgeClipDrawer.DrawClippers`, and the map profiler has no timer there. Beyond the Border switches its scenery off when it finds a foreign patch on that method.
+
 ## References
 Source/Rewrites.cs; CHANGELOG v0.74, v0.77.2

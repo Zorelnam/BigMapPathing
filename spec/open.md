@@ -5,11 +5,8 @@ finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it s
 
 ## Waiting for the player
 1. **Publish v1.0.53.** Zip and notes sent 22 Dec after a clean test day (12:36 and 12:48). Tag v1.0.53 on main.
-2. **Beyond the Border (HICON.BeyondTheBorder) switches its scenery off because of us.** It gives up when any unknown mod patches
-   `MapEdgeClipDrawer.DrawClippers`; our "Skip map-edge shading when no edge is on screen" does (exact, on by default, also in the published
-   v1.0.44). In every log since 21 Dec. Proposed: our hook stands aside when another mod patches that method (LateChecks, before the
-   first frame; ADR-0007). Our option skips 4 draw calls, and that mod skips them too when no edge is in view. Asked 22 Dec.
-3. **Next version: take the camera list out of the test report** (answered, rule 6): Realistic Rain.
+2. **v1.0.54, one normal start with the colony:** the log should say "Map-edge shading: left to the mod that draws the map edge
+   (cody.beyondtheborder)" and no longer "Exterior scenery disabled"; the player should see scenery outside the map edge.
 
 ## Measure when the chance comes
 - **Next battle test:** time AverageSharpArmor inside CE's ApplySuppression (CE-S2; build only if it is over half of the 21 us)

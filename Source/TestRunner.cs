@@ -358,26 +358,6 @@ public static class TestRunner
         Log.Message($"[BigMapPathing] Test: {what}: {detail}");
     }
 
-    // v1.0.53: 1.7's engine goes through every map draw command again for each switched-on camera that draws into a texture
-    // (CameraCaptureFeature, 1.7 ms per frame on the player's colony, 2026-12-22). Names them, to find the mod.
-    private static string ExtraCameras()
-    {
-        try
-        {
-            var cams = new List<Camera>();
-            Camera.GetActiveCameras(cams);
-            var lines = cams.Where(c => c != null).Select(c =>
-            {
-                var t = c.targetTexture;
-                var with = string.Join(", ", c.gameObject.GetComponents<Component>().Where(x => x != null && x is not Transform && x is not Camera).Select(x => x.GetType().FullName + " [" + x.GetType().Assembly.GetName().Name + "]"));
-                return $"  {c.name} (parent {(c.transform.parent != null ? c.transform.parent.name : "none")}): {(c.enabled ? "on" : "off")}, "
-                    + (t == null ? "draws to the screen" : $"draws into \"{t.name}\" {t.width}x{t.height}") + $", layers 0x{c.cullingMask:X8}, depth {c.depth}{(with.Length > 0 ? ", with " + with : "")}";
-            }).ToList();
-            return $"Cameras ({cams.Count}):\n" + string.Join("\n", lines);
-        }
-        catch (Exception e) { return "Cameras: not readable (" + e.Message + ")"; }
-    }
-
     private static string WriteSummary(Kind k, string why)
     {
         try
@@ -394,7 +374,6 @@ public static class TestRunner
                 sb.AppendLine();
                 sb.AppendLine($"Map {map.Size.x}x{map.Size.z}; pawns spawned {map.mapPawns.AllPawnsSpawnedCount}; colonists {map.mapPawns.FreeColonistsSpawnedCount}; hostiles {map.mapPawns.AllPawnsSpawned.Count(p => p.HostileTo(Faction.OfPlayer) && !p.Dead && !p.Downed)}");
             }
-            sb.AppendLine(ExtraCameras());
             sb.AppendLine().AppendLine("Self-checks:");
             foreach (var g in Guard.All)
             {

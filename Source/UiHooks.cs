@@ -52,7 +52,8 @@ public static class UiHooks
         Trim("wind", "Wind every N ticks", () => S.windInterval > 1, MapTrims.ApplyWind);
         Trim("ground", "Ground weather in bigger steps", () => S.groundWeatherFactor > 1, MapTrims.ApplyGround);
         Trim("fish", "Fewer fish shadows", () => S.fewerFishShadows, MapTrims.ApplyFish);
-        Trim("clippers", "Edge shading off-screen", () => S.skipEdgeClippers, MapTrims.ApplyClippers);
+        Trim("clippers", "Edge shading off-screen", () => S.skipEdgeClippers && !MapTrims.ClippersAside, MapTrims.ApplyClippers);
+        LateChecks.Add("edge shading off-screen", MapTrims.LateClippers);
         Trim("haul", "Stored item re-check every N ticks", () => S.haulRecheckInterval > 1, MapTrims.ApplyHaulables);
         Trim("population", "Wildlife and plant population", () => S.wildlifePct < 100 || S.plantPct < 100, WorldTrims.ApplyPopulation);
         Trim("edgeplants", "Wild plants from the edges first", () => S.plantEdgeFirst && S.plantPct < 100, WorldTrims.ApplyEdgePlants);

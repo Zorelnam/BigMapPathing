@@ -101,7 +101,7 @@ Code: DrawFast, NearThings, OverlayFast, PawnPrewarm, MapTrims (edge shading), T
 | Check only things near the view | fastThingCull | E | on | v0.72; v0.94.6: other-mod check re-run every 10 s (SmashTools rewrites DrawDynamicThings mid-game) |
 | Faster map labels (v0.99.13: runs alongside a rewrite that only swaps the per-thing label call, e.g. Field Tents; ADR-0044) | fastOverlays | E | on | v0.61 |
 | Pawn graphics warm-up | prewarmPawnGraphics | E | on | v0.40 |
-| Map edge shading skipped while no edge on screen | skipEdgeClippers | E | on | v0.16 |
+| Map edge shading skipped while no edge on screen | skipEdgeClippers | E | on | v0.16. v1.0.54: stands aside when another mod patches DrawClippers (Beyond the Border) |
 | Interface text size cache | guiTextCache | E | on | v0.12 |
 | Spread map redraws over frames | sectionsPerFrame | T | 0 (Balanced 8, Max 4) | v0.65 |
 | Off-screen pawns don't turn to face | offscreenFacing | T | off (Max) | v0.69 |

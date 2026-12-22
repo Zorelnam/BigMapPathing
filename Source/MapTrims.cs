@@ -74,6 +74,19 @@ public static class MapTrims
     // v0.16.1: the dark "outside the map" planes only matter when the camera can see a map edge.
     // Measured at ~4.7 ms per frame in winter; on a 1000x1000 map the edge is almost never in view.
     public static long ClipperSkips;
+    // v1.0.54: not hooked while another mod patches the map edge (ADR-0007). Beyond the Border draws its scenery there, skips
+    // the edge itself when it isn't in view, and switches its scenery off when it finds anyone else's patch on this
+    // method, once, at the first drawn frame. The late check runs before that.
+    public static bool ClippersAside;
+    public static void LateClippers()
+    {
+        if (ClippersAside) return;
+        var others = LateChecks.Others(AccessTools.Method(typeof(MapEdgeClipDrawer), nameof(MapEdgeClipDrawer.DrawClippers)));
+        if (others.Count == 0) return;
+        ClippersAside = true;
+        UiHooks.Sync(); // takes our hook out
+        Log.Message("[BigMapPathing] Map-edge shading: left to the mod that draws the map edge (" + string.Join(", ", others) + ")");
+    }
     public static bool Clippers_Prefix(Map map, bool __runOriginal)
     {
         if (!__runOriginal) return false;

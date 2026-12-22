@@ -182,7 +182,7 @@ public static class MapProfiler
         F("avoidGrid", "DebugDrawOnMap");
         Profiler.AddAll(h, s, 1, "GlobalRendererUtility", "UpdateGlobalShadersParams");
         Profiler.AddAll(h, s, 1, "PlantFallColors", "SetFallShaderGlobals");
-        Profiler.AddAll(h, s, 1, "MapEdgeClipDrawer", "DrawClippers");
+        // no timer on MapEdgeClipDrawer.DrawClippers: Beyond the Border switches its scenery off when it finds one there (v1.0.54)
         Profiler.AddAll(h, s, 2, "MapDrawer", "RegenerateEverythingNow");
         Profiler.AddAll(h, s, 2, "Section", "RegenerateDirtyLayers", "  Section.RegenerateDirtyLayers (map mesh rebuilds)");
         Profiler.AddPatchesOf(h, s, 1, AccessTools.Method(typeof(Map), nameof(Map.MapUpdate)), "Map.MapUpdate"); // v1.0.29 (audit F14)
