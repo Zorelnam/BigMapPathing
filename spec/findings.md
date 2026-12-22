@@ -656,7 +656,7 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   11.3/11.7 ms/frame. Not credited to the changes: simulation time went down in one session and up in the other.
 - 2026-12-22 (Exosuit gantry work givers, code + work_givers.csv 10:48 session): they return their own short list (maintenance bays) but
   also ask for `BuildingArtificial`. ClosestThingReachable then first walks up to 30 regions and tests every artificial building in
-  them (all fail "is it a bay?"), and only then looks at the list. Six givers, 10,372 scans, 0 jobs found, 19.9 of 43.2 s of
+  them (all fail "is it a bay?"), and only then looks at the list. Six givers, 10,370 scans, 0 jobs found, 19.9 of 43.2 s of
   work-search time (~0.14 ms/tick with timers on). Exact shortcut: ask the bays themselves first; if none has work, skip the search
   (every HasJobOnThing read so far needs a Building_MaintenanceBay; WG_LoadWildcardAmmo is in Exosuit's CE DLL, not read yet).
   WG_RepairAtGantry costs more per scan (3.4 ms): probably an ammo search for a suit that needs reloading. DBH's LoadWashing (0 found, 2.2 s)
