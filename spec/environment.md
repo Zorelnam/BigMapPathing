@@ -10,7 +10,7 @@
 | Workshop mods | `C:\SteamLibrary\steamapps\workshop\content\294100\<id>` |
 | Settings, saves, our output files | `C:\Users\gabri\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\` (`Config\ModsConfig.xml` = active mod list, `BigMapPathing\*.csv` = our logs) |
 | Decompiled game source (ILSpy, 1.7 release rev893) | `D:\Rimworld Mod claude project Decompiled files 1.7` (a `... 1.7 beta` folder also exists) |
-| Backups (git bundles) | `D:\Rimworld Mod claude project Decompiled files 1.7\BigMapPathing-backup\BigMapPathing-vX.Y.Z.bundle` |
+| Backups (git bundles) | `D:\Rimworld Mod claude project Decompiled files 1.7\BigMapPathing-backup\BigMapPathing-vX.Y.Z.bundle` Since 22 Dec 2026 the copy tool refuses files over 25 MB: save only the new commits (`git bundle create X-since-vY.bundle <vY commit>..main`), restore by cloning the vY bundle and pulling the later ones in order. |
 | Game DLLs for building (cloud) | `/mnt/user-data/uploads/RimWorld/` (staged from the game's Managed folder) |
 | Harmony (cloud) | `/mnt/user-data/uploads/294100/2009463077/1.7/Assemblies/0Harmony.dll` |
 | Combat Extended DLL (cloud, build reference since v0.84) | `/mnt/user-data/uploads/294100/2890901044/Assemblies/CombatExtended.dll` (re-stage after CE updates) |
