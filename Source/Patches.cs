@@ -125,7 +125,8 @@ public static class Patches
         Try("Check only things near the view", harmony => NearThings.Apply(harmony));
         Try("Workbench pre-check", harmony => BillPrecheck.Apply(harmony));
         Try("Dubs Bad Hygiene: sewage cells", harmony => DbhCompat.Apply(harmony));
-        Try("Small exact checks (drill, repair list, temperature, fire start)", harmony => SmallFast.Apply(harmony));
+        Try("Exosuit Framework: gantry work searches", harmony => ExosuitCompat.Apply(harmony));
+        Try("Small exact checks (drill, repair list, fire start)", harmony => SmallFast.Apply(harmony));
         Try("Faster random quest pick", harmony => QuestPickFast.Apply(harmony));
         Try("Item accessibility counted once", harmony => ItemAccessFast.Apply(harmony));
         Try("Work search pawn filter", harmony => WorkScanFilter.Apply(harmony));

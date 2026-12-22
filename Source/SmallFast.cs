@@ -9,7 +9,7 @@ using Verse;
 namespace BigMapPathing;
 
 /// <summary>
-/// v0.84 three small exact speed-ups (ideas from Missile Girl, our own code). Each one stands aside if another mod
+/// v0.84 three small exact speed-ups (ideas from Missile Girl, our own code; the comfortable temperature memo was removed in v1.0.52, ADR-0082). Each one stands aside if another mod
 /// patches the code it shortcuts, and checks itself against the game now and then (self-checks).
 ///
 ///  - Deep drills: "can this drill work now?" is asked every tick while a colonist drills (the job's fail check) and
@@ -19,10 +19,6 @@ namespace BigMapPathing;
 ///  - Repair list: every time a building's hit points change or it spawns, the game updates its faction's list of
 ///    damaged buildings; for an undamaged building that means "remove it", a search through the whole list, even
 ///    when it isn't there. A building not in the list's set is skipped.
-///  - Comfortable temperature: a pawn's comfortable range (two full stat calculations) is asked by the heat and
-///    hypothermia checks, safe-temperature checks and others, often several times in the same tick for the same
-///    pawn. It is remembered for the rest of the tick, and forgotten at once when any pawn's clothes, equipment,
-///    health conditions, genes or traits change.
 ///  - Fire start on a burning cell: spreading fires, incendiary fuel (Combat Extended) and burning things keep trying
 ///    to start a fire in cells that already hold one. The game then checks the flammability of everything in the
 ///    cell before noticing the fire and giving up (chance 0). A cell that already holds a fire is answered "no" at
@@ -31,11 +27,10 @@ namespace BigMapPathing;
 public static class SmallFast
 {
     private static BigMapPathingSettings S => BigMapPathingMod.Settings;
-    public static long DrillShort, RepairSkips, ComfyHits, ComfyMisses, FireSkips;
-    public static bool DrillAside, RepairAside, ComfyAside, FireAside;
+    public static long DrillShort, RepairSkips, FireSkips;
+    public static bool DrillAside, RepairAside, FireAside;
     public static readonly Guard DrillGuard = Std("Deep drill check", () => S.fastDeepDrill, () => DrillAside);
     public static readonly Guard RepairGuard = Std("Repair list update", () => S.fastRepairList, () => RepairAside);
-    public static readonly Guard ComfyGuard = Std("Comfortable temperature memo", () => S.comfyTempMemo, () => ComfyAside);
     public static readonly Guard FireGuard = Std("No fire start where a fire burns", () => S.fastFireStart, () => FireAside);
 
     private static Guard Std(string name, Func<bool> setting, Func<bool> aside)
@@ -49,7 +44,7 @@ public static class SmallFast
     public static void Apply(Harmony h) => LongEventHandler.ExecuteWhenFinished(() =>
     {
         try { ApplyNow(h); }
-        catch (Exception e) { Log.Warning($"[BigMapPathing] Small exact speed-ups (drill/repair/temperature) off: {e.Message}"); }
+        catch (Exception e) { Log.Warning($"[BigMapPathing] Small exact speed-ups (drill/repair/fire) off: {e.Message}"); }
     });
 
     private static List<string> Others(System.Reflection.MethodBase? m)
@@ -77,35 +72,6 @@ public static class SmallFast
         if (upd == null || repOthers.Count > 0) { RepairAside = true; notes.Add("repair list (" + string.Join(", ", repOthers) + ")"); }
         else h.Patch(upd, prefix: new HarmonyMethod(typeof(SmallFast), nameof(Repair_Prefix)) { priority = Priority.First });
 
-        var comfy = AccessTools.Method(typeof(GenTemperature), nameof(GenTemperature.ComfortableTemperatureRange), new[] { typeof(Pawn) });
-        var comfyOthers = Others(comfy);
-        if (comfy == null || comfyOthers.Count > 0) { ComfyAside = true; notes.Add("comfortable temperature (" + string.Join(", ", comfyOthers) + ")"); }
-        else
-        {
-            // anything that can change a pawn's comfortable range forgets every remembered value
-            var forget = new HarmonyMethod(typeof(SmallFast), nameof(Forget));
-            // v1.0.25 (audit C2-8): every forget hook must be found, or the memo isn't exact: stand aside then, by name
-            var forgets = new System.Reflection.MethodBase?[]
-                     {
-                         AccessTools.Method(typeof(Pawn_ApparelTracker), nameof(Pawn_ApparelTracker.Notify_ApparelChanged)),
-                         AccessTools.Method(typeof(HediffSet), nameof(HediffSet.DirtyCache)),
-                         AccessTools.Method(typeof(Pawn_GeneTracker), "Notify_GenesChanged"),
-                         AccessTools.Method(typeof(TraitSet), nameof(TraitSet.GainTrait)),
-                         AccessTools.Method(typeof(TraitSet), nameof(TraitSet.RemoveTrait)),
-                         AccessTools.Method(typeof(Pawn_EquipmentTracker), nameof(Pawn_EquipmentTracker.Notify_EquipmentAdded)),
-                         AccessTools.Method(typeof(Pawn_EquipmentTracker), nameof(Pawn_EquipmentTracker.Notify_EquipmentRemoved)),
-                         AccessTools.Method(typeof(Pawn_AgeTracker), "RecalculateLifeStageIndex"),
-                     };
-            string[] names = { "Notify_ApparelChanged", "HediffSet.DirtyCache", "Notify_GenesChanged", "GainTrait", "RemoveTrait", "Notify_EquipmentAdded", "Notify_EquipmentRemoved", "RecalculateLifeStageIndex" };
-            var missing = names.Where((n, i) => forgets[i] == null).ToList();
-            if (missing.Count > 0) { ComfyAside = true; notes.Add("comfortable temperature (the game's " + string.Join(", ", missing) + " wasn't found)"); }
-            else
-            {
-                h.Patch(comfy, prefix: new HarmonyMethod(typeof(SmallFast), nameof(Comfy_Prefix)) { priority = Priority.Last },
-                    postfix: new HarmonyMethod(typeof(SmallFast), nameof(Comfy_Postfix)) { priority = Priority.First });
-                foreach (var m in forgets) h.Patch(m!, prefix: forget);
-            }
-        }
         // fire start: our prefix only answers "no" where the game's chance is 0; a rewrite of the method -> aside
         var start = AccessTools.Method(typeof(FireUtility), nameof(FireUtility.TryStartFireIn));
         var startInfo = start == null ? null : Harmony.GetPatchInfo(start);
@@ -132,11 +98,6 @@ public static class SmallFast
         {
             var o = Others(AccessTools.Method(typeof(ListerBuildingsRepairable), "UpdateBuilding"));
             if (o.Count > 0) { RepairAside = true; notes.Add("repair list (" + string.Join(", ", o) + ")"); }
-        }
-        if (!ComfyAside)
-        {
-            var o = Others(AccessTools.Method(typeof(GenTemperature), nameof(GenTemperature.ComfortableTemperatureRange), new[] { typeof(Pawn) }));
-            if (o.Count > 0) { ComfyAside = true; notes.Add("comfortable temperature (" + string.Join(", ", o) + ")"); }
         }
         if (!FireAside)
         {
@@ -246,54 +207,5 @@ public static class SmallFast
             return false;
         }
         catch { return true; }
-    }
-
-    // ---------------- comfortable temperature ----------------
-    // v1.0.25 (Kaj review #9): keyed by the pawn object, not its id number (a temporary or copied pawn can carry the same
-    // id within a tick; the one self-check failure seen, Dec 8, fits that); still emptied every tick and on game reset
-    private static readonly Dictionary<Pawn, FloatRange> comfy = new(ReferenceEqualityComparer.Instance);
-    private static int comfyTick = -1;
-    private static TickManager? comfyTm;
-
-    public static void Forget() { comfy.Clear(); }
-
-    public struct ComfyState { public bool store, check; public FloatRange cached; }
-
-    public static bool Comfy_Prefix(Pawn p, ref FloatRange __result, ref ComfyState __state, bool __runOriginal)
-    {
-        __state = default;
-        if (!__runOriginal || !S.comfyTempMemo || ComfyAside || !ComfyGuard.Active || p == null || !UnityData.IsInMainThread) return true;
-        try
-        {
-            var tm = Find.TickManager;
-            if (tm == null) return true;
-            int now = tm.TicksGame;
-            if (now != comfyTick || tm != comfyTm) { comfyTick = now; comfyTm = tm; comfy.Clear(); } // bugcheck: ok R6 cleared only when the tick changes; a re-entrant call is in the same tick
-            if (comfy.TryGetValue(p, out var r))
-            {
-                if (ComfyGuard.Due()) { __state.check = true; __state.cached = r; return true; }
-                ComfyHits++;
-                __result = r;
-                return false;
-            }
-            ComfyMisses++;
-            __state.store = true;
-            return true;
-        }
-        catch (System.Exception e) { __state = default; return ComfyGuard.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
-    }
-
-    public static void Comfy_Postfix(Pawn p, FloatRange __result, ComfyState __state)
-    {
-        if (__state.check)
-        {
-            if (!__result.min.Equals(__state.cached.min) || !__result.max.Equals(__state.cached.max))
-            {
-                ComfyGuard.Trip($"{p}: game {__result}, remembered {__state.cached}");
-                comfy.Clear();
-            }
-            return;
-        }
-        if (__state.store && p != null && Find.TickManager == comfyTm && comfyTm?.TicksGame == comfyTick) comfy[p] = __result;
     }
 }

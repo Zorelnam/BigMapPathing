@@ -44,6 +44,14 @@ if [ -n "$FW" ] && [ -f "$HARMONY" ]; then
        && DOTNET_ROOT="$NET10" "$NET10/dotnet" "$OUT/savetrimtest.dll" 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME" > "$OUT/s.out" 2>&1; then echo "ok   $(tail -1 "$OUT/s.out")"
     else echo "FAIL savetrimtest"; grep error "$OUT/s.log" | head -5; tail -12 "$OUT/s.out" 2>/dev/null; fail=1; fi
   else echo "skip savetrimtest: needs CombatExtended.dll and a build"; fi
+  # v1.0.52: the Exosuit shortcut's startup check against the installed Exosuit DLLs.
+  EXO=/mnt/user-data/uploads/294100/3352894993/1.7
+  if [ -f "$EXO/CE/Assemblies/Exosuit_CE.dll" ] && [ -f 1.7/Assemblies/BigMapPathing.dll ]; then
+    cp "$OUT/fingertest.runtimeconfig.json" "$OUT/exosuittest.runtimeconfig.json"
+    if $CSC -nologo -noconfig -nostdlib -langversion:12 -nullable:annotations -optimize+ $refs -out:"$OUT/exosuittest.dll" Tests/exosuittest/Test.cs > "$OUT/x.log" 2>&1 \
+       && DOTNET_ROOT="$NET10" "$NET10/dotnet" "$OUT/exosuittest.dll" 1.7/Assemblies "$EXO/Assemblies" "$EXO/CE/Assemblies" "$CEDIR" "$(dirname "$HARMONY")" "$GAME" > "$OUT/x.out" 2>&1; then echo "ok   $(tail -1 "$OUT/x.out")"
+    else echo "FAIL exosuittest"; grep error "$OUT/x.log" | head -5; tail -12 "$OUT/x.out" 2>/dev/null; fail=1; fi
+  else echo "skip exosuittest: needs the Exosuit DLLs and a build"; fi
 else echo "skip fingertest: needs .NET 10 and 0Harmony.dll"; fi
 rm -rf "$OUT"
 exit $fail

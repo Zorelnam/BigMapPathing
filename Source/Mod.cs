@@ -65,6 +65,7 @@ public class BigMapPathingSettings : ModSettings
     public bool fastApparelPicks = true;
     public bool idleIdeoSkip = true;
     public bool skipEmptySaveGrids = true; // Combat Extended grids (muzzle flashes, danger)
+    public bool compatExosuitGantry = true; // v1.0.52: Exosuit Framework gantry work searches
     public bool skipEmptySaveGridsVge = true; // v0.81: Vanilla Gravship Expanded grid, split from the above
     public bool gcTuneApplied = false; // v0.30: remembers that the GC tuning button was used
     public Dictionary<string, int>? compatModes = new(); // v0.87: Compatibility-tab patch modes (missing = Auto) // v0.83: its size per heap (16/32/64/128)
@@ -95,7 +96,7 @@ public class BigMapPathingSettings : ModSettings
     public bool fastThingCull = true, billPrecheck = true; // v0.72
     public bool watchUnknownHooks = true; // v0.78
     // v0.84: small exact checks, quest pick, turret and prisoner trims, Combat Extended stage 1
-    public bool fastDeepDrill = true, fastRepairList = true, comfyTempMemo = true, fastFireStart = true, fastQuestPick = true;
+    public bool fastDeepDrill = true, fastRepairList = true, fastFireStart = true, fastQuestPick = true;
     public bool fastItemAccess = true; // v0.96.1
     public bool workScanFilter = true; // v0.99.0
     public bool fastHuntCheck = true; // v0.99.7
@@ -217,6 +218,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastApparelPicks, "fastApparelPicks", true);
         Scribe_Values.Look(ref idleIdeoSkip, "idleIdeoSkip", true);
         Scribe_Values.Look(ref skipEmptySaveGrids, "skipEmptySaveGrids", true);
+        Scribe_Values.Look(ref compatExosuitGantry, "compatExosuitGantry", true);
         Scribe_Values.Look(ref skipEmptySaveGridsVge, "skipEmptySaveGridsVge", true);
         Scribe_Values.Look(ref gcTuneApplied, "gcTuneApplied", false);
         Scribe_Collections.Look(ref compatModes, "compatModes", LookMode.Value, LookMode.Value);
@@ -238,7 +240,6 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastLazyScans, "fastLazyScans", true);
         Scribe_Values.Look(ref fastDeepDrill, "fastDeepDrill", true);
         Scribe_Values.Look(ref fastRepairList, "fastRepairList", true);
-        Scribe_Values.Look(ref comfyTempMemo, "comfyTempMemo", true);
         Scribe_Values.Look(ref fastFireStart, "fastFireStart", true);
         Scribe_Values.Look(ref fastConnectivity, "fastConnectivity", true);
         Scribe_Values.Look(ref fastStarvingScan, "fastStarvingScan", true);
@@ -391,7 +392,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.51";
+    public const string ModVersion = "1.0.52";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -710,8 +711,6 @@ public class BigMapPathingMod : Mod
             "\"Can this deep drill work now?\" is asked every tick while a colonist drills and in work searches. On soil the game answered part of it by rolling a random rock type of the world tile, just to see whether there is one. Whether there is one never changes for a tile, so it's remembered. Same answer. Status: " + SmallFast.DrillGuard.StatusText!() + $", {SmallFast.DrillShort:N0} checks");
         Check(l, "Repair list: skip undamaged buildings that aren't listed", ref s.fastRepairList,
             "Whenever a building's hit points change or it is built, the game updates the list of damaged buildings; for an undamaged one that meant searching the list to remove it, even when it wasn't there. Skipped when it isn't listed. Same list. Status: " + SmallFast.RepairGuard.StatusText!() + $", {SmallFast.RepairSkips:N0} skipped");
-        Check(l, "Comfortable temperature: remembered within a tick", ref s.comfyTempMemo,
-            "A pawn's comfortable temperature range (two full stat calculations) is asked by the heat and cold checks, safe-temperature checks and others, often several times in the same tick. It's remembered until the tick ends, and forgotten at once when anyone's clothes, equipment, health, genes or traits change. Same values. Status: " + SmallFast.ComfyGuard.StatusText!() + $", {SmallFast.ComfyHits:N0} reused, {SmallFast.ComfyMisses:N0} calculated");
         Check(l, "Fire: don't try to start a fire where one already burns", ref s.fastFireStart,
             "Spreading fires, burning things and incendiary fuel keep trying to start fires in cells that already burn; the game checks how flammable everything in the cell is before seeing the fire and giving up. A cell with a fire in it is answered \"no\" at once. Same result. Status: " + SmallFast.FireGuard.StatusText!() + $", {SmallFast.FireSkips:N0} skipped");
         Check(l, "Path-cost upkeep: no table wipe per changed cell", ref s.fastConnectivity,
@@ -1061,6 +1060,9 @@ public class BigMapPathingMod : Mod
         Section(l, "Dubs Bad Hygiene" + (Loaded("dubwise.dubsbadhygiene") ? "  (loaded)" : "  (not loaded)"));
         CompatAuto.Row(l, s, "compatDbhSewage", "Dubs Bad Hygiene visits ~600 map cells per tick (on 1000x1000) and, for each, makes a small helper object before checking whether the cell has any sewage; with none, it just sets the cell to 0. That's several MB of garbage per second at high speed, which makes the game's memory cleanups (the long freezes) come sooner. The same check now runs first without the object. Same result. Status: " + DbhCompat.Status + $", {DbhCompat.Skipped:N0} empty cells handled");
 
+
+        Section(l, "Exosuit Framework" + (Loaded("Aoba.Exosuit.Framework") ? "  (loaded)" : "  (not loaded)"));
+        CompatAuto.Row(l, s, "compatExosuitGantry", "Only with Exosuit Framework. When a colonist looks for work, that mod asks up to six questions about its gantries (carry a pilot, repair, reload, modules...). For each one the game first tests every wall, door and lamp around the colonist (\"is it a gantry?\") before it looks at the gantries: 1.4-3.4 ms per question, 46% of all work-search time in a test on Dec 22, without finding a job once. With this on, the gantries are asked first, and the search is skipped when none of them has work for the colonist. Same jobs. With a gantry on another map (for example inside a vehicle) the game always searches. Checks itself against the game's search now and then. Skipped so far: " + ExosuitCompat.Skipped.ToString("N0") + ", left to the game: " + ExosuitCompat.Searched.ToString("N0"));
 
         Section(l, "True Levels" + (Loaded("TrueLevels.Mod") ? "  (loaded)" : "  (not loaded)"));
         CompatAuto.Row(l, s, "compatBillsIgnoreRadius", "True Levels measures a bill's ingredient search radius its own way (as if the levels were stacked, with a per-bill choice to use other floors). Our \"bills: fail at once when ingredients don't exist\" counts ingredients within the radius in a straight line, so it could give up on a bill True Levels would find ingredients for. With this on, that count leaves the radius out (ingredients anywhere on the map count), and the Maximum preset's \"bills search from a list\" leaves radius-limited bills to the game. Counting more can only make the early give-up happen less often; bills set to unlimited radius aren't affected.");

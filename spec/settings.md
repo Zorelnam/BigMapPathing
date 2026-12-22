@@ -33,6 +33,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `fastApparelPicks` | bool | true | true | Faster outfits for new pawns | Colony / Colony (exact) |
 | `idleIdeoSkip` | bool | true | true | Idle ideologies tick rarely | Colony / Colony work (trim: timing changes) |
 | `skipEmptySaveGrids` | bool | true | true |  | (not in window / computed) |
+| `compatExosuitGantry` | bool | true | true |  | (not in window / computed) |
 | `skipEmptySaveGridsVge` | bool | true | true |  | (not in window / computed) |
 | `gcTuneApplied` | bool | false | false |  | (not in window / computed) |
 | `profileThings` | bool | false | false |     Thing ticks (profile_things.csv) | Tools / Profiling and logs |
@@ -52,7 +53,6 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `fastLazyScans` | bool | true | true | Faster work scans that check every thing on the map | Colony / Colony (exact) |
 | `fastDeepDrill` | bool | true | true | Deep drills: no random rock roll to see if a drill can work | Colony / Colony (exact) |
 | `fastRepairList` | bool | true | true | Repair list: skip undamaged buildings that aren't listed | Colony / Colony (exact) |
-| `comfyTempMemo` | bool | true | true | Comfortable temperature: remembered within a tick | Colony / Colony (exact) |
 | `fastFireStart` | bool | true | true | Fire: don't try to start a fire where one already burns | Colony / Colony (exact) |
 | `fastConnectivity` | bool | true | true | Path-cost upkeep: no table wipe per changed cell | Colony / Colony (exact) |
 | `fastStarvingScan` | bool | true | true | Starving wild animals' food search: edible-now check first | Colony / Colony (exact) |

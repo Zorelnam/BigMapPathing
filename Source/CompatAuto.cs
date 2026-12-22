@@ -61,6 +61,8 @@ public static class CompatAuto
             Get = s => s.compatVmfCamera, Set = (s, v) => s.compatVmfCamera = v },
         new Entry { Id = "compatVmfHuntCheck", Mod = "Vehicle Map Framework", Label = "Hunting check stops at the first place to shoot from, alongside its shooting-position patch", Needs = new[] { "OELS.VehicleMapFramework" },
             Get = s => s.compatVmfHuntCheck, Set = (s, v) => s.compatVmfHuntCheck = v },
+        new Entry { Id = "compatExosuitGantry", Mod = "Exosuit Framework", Label = "Work searches ask the gantries first", Needs = new[] { "Aoba.Exosuit.Framework" },
+            Get = s => s.compatExosuitGantry, Set = (s, v) => s.compatExosuitGantry = v },
         // v0.99.1: a trim, but on Auto at the player's request (ADR-0038)
         new Entry { Id = "compatDaRocks", Mod = "Dark Ages: Beasts and Monsters", Label = "Ore rocks that may hide a beetle off the tick list while quiet (trim)", Needs = new[] { "Van.Beasts" },
             Get = s => s.compatDaRocks, Set = (s, v) => s.compatDaRocks = v },

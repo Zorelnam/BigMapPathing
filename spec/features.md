@@ -61,7 +61,6 @@ Code: ColonyFast (mood, beauty, storage cells, GenClosest), LazyScan, HuntCheckF
 | Workbench pre-check | billPrecheck | E | on | v0.72 | watched mode alongside Fortified, Mend, Goblins. v1.0.25: fixed-bench givers look only at their bench kinds (C1-8); no false trip from a right-click menu (C1-5); re-decides when watched mode/self-checks are switched on (C1-16) |
 | Deep drill base-resource memo | fastDeepDrill | E | on | v0.84 | per world tile |
 | Repair list skip | fastRepairList | E | on | v0.84. v1.0.26: damaged and already listed skips the list scan (C2-17) |
-| Comfortable temperature memo within a tick | comfyTempMemo | E | on | v0.84 | forgotten on apparel/equipment/hediff/gene/trait/life-stage change. v1.0.26: keyed by pawn object (Kaj #9); stands aside if a forget hook is missing (C2-8) |
 | Meditation stop check every N ticks | meditateCheckTicks | T | off (1); Maximum 30 | v1.0.43 | ADR-0078: the meditate toil's CanMeditateNow/SafeEnvironmentalConditions FailOn runs every N ticks per pawn; danger noticed up to N ticks late |
 | No fire start where a fire burns | fastFireStart | E | on | v0.84 | generic; covers CE incendiary fuel |
 | Random quests: test-run only the picked quest | fastQuestPick | E~ | on | v0.84 | same odds, different draw (ADR-0013) |
@@ -128,7 +127,7 @@ Code: GcTuner, MemoryWatch, PathBuffers (see Pathfinding), GameReset.
   automated tests memory.csv every 10 s and memory at start/end in the summary.
 
 ## Compatibility tab (specific mods)
-Code: CompatAuto (the Auto list), CEDefer, CeFast, CeLighting, CeSuppression, TurretIdle (CE beat), SaveTrims, SbcCompat, VmfCompat (+ HuntCheckFast, CameraFeatures), DaRocks, DbhCompat, BillScan (bill corrections).
+Code: CompatAuto (the Auto list), CEDefer, CeFast, CeLighting, CeSuppression, TurretIdle (CE beat), SaveTrims, SbcCompat, VmfCompat (+ HuntCheckFast, CameraFeatures), DaRocks, DbhCompat, ExosuitCompat, BillScan (bill corrections).
 Since v0.87 the exact patches here are **Auto / On / Off** (`compatModes`, ADR-0026): Auto = on when the mod is
 active and no conflicting mod is; "Default" below means the Auto result when the mod is active.
 | Mod | Feature | Key | Type | Default | Since |
@@ -139,6 +138,7 @@ active and no conflicting mod is; "Default" below means the Auto result when the
 | Combat Extended | Cover and light lookups without the whole-map wipe (ADR-0034) | ceLightingStamp | E | on (Auto: off while CE Performance Patch is active) | v0.97.0 |
 | Combat Extended | Suppression along a bullet's path without a new set each time (ADR-0034) | ceRayCastSuppression | E | on (Auto: off while CE Performance Patch is active) | v0.97.0 |
 | Combat Extended | Idle CE turrets on a 15-tick beat | ceTurretIdleBeat | T | off (Balanced+) | v0.84; v1.0.47: the game's own 15-tick beat; v1.0.48: never held back more than 30 ticks |
+| Exosuit Framework | Work searches ask the gantries first (ADR-0083) | compatExosuitGantry | E | on (Auto) | v1.0.52 |
 | Simple Baby Carry | Work search pawn filter alongside its breastfeeding and tending patches (ADR-0039) | compatSbcWorkScan | E | on (Auto) | v0.99.5 |
 | Vehicle Map Framework | Hunting check (ADR-0040) alongside its shooting-position prefix (ADR-0042) | compatVmfHuntCheck | E | on (Auto) | v0.99.10 |
 | Vehicle Map Framework | Wider zoom range alongside its camera pan-limit transpiler (ADR-0048) | compatVmfCamera | E | on (Auto) | v1.0.0 |
@@ -201,6 +201,7 @@ Generated: `spec/patchmap.md` (by method and by feature). Our own features that 
 that's fine: `spec/overlaps.md`.
 
 ## Removed
+- v1.0.52: Comfortable temperature memo (`comfyTempMemo`, v0.84): the game's own stat cache answers the same question within a tick; ours only added 9 hooked methods. ADR-0082.
 - v1.0.32: Colonist bar groups (groupedBar and the bar* sizes, the Colonist bar tab): an interface option, not a speed-up; it cost ~0.5 ms per frame on top of the game's bar (Dec 15-16 runs). ADR-0066.
 - **One-class work lists (v1.0.9-v1.0.14, LazyScan):** corpse hauling's list cut to corpses. Removed in v1.0.15 (player, ADR-0057): on the player's mod list it always stood aside (bambaryla.bor.redux.settingswindow hooks the job check) and corpse hauling costs ~0.024 ms/tick.
 | What | When | Why |

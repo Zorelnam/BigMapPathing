@@ -76,7 +76,7 @@ Line counts from `wc -l`; regenerate the numbers when files move.
 | Drawing | 1,302 | DrawFast (482), NearThings (489), OverlayFast (134), SectionSpread (81), TextCache (116) |
 | Interface options | 1,396 | UiTrims (377: alerts, portraits), ScreenTidy (205), CameraFeatures (345), SpeedReadout (234), BarPicture (235: colonist bar as a picture) |
 | Game speed, saves, memory | 838 | FrameCap (236), SpeedTrims (118), AutosaveRealTime (65), SaveTrims (197), GcTuner (222) |
-| Compatibility tab (mod-specific) | 356 | SbcCompat (33), VmfCompat (41), DaRocks (198), DbhCompat (84); CE entries live under Combat, the bill corrections in BillScan |
+| Compatibility tab (mod-specific) | 503 | SbcCompat (33), ExosuitCompat (147), VmfCompat (41), DaRocks (198), DbhCompat (84); CE entries live under Combat, the bill corrections in BillScan |
 | Profilers and logs | 5,102 | Profiler (508) + Stubs (79) + AllocBias (96) + Stats (184) = the engine; MapProfiler (200), PawnProfiler (245), ThingProfiler (228), StatProfiler (218), UiProfiler (116), MapGenProfiler (413), WorkGiverProfiler (157), BillProfiler (129), CombatProfiler (123), SpikeProfiler (54), SaveProfiler (204), StorytellerProfiler (392), PlantProfiler (56), TickPhases (163), Hitches (140), Events (96), Diagnostics (270), RateLog (124), ModCost (236), LookupCounter (225), GatherProbe (292: path-cost upkeep and region timers, only with the hitch catcher), GcEvents (154) |
 | Automated tests (dev mode menu) | 1,617 | TestBase (369: the test colony and base), TestRunner (413: profiler sessions), TestDay (689: the unattended chain with restarts), CalmAB (146, v1.0.34: calm A/B speed test in one game) |
 

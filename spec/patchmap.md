@@ -106,14 +106,13 @@ features hook the same method (fine when intended; check the order/priority and 
 | `GenMapUI.DrawThingLabel` | UiProfiler (timer) |
 | `GenSight.LineOfSight` | CombatProfiler (timer) |
 | `GenSight.LineOfSightToThing` | CombatProfiler (timer) |
-| `GenTemperature.ComfortableTemperatureRange` | SmallFast (postfix), SmallFast (prefix) |
 | `GenTemperature.PushHeat` | MapTrims (patch), PawnProfiler (timer) |
 | `GlobalControls.GlobalControlsOnGUI` | UiProfiler (timer) |
 | `GlobalRendererUtility.UpdateGlobalShadersParams` | MapProfiler (timer) |
 | `Harmony_Thing_SpawnSetup.Postfix` | CEDefer (prefix) |
 | `HaulAIUtility.HaulToStorageJob` | PawnProfiler (timer) |
 | `HaulAIUtility.PawnCanAutomaticallyHaulFast` | PawnProfiler (timer) |
-| `HediffSet.DirtyCache` | PawnProfiler (timer), SmallFast (prefix (forget memo)) |
+| `HediffSet.DirtyCache` | PawnProfiler (timer) |
 | `HerdLod.MapTick` | MapProfiler (timer) |
 | `Ideo.IdeoTick` | IdeoTrims (prefix) |
 | `IncendiaryFuel.TickInterval` | CombatProfiler (timer) |
@@ -124,7 +123,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `JobGiver_AIFightEnemy.TryGiveJob` | CombatProfiler (timer) |
 | `JobGiver_AIFightEnemy.UpdateEnemyTarget` | CombatProfiler (timer) |
 | `JobGiver_UpdateLoadout.GetPriority` | CeLoadoutReuse (postfix), CeLoadoutReuse (prefix) |
-| `JobGiver_Work.PawnCanUseWorkGiver` | WorkGiverProfiler (postfix), WorkGiverProfiler (prefix), WorkSkip (postfix), WorkSkip (prefix) |
+| ⚠ `JobGiver_Work.PawnCanUseWorkGiver` | ExosuitCompat (postfix), WorkGiverProfiler (postfix), WorkGiverProfiler (prefix), WorkSkip (postfix), WorkSkip (prefix) |
 | ⚠ `JobGiver_Work.TryIssueJobPackage` | Diagnostics (finalizer), Diagnostics (prefix), WorkGiverProfiler (finalizer), WorkGiverProfiler (prefix), WorkScanFilter (finalizer), WorkScanFilter (prefix), WorkSkip (finalizer), WorkSkip (postfix), WorkSkip (prefix) |
 | `JobUtility.TryStartErrorRecoverJob` | PawnProfiler (timer) |
 | `JoyUtility.JoyTickCheckEnd` | PawnProfiler (timer) |
@@ -202,22 +201,17 @@ features hook the same method (fine when intended; check the order/priority and 
 | `Pawn.TickRare` | PawnProfiler (timer) |
 | `Pawn_AbilityTracker.AbilitiesTick` | PawnProfiler (timer) |
 | `Pawn_AgeTracker.AgeTickInterval` | PawnProfiler (timer) |
-| `Pawn_AgeTracker.RecalculateLifeStageIndex` | SmallFast (prefix (forget memo)) |
 | `Pawn_ApparelTracker.ApparelTrackerTickInterval` | PawnProfiler (timer) |
 | `Pawn_ApparelTracker.ApparelTrackerTickRare` | PawnProfiler (timer) |
-| `Pawn_ApparelTracker.Notify_ApparelChanged` | SmallFast (prefix (forget memo)) |
 | `Pawn_CallTracker.CallTrackerTick` | PawnProfiler (timer) |
 | `Pawn_CallTracker.CallTrackerTickInterval` | PawnProfiler (timer) |
 | `Pawn_CarryTracker.CarryHandsTickInterval` | PawnProfiler (timer) |
 | `Pawn_DraftController.DraftControllerTickInterval` | PawnProfiler (timer) |
 | `Pawn_DrawTracker.DrawTrackerTick` | PawnProfiler (timer) |
 | `Pawn_EquipmentTracker.EquipmentTrackerTick` | PawnProfiler (timer) |
-| `Pawn_EquipmentTracker.Notify_EquipmentAdded` | SmallFast (prefix (forget memo)) |
-| `Pawn_EquipmentTracker.Notify_EquipmentRemoved` | SmallFast (prefix (forget memo)) |
 | `Pawn_FlightTracker.FlightTick` | PawnProfiler (timer) |
 | `Pawn_GeneTracker.GeneTrackerTick` | PawnProfiler (timer) |
 | `Pawn_GeneTracker.GeneTrackerTickInterval` | PawnProfiler (timer) |
-| `Pawn_GeneTracker.Notify_GenesChanged` | SmallFast (prefix (forget memo)) |
 | `Pawn_GuestTracker.GuestTrackerTickInterval` | PawnProfiler (timer) |
 | `Pawn_HealthTracker.HealthTick` | PawnProfiler (timer) |
 | `Pawn_HealthTracker.HealthTickInterval` | PawnProfiler (timer) |
@@ -369,8 +363,6 @@ features hook the same method (fine when intended; check the order/priority and 
 | ⚠ `TickManager.TickManagerUpdate` | CalmAB (postfix), FrameCap (postfix), FrameCap (transpiler), Hitches (prefix), SpeedTrims (postfix) |
 | `TimeSlower.get_ForcedNormalSpeed` | SpeedTrims (postfix) |
 | `TooltipGiverList.DispenseAllThingTooltips` | UiProfiler (timer) |
-| `TraitSet.GainTrait` | SmallFast (prefix (forget memo)) |
-| `TraitSet.RemoveTrait` | SmallFast (prefix (forget memo)) |
 | `TurretTop.TurretTopTick` | CombatProfiler (timer) |
 | `UIRoot_Entry.UIRootOnGUI` | FrameCap (postfix), TestDay (postfix) |
 | `UIRoot_Play.UIRootOnGUI` | ModCost (postfix), TestDay (postfix), TestRunner (postfix), UiProfiler (timer) |
@@ -446,6 +438,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **DbhCompat**: `MapComponent_Hygiene.spreadSewage`
 - **Diagnostics**: `JobGiver_Work.TryIssueJobPackage`, `RegionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms`
 - **DrawFast**: `MapDrawer.DrawMapMesh`, `MapDrawer.MapMeshDrawerUpdate_First`, `PostTickVisuals.ProcessPostTickVisuals`, `Section.?`
+- **ExosuitCompat**: `JobGiver_Work.PawnCanUseWorkGiver`
 - **FastGas**: `GasGrid.SetDirect (int-index overloads)`, `GasGrid.Tick`
 - **FastIce**: `TempTerrainManager.Tick`, `TerrainGrid.DoTerrainChangedEffects`
 - **FastListRemove**: `ListerThings.RemoveSwap`
@@ -493,7 +486,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **SaveTrims**: `DangerTracker.ExposeData`
 - **ScreenTidy**: `Building_Bed.DrawGUIOverlay`, `Listing_ResourceReadout.DoCategory`, `Listing_ResourceReadout.DoThingDef`, `OverlayDrawer.RenderForbiddenBigOverlay`, `OverlayDrawer.RenderForbiddenOverlay`, `OverlayDrawer.RenderForbiddenRefuelOverlay`, `OverlayDrawer.RenderNeedsPowerOverlay`, `OverlayDrawer.RenderOutOfFuelOverlay`, `OverlayDrawer.RenderPowerOffOverlay`, `Pawn.DrawGUIOverlay`, `ResourceReadout.DoReadoutSimple`, `Thing.DrawGUIOverlay`
 - **SectionSpread**: `Section.TryUpdate`
-- **SmallFast**: `CompDeepDrill.CanDrillNow`, `FireUtility.TryStartFireIn`, `GenTemperature.ComfortableTemperatureRange`, `HediffSet.DirtyCache`, `ListerBuildingsRepairable.UpdateBuilding`, `Pawn_AgeTracker.RecalculateLifeStageIndex`, `Pawn_ApparelTracker.Notify_ApparelChanged`, `Pawn_EquipmentTracker.Notify_EquipmentAdded`, `Pawn_EquipmentTracker.Notify_EquipmentRemoved`, `Pawn_GeneTracker.Notify_GenesChanged`, `TraitSet.GainTrait`, `TraitSet.RemoveTrait`
+- **SmallFast**: `CompDeepDrill.CanDrillNow`, `FireUtility.TryStartFireIn`, `ListerBuildingsRepairable.UpdateBuilding`
 - **SpeedTrims**: `TickManager.DoSingleTick`, `TickManager.get_TickRateMultiplier`, `TickManager.TickManagerUpdate`, `TimeSlower.get_ForcedNormalSpeed`
 - **SpikeProfiler**: `IncidentWorker.TryExecute`, `MapFileCompressor.BuildCompressedString`, `MapFileCompressor.ExposeData`, `PawnGenerator.GeneratePawn`, `ScribeSaver.FinalizeSaving`
 - **StarvingFoodScan**: `FoodUtility.BestFoodSourceOnMap`, `GenClosest.ClosestThing_Global`
