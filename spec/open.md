@@ -5,7 +5,7 @@ _Last updated: v1.0.39 (2026-12-21, mod update watch); before that v1.0.35 (pres
 project doc claude/audit-2026-12-19-verification.md. Earlier history below._
 
 ## Waiting for the player (2026-12-21, after v1.0.44)
-- **Release v1.0.44 prepared** (BigMapPathing-v1.0.44.zip + release-notes-v1.0.44.md in outputs); the player publishes it on GitHub (tag v1.0.44). Last published before: v1.0.17.
+- **Release v1.0.44 published by the player** (2026-12-21, tag v1.0.44 at 659cd19 on main; zip checked by SHA-256, identical to the prepared one). Its "Not tested in game" line is wrong: v1.0.44 itself had not run in game; corrected wording offered to the player.
 - **Mod update watch is report only** (ADR-0077 amendment 2). When it reports a change, compare Config/BigMapPathing_mod_pins_now.txt with _prev.txt (mvid, path, listing) to find why fingerprints of unchanged CE code differ; then decide: fix and switch removal back on, or drop the watch.
 - **v1.0.43 meditation trim**: off unless set (Colony tab) or Maximum speed pressed again. Optional check: a test day with it at 30 should show the "Meditate toil step <MakeNewToils>b__16_2" row drop to about 1/30.
 - **v1.0.41 test day spoiled** by the mod update watch bug (fixed in v1.0.42): session 1 ran without four CE speed-ups, session 2 hung loading. Re-run it with v1.0.42.

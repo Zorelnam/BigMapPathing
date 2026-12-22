@@ -83,3 +83,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0076](0076-no-k12.md) | Stand-asides not loosened (audit K12 dropped; small gains, player's call) | Accepted (2026-12-21) |
 | [0077](0077-mod-update-watch.md) | Mod update watch: other mods' methods we hook are fingerprinted; a change takes that speed-up's hooks out until re-checked and accepted (audit K16) | Accepted (v1.0.39, 2026-12-21; fixed v1.0.42; report only since v1.0.44) |
 | [0078](0078-meditation-check-trim.md) | Meditation stop check every N ticks: trim, off by default, Maximum speed 30; no job-choice timers (work-giver profile already answers it) | Accepted (v1.0.43, 2026-12-21) |
+| [0079](0079-camera-tab-stays.md) | Camera tab stays: no other mod replaces it at the same TPS cost; ADR-0059 still holds for new features | Accepted (2026-12-22) |
