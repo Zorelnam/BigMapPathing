@@ -3,7 +3,7 @@
   <name>Big Map Pathing</name>
   <author>gabri, Claude</author>
   <packageId>gabri.bigmappathing</packageId>
-  <modVersion>1.0.45</modVersion>
+  <modVersion>1.0.46</modVersion>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>

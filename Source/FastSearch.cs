@@ -8,7 +8,7 @@ using Verse;
 namespace BigMapPathing;
 
 /// <summary>
-/// Line-for-line copy of vanilla PathFinderJob.Execute (1.7.5021), except that the
+/// Line-for-line copy of vanilla PathFinderJob.Execute (checked against 1.7.5041), except that the
 /// calcGrid.Clear() over the whole map is replaced by a lazy reset: every node is
 /// reset to default the first time this search touches it, tracked by a per-thread
 /// generation stamp. A node that was never touched is never read, so the search sees

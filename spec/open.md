@@ -4,9 +4,9 @@ _Last updated: v1.0.39 (2026-12-21, mod update watch); before that v1.0.35 (pres
 (v1.0.23-v1.0.30, ADR-0062..0065); every verdict is in spec/audit-2026-12-19/TRACKER.md. Long write-up: claude.ai
 project doc claude/audit-2026-12-19-verification.md. Earlier history below._
 
-## Waiting for the player (2026-12-21, after v1.0.45)
+## Waiting for the player (2026-12-21, after v1.0.46)
 - **Release v1.0.44 published by the player** (2026-12-21, tag v1.0.44 at 659cd19 on main; zip checked by SHA-256, identical to the prepared one). Its "Not tested in game" line is wrong: v1.0.44 itself had not run in game; corrected wording offered to the player.
-- **Mod update watch, v1.0.45**: cause found and fixed (ADR-0077 amendment 3). Needed: one start with timers on and one normal start on v1.0.45, both loading the colony, with no "Mod update watch" warning. Then: take hooks out again on a real change, and remove the _now/_prev listings.
+- **Mod update watch, v1.0.45**: cause found and fixed (ADR-0077 amendment 3). Needed: one start with timers on and one normal start on v1.0.45 or later, both loading the colony, with no "Mod update watch" warning. Then: take hooks out again on a real change, and remove the _now/_prev listings.
 - **v1.0.43 meditation trim**: off unless set (Colony tab) or Maximum speed pressed again. Optional check: a test day with it at 30 should show the "Meditate toil step <MakeNewToils>b__16_2" row drop to about 1/30.
 - **v1.0.41 test day spoiled** by the mod update watch bug (fixed in v1.0.42): session 1 ran without four CE speed-ups, session 2 hung loading. Re-run it with v1.0.42.
 - **Test day with v1.0.41** ("where the time goes" on your colony, both sessions): the new Meditate / Wait timers in

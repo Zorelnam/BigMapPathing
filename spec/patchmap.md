@@ -322,7 +322,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `SteadyEnvironmentEffects.AddFallenSnowAt` | MapProfiler (timer), WinterTrims (prefix) |
 | `SteadyEnvironmentEffects.DoCellSteadyEffects` | MapProfiler (timer), RateLog (postfix) |
 | `SteadyEnvironmentEffects.SteadyEnvironmentEffectsTick` | MapTrims (finalizer), MapTrims (prefix), RateLog (finalizer), RateLog (prefix) |
-| ⚠ `SteadyEnvironmentEffects.TryDoDeteriorate` | GroundFast (prefix), MapProfiler (timer), MapTrims (prefix) |
+| ⚠ `SteadyEnvironmentEffects.TryDoDeteriorate` | GroundFast (prefix), MapProfiler (timer), MapTrims (postfix), MapTrims (prefix) |
 | `StoreUtility.NoStorageBlockersIn` | ColonyFast (postfix), ColonyFast (prefix), ColonyFast (transpiler) |
 | `StoreUtility.TryFindBestBetterStorageFor` | PawnProfiler (timer) |
 | `Storyteller.StorytellerTick` | CalmAB (prefix), StorytellerProfiler (finalizer), StorytellerProfiler (prefix) |

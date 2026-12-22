@@ -46,7 +46,7 @@ public static class MapTrims
         h.Patch(AccessTools.Method(typeof(GenTemperature), nameof(GenTemperature.PushHeat), new[] { typeof(IntVec3), typeof(Map), typeof(float) }),
             prefix: new HarmonyMethod(typeof(MapTrims), nameof(PushHeat_Prefix)));
         h.Patch(AccessTools.Method(typeof(SteadyEnvironmentEffects), "TryDoDeteriorate"),
-            prefix: new HarmonyMethod(typeof(MapTrims), nameof(Deteriorate_Prefix)));
+            prefix: new HarmonyMethod(typeof(MapTrims), nameof(Deteriorate_Prefix)), postfix: new HarmonyMethod(typeof(MapTrims), nameof(Deteriorate_Postfix)));
         // fires, rain on filth, game conditions, deadlife dust
         h.Patch(AccessTools.Method(typeof(FireUtility), nameof(FireUtility.ChanceToStartFireIn)),
             postfix: new HarmonyMethod(typeof(MapTrims), nameof(FireChance_Postfix)));
@@ -165,6 +165,7 @@ public static class MapTrims
     public static Exception? Steady_Finalizer(Exception? __exception)
     {
         groundScale = 0;
+        inDeteriorateRepeat = false;
         return __exception;
     }
 
@@ -265,19 +266,22 @@ public static class MapTrims
         if (groundScale > 1) energy *= groundScale;
     }
 
-    // Item deterioration outdoors is a per-visit chance: roll it k times.
-    public static bool Deteriorate_Prefix(SteadyEnvironmentEffects __instance, Thing t, bool roofed, bool roomUsesOutdoorTemperature, TerrainDef terrain, bool __runOriginal)
+    // Deterioration is a per-visit chance: roll it k times (k-1 here, then the original). For a corpse the game's method
+    // calls itself for each worn item, so the flag stays set through the original's run too (cleared in the postfix, or by
+    // Steady_Finalizer after an error). Before v1.0.46 it was cleared first and clothes on corpses got 2k-1 rolls.
+    public static bool Deteriorate_Prefix(SteadyEnvironmentEffects __instance, Thing t, bool roofed, bool roomUsesOutdoorTemperature, TerrainDef terrain, bool __runOriginal, out bool __state)
     {
+        __state = false;
         if (!__runOriginal) return false; // another mod already replaced this call
         if (groundScale <= 1 || inDeteriorateRepeat || tryDoDeteriorate == null) return true;
-        inDeteriorateRepeat = true;
-        try
-        {
-            for (int i = 1; i < groundScale && !t.Destroyed; i++) tryDoDeteriorate(__instance, t, roofed, roomUsesOutdoorTemperature, terrain);
-        }
-        finally { inDeteriorateRepeat = false; }
-        // The original then runs once more if the thing still exists: k rolls in total.
+        inDeteriorateRepeat = __state = true;
+        for (int i = 1; i < groundScale && !t.Destroyed; i++) tryDoDeteriorate(__instance, t, roofed, roomUsesOutdoorTemperature, terrain);
         return !t.Destroyed;
+    }
+
+    public static void Deteriorate_Postfix(bool __state)
+    {
+        if (__state) inDeteriorateRepeat = false;
     }
 
     // ---------------- Freezing ----------------

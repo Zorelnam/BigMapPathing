@@ -611,3 +611,9 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   timers on every ThinkNode.GetPriority (JobGiver_UpdateLoadout): exactly the five reported. v1.0.41's false alarms
   (start-up vs game start) fit too: patches were added in between. **Rule: to read a method's own code use
   PatchProcessor.GetOriginalInstructions, never GetMethodBody().GetILAsByteArray().** GetMethodBody() == null is fine.
+- 2026-12-22 (outside review of v1.0.45, supplied by the player; source reading against 1.7.5041): one bug, confirmed:
+  SteadyEnvironmentEffects.TryDoDeteriorate calls itself for each item a corpse wears, so MapTrims' k-fold repeat gave
+  worn items 2k-1 rolls (fixed v1.0.46: the repeat flag stays set through the original's run). Worn items are not
+  spawned, so StatPart_EnvironmentalEffects doesn't apply and they deteriorate under a roof too. Known and left: with
+  k > 1 the terrain fleck and heat-glow rolls in DoCellSteadyEffects still run once per visit (visual only). The review
+  found no mismatch between our copied methods and the game; it didn't cover performance or mod compatibility.
