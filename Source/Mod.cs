@@ -381,6 +381,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref speedReadoutY, "speedReadoutY", -1f);
         Scribe_Values.Look(ref herdWakeRange, "herdWakeRange", 30);
         Scribe_Values.Look(ref plantBatch, "plantBatch", 1);
+        plantBatch = PlantBatch.Allowed(plantBatch);
         Scribe_Values.Look(ref verifyMode, "verifyMode", false);
         Scribe_Values.Look(ref verifyRate, "verifyRate", 1024);
         Scribe_Values.Look(ref rateLog, "rateLog", false);
@@ -390,7 +391,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.47";
+    public const string ModVersion = "1.0.48";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -830,8 +831,8 @@ public class BigMapPathingMod : Mod
             "An off-screen calm wild animal that goes wandering doesn't search a path or walk: it waits as long as the walk would take, then appears at its destination (always a place it could walk to). Its herd comes along. Anything that touches it on the way (the screen, selection, damage, hunting, designations) puts it at the matching point and it walks the rest normally. Trips over 40 cells walk as usual, and the whole thing stands aside while another mod changes how paths start (multi-level mods).");
         Check(l, "Resting loners pause", ref s.lonerLod,
             "An off-screen calm wild animal that is standing, waiting or lying down and isn't in a herd is taken off the tick list for 600 ticks at a time. When it comes back it catches up on hunger, rest, age, cold and heat for the whole time in one update (illness progress and other slower health events count less), then carries on (it may stand a few seconds longer than it would have). Anything that touches it wakes it at once, like a herd. Nothing is saved.");
-        s.plantBatch = IntSlider(l, s.plantBatch <= 1 ? "Wild plant batching: off" : $"Wild plant batching: every {s.plantBatch} turns, {s.plantBatch}x growth", s.plantBatch, 1, 8,
-            "Plants update once every 2000 ticks. Wild plants (not crops, not in growing zones or hydroponics) can instead update once every N turns with N times the growth, age and dying damage, so they end up in the same place and cost about 1/N. Falling-leaf motes (only a picture) appear 1/N as often, and going leafless in the cold or from pollution can come up to N turns later. Takes effect at once.");
+        s.plantBatch = PlantBatch.Allowed(IntSlider(l, s.plantBatch <= 1 ? "Wild plant batching: off" : $"Wild plant batching: every {s.plantBatch} turns, {s.plantBatch}x growth", s.plantBatch, 1, 8,
+            "Plants update once every 2000 ticks. Wild plants (not crops, not in growing zones or hydroponics) can instead update once every N turns with N times the growth, age and dying damage, so they end up in the same place and cost about 1/N. Falling-leaf motes (only a picture) appear 1/N as often, and going leafless in the cold or from pollution can come up to N turns later. Takes effect at once. (3, 5 and 6 are left out: they would always meet a plant at the same few hours of the day.)"));
 
 
         Section(l, "Weather and wind (trim)");
@@ -1037,7 +1038,7 @@ public class BigMapPathingMod : Mod
             .Select(m => m.Item2 + (CompatAuto.Active(m.Item1) ? " (active)" : " (not active)"))));
 
         // v1.0.39 (audit K16, ADR-0077)
-        Note(l, "Mod update watch: " + ModPins.Status + ". When a mod we hook changes the code a speed-up relies on, that speed-up stays off until it has been re-checked.");
+        Note(l, "Mod update watch: " + ModPins.Status + ". It tells you when a mod changes code that a speed-up relies on. It switches nothing off.");
         if (ModPins.Off.Count > 0 && l.ButtonText("Accept the changed mod code (only after Claude has re-checked it)")) ModPins.Accept();
 
         Section(l, "Combat Extended" + (Loaded("CETeam.CombatExtended") ? "  (loaded)" : "  (not loaded)"));

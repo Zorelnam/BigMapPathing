@@ -19,6 +19,10 @@ public static class PlantBatch
     private static AccessTools.FieldRef<Plant, int>? ageRef, unlitRef;
     private static Func<Plant, bool>? cultivated;
 
+    /// <summary>v1.0.48: a plant has 30 slow updates a day. With 3, 5 or 6 turns a given plant would be updated at the same few
+    /// hours every day for life, some mostly by day and some mostly at night (growth needs light): not offered.</summary>
+    public static int Allowed(int n) => n == 3 || n == 5 ? 4 : n == 6 ? 7 : n;
+
     public struct St { public int Age, Unlit, N; }
 
     public static void Apply(Harmony h)

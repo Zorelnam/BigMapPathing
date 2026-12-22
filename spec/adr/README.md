@@ -84,3 +84,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0077](0077-mod-update-watch.md) | Mod update watch: other mods' methods we hook are fingerprinted; a change takes that speed-up's hooks out until re-checked and accepted (audit K16) | Accepted (v1.0.39, 2026-12-21; fixed v1.0.42; cause found v1.0.45; report only since v1.0.44) |
 | [0078](0078-meditation-check-trim.md) | Meditation stop check every N ticks: trim, off by default, Maximum speed 30; no job-choice timers (work-giver profile already answers it) | Accepted (v1.0.43, 2026-12-21) |
 | [0079](0079-camera-tab-stays.md) | Camera tab stays: no other mod replaces it at the same TPS cost; ADR-0059 still holds for new features | Accepted (2026-12-22) |
+| [0080](0080-audit-2026-12-22.md) | Second audit: bugs fixed, one Harmony id per patch group, most speed ideas left (verdicts in spec/audit-2026-12-22) | Accepted (v1.0.48, 2026-12-22) |

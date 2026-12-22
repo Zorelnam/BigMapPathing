@@ -61,7 +61,10 @@ public static class NearThings
 
     private static readonly ConditionalWeakTable<DynamicDrawManager, State> states = new ConditionalWeakTable<DynamicDrawManager, State>();
     private static State? current;
-    internal static void ForgetMap(Map map) { current = null; } // v1.0.23 (B10): only a pointer to the state being drawn this frame
+    internal static void ForgetMap(Map map) // v1.0.23 (B10); v1.0.48: only when it is the removed map's, or moves on other maps go unnoticed until the next frame
+    {
+        if (current == null || map?.dynamicDrawManager == null || (states.TryGetValue(map.dynamicDrawManager, out var st) && ReferenceEquals(st, current))) current = null;
+    }
 
     public static string Status()
     {

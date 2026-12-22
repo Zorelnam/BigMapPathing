@@ -626,3 +626,7 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   turret beat (CE asks every tick), wind, stored-item re-check, idle ideologies, Beats, herd follower beats.
   Repeats that call themselves: ground weather's snow, sand, filth, conditions, heat and fire are right.
   GetMethodBody: the remaining uses are null checks and SaveTrims' size limit (fails safe). Flags are cleared on errors.
+- 2026-12-22 (engine, UnityStubs + RimWorld.dll): `RenderTexture.active` is null while the screen is the target. Setting it
+  starts a draw list for that texture; setting null ends it. Always restore it, null included.
+- 2026-12-22 (1.7.5041): `ListerThings.Add` runs for the map's lister and for every region's (`use` = Global or Region), and
+  region rebuilds re-add things that were already there. Hooks that mean "a thing appeared" must check `use`.

@@ -153,7 +153,7 @@ public static class SelfChecks
         ["plant clusters"] = Plants, ["lower-order plants"] = Plants, ["plant region walk"] = Plants,
         ["district bookkeeping"] = Districts,
         ["reservations: index"] = Reservations, ["reservations: CanReserve"] = Reservations,
-        ["near-cell search"] = NearCell, ["near-cell search (vanilla found more)"] = NearCell,
+        ["near-cell search"] = NearCell,
         ["text size cache"] = Text, ["text height cache"] = Text,
         ["region move skip"] = RegionMoves,
         ["herd release"] = Herds,

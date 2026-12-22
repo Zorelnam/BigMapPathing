@@ -164,9 +164,9 @@ public static class RefuelWake
         defsDirty = true;
     }
 
-    public static void Seen_Postfix(Thing __0)
+    public static void Seen_Postfix(ListerThings __instance, Thing __0)
     {
-        if (sleeping.Count == 0) return;
+        if (sleeping.Count == 0 || __instance.use != ListerThingsUse.Global) return; // v1.0.48: not when regions are rebuilt around old things
         try { Seen(__0); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Refuel wake-up: {e.Message}", 77140473); }
     }
 

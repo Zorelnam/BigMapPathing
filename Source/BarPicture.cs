@@ -185,7 +185,9 @@ public static class BarPicture
     {
         barCalls++;
         if (__state == 0) return __exception;
-        if (__state == 1 && prevActive != null) { RenderTexture.active = prevActive; prevActive = null; }
+        // null means "the screen" and is the normal case. v1.0.38-v1.0.47 only put a non-null target back, so everything
+        // drawn after the bar in a redraw frame went into the picture instead of onto the screen (audit 2026-12-22, BUG-1).
+        if (__state == 1) { RenderTexture.active = prevActive; prevActive = null; }
         if (__exception != null) { lastDraw = -1f; return __exception; }
         try { if (rt != null) GUI.DrawTexture(new Rect(0f, 0f, UI.screenWidth, UI.screenHeight), rt, ScaleMode.StretchToFill, alphaBlend: true); }
         catch (System.Exception e) { ErrorGuards.BarPicture.Failed(e); }

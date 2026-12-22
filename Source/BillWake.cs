@@ -110,12 +110,12 @@ public static class BillWake
         if (sleeping.Count == 0 || t == null) return;
         if (!On) { foreach (var b in new List<Bill>(sleeping.Keys)) Wake(b); return; }
         if (defsDirty) RebuildDefs();
-        if (!wakeDefs.Contains(t.def)) return;
+        if (!wakeDefs.Contains(t.GetInnerIfMinified().def)) return;
         Map? map = t.MapHeld;
         buf.Clear();
         foreach (var kv in sleeping)
         {
-            if (kv.Value != map) continue;
+            if (kv.Value != map && !BigMapPathingMod.Settings.compatBillsAllMaps) continue; // such a bill slept because no map had it
             Bill b = kv.Key;
             var ings = b.recipe?.ingredients;
             if (ings == null || !b.IsFixedOrAllowedIngredient(t)) continue;
@@ -125,9 +125,9 @@ public static class BillWake
         buf.Clear();
     }
 
-    public static void ListerAdd_Postfix(Thing t)
+    public static void ListerAdd_Postfix(ListerThings __instance, Thing t)
     {
-        if (sleeping.Count == 0) return;
+        if (sleeping.Count == 0 || __instance.use != ListerThingsUse.Global) return; // v1.0.48: not when regions are rebuilt around old things
         try { Seen(t); } catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Bill wake-up: {e.Message}", 77140472); }
     }
 

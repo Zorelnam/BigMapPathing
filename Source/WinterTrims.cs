@@ -9,11 +9,10 @@ namespace BigMapPathing;
 /// <summary>
 /// v0.21 winter trims.
 ///
-/// 1. Snowfall on full cells. SteadyEnvironmentEffects.AddFallenSnowAt samples a 5-octave Perlin
-///    noise for every outdoor cell it visits while it snows, then calls SnowGrid.AddDepth, which
-///    does nothing when the cell is already at full depth (>= 0.999) and the amount is positive.
-///    The amount is always positive (noise mapped to [0.5, 1] times the snow rate), so on full
-///    cells we skip the noise too. Same result, exactly.
+/// 1. Snowfall on full cells. SteadyEnvironmentEffects.AddFallenSnowAt samples a 5-octave Perlin noise for every
+///    outdoor cell it visits while it snows, then calls SnowGrid.AddDepth, which changes nothing on a cell that is
+///    exactly full. Skipped only there: the cell is exactly full, can hold snow, and the noise is already made (making
+///    it draws a random number). Same result, exactly (narrowed in v1.0.27, audit part 5).
 ///
 /// 2. Off-screen particles. FleckManager.CreateFleck makes purely visual particles (breath puffs,
 ///    heat glow, dust, snow and terrain puffs, sparks). Most vanilla callers already check that the

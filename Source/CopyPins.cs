@@ -137,6 +137,7 @@ public static class ModPins
         {
             if (pins == null) Load();
             int watched = 0;
+            Off.Clear();
             bool changedFile = false;
             var bad = new Dictionary<System.Type, string>();
             var dump = new System.Text.StringBuilder();
@@ -200,13 +201,14 @@ public static class ModPins
         : $"{Watched} methods of other mods watched, none changed since they were checked";
 
     /// <summary>The player's Claude re-checked the changed code: keep what is installed now as the checked version.
-    /// The speed-ups come back at the next start.</summary>
+    /// </summary>
     public static void Accept()
     {
         if (pins == null) Load();
         foreach (var kv in seen) pins![kv.Key] = kv.Value;
         Save();
-        Messages.Message("Big Map Pathing: the changed mod code is accepted; those speed-ups come back after a restart.", MessageTypeDefOf.NeutralEvent, false);
+        Off.Clear();
+        Messages.Message("Big Map Pathing: the mod code as it is now is the checked version.", MessageTypeDefOf.NeutralEvent, false);
     }
 
     private static void WriteDump(string text)
@@ -215,7 +217,7 @@ public static class ModPins
         {
             string now = Path.Combine(GenFilePaths.ConfigFolderPath, "BigMapPathing_mod_pins_now.txt");
             string prev = Path.Combine(GenFilePaths.ConfigFolderPath, "BigMapPathing_mod_pins_prev.txt");
-            if (File.Exists(now)) File.Copy(now, prev, true);
+            if (File.Exists(now)) { if (File.ReadAllText(now) == text) return; File.Copy(now, prev, true); } // _prev is the last different one
             File.WriteAllText(now, text);
         }
         catch (Exception e) { Log.Warning("[BigMapPathing] Mod update watch: couldn't write the code listings: " + e.Message); }

@@ -325,7 +325,7 @@ public static class WorldTrims
         try { HerdLod.MapTick(__instance); }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Herd simulation failed, herds released: {e}", 77140441); HerdLod.ReleaseAll(); }
         try { DaRocks.MapTick(__instance); }
-        catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Dark Ages rocks failed: {e}", 77140502); }
+        catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Dark Ages rocks failed: {e}", 77140505); }
         try { WanderJump.MapTick(__instance); }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Wander jumps failed, trips handed back: {e}", 77140463); try { WanderJump.FinishAll(); } catch { } }
     }

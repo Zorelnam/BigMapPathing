@@ -116,7 +116,7 @@ public static class GameReset
         // v1.0.29 (audit F20): profiler windows start fresh in the next game (a higher TicksGame gave one window of
         // millions of ticks mixing the old game's tail and the loading)
         try { Profiler.ResetWindows(); ThingProfiler.ResetWindow(); StatProfiler.ResetWindow(); Stats.ResetWindow(); }
-        catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Game reset: profiler windows: {e.Message}", 77140502); }
+        catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Game reset: profiler windows: {e.Message}", 77140503); }
         Resets++;
     }
 }

@@ -16,27 +16,29 @@ public static class Patches
     {
         var ok = new List<string>();
         var failed = new List<string>();
+        var clock = Stopwatch.StartNew();
 
-        void Try(string label, Action patch)
+        // Every group has its own Harmony id (v1.0.48), so a group that fails can be taken back whole. v1.0.23 listed all our
+        // patches before each of the ~60 groups instead, which made Harmony read every mod's patches again each time.
+        int groups = 0;
+        void Try(string label, Action<Harmony> patch)
         {
-            var before = Ours(harmony);
-            try { patch(); ok.Add(label); }
+            var h = new Harmony(harmony.Id + ".g" + ++groups);
+            try { patch(h); ok.Add(label); }
             catch (Exception e)
             {
                 failed.Add(label);
                 // v1.0.23 (audit A3): a group whose later patch fails must not stay half installed (e.g. snow scaled but
-                // deterioration not, or the gas tick skipping cells with no write hook feeding it). Take back every
-                // patch this group added, so the game's code runs as before for this feature.
-                int undone = 0;
-                foreach (var (m, fix) in Ours(harmony))
-                    if (!before.Contains((m, fix))) { try { harmony.Unpatch(m, fix); undone++; } catch { } }
+                // deterioration not, or the gas tick skipping cells with no write hook feeding it): the game's code runs
+                // as before for this feature.
+                try { h.UnpatchAll(h.Id); } catch (Exception u) { Log.Error($"[BigMapPathing] Couldn't take back all of {label}: {u.Message}"); }
                 if (e is CopyPinException) Log.Warning($"[BigMapPathing] {label}: not installed on this game build ({e.Message}). It comes back once this mod is checked against the new build.");
-                else Log.Error($"[BigMapPathing] Failed to patch {label} ({undone} of its patches taken back, so the game's code runs): {e}");
+                else Log.Error($"[BigMapPathing] Failed to patch {label} (its patches are taken back, so the game's code runs): {e}");
             }
         }
 
         SlowPathLog.Init();
-        Try("PathFinderJob.Execute", () =>
+        Try("PathFinderJob.Execute", harmony =>
         {
             CopyPins.Require("fast path search", AccessTools.Method(typeof(PathFinderJob), nameof(PathFinderJob.Execute))); // v1.0.30 (audit B2)
             harmony.Patch(
@@ -53,40 +55,40 @@ public static class Patches
         }
         catch (Exception e) { Log.Warning("[BigMapPathing] Path search self-check unavailable: " + e.Message); }
 
-        Try("PathFinder.PathFinderTick", () => harmony.Patch(
+        Try("PathFinder.PathFinderTick", harmony => harmony.Patch(
             AccessTools.Method(typeof(PathFinder), nameof(PathFinder.PathFinderTick)),
             prefix: new HarmonyMethod(typeof(Patches), nameof(Tick_Prefix)),
             postfix: new HarmonyMethod(typeof(Patches), nameof(Tick_Postfix))));
 
-        Try("PathFinder.ScheduleBatchedPathJobs", () =>
+        Try("PathFinder.ScheduleBatchedPathJobs", harmony =>
         {
             tmpCurrentWorkRef = AccessTools.FieldRefAccess<PathFinder, List<PathRequest>>("tmpCurrentWork");
             harmony.Patch(AccessTools.Method(typeof(PathFinder), "ScheduleBatchedPathJobs"),
                 prefix: new HarmonyMethod(typeof(Patches), nameof(Schedule_Prefix)));
         });
 
-        Try("PathFinder.ScheduleGridJob", () => harmony.Patch(
+        Try("PathFinder.ScheduleGridJob", harmony => harmony.Patch(
             AccessTools.Method(typeof(PathFinder), "ScheduleGridJob"),
             prefix: new HarmonyMethod(typeof(Patches), nameof(GridJob_Prefix))));
 
-        Try("PathFinderMapData.GatherData", () => harmony.Patch(
+        Try("PathFinderMapData.GatherData", harmony => harmony.Patch(
             AccessTools.Method(typeof(PathFinderMapData), nameof(PathFinderMapData.GatherData)),
             prefix: new HarmonyMethod(typeof(Patches), nameof(Gather_Prefix)),
             postfix: new HarmonyMethod(typeof(Patches), nameof(Gather_Postfix))));
-        Try("ConnectivitySource.UpdateIncrementally (path-cost upkeep)", () =>
+        Try("ConnectivitySource.UpdateIncrementally (path-cost upkeep)", harmony =>
         {
             CopyPins.Require("path-cost upkeep", AccessTools.Method(typeof(ConnectivitySource), nameof(ConnectivitySource.UpdateIncrementally)));
             ConnectivityFast.Apply(harmony);
         });
-        Try("Path-cost upkeep probe (hitch catcher)", () => GatherProbe.Apply(harmony));
-        Try("FoodUtility.BestFoodSourceOnMap (starving animals' whole-map food search)", () => StarvingFoodScan.Apply(harmony));
-        Try("RefuelWorkGiverUtility.FindBestFuel (refuel: fuel kind first)", () => FuelSearchFast.Apply(harmony));
-        Try("RefuelWorkGiverUtility.CanRefuel (refuelling waits until fuel appears)", () => RefuelWake.Apply(harmony));
-        Try("PawnApparelGenerator.GenerateSpecificRequiredApparel (required clothes narrowed first)", () => ReqApparelFast.Apply(harmony));
-        Try("PawnsFinder all-characters list (reused during pawn generation)", () => PawnListReuse.Apply(harmony));
-        Try("MemoryUtility.ClearAllMapsAndWorld (forget the game that was left)", () => GameReset.Apply(harmony));
+        Try("Path-cost upkeep probe (hitch catcher)", harmony => GatherProbe.Apply(harmony));
+        Try("FoodUtility.BestFoodSourceOnMap (starving animals' whole-map food search)", harmony => StarvingFoodScan.Apply(harmony));
+        Try("RefuelWorkGiverUtility.FindBestFuel (refuel: fuel kind first)", harmony => FuelSearchFast.Apply(harmony));
+        Try("RefuelWorkGiverUtility.CanRefuel (refuelling waits until fuel appears)", harmony => RefuelWake.Apply(harmony));
+        Try("PawnApparelGenerator.GenerateSpecificRequiredApparel (required clothes narrowed first)", harmony => ReqApparelFast.Apply(harmony));
+        Try("PawnsFinder all-characters list (reused during pawn generation)", harmony => PawnListReuse.Apply(harmony));
+        Try("MemoryUtility.ClearAllMapsAndWorld (forget the game that was left)", harmony => GameReset.Apply(harmony));
 
-        Try("ListerThings.RemoveSwap", () =>
+        Try("ListerThings.RemoveSwap", harmony =>
         {
             CopyPins.Require("fast list removal", AccessTools.Method(typeof(ListerThings), "RemoveSwap"));
             harmony.Patch(
@@ -94,7 +96,7 @@ public static class Patches
             prefix: new HarmonyMethod(typeof(FastListRemove), nameof(FastListRemove.Prefix)) { priority = Priority.Low });
         });
 
-        Try("ThingOwner<Thing>.Remove", () =>
+        Try("ThingOwner<Thing>.Remove", harmony =>
         {
             CopyPins.Require("fast spawned-things removal", AccessTools.Method(typeof(ThingOwner<Thing>), "Remove", new[] { typeof(Thing) }));
             FastSpawnedRemove.Init();
@@ -105,47 +107,47 @@ public static class Patches
 
 
         // ---- v0.8: map systems ----
-        Try("Herd simulation (wake-up hooks)", () => HerdLod.Apply(harmony));
-        Try("Pawn graphics warm-up", () => PawnPrewarm.Apply(harmony));
-        Try("Off-screen wander jumps", () => WanderJump.Apply(harmony));
-        Try("Bills from storage", () => BillScan.Apply(harmony));
-        Try("Bill wake-up", () => BillWake.Apply(harmony));
-        Try("Faster map labels", () =>
+        Try("Herd simulation (wake-up hooks)", harmony => HerdLod.Apply(harmony));
+        Try("Pawn graphics warm-up", harmony => PawnPrewarm.Apply(harmony));
+        Try("Off-screen wander jumps", harmony => WanderJump.Apply(harmony));
+        Try("Bills from storage", harmony => BillScan.Apply(harmony));
+        Try("Bill wake-up", harmony => BillWake.Apply(harmony));
+        Try("Faster map labels", harmony =>
         {
             CopyPins.Require("faster map labels", AccessTools.Method(typeof(ThingOverlays), nameof(ThingOverlays.ThingOverlaysOnGUI)));
             OverlayFast.Apply(harmony);
         });
-        Try("Fast plant region walks", () => PlantBfs.Apply(harmony));
-        Try("Faster ground weather visits", () => GroundFast.Apply(harmony));
-        Try("Faster all-things work scans", () => LazyScan.Apply(harmony));
-        Try("Spread map redraws", () => SectionSpread.Apply(harmony));
-        Try("Map drawing speed-ups", () => DrawFast.Apply(harmony));
-        Try("Check only things near the view", () => NearThings.Apply(harmony));
-        Try("Workbench pre-check", () => BillPrecheck.Apply(harmony));
-        Try("Dubs Bad Hygiene: sewage cells", () => DbhCompat.Apply(harmony));
-        Try("Small exact checks (drill, repair list, temperature, fire start)", () => SmallFast.Apply(harmony));
-        Try("Faster random quest pick", () => QuestPickFast.Apply(harmony));
-        Try("Item accessibility counted once", () => ItemAccessFast.Apply(harmony));
-        Try("Work search pawn filter", () => WorkScanFilter.Apply(harmony));
-        Try("Hunting check", () => HuntCheckFast.Apply(harmony));
-        Try("Stack merging", () => MergeFast.Apply(harmony));
-        Try("Mood total", () => MoodTotalFast.Apply(harmony));
-        Try("Wealth base prices", () => WealthPriceMemo.Apply(harmony));
-        Try("Pawns held in containers", () => HeldPawnsCache.Apply(harmony));
-        Try("Out-of-memory recorder", MemoryWatch.Start); // v0.99.10
-        Try("Small path buffers", () => PathBuffers.Apply(harmony)); // v0.99.11
-        Try("Dark Ages rocks", () => DaRocks.Apply(harmony));
-        Try("Turret search trims", () => TurretIdle.Apply(harmony));
-        Try("Combat Extended stage 1", () => CeCompat.Apply(harmony));
+        Try("Fast plant region walks", harmony => PlantBfs.Apply(harmony));
+        Try("Faster ground weather visits", harmony => GroundFast.Apply(harmony));
+        Try("Faster all-things work scans", harmony => LazyScan.Apply(harmony));
+        Try("Spread map redraws", harmony => SectionSpread.Apply(harmony));
+        Try("Map drawing speed-ups", harmony => DrawFast.Apply(harmony));
+        Try("Check only things near the view", harmony => NearThings.Apply(harmony));
+        Try("Workbench pre-check", harmony => BillPrecheck.Apply(harmony));
+        Try("Dubs Bad Hygiene: sewage cells", harmony => DbhCompat.Apply(harmony));
+        Try("Small exact checks (drill, repair list, temperature, fire start)", harmony => SmallFast.Apply(harmony));
+        Try("Faster random quest pick", harmony => QuestPickFast.Apply(harmony));
+        Try("Item accessibility counted once", harmony => ItemAccessFast.Apply(harmony));
+        Try("Work search pawn filter", harmony => WorkScanFilter.Apply(harmony));
+        Try("Hunting check", harmony => HuntCheckFast.Apply(harmony));
+        Try("Stack merging", harmony => MergeFast.Apply(harmony));
+        Try("Mood total", harmony => MoodTotalFast.Apply(harmony));
+        Try("Wealth base prices", harmony => WealthPriceMemo.Apply(harmony));
+        Try("Pawns held in containers", harmony => HeldPawnsCache.Apply(harmony));
+        Try("Out-of-memory recorder", _ => MemoryWatch.Start()); // v0.99.10
+        Try("Small path buffers", harmony => PathBuffers.Apply(harmony)); // v0.99.11
+        Try("Dark Ages rocks", harmony => DaRocks.Apply(harmony));
+        Try("Turret search trims", harmony => TurretIdle.Apply(harmony));
+        Try("Combat Extended stage 1", harmony => CeCompat.Apply(harmony));
         System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(SelfChecks).TypeHandle);
         Rewrites.CheckWhenLoaded(); // after every mod has patched: replaced methods that another mod rewrites are left to the game
-        Try("Fast plant cluster lookup", () => ClusterIndex.Apply(harmony));
-        Try("Lower-order plant memo", () => LowerOrderMemo.Apply(harmony));
-        Try("Combat Extended: faster new maps", () => CEDefer.Apply(harmony));
-        Try("Fast district and room bookkeeping", () => FastMembership.Apply(harmony));
-        Try("Interface options and trims (hooked in only while on)", UiHooks.Register); // v1.0.33 (audit K13): trims moved there
-        Try("Plant batching", () => PlantBatch.Apply(harmony));
-        Try("FreezeManager.DoCellSteadyEffects", () =>
+        Try("Fast plant cluster lookup", harmony => ClusterIndex.Apply(harmony));
+        Try("Lower-order plant memo", harmony => LowerOrderMemo.Apply(harmony));
+        Try("Combat Extended: faster new maps", harmony => CEDefer.Apply(harmony));
+        Try("Fast district and room bookkeeping", harmony => FastMembership.Apply(harmony));
+        Try("Interface options and trims (hooked in only while on)", _ => UiHooks.Register()); // v1.0.33 (audit K13): trims moved there
+        Try("Plant batching", harmony => PlantBatch.Apply(harmony));
+        Try("FreezeManager.DoCellSteadyEffects", harmony =>
         {
             MapTrims.InitFreeze();
             harmony.Patch(AccessTools.Method(typeof(FreezeManager), nameof(FreezeManager.DoCellSteadyEffects)),
@@ -153,11 +155,11 @@ public static class Patches
         });
 
         // ---- v0.8: world size + new ideas ----
-        Try("Map.MapPostTick (plant thinning, corpse cleanup)", () => harmony.Patch(AccessTools.Method(typeof(Map), nameof(Map.MapPostTick)),
+        Try("Map.MapPostTick (plant thinning, corpse cleanup)", harmony => harmony.Patch(AccessTools.Method(typeof(Map), nameof(Map.MapPostTick)),
             postfix: new HarmonyMethod(typeof(WorldTrims), nameof(WorldTrims.MapPostTick_Postfix))));
 
         // ---- v0.10 ----
-        Try("GasGrid (fast gas)", () =>
+        Try("GasGrid (fast gas)", harmony =>
         {
             CopyPins.Require("fast gas", AccessTools.Method(typeof(GasGrid), nameof(GasGrid.Tick)));
             FastGas.Init();
@@ -177,7 +179,7 @@ public static class Patches
                 prefix: new HarmonyMethod(typeof(FastGas), nameof(FastGas.Tick_Prefix)) { priority = Priority.Low });
         });
 
-        Try("TempTerrainManager.Tick (fast ice)", () =>
+        Try("TempTerrainManager.Tick (fast ice)", harmony =>
         {
             CopyPins.Require("fast ice", AccessTools.Method(typeof(RimWorld.TempTerrainManager), nameof(RimWorld.TempTerrainManager.Tick)));
             FastIce.Init();
@@ -189,19 +191,19 @@ public static class Patches
         });
 
         // ---- v0.12: colony + UI ----
-        Try("ReservationManager (fast reservation checks)", () =>
+        Try("ReservationManager (fast reservation checks)", harmony =>
         {
             CopyPins.Require("fast reservation checks", AccessTools.Method(typeof(Verse.AI.ReservationManager), nameof(Verse.AI.ReservationManager.CanReserve)),
                 AccessTools.Method(typeof(Verse.AI.ReservationManager), nameof(Verse.AI.ReservationManager.CanReserveStack)));
             ReservationIndex.Apply(harmony);
         });
-        ColonyFast.Apply(harmony, Try);
-        Try("Text.CalcSize/CalcHeight (UI text cache)", () => TextCache.Apply(harmony));
-        Try("JobGiver_Work (work search memory, hooked in only while on)", () => WorkSkip.Sync());
+        ColonyFast.Apply(Try);
+        Try("Text.CalcSize/CalcHeight (UI text cache)", harmony => TextCache.Apply(harmony));
+        Try("JobGiver_Work (work search memory, hooked in only while on)", harmony => WorkSkip.Sync());
 
-        Try("CellFinder.TryFindRandomReachableCellNearPosition (swarm stragglers)", () => NearCellFast.Apply(harmony));
-        Try("PawnApparelGenerator (faster outfit picks)", () => ApparelFast.Apply(harmony));
-        Try("Mod grids on save (skip empty)", () => SaveTrims.Apply(harmony));
+        Try("CellFinder.TryFindRandomReachableCellNearPosition (swarm stragglers)", harmony => NearCellFast.Apply(harmony));
+        Try("PawnApparelGenerator (faster outfit picks)", harmony => ApparelFast.Apply(harmony));
+        Try("Mod grids on save (skip empty)", harmony => SaveTrims.Apply(harmony));
 
         Status = failed.Count == 0 ? $"all {ok.Count} patches OK" : $"{ok.Count} OK, FAILED: {string.Join(", ", failed)}";
         // v0.29: show the garbage collector's settings once (to check RimWorld.runtimeconfig.json GC changes took effect).
@@ -215,21 +217,7 @@ public static class Patches
         }
         catch (Exception e) { Log.Message($"[BigMapPathing] GC settings unavailable: {e.Message}"); }
         try { Log.Message("[BigMapPathing] " + GcTuner.StartupStatus()); } catch { }
-        Log.Message($"[BigMapPathing] v{BigMapPathingMod.ModVersion} loaded. {Status}. Fast reset: {BigMapPathingMod.Settings.fastReset}. Fast list removal: {BigMapPathingMod.Settings.fastListRemove}. Fast spawned search: {BigMapPathingMod.Settings.fastSpawnedSearch}. Wildlife LOD: {BigMapPathingMod.Settings.wildlifeLod} (every {BigMapPathingMod.Settings.lodInterval}). Stats: {Stats.FilePath}");
-    }
-
-    /// <summary>Every (game method, our patch method) pair this Harmony id has installed right now.</summary>
-    private static HashSet<(System.Reflection.MethodBase, System.Reflection.MethodInfo)> Ours(Harmony h)
-    {
-        var set = new HashSet<(System.Reflection.MethodBase, System.Reflection.MethodInfo)>();
-        foreach (var m in h.GetPatchedMethods())
-        {
-            var info = Harmony.GetPatchInfo(m);
-            if (info == null) continue;
-            foreach (var list in new[] { info.Prefixes, info.Postfixes, info.Transpilers, info.Finalizers })
-                foreach (var p in list) if (p.owner == h.Id) set.Add((m, p.PatchMethod));
-        }
-        return set;
+        Log.Message($"[BigMapPathing] v{BigMapPathingMod.ModVersion} loaded. {Status}, in {clock.ElapsedMilliseconds} ms. Fast reset: {BigMapPathingMod.Settings.fastReset}. Fast list removal: {BigMapPathingMod.Settings.fastListRemove}. Fast spawned search: {BigMapPathingMod.Settings.fastSpawnedSearch}. Wildlife LOD: {BigMapPathingMod.Settings.wildlifeLod} (every {BigMapPathingMod.Settings.lodInterval}). Stats: {Stats.FilePath}");
     }
 
     // Runs on job worker threads.

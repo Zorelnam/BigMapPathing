@@ -74,10 +74,19 @@ public static class DrawFast
     }
 
     // ---------------- 1. changed-section check ----------------
+    private static int safeCheckMs;
+    private static string safeSig = "";
+    private static List<MethodBase> safeWatched = new();
     private static bool Safe()
     {
+        if (safe == 1 && unchecked(Environment.TickCount - safeCheckMs) > 10000) // v1.0.48: mods that patch during play, like DrawSafe
+        {
+            safeCheckMs = Environment.TickCount;
+            if (Sig(safeWatched) != safeSig) safe = -1;
+        }
         if (safe >= 0) return safe == 1;
         safe = 0;
+        safeCheckMs = Environment.TickCount;
         try
         {
             var update = AccessTools.Method(typeof(MapDrawer), nameof(MapDrawer.MapMeshDrawerUpdate_First));
@@ -94,6 +103,8 @@ public static class DrawFast
                     if (!p.owner.StartsWith("gabri.bigmappathing") && !SkipsUnchanged(p.PatchMethod))
                     { NotSafeReason = $"another mod's hook on the section check ({p.owner}) may act on unchanged sections"; return false; }
             }
+            safeWatched = new List<MethodBase> { update, tryUpdate };
+            safeSig = Sig(safeWatched);
             safe = 1;
             return true;
         }
@@ -258,10 +269,11 @@ public static class DrawFast
     private static bool drawLogged;
     private static string drawSig = "";
     private static readonly List<MethodBase> drawWatched = new();
-    private static string DrawSig()
+    private static string DrawSig() => Sig(drawWatched);
+    private static string Sig(List<MethodBase> watched)
     {
         var sb = new System.Text.StringBuilder();
-        foreach (var m in drawWatched)
+        foreach (var m in watched)
         {
             var i = Harmony.GetPatchInfo(m);
             sb.Append(i == null ? "-" : $"{i.Prefixes.Count},{i.Postfixes.Count},{i.Finalizers.Count},{i.Transpilers.Count}").Append(';');

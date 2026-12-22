@@ -162,7 +162,7 @@ public static class DaRocks
     public static void Damage_Postfix(ThingComp __instance)
     {
         try { var t = __instance.parent; if (t != null && parked.Contains(t) && !Quiet(t)) Unpark(t); }
-        catch (Exception e) { Log.ErrorOnce("[BigMapPathing] Dark Ages rocks: " + e.Message, 77140501); }
+        catch (Exception e) { Log.ErrorOnce("[BigMapPathing] Dark Ages rocks: " + e.Message, 77140504); }
     }
 
     /// <summary>From our MapPostTick postfix: every 250 ticks (offset by map) check parked rocks and park quiet ones.</summary>

@@ -55,7 +55,8 @@ public static class TurretIdle
             int now = tm.TicksGame;
             if (tm != tmSeen) { tmSeen = tm; lastEmpty.Clear(); } // bugcheck: ok R6 cleared only when the tick changes; a re-entrant call is in the same tick
             if (S.ceTurretIdleBeat && ceTurret != null && ceTurret.IsInstanceOfType(t) && !t.CurrentTarget.IsValid
-                && !t.IsHashIntervalTick(15)) // v1.0.47: the game's own turret beat, so a CE that adopts it can't miss ours
+                && !t.IsHashIntervalTick(15) && lastEmpty.TryGetValue(t.thingIDNumber, out int ceLast) && (uint)(now - ceLast) < 30u) // bugcheck: ok R1 cleared when the TickManager (game) changes
+                // v1.0.48: and never longer than 30 ticks, so a CE that starts asking on its own rhythm can't miss ours for good
             {
                 CeBeatSkips++;
                 __result = LocalTargetInfo.Invalid;
@@ -79,7 +80,7 @@ public static class TurretIdle
 
     public static void Postfix(Building_Turret __instance, LocalTargetInfo __result, bool __state)
     {
-        if (!__state || !S.turretIdleScan) return;
+        if (!__state) return;
         Searches++;
         try
         {

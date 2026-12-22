@@ -20,16 +20,16 @@ public static class ColonyFast
     private static BigMapPathingSettings S => BigMapPathingMod.Settings;
     public static long RegionMovesSkipped, BeautyHits, BeautyMisses, StoreHits, WorkPrechecksRejected;
 
-    public static void Apply(Harmony h, Action<string, Action> tryPatch)
+    public static void Apply(Action<string, Action<Harmony>> tryPatch)
     {
-        tryPatch("Thing.Position (region move skip)", () =>
+        tryPatch("Thing.Position (region move skip)", h =>
         {
             positionRef = AccessTools.FieldRefAccess<Thing, IntVec3>("positionInt");
             dirtyMesh = AccessTools.MethodDelegate<Action<Thing, Map>>(AccessTools.Method(typeof(Thing), "DirtyMapMesh", new[] { typeof(Map) }));
             h.Patch(AccessTools.PropertySetter(typeof(Thing), nameof(Thing.Position)),
                 prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Position_Prefix)) { priority = Priority.Low });
         });
-        tryPatch("Cell change tracking", () =>
+        tryPatch("Cell change tracking", h =>
         {
             thingGridMap = AccessTools.FieldRefAccess<ThingGrid, Map>("map");
             terrainGridMap = AccessTools.FieldRefAccess<TerrainGrid, Map>("map");
@@ -57,10 +57,10 @@ public static class ColonyFast
             h.Patch(AccessTools.Method(typeof(Verse.AI.Group.PsychicRitualToil_InvokeHorax), nameof(Verse.AI.Group.PsychicRitualToil_InvokeHorax.ConsumeRequiredOffering)), prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Offering_Prefix)));
             LongEventHandler.ExecuteWhenFinished(CheckBeautyStat); // the stat defs are loaded after this mod's constructor
         });
-        tryPatch("BeautyUtility.AverageBeautyPerceptible (beauty cache)", () =>
+        tryPatch("BeautyUtility.AverageBeautyPerceptible (beauty cache)", h =>
             h.Patch(AccessTools.Method(typeof(BeautyUtility), nameof(BeautyUtility.AverageBeautyPerceptible)),
                 prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Beauty_Prefix)) { priority = Priority.Low }));
-        tryPatch("StoreUtility.NoStorageBlockersIn (full storage cells)", () =>
+        tryPatch("StoreUtility.NoStorageBlockersIn (full storage cells)", h =>
         {
             var m = AccessTools.Method(typeof(StoreUtility), "NoStorageBlockersIn");
             // v1.0.25 (audit C2-4): our "full for every item" uses the game's own rule; a mod that changes that rule or
@@ -78,7 +78,7 @@ public static class ColonyFast
                 prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Store_Prefix)) { priority = Priority.Low },
                 postfix: new HarmonyMethod(typeof(ColonyFast), nameof(Store_Postfix)));
         });
-        tryPatch("SituationalThoughtHandler.UpdateAllMoodThoughts (mood lookup)", () =>
+        tryPatch("SituationalThoughtHandler.UpdateAllMoodThoughts (mood lookup)", h =>
         {
             thoughtsDirtyRef = AccessTools.FieldRefAccess<SituationalThoughtHandler, bool>("thoughtsDirty");
             cachedThoughtsRef = AccessTools.FieldRefAccess<SituationalThoughtHandler, List<Thought_Situational>>("cachedThoughts");
@@ -86,7 +86,7 @@ public static class ColonyFast
             h.Patch(AccessTools.Method(typeof(SituationalThoughtHandler), "UpdateAllMoodThoughts"),
                 prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Mood_Prefix)) { priority = Priority.Low });
         });
-        tryPatch("GenClosest global searches (validity before reachability)", () =>
+        tryPatch("GenClosest global searches (validity before reachability)", h =>
         {
             int n = 0;
             foreach (Type nested in typeof(GenClosest).GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public))
@@ -288,7 +288,13 @@ public static class ColonyFast
     private static bool Fresh(Cells cs, int idx, int at, int tick, int maxAge, int now, bool roomsMatter) =>
         at != 0 && cs.stamp[idx] <= at && (roomsMatter ? cs.global <= at : cs.storeGlobal <= at) && (maxAge == 0 || (uint)(now - tick) < (uint)maxAge);
 
-    public static void GridCell_Postfix(ThingGrid __instance, IntVec3 c) => Bump(thingGridMap(__instance), c);
+    // v1.0.48: a pawn stepping in or out changes neither (1.7.5041 CellBeauty skips its category; NoStorageBlockersIn only
+    // minds what can be stored, a frame, or something not standable, which a vehicle can be)
+    public static void GridCell_Postfix(ThingGrid __instance, Thing t, IntVec3 c)
+    {
+        if (t is Pawn && t.def.passability == Traversability.Standable && t.def.entityDefToBuild == null) return;
+        Bump(thingGridMap(__instance), c);
+    }
 
     // v1.0.25 (audit C2-4): the absorbed stack (other) shrinks too; if it lies in a cell, that cell changed
     public static void Absorb_Postfix(Thing __instance, Thing other)
@@ -693,9 +699,11 @@ public static class ColonyFast
             foreach (var ins in C)
                 if (ins.operand is System.Reflection.Emit.Label l && (A.Any(x => x.labels.Contains(l)) || B.Any(x => x.labels.Contains(l))))
                     throw new Exception("jump back into the checks");
-            System.Reflection.Emit.Label aStart = il.DefineLabel();
             foreach (var ins in B)
-                if (ins.operand is System.Reflection.Emit.Label l) { if (!code[cStart].labels.Contains(l)) throw new Exception("extra branch in the job part"); ins.operand = aStart; }
+                if (ins.operand is System.Reflection.Emit.Label l && !code[cStart].labels.Contains(l)) throw new Exception("extra branch in the job part");
+            // everything is checked: only now change the code
+            System.Reflection.Emit.Label aStart = il.DefineLabel();
+            foreach (var ins in B) if (ins.operand is System.Reflection.Emit.Label) ins.operand = aStart;
             code[iReach + 1].operand = toC;            // A passes straight on to C
             B[0].labels.Remove(toB);                   // nothing jumps to B any more
             B[0].labels.AddRange(A[0].labels);         // B is the new start
