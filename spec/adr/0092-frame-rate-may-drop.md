@@ -13,7 +13,7 @@ get what they use plus 15%, so the frame rate doesn't hop: the first version did
 frame limit is set, so the pictures stay evenly spaced.
 
 ## Consequences
-From the measured times: zoomed far out about 26% more TPS, 200 pawns in view about 48%, all of session 2 about 12%, session 1 nothing. Not measured in play. The picture is less smooth in those moments; that is why it is an option.
+From the measured times: zoomed far out about 26% more TPS, 200 pawns in view about 48%, all of session 2 about 12%, session 1 nothing. Measured on v1.0.58: ticks got 63% of the time at 18 ms of drawing (about 45% at fixed 30 FPS), no hopping; at 27 ms the 20 FPS limit is reached and they get 44-45%. The picture is less smooth in those moments; that is why it is an option.
 Real-time test: Tests/pacetest (20 FPS and 35 ms of ticks at 14.5 ms of drawing; back to 30 at 6 ms; no hopping; 30 while paused).
 
 ## References

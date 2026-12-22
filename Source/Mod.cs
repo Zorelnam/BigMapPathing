@@ -92,6 +92,7 @@ public class BigMapPathingSettings : ModSettings
     public int sectionsPerFrame = 0; // v0.65
     public bool fastSectionScan = true, offscreenFacing = false; // v0.69
     public bool fastMapDraw = true; // v0.70
+    public bool fastDrawOrder = true, keepMapPieces, keepCorpses; // v1.0.59 (ADR-0094)
     public bool selfChecks = true; // v0.71
     public bool fastThingCull = true, billPrecheck = true; // v0.72
     public bool watchUnknownHooks = true; // v0.78
@@ -294,6 +295,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref sectionsPerFrame, "sectionsPerFrame", 0);
         Scribe_Values.Look(ref fastSectionScan, "fastSectionScan", true);
         Scribe_Values.Look(ref fastMapDraw, "fastMapDraw", true);
+        Scribe_Values.Look(ref fastDrawOrder, "fastDrawOrder", true); Scribe_Values.Look(ref keepMapPieces, "keepMapPieces", false); Scribe_Values.Look(ref keepCorpses, "keepCorpses", false);
         Scribe_Values.Look(ref selfChecks, "selfChecks", true);
         Scribe_Values.Look(ref fastThingCull, "fastThingCull", true);
         Scribe_Values.Look(ref billPrecheck, "billPrecheck", true);
@@ -405,7 +407,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.58";
+    public const string ModVersion = "1.0.59";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -910,6 +912,10 @@ public class BigMapPathingMod : Mod
             "Every frame the game checks every live-drawn thing on the map (items, machines, pawns, projectiles...) to see whether it's on screen: the largest frame cost left on a big map. Things are kept sorted by map area, so only the ones near the view (plus all pawns and anything that always draws) are checked, in the game's order, by the game's own code. Same picture. Off by itself if another mod rewrites this drawing; the self-check compares with the full check now and then. Status: " + NearThings.Status());
         Check(l, "Draw only the map near the view", ref s.fastMapDraw,
             "Every frame the game walks every part of the map (about 4,000 on 1000x1000) to draw it: parts in view draw everything, and every other part asks its shadow layers whether their shadows reach into view, about 8,000 questions per frame (~1.2 ms). Now only the parts near the view and its shadows are walked, in the same order; the rest could not draw anything anyway. Same picture. Stays off by itself if a mod adds its own off-screen drawing layer or hooks into this. " + (DrawFast.DrawNotSafeReason.Length > 0 ? "Currently off: " + DrawFast.DrawNotSafeReason + ". " : "") + "Map parts not visited: " + DrawFast.SectionsNotVisited.ToString("N0"));
+        Check(l, "Draw calls put in order without sorting", ref s.fastDrawOrder,
+            "After the game's part of every frame, the engine goes through everything that is drawn: it sorts it, works out which see-through thing lies above which, and makes a record of each. On the player's colony zoomed all the way out (22 Dec) that was 18,900 pieces and 12 ms per frame, 5 of them sorting. The pieces already arrive in the right order, so now they are only sorted when they aren't, and see-through things are ranked by their height itself. Same picture; the self-check compares with the engine's own order. Status: " + DrawOrder.G.StatusText!());
+        Check(l, "Unchanged map pieces stay with the engine (new)", ref s.keepMapPieces,
+            "The game hands every piece of the map in view to the engine again for every frame, although almost none of them changed. The engine can keep finished pieces; the game doesn't use that. With this on, each piece is compared with what it was made from (its shape, material and place), and only changed ones are handed over again. Same picture and order. Needs \"Draw only the map near the view\" and \"Draw calls put in order without sorting\". Stays off by itself if another mod changes how the map is drawn. New in v1.0.59: if the map flickers or something is missing, switch it off here (works at once). Status: " + KeptDrawing.G.StatusText!() + (KeptDrawing.Shown > 0 ? $"; pieces kept in the last frame: {KeptDrawing.Shown:N0}" : ""));
         Check(l, "Faster changed-map check", ref s.fastSectionScan,
             "Every frame the game asks every part of the map (about 4,000 on 1000x1000) whether it changed, twice, through a method call each. Parts that haven't changed are now skipped without the call, which is all the call would do for them. Same result. Stays off by itself if another mod's code on that call could act on unchanged parts. " + (DrawFast.NotSafeReason.Length > 0 ? "Currently off: " + DrawFast.NotSafeReason + ". " : "") + "Calls skipped: " + DrawFast.SectionCallsSkipped.ToString("N0"));
         Check(l, "Faster map labels", ref s.fastOverlays,
@@ -923,6 +929,10 @@ public class BigMapPathingMod : Mod
         Check(l, "Cache UI text measurement", ref s.guiTextCache,
             "Windows and labels measure the same text every frame. Sizes are remembered per font, size, wrapping, text and width. Nothing on screen changes; smoother UI, especially in big lists.");
         Check(l, "Fewer fish shadows (visual only: about a quarter as many)", ref s.fewerFishShadows);
+
+        Section(l, "Corpses (trim)");
+        Check(l, "Corpses' drawing kept for a few seconds (new)", ref s.keepCorpses,
+            "The game draws every corpse in view from scratch for every frame. On the player's old battlefield (22 Dec) that was 474 bodies in about 25 pieces each: a third of all drawing with the map zoomed all the way out. With this on, a corpse is drawn once by the game (with everything other mods add to it), and that is shown again until the corpse moves, the game marks its look as changed, or up to 5 seconds have passed. A change that a mod makes without telling the game can show that much later. Corpses that look different every time are drawn as before. Needs \"Draw only the map near the view\" and \"Draw calls put in order without sorting\". Status: " + KeptDrawing.GCorpses.StatusText!() + (KeptDrawing.ShownCorpses > 0 ? $"; in the last frame {KeptDrawing.ShownCorpses:N0} corpses shown again, {KeptDrawing.LiveCorpses:N0} of a changing kind drawn as before" : ""));
 
         Section(l, "Alert checks (trim)");
         s.alertCheckMs = IntSlider(l, s.alertCheckMs == 0 ? "Alert checks: every frame (vanilla)" : $"Alert checks: at most every {s.alertCheckMs} ms", s.alertCheckMs, 0, 1000,

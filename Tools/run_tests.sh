@@ -69,7 +69,9 @@ if [ -n "$FW" ] && [ -f "$HARMONY" ]; then
     real="$refs -nowarn:CS1701,CS1702 -r:$HARMONY -r:$GAME/Assembly-CSharp.dll -r:$GAME/UnityStubs.dll -r:$GAME/RimWorld.dll -r:$CEDIR/CombatExtended.dll -r:1.7/Assemblies/BigMapPathing.dll"
     run10 starttest "$real" Tests/starttest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
     run10 patchtest "$real" Tests/patchtest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
-  else echo "skip starttest and patchtest: they need the game's own DLL folder and Combat Extended"; fi
+    # v1.0.59: a made-up map handed to the engine's own code with and without kept drawing
+    run10 drawtest "$real -r:$GAME/Waylith.dll -r:$GAME/Brutal.Vulkan.dll -r:$GAME/Brutal.Vulkan.Abstractions.dll -r:$GAME/Brutal.Vulkan.Vma.dll" Tests/drawtest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
+  else echo "skip starttest, patchtest and drawtest: they need the game's own DLL folder and Combat Extended"; fi
 else echo "skip fingertest: needs .NET 10 and 0Harmony.dll"; fi
 rm -rf "$OUT"
 exit $fail

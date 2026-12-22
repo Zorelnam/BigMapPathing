@@ -65,6 +65,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `CompSuppressable.CompTickInterval` | CombatProfiler (timer) |
 | `CompTacticalManager.TryStartCastChecks` | CombatProfiler (timer) |
 | `ConnectivitySource.UpdateIncrementally` | ConnectivityFast (postfix), ConnectivityFast (prefix) |
+| `Corpse.DynamicDrawPhaseAt` | KeptDrawing (finalizer), KeptDrawing (postfix), KeptDrawing (prefix) |
 | `CoverUtility.CalculateOverallBlockChance` | CombatProfiler (timer) |
 | `DangerTracker.ExposeData` | SaveTrims (prefix) |
 | ⚠ `DesignationManager.AddDesignation` | HerdLod (postfix), WorkSkip (postfix) |
@@ -114,6 +115,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `GizmoGridDrawer.DrawGizmoGridFor` | ButtonRefresh (postfix), ButtonRefresh (prefix), UiProfiler (timer) |
 | `GlobalControls.GlobalControlsOnGUI` | UiProfiler (timer) |
 | `GlobalRendererUtility.UpdateGlobalShadersParams` | MapProfiler (timer) |
+| `GlobalTextureAtlasManager.TryMarkPawnFrameSetDirty` | KeptDrawing (postfix) |
 | `Harmony_Thing_SpawnSetup.Postfix` | CEDefer (prefix) |
 | `HaulAIUtility.HaulToStorageJob` | PawnProfiler (timer) |
 | `HaulAIUtility.PawnCanAutomaticallyHaulFast` | PawnProfiler (timer) |
@@ -158,6 +160,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `MapDrawer.DrawMapMesh` | DrawFast (prefix) |
 | `MapDrawer.MapMeshDrawerUpdate_First` | DrawFast (prefix) |
 | `MapDrawer.RegenerateEverythingNow` | MapProfiler (timer) |
+| `MapDrawLayer.DrawLayer` | KeptDrawing (prefix) |
 | `MapEdgeClipDrawer.DrawClippers` | MapTrims (prefix) |
 | `MapFileCompressor.BuildCompressedString` | SpikeProfiler (timer) |
 | `MapFileCompressor.ExposeData` | SpikeProfiler (timer) |
@@ -177,7 +180,8 @@ features hook the same method (fine when intended; check the order/priority and 
 | `MeditationUtility.SafeEnvironmentalConditions` | PawnProfiler (timer) |
 | `MemoryUtility.ClearAllMapsAndWorld` | GameReset (postfix) |
 | `MentalStateHandler.TryStartMentalState` | HerdLod (postfix) |
-| `MeshDrawSubmission.CaptureSnapshot` | MapProfiler (timer) |
+| `MeshDrawSubmission.CaptureSnapshot` | DrawOrder (transpiler), MapProfiler (timer) |
+| `MeshDrawSubmission.CopyPendingCommands` | KeptDrawing (postfix) |
 | `MouseoverReadout.MouseoverReadoutOnGUI` | UiProfiler (timer) |
 | `MutantUtility.ResurrectAsShambler` | RateLog (postfix) |
 | `NaturalRandomQuestChooser.ChooseNaturalRandomQuest` | QuestPickFast (prefix) |
@@ -266,6 +270,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `PawnRenderer.EnsureGraphicsInitialized` | MapProfiler (timer) |
 | `PawnRenderer.RenderCache` | MapProfiler (timer) |
 | `PawnRenderer.RenderPawnAt` | MapProfiler (timer) |
+| `PawnRenderer.SetAllGraphicsDirty` | KeptDrawing (postfix) |
 | `PawnRenderTree.EnsureInitialized` | MapProfiler (timer) |
 | `PawnRenderTree.SetupDynamicNodes` | MapProfiler (timer) |
 | `PawnsFinder.get_AllMapsWorldAndTemporary_AliveOrDead` | PawnListReuse (postfix), PawnListReuse (prefix) |
@@ -449,6 +454,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **DbhCompat**: `MapComponent_Hygiene.spreadSewage`
 - **Diagnostics**: `JobGiver_Work.TryIssueJobPackage`, `RegionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms`
 - **DrawFast**: `MapDrawer.DrawMapMesh`, `MapDrawer.MapMeshDrawerUpdate_First`, `PostTickVisuals.ProcessPostTickVisuals`, `Section.?`
+- **DrawOrder**: `MeshDrawSubmission.CaptureSnapshot`
 - **EngineLab**: `Storyteller.StorytellerTick`
 - **ExosuitCompat**: `JobGiver_Work.PawnCanUseWorkGiver`
 - **FastGas**: `GasGrid.SetDirect (int-index overloads)`, `GasGrid.Tick`
@@ -468,6 +474,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **HuntCheckFast**: `CastPositionFinder.EvaluateCell`, `WorkGiver_HunterHunt.CanFindHuntingPosition`
 - **IdeoTrims**: `Ideo.IdeoTick`
 - **ItemAccessFast**: `PlayerItemAccessibilityUtility.Accessible`, `PlayerItemAccessibilityUtility.PossiblyAccessible`
+- **KeptDrawing**: `Corpse.DynamicDrawPhaseAt`, `GlobalTextureAtlasManager.TryMarkPawnFrameSetDirty`, `MapDrawLayer.DrawLayer`, `MeshDrawSubmission.CopyPendingCommands`, `PawnRenderer.SetAllGraphicsDirty`
 - **LateChecks**: `MapGenerator.GenerateMap`
 - **LayerProbe**: `Section.?`
 - **LazyScan**: `<every WorkGiver_Scanner subclass>.PotentialWorkThingsGlobal that filters AllThings by class`
@@ -534,6 +541,9 @@ features hook the same method (fine when intended; check the order/priority and 
 | CombatProfiler.cs:107 | `) All(t.FullName!, "TryFindShootingPosition", t.Name + ".TryFindShootingPosition (choose where to shoot from)")` |
 | Events.cs:30 | `h.Patch(m, postfix: new HarmonyMethod(typeof(Events), postfix))` |
 | GcEvents.cs:49 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GcEvents), nameof(Collect_Prefix)))` |
+| KeptDrawing.cs:65 | `h.Patch(compute, prefix: new HarmonyMethod(typeof(DrawOrder), nameof(Compute_Prefix)))` |
+| KeptDrawing.cs:358 | `h.Patch(map, transpiler: new HarmonyMethod(typeof(KeptDrawing), nameof(Map_Transpiler)))` |
+| KeptDrawing.cs:359 | `h.Patch(cameras, prefix: new HarmonyMethod(typeof(KeptDrawing), nameof(Cameras_Prefix)), finalizer: new HarmonyMethod(typeof(KeptDrawing), nameof(Cameras_Finali` |
 | LookupCounter.cs:80 | `h.Patch(m, prefix: new HarmonyMethod(p))` |
 | MapGenProfiler.cs:43 | `h.Patch(m, prefix: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Prefix)), finalizer: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Finalizer)))` |
 | MapGenProfiler.cs:99 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |

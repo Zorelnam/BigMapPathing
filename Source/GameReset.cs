@@ -91,12 +91,13 @@ public static class GameReset
         T("bill wake", BillWake.ForgetMap); T("bill search", BillScan.ForgetMap); T("graphics warm-up", PawnPrewarm.ForgetMap);
         T("work memory", WorkSkip.ForgetMap); T("labels", OverlayFast.ForgetMap); T("drawing", DrawFast.ForgetMap);
         T("wildlife", WildlifeLod.ForgetMap); T("near things", NearThings.ForgetMap); T("reservations", ReservationIndex.ForgetMap); T("cell caches", ColonyFast.ForgetMap); T("beat catch-up", Beats.ForgetMap);
-        T("building question", _ => SmallFast.ForgetBuildings());
+        T("building question", _ => SmallFast.ForgetBuildings()); T("kept drawing", KeptDrawing.ForgetMap);
         MapsForgotten++;
     }
 
     public static void Postfix()
     {
+        KeptDrawing.Clear(); // v1.0.59
         try { CalmAB.GameLeft(); } catch (Exception e) { Log.Warning("[BigMapPathing] Calm A/B: " + e.Message); } // v1.0.34: puts your settings back
         foreach (var fi in resolved)
         {

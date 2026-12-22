@@ -270,7 +270,7 @@ public static class DrawFast
     private static string drawSig = "";
     private static readonly List<MethodBase> drawWatched = new();
     private static string DrawSig() => Sig(drawWatched);
-    private static string Sig(List<MethodBase> watched)
+    internal static string Sig(List<MethodBase> watched)
     {
         var sb = new System.Text.StringBuilder();
         foreach (var m in watched)
@@ -381,13 +381,22 @@ public static class DrawFast
         int z0 = Math.Min(near.minZ, shadows.minZ), z1 = Math.Max(near.maxZ, shadows.maxZ);
         int j0 = Math.Max(0, x0 / Section.Size - 1), j1 = Math.Min(nx - 1, x1 / Section.Size + 1);
         int k0 = Math.Max(0, z0 / Section.Size - 1), k1 = Math.Min(nz - 1, z1 / Section.Size + 1);
+        bool ready = KeptDrawing.Begin(arr), kept = ready && KeptDrawing.KeepsPieces; // v1.0.59 (ADR-0094)
+        walk:
         for (int j = j0; j <= j1; j++)
             for (int k = k0; k <= k1; k++)
             {
                 Section section = arr[j, k];
+                if (kept)
+                {
+                    if (KeptDrawing.Draw(section, j * nz + k, view, view.Overlaps(section.Bounds))) continue;
+                    ready = kept = false; // it turned itself off after an error: nothing kept is shown, so all of it is drawn the usual way
+                    goto walk;
+                }
                 if (view.Overlaps(section.Bounds)) section.DrawSection();
                 else section.DrawDynamicSections(view);
             }
+        if (ready) KeptDrawing.End();
         SectionsNotVisited += (long)nx * nz - (long)(j1 - j0 + 1) * (k1 - k0 + 1);
         if (GDraw.Due()) CheckSkipped(arr, view, j0, j1, k0, k1); // would the game have drawn anything in the sections we skipped?
         if (SlotGlobal != null && SlotReach != null && SlotWalk != null)

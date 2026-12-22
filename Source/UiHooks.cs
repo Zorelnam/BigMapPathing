@@ -45,6 +45,10 @@ public static class UiHooks
         Add("labels", "Hide labels when zoomed out", () => S.cameraFeatures && S.zoomHideLabels, CameraFeatures.ApplyLabels);
         Add("tidy", "Tidy screen", () => S.tidyOn, ScreenTidy.Apply);
         Add("barpicture", "Colonist bar as a picture", () => S.barPictureMs > 0, BarPicture.Apply, BarPicture.Release); // v1.0.34 (audit K6)
+        // v1.0.59 (ADR-0094): in this order, the second and third need the first
+        Add("draworder", "Draw calls put in order without sorting", () => S.fastDrawOrder, DrawOrder.Apply, DrawOrder.Off);
+        Add("keptdrawing", "Unchanged map pieces stay with the engine", () => S.fastDrawOrder && (S.keepMapPieces || S.keepCorpses), KeptDrawing.Apply, KeptDrawing.Off);
+        Add("keptcorpses", "Corpses' drawing kept for a few seconds", () => S.fastDrawOrder && S.keepCorpses, KeptDrawing.ApplyCorpses, KeptDrawing.CorpsesOff);
         // v1.0.33 (audit K13): trims too. A switched-off trim then costs nothing at all (its hook isn't in the game's
         // code) and doesn't show up in other mods' compatibility checks. "Any" terms keep a hook until the state it
         // looks after is gone (herd followers released).

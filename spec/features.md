@@ -95,10 +95,13 @@ Code: WildlifeLod, Adaptive, HerdLod, WanderJump, PlantBatch, MapTrims, WinterTr
 | Fast wild plant spawning checks (map generation) | fastPlantClusters | E, on | v0.58-v0.64 | ClusterIndex + PlantBfs; v0.94.4: PlantBfs's replayed region walk stands aside when another mod patches RegionTraverser (True Levels' stair links) |
 
 ## Drawing and interface
-Code: DrawFast, NearThings, OverlayFast, PawnPrewarm, MapTrims (edge shading), TextCache, SectionSpread, UiTrims, CameraFeatures, ScreenTidy, BarPicture (GroupBar removed v1.0.32).
+Code: DrawFast, KeptDrawing, NearThings, OverlayFast, PawnPrewarm, MapTrims (edge shading), TextCache, SectionSpread, UiTrims, CameraFeatures, ScreenTidy, BarPicture (GroupBar removed v1.0.32).
 | Feature | Key | Type | Default | Since |
 |---|---|---|---|---|
 | Draw only the map near the view | fastMapDraw | E | on | v0.70; v0.94.6: other-mod check re-run every 10 s (SmashTools rewrites DrawMapMesh mid-game) |
+| Draw calls put in order without sorting | fastDrawOrder | E | on | v1.0.59 (ADR-0094): the engine's work after each frame. Calls are sorted only when they aren't in order; see-through things ranked by height instead of by sorting all heights. The two rows below need it |
+| Unchanged map pieces stay with the engine | keepMapPieces | E (new: off until the player has looked at it) | off (Maximum on) | v1.0.59 (ADR-0094): finished draw items kept between frames, handed over as one ready list; needs fastMapDraw and fastDrawOrder; aside when another mod hooks MapDrawLayer.DrawLayer, Section.DrawSection or the engine's hand-over |
+| Corpses' drawing kept for a few seconds | keepCorpses | T | off (Maximum on) | v1.0.59 (ADR-0094): drawn once by the game and all mods, shown again until moved, marked as changed, zoomed, or 10/40/160 frames old; changing ones drawn as before |
 | Faster changed-map (section) check | fastSectionScan | E | on | v0.69 |
 | Check only things near the view | fastThingCull | E | on | v0.72; v0.94.6: other-mod check re-run every 10 s (SmashTools rewrites DrawDynamicThings mid-game) |
 | Faster map labels (v0.99.13: runs alongside a rewrite that only swaps the per-thing label call, e.g. Field Tents; ADR-0044) | fastOverlays | E | on | v0.61 |

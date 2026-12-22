@@ -108,7 +108,7 @@ public static class SpeedTrims
             {
                 header = true;
                 // v1.0.28 (audit E3/E6): frame budget columns; an older file with fewer columns is kept aside
-                const string head = "time,speed,multiplier,targetTps,tps,fps,ticksPerFrame,simMsPerTick,simBusyPct,otherMsPerFrame,budgetMsMean,budgetMsMin,lateHalfToOneHalfMs,lateOver1_5Ms,lateOver8Ms,budgetEndedPct,notReady,handsOffFrames,afterTicksMs,waitForPictureMs,drawCalls,forcedSlowPct,pausedPct,adaptiveLevel\n";
+                const string head = "time,speed,multiplier,targetTps,tps,fps,ticksPerFrame,simMsPerTick,simBusyPct,otherMsPerFrame,budgetMsMean,budgetMsMin,lateHalfToOneHalfMs,lateOver1_5Ms,lateOver8Ms,budgetEndedPct,notReady,handsOffFrames,afterTicksMs,waitForPictureMs,drawCalls,keptPieces,forcedSlowPct,pausedPct,adaptiveLevel\n";
                 Stats.RotateIfHeaderChanged(FilePath, head.TrimEnd());
                 if (!File.Exists(FilePath)) File.AppendAllText(FilePath, head);
             }

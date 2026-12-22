@@ -198,7 +198,7 @@ public static class FrameCap
     private static float waitMs, ticksMs, freeMs;
     private static long handedOverAt;
     private static double waitSum, afterSum;
-    private static long drawCalls;
+    private static long drawCalls, keptCalls;
     private static int handed, framesSeen, framesSlowed, framesPaused;
 
     /// <summary>Milliseconds for this frame's ticks: until half a frame length before the picture is due, less what drawing
@@ -236,7 +236,7 @@ public static class FrameCap
         ticksEndedAt = 0;
         if (ms < 250f) AfterMs = AfterMs * 0.8f + ms * 0.2f; // longer: a window or a save, not drawing
         afterAvg = afterAvg * 0.95f + Math.Min(ms, 40f) * 0.05f;
-        afterSum += ms; handed++; drawCalls += FrameClock.DrawCalls;
+        afterSum += ms; handed++; drawCalls += FrameClock.DrawCalls; keptCalls += KeptDrawing.ShownNow;
         if (On && !HandsOff.Active && FrameClock.MsUntilDue() < 0f) NotReady++;
         handedOverAt = Stopwatch.GetTimestamp();
     }
@@ -274,13 +274,13 @@ public static class FrameCap
     }
 
     /// <summary>For speed.csv (every ~5 s): mean and lowest budget, late-frame counts, pictures not ready in time, hands-off frames, then with or
-    /// without steady frame rate: mean time after the ticks, mean wait for the render thread, draw calls per frame, share of frames the game held at speed 1 and share paused. Resets.</summary>
+    /// without steady frame rate: mean time after the ticks, mean wait for the render thread, draw calls per frame, kept pieces shown per frame (v1.0.59), share of frames the game held at speed 1 and share paused. Resets.</summary>
     public static string TakeCsv(System.Globalization.CultureInfo inv)
     {
         string r = FramesAdapted == 0 ? ",,,,," : string.Format(inv, "{0:F1},{1:F1},{2},{3},{4},{5:F0}",
             BudgetSum / FramesAdapted, BudgetMin, LateSmall, LateFrames, LateBig, FramesWithTicks > 0 ? 100.0 * BudgetFramesStopped / FramesWithTicks : 0);
-        r += string.Format(inv, ",{0},{1},{2:F1},{3:F1},{4:F0},{5:F0},{6:F0}", NotReady, HandsOff.Frames, handed > 0 ? afterSum / handed : 0, handed > 0 ? waitSum / handed : 0, handed > 0 ? drawCalls / handed : 0, framesSeen > 0 ? 100.0 * framesSlowed / framesSeen : 0, framesSeen > 0 ? 100.0 * framesPaused / framesSeen : 0);
-        afterSum = waitSum = 0; drawCalls = 0; handed = framesSeen = framesSlowed = framesPaused = 0;
+        r += string.Format(inv, ",{0},{1},{2:F1},{3:F1},{4:F0},{5:F0},{6:F0},{7:F0}", NotReady, HandsOff.Frames, handed > 0 ? afterSum / handed : 0, handed > 0 ? waitSum / handed : 0, handed > 0 ? drawCalls / handed : 0, handed > 0 ? keptCalls / handed : 0, framesSeen > 0 ? 100.0 * framesSlowed / framesSeen : 0, framesSeen > 0 ? 100.0 * framesPaused / framesSeen : 0);
+        afterSum = waitSum = 0; drawCalls = keptCalls = 0; handed = framesSeen = framesSlowed = framesPaused = 0;
         FramesAdapted = LateFrames = LateSmall = LateBig = NotReady = HandsOff.Frames = BudgetFramesStopped = FramesWithTicks = 0; BudgetSum = 0; BudgetMin = float.MaxValue;
         return r;
     }

@@ -68,13 +68,20 @@ static class Test
             try { a(); } catch (Exception e) { bad++; Console.WriteLine($"FAIL {name}: {e.GetBaseException()}"); }
         foreach (var m in log)
             if (!m.Contains("uninitialized DefOf") && !m.Contains("the engine's picture times can't be read")) { bad++; Console.WriteLine(m); } // those two need a running game
+        int options = 0;
+        foreach (var o in (System.Collections.IEnumerable)AccessTools.Field(typeof(UiHooks), "options").GetValue(null))
+        {
+            object Of(string f) => o.GetType().GetField(f, F).GetValue(o);
+            if (!((Func<bool>)Of("want"))()) continue;
+            if (Of("harmony") != null) options++; else { bad++; Console.WriteLine("not hooked in: " + Of("name")); }
+        }
         int timers = 0;
         foreach (var sc in (System.Collections.IEnumerable)AccessTools.Field(typeof(Profiler), "scopes").GetValue(null))
         {
             string name = (string)sc.GetType().GetField("Name", F).GetValue(sc), status = (string)sc.GetType().GetField("Status", F).GetValue(sc);
             if (status.EndsWith("timers OK")) timers += int.Parse(status.Split(' ')[0]); else { bad++; Console.WriteLine(name + ": " + status); }
         }
-        Console.WriteLine(bad == 0 ? $"starttest: {Patches.Status} with the Maximum speed preset, {timers} timers" : $"starttest: {bad} wrong ({Patches.Status})");
+        Console.WriteLine(bad == 0 ? $"starttest: {Patches.Status} with the Maximum speed preset, {options} of the options that are hooked in only while on, {timers} timers" : $"starttest: {bad} wrong ({Patches.Status})");
         return bad == 0 ? 0 : 1;
     }
 }

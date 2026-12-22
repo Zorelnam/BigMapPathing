@@ -60,7 +60,7 @@ public static class Presets
         s.earlyMothball = true;
         s.optimizeDebugMods = true; // v1.0.56 (ADR-0085)
         s.fastDeepDrill = s.fastRepairList = s.fastFireStart = s.fastQuestPick = s.fastConnectivity = s.fastStarvingScan = s.fastStarvingNearest = s.fastStarvingDiet = s.fastFuelSearch = s.fastReqApparel = s.fastPawnListGen = true; // v0.84 (Compatibility-tab patches: their own Auto mode, v0.87)
-        s.smallPathBuffers = s.fastHuntCheck = s.workScanFilter = s.fastItemAccess = s.fastMerge = s.fastHeldPawns = s.fastMoodTotal = s.fastWealthPrices = s.fastWind = s.fastHaveBuilding = true; // v1.0.22 exact speed-ups added after the list above
+        s.smallPathBuffers = s.fastHuntCheck = s.workScanFilter = s.fastItemAccess = s.fastMerge = s.fastHeldPawns = s.fastMoodTotal = s.fastWealthPrices = s.fastWind = s.fastHaveBuilding = s.fastDrawOrder = true; // v1.0.22 exact speed-ups added after the list above
 
         bool bal = level >= 1, max = level >= 2;
         s.wildlifeLod = bal; s.lodInterval = 4; s.lodMoving = true; s.hostileLod = bal; s.lodDowned = bal; s.adaptiveLod = bal;
@@ -73,6 +73,7 @@ public static class Presets
         s.alertCheckMs = bal ? 250 : 0;
         s.floatMenuRefreshMs = max ? 500 : 0; // v1.0.21 right-click menu limit (player: in Maximum speed)
         s.gizmoRefreshMs = max ? 200 : 0;     // v1.0.58 (ADR-0093) command buttons kept for 0.2 s between clicks
+        s.keepMapPieces = s.keepCorpses = max;  // v1.0.59 (ADR-0094); the map pieces are exact and move to every preset once the player has seen them work
         s.barPictureMs = max ? 500 : bal ? 250 : 0; // v1.0.35 (ADR-0073): colonist bar as a picture, after the player's visual check
         s.plantBatch = max ? 8 : bal ? 4 : 1;
         s.herdLod = s.herdMixedSpecies = s.lonerLod = s.wanderJump = max;

@@ -26,6 +26,8 @@
   **Since v1.0.58 the built mod runs outside the game:** `starttest` does its whole start-up (every patch with the Maximum speed preset, all timers) on the real game, engine and CE DLLs and fails on any warning; `patchtest` runs single hooks
   on the game's own code. Run them after every build: they catch what used to show only in the player's log. They need these files from the game's folder next to Assembly-CSharp.dll: Brutal.Core.*, Brutal.Vulkan*, Brutal.ImGui/FreeType/Texture/Interop,
   Microsoft.Extensions.*, Waylith.*, com.rlabrecque.steamworks.net.dll, ISharpZipLib.dll, AssetsTools.NET*.dll, Fmod5Sharp.dll. UnityEngine.* and Unity.* names resolve to UnityStubs.dll, as in the engine.
+  **`drawtest` (v1.0.59)** puts a made-up, changing map through the engine's own `MapRenderFeature.CaptureFrame`, once drawn by the game's code and once with kept drawing, and compares what the render thread would draw, in order (seed in the file: change it for other maps). It fakes what needs a
+  graphics card: shader layouts, mesh buffers, texture uploads. It can't tell what the picture looks like. The build needs the game folder's System.Numerics.Vectors.dll since v1.0.59.
 - `python3 Tools/gen_patchmap.py`: regenerates `spec/patchmap.md`.
 - `python3 Tools/bugcheck.py`: static bug finder, rules R1-R9 (`--list` explains them; Docs/bug-finder.md).
 - `python3 Tools/gen_settings.py`: regenerates `spec/settings.md`.

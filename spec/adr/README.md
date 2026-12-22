@@ -98,3 +98,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0091](0091-fixed-costs-22-dec.md) | Four fixed costs taken out: idle CE turrets decide on their beat, plant sway once per frame (replaces the wind trim), ice pass by map size, "does the colony have this building" remembered | Accepted (v1.0.58, 2026-12-22) |
 | [0092](0092-frame-rate-may-drop.md) | The steady frame rate may drop (to 20 with Maximum speed) while drawing is heavy (option, off by default) | Accepted (v1.0.58, 2026-12-22) |
 | [0093](0093-command-buttons-kept.md) | Command buttons are kept for 200 ms between clicks (trim, off; Maximum speed) | Accepted (v1.0.58, 2026-12-22) |
+| [0094](0094-kept-drawing.md) | What doesn't change on the screen stays with the engine: draw calls ordered without sorting (exact, on), unchanged map pieces kept (exact, off until looked at; Maximum speed), corpses' drawing kept for a few seconds (trim, off; Maximum speed) | Accepted (v1.0.59, 2026-12-22) |

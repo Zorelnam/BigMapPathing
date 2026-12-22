@@ -14,6 +14,7 @@ colonist selected, 9.6-13.6 ms and 2 MB of throwaway objects with many. How much
 Grouped buttons collect the others' targets again each time they are drawn, so those lists hold repeats while a button is kept; they are only read for a click or under the mouse, where the buttons are new.
 
 ## Consequences
+Measured on v1.0.58: 1.8-1.9 -> 0.8-0.9 ms per frame with one selected, 9.6-13.6 -> 4.4-4.8 with many. The rest is drawing the buttons.
 A button can turn grey, appear or change its picture up to 200 ms late. Bars on buttons (energy, psyfocus) still read their value for every frame. Tests/patchtest runs the hook on the game's real code: 30,000 frames with clicks, keys, selection
 changes, hovering and screenshot mode.
 

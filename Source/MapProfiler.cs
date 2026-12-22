@@ -196,24 +196,27 @@ public static class MapProfiler
         Profiler.AddAlways(h, s, 2, "RimWorldWaylith.Rendering.MapRenderFeature", "CaptureFrame", "  engine: map");
         Profiler.AddAlways(h, s, 3, "Waylith.Rendering.MeshDrawSubmission", "CaptureSnapshot", "    engine: map, draw calls sorted and copied");
         Profiler.AddAlways(h, s, 3, "RimWorldWaylith.Rendering.TransparentDepthOrder", "Compute", "    engine: map, see-through things put in order");
+        KeptDrawing.AddTimers(s); // v1.0.59
         Profiler.AddAlways(h, s, 2, "RimWorldWaylith.Rendering.CameraCaptureFeature", "CaptureFrame", "  engine: extra cameras (reflections)");
         Profiler.AddAlways(h, s, 2, "RimWorldWaylith.Imgui.ImGuiRenderFeature", "CaptureFrame", "  engine: interface");
         Profiler.Finish(s);
     }
 
     private static Profiler.Scope? drawScope;
-    private static readonly Dictionary<ThingDef, Profiler.Slot> drawn = new(); // bugcheck: ok R1 one timer per kind of thing drawn
+    private static readonly Dictionary<ThingDef, (Profiler.Slot time, Profiler.Slot calls)> drawn = new(); // bugcheck: ok R1 one timer per kind of thing drawn
 
-    public static void Drawn_Prefix(DrawPhase phase, out long __state) =>
-        __state = phase == DrawPhase.Draw && drawScope!.Enabled() && UnityData.IsInMainThread && Current.Game?.tickManager is { Paused: false } ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+    public static void Drawn_Prefix(DrawPhase phase, out (long at, int calls) __state) =>
+        __state = phase == DrawPhase.Draw && drawScope!.Enabled() && UnityData.IsInMainThread && Current.Game?.tickManager is { Paused: false } ? (System.Diagnostics.Stopwatch.GetTimestamp(), FrameClock.DrawCalls) : default;
 
-    public static Exception? Drawn_Finalizer(Thing __instance, long __state, Exception? __exception)
+    public static Exception? Drawn_Finalizer(Thing __instance, (long at, int calls) __state, Exception? __exception)
     {
-        if (__state == 0 || __instance.def == null) return __exception;
-        long took = System.Diagnostics.Stopwatch.GetTimestamp() - __state;
+        if (__state.at == 0 || __instance.def == null) return __exception;
+        long took = System.Diagnostics.Stopwatch.GetTimestamp() - __state.at;
         if (!drawn.TryGetValue(__instance.def, out var slot))
-            drawn[__instance.def] = slot = Profiler.Manual(drawScope!, 3, $"    drawn: {__instance.def.defName} ({__instance.GetType().Name}) [{__instance.GetType().Assembly.GetName().Name}]");
-        Profiler.Record(slot, took);
+            drawn[__instance.def] = slot = (Profiler.Manual(drawScope!, 3, $"    drawn: {__instance.def.defName} ({__instance.GetType().Name}) [{__instance.GetType().Assembly.GetName().Name}]"),
+                Profiler.Manual(drawScope!, 4, $"      draw calls it made: {__instance.def.defName}")); // v1.0.59: its "calls" are draw calls
+        Profiler.Record(slot.time, took);
+        slot.calls.Calls += FrameClock.DrawCalls - __state.calls;
         return __exception;
     }
 

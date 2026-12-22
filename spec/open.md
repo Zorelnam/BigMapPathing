@@ -1,27 +1,27 @@
 # Open items (update every release)
 
-_Last updated: 2026-12-22, v1.0.58 (on GitHub main, not yet run in the game; v1.0.55 to v1.0.57 ran in the test day of 17:06; v1.0.54 is the published release). Only what is still open
+_Last updated: 2026-12-22, v1.0.59 (on GitHub main, not yet run in the game; v1.0.55 to v1.0.58 ran in the test days of 17:06 and 18:43 without errors; v1.0.54 is the published release). Only what is still open
 lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
 
 ## Waiting for the player
-1. **Play v1.0.58.** After pulling: press "Maximum speed" once (two new options, off in existing settings). In a test day read:
-   - profile_combat.csv `TryStartShootSomething`: about 0.1 us per call instead of 1.6 for idle turrets; Compatibility tab, skipped decisions. Do turrets answer a raid as before?
-   - profile_map.csv: windManager 0.032 -> ~0.002 ms per tick, ice pass 0.018 -> ~0.003, ColonistsHaveBuilding ~0.1 us. Do plants sway as before, also right after loading and on a second map? Speed tab: "N of M plant materials have been on a map".
-   - speed.csv zoomed all the way out: FPS 20-25 and more TPS than 194; back to 30 when zoomed in. Does the change disturb?
-   - profile_ui.csv: DrawGizmoGridFor against DrawGizmoGrid with one and with all colonists selected (what collecting costs, what drawing costs). Do buttons feel the same?
-   - New rows: `engine:` and `drawn:` (profile_frame.csv), `Sleep:` (pawns), conditions of the whole world (profile_world.csv). They decide the ideas below.
+1. **Play v1.0.59 and look at the picture.** After pulling: press "Maximum speed" once (the two new drawing options are off in existing settings). First by eye, zoomed in, far out, while panning, building, in rain and at night: does anything flicker, lie on top of the wrong thing or go missing (map, shadows, corpses)?
+   Both can be switched off at once on the Drawing and UI tab. Then a test day with a few minutes zoomed all the way out. Read:
+   - Player.log: "Unchanged map pieces stay with the engine: on, N kinds of map layer" (or why it is off).
+   - speed.csv: `keptPieces` and `drawCalls`; `afterTicksMs` zoomed all the way out (27 ms before; estimate 11), FPS and TPS there.
+   - profile_frame.csv: the `engine:` rows, "kept pieces put in the list" with "materials refreshed" and "made again" (many made again = their data changes for every frame), "corpses shown again" and "of a changing kind"; the new `draw calls it made` rows say what is left to draw.
+   - If all is well: `keepMapPieces` becomes a normal exact speed-up (on by default, in every preset).
 2. **Engine settings test** (tests menu, dev mode, about an hour, unattended): the only fair numbers for the optimizer switch, the server collector and ViewRate on the player's colony, the start time
    with each collector, and in its last session **what the other mods' own code costs** (mod_cost.csv; last measured on 7 Dec with other mods on the 1000x1000 map: about 1.2 ms per tick, the timers' own cost included; the largest was Dubs Bad Hygiene's
    map component, 0.17). The next speed-ups are most likely to be found in that list. Then also: RimDark's rank component 20 us per tick, Isekai's rare tick 20 us; still in the mod list, not measured since.
 3. **"Pawns held in containers" self-check tripped once** (v1.0.53, 22 Dec 13:22:57, 5 → 6 held pawns, after 276 checks; asked by a RimFactory
    drone being made, seconds after Kindred deaths that failed half-way). First trip since v1.0.13. It switched itself off for the session, as
-   designed. Cause not known, so nothing changed but the message: v1.0.54 names the pawn and its container. Not seen in the test day of v1.0.57. Fix when it shows up again.
+   designed. Cause not known, so nothing changed but the message: v1.0.54 names the pawn and its container. Not seen in the test days of v1.0.57 and v1.0.58. Fix when it shows up again.
 4. The PC's memory speed, power plan and "memory integrity" (one read-only command, given to the player on 22 Dec): simulation speed depends on them.
 
 ## Ideas, not built (numbers in findings.md)
-- **The map in bigger pieces when zoomed out.** Every 17x17 section draws each of its layers by itself: 6,700 draw calls zoomed all the way out, about 1 us each on the main thread (ours 0.24, the engine's 0.7). Pieces of 4x4 sections, joined while the map rests, would be the same picture with a
-  fraction of the calls: up to ~4 ms of the 14.5 per frame (estimate; the `engine:` and `drawn:` rows of the next test day say how much is map mesh). Biggest known gain left for zoomed-out play. Exact, but real work.
-- **Sleeping colonists** ask "can I still use this bed?" and "time to wake up?" on every tick: 21 us per sleeper. A trim like the meditation check could halve that (~3% of a quiet night's tick). Measured first by the `Sleep:` rows.
+- **What is left of zoomed-out drawing** (after v1.0.59): things drawn fresh that aren't corpses (3.9 ms per frame), the interface (2.5). Living pawns far out could be drawn as small pictures: Facial Animation Performance Patch has an option for that ("farZoomCache", off); a tip for the player, not ours.
+- **Sleeping colonists** ask "can I still use this bed?" on every tick: 6.6 us of the 19 us per sleeper. Asked every 15 ticks (trim, like the meditation check): ~1.6% on average.
+- **Small pawn pictures** make the main thread wait for the graphics card, one by one (engine). A possible cause of hitches when many pawns change their look at once while zoomed out; not measured.
 - **Meditation:** two stats worked out for every tick of it, 35 of its 67 us. A trim (keep them for 15 ticks) is ~1% of a tick with two people meditating.
 - **RimFactory drone stations** make and destroy a pawn for every try without work (0.075 ms per tick). Report to the author, or ask the station's own work list first.
 - **Interface drawn 10 times a second while the mouse rests** (asked the player twice, no answer; ADR-0093 takes the biggest part of it, so better left; experiment; estimate +5-7% TPS at 30 FPS): the engine hands the interface over as one list of triangles
@@ -72,7 +72,8 @@ PathHeatmap, RateLog, finished profilers (stat look-ups, plants), herds / wander
 ## Releases
 | Version | State |
 |---|---|
-| v1.0.58 | On main, not tested in the game, no release prepared |
+| v1.0.59 | On main, not tested in the game, no release prepared |
+| v1.0.58 | On main, ran in the test day of 22 Dec 18:43 (two sessions, no errors), no release |
 | v1.0.55-v1.0.57 | On main, ran in the test day of 22 Dec 17:06 (two sessions, no errors), no release |
 | v1.0.54 | Published 2026-12-22 (tag at 34fc9ac; the zip on GitHub is identical to the prepared one). Replaces v1.0.51 and v1.0.53, never published |
 | v1.0.44 | Published 2026-12-21 (tag at 659cd19). Its notes say it ran in the game; it had not (the test day was v1.0.42, the play session v1.0.43). A corrected text was given to the player |
