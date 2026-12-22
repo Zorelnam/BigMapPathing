@@ -121,7 +121,7 @@ steady frame rate (`steadyFps`, 15/20/30/60 since v1.0.14, off; Max on at 30; v1
   or 4; any input, a letter, danger or a pause ends it. In FrameCap.cs. Estimate +27-35% TPS while on.
 - **Things in view at the off-screen update rate at speed 3 and 4** (v1.0.56, ADR-0089, T, `fastViewRate`, off; Balanced and Maximum on): GenTicks.GetCameraUpdateRate answers 15. In
   SpeedTrims.cs (ViewRate). Estimate 3-5% of a tick.
-- **Optimizer for mods published as Debug builds** (v1.0.56, ADR-0085, E, `optimizeDebugMods`, on; restart): DebugBuilds.cs. Estimate about 5% on the player's mod list. Status on the Speed tab,
+- **Optimizer for mods published as Debug builds** (v1.0.56, ADR-0085, E, `optimizeDebugMods`, on; restart): DebugBuilds.cs. Recognises them by the mark, no list; also DLLs loaded later (v1.0.57). Estimate about 5% on the player's mod list. The Speed tab names them,
   proof in the log after two minutes of play (EngineCheck.cs).
 
 ## Memory

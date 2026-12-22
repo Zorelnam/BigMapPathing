@@ -1,12 +1,12 @@
 # Open items (update every release)
 
-_Last updated: 2026-12-22, v1.0.56 (on GitHub main, not yet run in the game; v1.0.55 not either; v1.0.54 is the published release). Only what is still open
+_Last updated: 2026-12-22, v1.0.57 (on GitHub main, not yet run in the game; v1.0.55 and v1.0.56 not either; v1.0.54 is the published release). Only what is still open
 lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
 
 ## Waiting for the player
-1. **Play v1.0.56 (includes v1.0.55).** After pulling: press "Maximum speed" once (hands-off mode and the update rate trim are new and off in existing settings),
+1. **Play v1.0.57 (includes v1.0.55 and v1.0.56).** After pulling: press "Maximum speed" once (hands-off mode and the update rate trim are new and off in existing settings),
    Tools tab, "Memory": press the server collector button, restart. Then read in the log:
-   - "Optimizer for mods published as Debug builds: on for N of M DLLs", with Combat Extended among the names, and "flags found at 0xD8".
+   - "Optimizer for mods published as Debug builds: on for N of M DLLs", with Combat Extended among the names, and "flags found at 0xD8". The Speed tab names the recognised mods.
    - "Engine check, first 120 s of play": "still compiled without the optimizer: none" is the proof. Also read there: do methods with Harmony patches reach OptimizedTier1
      or stop at Optimized (then they never get the profile-guided version, ~10-20% on big C# code); errors thrown and caught; stops by reason.
    - "GC: server True (heaps 8)" once the button was used; free memory in normal play.
@@ -72,8 +72,8 @@ PathHeatmap, RateLog, finished profilers (stat look-ups, plants), herds / wander
 ## Releases
 | Version | State |
 |---|---|
-| v1.0.56 | On main, not tested in the game, no release prepared |
-| v1.0.55 | On main (part of v1.0.56), not tested in the game, no release |
+| v1.0.57 | On main, not tested in the game, no release prepared |
+| v1.0.55, v1.0.56 | On main (part of v1.0.57), not tested in the game, no release |
 | v1.0.54 | Published 2026-12-22 (tag at 34fc9ac; the zip on GitHub is identical to the prepared one). Replaces v1.0.51 and v1.0.53, never published |
 | v1.0.44 | Published 2026-12-21 (tag at 659cd19). Its notes say it ran in the game; it had not (the test day was v1.0.42, the play session v1.0.43). A corrected text was given to the player |
 | v1.0.17, v1.0.2, v1.0.1, v1.0.0 | Published 10-16 Dec |

@@ -746,3 +746,5 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
 - 2026-12-22 14:58-15:20, test day on v1.0.54 (the player ran it before v1.0.55 was pulled; found by reading the folder): no self-check tripped; 20 colonists, 108 hostiles at the end of session 2.
 - 2026-12-22, map components: 249 of them tick every tick on the end-game colony, 0.28 ms/tick together with the timers' own cost; 179 are Kindred's (0.12), Realistic Rain's puddles 0.028. In the raid 1.03 ms/tick. Kindred's author asks that AI isn't
   used on the mod: measured from outside only, its code not read for this.
+- 2026-12-22, of the 71 DLLs of active mods at hand only RimWorld Loading Optimizer can load DLLs by itself (Assembly.Load), and it comes before us in the load order. RimWorld 1.7 loads all mod DLLs and their types first, then runs
+  `ModLoadingHooks.AfterAssembliesLoaded` (Prepatcher-style free patches; none in this list), then creates the mod classes in load order.

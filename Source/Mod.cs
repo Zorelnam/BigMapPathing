@@ -399,7 +399,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.56";
+    public const string ModVersion = "1.0.57";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -660,7 +660,8 @@ public class BigMapPathingMod : Mod
 
         Section(l, "Other mods' code (exact)");
         Check(l, "Let .NET optimize mods that were published as Debug builds", ref s.optimizeDebugMods,
-            "Some mods are published as the version their author uses for testing (a \"Debug build\"). RimWorld 1.7 sees the mark in the file and runs all code of that mod without the optimizer. Combat Extended, Project RimFactory and others are published like this. With this on, the optimizer is allowed for them when the game starts. Their files, your save and what their code does stay the same; in a test outside the game, Combat Extended's functions gave identical results and ran about 1.5 to 6 times faster. Checks itself before changing anything and does nothing on a version of the runtime it doesn't recognise. Restart after changing. Status: " + DebugBuilds.Status);
+            "Some mods are published as the version their author uses for testing (a \"Debug build\"). RimWorld 1.7 sees the mark in the file and runs all code of that mod without the optimizer. Combat Extended, Project RimFactory and others are published like this. With this on, such mods are recognised at every start, also ones you add later, and the optimizer is switched on for them. Mods published normally are left alone. Their files, your save and what their code does stay the same; in a test outside the game, Combat Extended's functions gave identical results and ran about 1.5 to 6 times faster. Checks itself before changing anything and does nothing on a version of the runtime it doesn't recognise. Restart after changing. Status: " + DebugBuilds.Status);
+        if (s.optimizeDebugMods && DebugBuilds.Status != "off") Note(l, "    " + (DebugBuilds.Status.StartsWith("not used") ? "Status: " + DebugBuilds.Status : DebugBuilds.Found));
 
 
         Section(l, "Map and world bookkeeping (exact)");

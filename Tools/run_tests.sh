@@ -62,10 +62,7 @@ if [ -n "$FW" ] && [ -f "$HARMONY" ]; then
   }
   run10 pacetest "$refs -r:$HARMONY" Tests/pacetest/Test.cs Tests/pacetest/Stubs.cs Source/FrameCap.cs
   if [ -f "$GAME/RimWorld.runtimeconfig.json" ]; then run10 gcedittest "$refs" Tests/gcedittest/Test.cs Tests/gcedittest/Stubs.cs Source/GcTuner.cs -- "$GAME/RimWorld.runtimeconfig.json"; fi
-  if [ -f "$GAME/System.Private.CoreLib.dll" ]; then # compiled against the game's runtime for WaylithClr.SelfProfiler, run on the standard one
-    grefs=""; for r in System.Runtime System.Private.CoreLib System.Collections System.Console System.Linq System.Runtime.InteropServices System.Runtime.Extensions; do grefs="$grefs -r:$GAME/$r.dll"; done
-    run10 flagtest "$grefs" Tests/flagtest/Test.cs Source/DebugBuilds.cs -- /mnt/user-data/uploads/294100
-  fi
+  if [ -f "$GAME/Assembly-CSharp.dll" ]; then run10 flagtest "$refs" Tests/flagtest/Test.cs Source/DebugBuilds.cs -- /mnt/user-data/uploads/294100 "$GAME"; fi
 else echo "skip fingertest: needs .NET 10 and 0Harmony.dll"; fi
 rm -rf "$OUT"
 exit $fail
