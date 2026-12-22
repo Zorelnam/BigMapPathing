@@ -40,3 +40,10 @@ Source/Fingerprint.cs, which reads through Harmony (PatchProcessor.GetOriginalIn
 again. Tests/fingertest checks it is stable under patches. Record file BigMapPathing_mod_pins3.txt. Still report only:
 taking hooks out comes back after a quiet start with timers and a quiet normal start on v1.0.45 or later; the listings
 (_now/_prev) go then too.
+
+## Amendment 4 (v1.0.49, 2026-12-22): takes hooks out again
+v1.0.48 test day: no warning in two sessions, and the listings of all 9 watched CE methods have the same instructions as
+CombatExtended.dll on disk, with the combat and colonist timers installed. That is stronger than the quiet normal start
+asked for in amendment 3 (the player's normal start didn't load a colony), so a real change takes the speed-up out again.
+The listings (_now/_prev) stay: after a mod update the old DLL is gone, and _prev holds the old code for the re-check.
+DrawFast's layer timers moved to `DrawFast.LayerProbe`: 22 mods' DrawLayer methods had been watched as if DrawFast relied on them.

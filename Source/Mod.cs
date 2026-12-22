@@ -391,7 +391,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.48";
+    public const string ModVersion = "1.0.49";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -1038,7 +1038,7 @@ public class BigMapPathingMod : Mod
             .Select(m => m.Item2 + (CompatAuto.Active(m.Item1) ? " (active)" : " (not active)"))));
 
         // v1.0.39 (audit K16, ADR-0077)
-        Note(l, "Mod update watch: " + ModPins.Status + ". It tells you when a mod changes code that a speed-up relies on. It switches nothing off.");
+        Note(l, "Mod update watch: " + ModPins.Status + ". When a mod changes code that a speed-up relies on, that speed-up stays off until the new code has been re-checked.");
         if (ModPins.Off.Count > 0 && l.ButtonText("Accept the changed mod code (only after Claude has re-checked it)")) ModPins.Accept();
 
         Section(l, "Combat Extended" + (Loaded("CETeam.CombatExtended") ? "  (loaded)" : "  (not loaded)"));

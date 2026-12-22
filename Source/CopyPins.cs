@@ -137,7 +137,6 @@ public static class ModPins
         {
             if (pins == null) Load();
             int watched = 0;
-            Off.Clear();
             bool changedFile = false;
             var bad = new Dictionary<System.Type, string>();
             var dump = new System.Text.StringBuilder();
@@ -168,12 +167,12 @@ public static class ModPins
             if (changedFile) Save();
             WriteDump(dump.ToString());
             if (bad.Count == 0) return;
-            // Report only since v1.0.44: hooks are taken out again once the v1.0.45 fingerprints have proved stable
-            // between a start with timers and a normal one (ADR-0077).
-            var lines = bad.Select(kv => $"{kv.Key.Name}: {kv.Value}").ToList();
+            foreach (var t in bad.Keys) removed.Add(t);
+            var counts = TakeOut(new HashSet<System.Type>(bad.Keys));
+            var lines = bad.Select(kv => $"{kv.Key.Name}: {kv.Value} ({(counts.TryGetValue(kv.Key, out int n) ? n : 0)} hooks out)").ToList();
             Off.AddRange(lines);
-            Log.Warning("[BigMapPathing] Mod update watch (report only, nothing switched off): the code these speed-ups rely on looks different from the checked version: "
-                + string.Join("; ", lines) + ". Tell Claude; the listings are in BigMapPathing_mod_pins_now.txt and _prev.txt in the Config folder.");
+            Log.Warning("[BigMapPathing] Mod update watch: these speed-ups are off for this session because the mod code they rely on changed: "
+                + string.Join("; ", lines) + ". Ask Claude to re-check, then press \"Accept the changed mod code\" on the Compatibility tab and restart.");
         }
         catch (Exception e) { Log.Warning("[BigMapPathing] Mod update watch failed (nothing changed): " + e.Message); }
     }
@@ -197,20 +196,21 @@ public static class ModPins
         return n;
     }
 
-    public static string Status => Off.Count > 0 ? "looks changed (report only, nothing switched off): " + string.Join("; ", Off)
+    public static string Status => Off.Count > 0 ? "off after a mod update: " + string.Join("; ", Off)
         : $"{Watched} methods of other mods watched, none changed since they were checked";
 
     /// <summary>The player's Claude re-checked the changed code: keep what is installed now as the checked version.
-    /// </summary>
+    /// The speed-ups come back at the next start.</summary>
     public static void Accept()
     {
         if (pins == null) Load();
         foreach (var kv in seen) pins![kv.Key] = kv.Value;
         Save();
         Off.Clear();
-        Messages.Message("Big Map Pathing: the mod code as it is now is the checked version.", MessageTypeDefOf.NeutralEvent, false);
+        Messages.Message("Big Map Pathing: the changed mod code is accepted; those speed-ups come back after a restart.", MessageTypeDefOf.NeutralEvent, false);
     }
 
+    // The code as read, now and the last different time: for the re-check after a mod update, when the old DLL is gone.
     private static void WriteDump(string text)
     {
         try

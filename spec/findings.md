@@ -630,3 +630,11 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   starts a draw list for that texture; setting null ends it. Always restore it, null included.
 - 2026-12-22 (1.7.5041): `ListerThings.Add` runs for the map's lister and for every region's (`use` = Global or Region), and
   region rebuilds re-add things that were already there. Hooks that mean "a thing appeared" must check `use`.
+- 2026-12-22 (v1.0.48 test day, 08:53-09:15, 325x325): no errors through our code, no self-check trips. Our patches install in
+  770 / 725 / 661 ms; on v1.0.42 the same stretch of the log (Compatibility line to "loaded") took 5.3 s (audit SPEED-1).
+  Meditation trim at 30 ticks: safety check 0.048 -> 0.001 ms/tick; a meditator's tick ~97 -> ~65 us.
+  Simulation 3.24 / 3.05 ms/tick (21 Dec: 3.68), but fewer drones and another moment of the colony: not credited to us.
+  Work searches 3.98 ms each (21 Dec 2.87), 0.32 ms/tick: +0.75 of the +1.1 ms is Exosuit's six gantry givers, 1.9 ms per
+  search together, ~0.15 ms/tick. More colonists reached them (WG_RepairAtGantry in 11% of searches, was 6%).
+  Rimfactory drones: 566 "Vanilla Pathing Failed - Drone Returning to Station" in 3 minutes of session 1; StartPath fails its
+  reachability check, so no path search runs. In the logs since 15 Dec, in varying numbers.

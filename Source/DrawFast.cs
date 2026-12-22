@@ -457,8 +457,8 @@ public static class DrawFast
         var types = new[] { typeof(MapDrawLayer) }.Concat(GenTypes.AllSubclasses(typeof(MapDrawLayer))).Where(t => !t.ContainsGenericParameters).ToList();
         foreach (var t in types)
             if (!t.IsAbstract) slots[t] = Profiler.Manual(s, 3, $"    draw: {t.Name} [{t.Assembly.GetName().Name}]");
-        var pre = new HarmonyMethod(typeof(DrawFast), nameof(Draw_Prefix)) { priority = Priority.First };
-        var fin = new HarmonyMethod(typeof(DrawFast), nameof(Draw_Finalizer)) { priority = Priority.Last };
+        var pre = new HarmonyMethod(typeof(LayerProbe), nameof(LayerProbe.Draw_Prefix)) { priority = Priority.First };
+        var fin = new HarmonyMethod(typeof(LayerProbe), nameof(LayerProbe.Draw_Finalizer)) { priority = Priority.Last };
         foreach (var t in types)
         {
             var m = t.GetMethod(nameof(MapDrawLayer.DrawLayer), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null);
@@ -467,12 +467,16 @@ public static class DrawFast
         }
     }
 
-    public static void Draw_Prefix(out long __state) { __state = drawDepth++ == 0 ? Stopwatch.GetTimestamp() : 0; }
-
-    public static Exception? Draw_Finalizer(MapDrawLayer __instance, long __state, Exception? __exception)
+    // v1.0.49: its own class, so the mod update watch sees timers here, not a speed-up (it leaves "Probe" classes alone)
+    public static class LayerProbe
     {
-        drawDepth--;
-        if (__state != 0 && slots.TryGetValue(__instance.GetType(), out var slot)) Profiler.Record(slot, Stopwatch.GetTimestamp() - __state);
-        return __exception;
+        public static void Draw_Prefix(out long __state) { __state = drawDepth++ == 0 ? Stopwatch.GetTimestamp() : 0; }
+
+        public static Exception? Draw_Finalizer(MapDrawLayer __instance, long __state, Exception? __exception)
+        {
+            drawDepth--;
+            if (__state != 0 && slots.TryGetValue(__instance.GetType(), out var slot)) Profiler.Record(slot, Stopwatch.GetTimestamp() - __state);
+            return __exception;
+        }
     }
 }

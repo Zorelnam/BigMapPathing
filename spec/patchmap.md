@@ -310,7 +310,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `SandGrid.AddDepth` | MapTrims (prefix) |
 | `ScreenshotModeHandler.ScreenshotModesOnGUI` | UiProfiler (timer) |
 | `ScribeSaver.FinalizeSaving` | SpikeProfiler (timer) |
-| `Section.?` | DrawFast (finalizer), DrawFast (postfix), DrawFast (prefix) |
+| ⚠ `Section.?` | DrawFast (postfix), LayerProbe (finalizer), LayerProbe (prefix) |
 | `Section.RegenerateDirtyLayers` | MapProfiler (timer) |
 | `Section.TryUpdate` | SectionSpread (prefix) |
 | `SelectionDrawer.DrawSelectionOverlays` | UiProfiler (timer) |
@@ -464,6 +464,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **IdeoTrims**: `Ideo.IdeoTick`
 - **ItemAccessFast**: `PlayerItemAccessibilityUtility.Accessible`, `PlayerItemAccessibilityUtility.PossiblyAccessible`
 - **LateChecks**: `MapGenerator.GenerateMap`
+- **LayerProbe**: `Section.?`
 - **LazyScan**: `<every WorkGiver_Scanner subclass>.PotentialWorkThingsGlobal that filters AllThings by class`
 - **LowerOrderMemo**: `WildPlantSpawner.CalculatePlantsWhichCanGrowAt`, `WildPlantSpawner.EnoughLowerOrderPlantsNearby`
 - **MapGenProfiler**: `MapGenerator.GenerateMap`
