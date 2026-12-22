@@ -651,3 +651,6 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   "WaitForRenderThreadDequeue". RimWorld 1.7 ships a frame profiler (debug actions, General, "Frame profiler") that shows them.
 - 2026-12-22, from older profiles: turret reload scans 0.005 ms/tick (longest 2-19 ms), room cleanliness look-ups ~0.001,
   world pawn clean-up 3.0 ms worst tick: none worth a patch (spec/audit-2026-12-22/VERDICTS-speed-ideas.md).
+- 2026-12-22 test day on v1.0.51 (325x325, 20 colonists): 118 five-second rows per session; median TPS 257.8 and 244.0, against
+  197.6 and 228.0 on v1.0.48 the same morning; simulation 2.85/3.11 against 3.24/3.05 ms/tick; outside ticks 9.3/8.2 against
+  11.3/11.7 ms/frame. Not credited to the changes: simulation time went down in one session and up in the other.
