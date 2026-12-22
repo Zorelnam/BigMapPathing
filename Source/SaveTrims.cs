@@ -16,7 +16,8 @@ namespace BigMapPathing;
 ///  - a danger grid (230 ms): each cell holds the tick its danger runs out.
 /// When nothing in the grid matters (all default color / no flash in the last 500 ticks / no danger left),
 /// the grid isn't written at all. Each mod already handles a missing grid on load by starting a fresh
-/// default one, which is exactly what was there, so loading gives the same result, with or without this mod.
+/// default one, so loading gives the same result, with or without this mod. One difference (ADR-0081, the player's
+/// call): CE never clears faded flashes and lights them all up again for 500 ticks after a load; a skipped grid doesn't.
 /// If anything in a grid still matters, it is saved exactly as before.
 /// Only patched when the method still looks like the version this was checked against (small, known body).
 /// </summary>
@@ -45,14 +46,16 @@ public static class SaveTrims
         }
 
         var light = AccessTools.TypeByName("CombatExtended.LightingTracker");
-        var rec = AccessTools.TypeByName("CombatExtended.MuzzleRecord");
-        if (light != null && rec != null)
+        if (light != null)
         {
+            // v1.0.51: the record type comes from the field. It is nested in LightingTracker, and looking it up by name
+            // found nothing, so this grid was never skipped before (ADR-0081).
             muzzleGrid = AccessTools.Field(light, "muzzle_grid");
+            var rec = muzzleGrid?.FieldType.GetElementType();
             var m = AccessTools.Method(light, "Expose_MuzzleGrid");
-            var created = AccessTools.Field(rec, "createdAt");
-            var intensity = AccessTools.Field(rec, "intensity");
-            if (muzzleGrid?.FieldType == rec.MakeArrayType() && created?.FieldType == typeof(int) && intensity?.FieldType == typeof(float) && Small(m, 160)
+            var created = rec == null ? null : AccessTools.Field(rec, "createdAt");
+            var intensity = rec == null ? null : AccessTools.Field(rec, "intensity");
+            if (rec != null && muzzleGrid!.FieldType == rec.MakeArrayType() && created?.FieldType == typeof(int) && intensity?.FieldType == typeof(float) && Small(m, 160)
                 && Known(m!, "muzzle_grid", muzzleGrid, "Enumerable.ToList", "List`1..ctor", "Array.Empty", "Scribe_Collections.Look", "List`1.get_Count", "LightingTracker.get_NumGridCells", "List`1.ToArray", "List`1.Clear"))
             {
                 anyRecentFlash = BuildAnyRecent(rec, created, intensity);
@@ -154,7 +157,7 @@ public static class SaveTrims
             if (vacGrid!.GetValue(__instance) is not List<Color> grid) return true;
             Color baseColor = (Color)vacBase!.GetValue(null);
             for (int i = 0; i < grid.Count; i++) if (grid[i] != baseColor) return true;
-            Skip(805);
+            Skip(805, grid.Count);
             return false;
         }
         catch { return true; }
@@ -168,7 +171,7 @@ public static class SaveTrims
         {
             object? grid = muzzleGrid!.GetValue(__instance);
             if (grid != null && anyRecentFlash(grid, Find.TickManager.TicksGame)) return true;
-            Skip(793);
+            Skip(793, (grid as Array)?.Length ?? 0);
             return false;
         }
         catch { return true; }
@@ -183,11 +186,12 @@ public static class SaveTrims
             if (dangerArray!.GetValue(__instance) is not int[] a) return true;
             int now = Find.TickManager.TicksGame;
             for (int i = 0; i < a.Length; i++) if (a[i] > now) return true;
-            Skip(230);
+            Skip(230, a.Length);
             return false;
         }
         catch { return true; }
     }
 
-    private static void Skip(double ms) { Skipped++; SkippedMsEstimate += ms; }
+    // ms: measured on 1,000,000 cells
+    private static void Skip(double ms, int cells) { Skipped++; SkippedMsEstimate += ms * cells / 1e6; }
 }

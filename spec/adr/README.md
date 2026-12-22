@@ -85,3 +85,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0078](0078-meditation-check-trim.md) | Meditation stop check every N ticks: trim, off by default, Maximum speed 30; no job-choice timers (work-giver profile already answers it) | Accepted (v1.0.43, 2026-12-21) |
 | [0079](0079-camera-tab-stays.md) | Camera tab stays: no other mod replaces it at the same TPS cost; ADR-0059 still holds for new features | Accepted (2026-12-22) |
 | [0080](0080-audit-2026-12-22.md) | Second audit: bugs fixed, one Harmony id per patch group, most speed ideas left (verdicts in spec/audit-2026-12-22) | Accepted (v1.0.48, 2026-12-22) |
+| [0081](0081-skip-muzzle-flash-grid.md) | The muzzle-flash grid is really skipped; old firing spots stay dark after a load (amends 0002) | Accepted (v1.0.51, 2026-12-22) |

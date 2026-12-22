@@ -34,7 +34,11 @@ public static class CEDefer
     {
         var t = AccessTools.TypeByName("CombatExtended.HarmonyCE.Harmony_Thing_SpawnSetup");
         cePostfix = t == null ? null : AccessTools.Method(t, "Postfix", new[] { typeof(Thing) });
-        if (cePostfix == null) return; // Combat Extended not loaded
+        if (cePostfix == null)
+        {
+            if (CeCompat.Loaded) Log.Warning("[BigMapPathing] Combat Extended faster new maps: not patched (mod changed)");
+            return;
+        }
         callCE = AccessTools.MethodDelegate<Action<Thing>>(cePostfix);
         h.Patch(cePostfix, prefix: new HarmonyMethod(typeof(CEDefer), nameof(CE_Prefix)) { priority = Priority.First });
         h.Patch(AccessTools.Method(typeof(MapGenerator), nameof(MapGenerator.GenerateMap)),

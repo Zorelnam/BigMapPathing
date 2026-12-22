@@ -36,6 +36,14 @@ if [ -n "$FW" ] && [ -f "$HARMONY" ]; then
   if $CSC -nologo -noconfig -nostdlib -langversion:12 -nullable:annotations -optimize+ $refs -r:"$HARMONY" -out:"$OUT/fingertest.dll" Tests/fingertest/Test.cs Source/Fingerprint.cs > "$OUT/f.log" 2>&1 \
      && DOTNET_ROOT="$NET10" "$NET10/dotnet" "$OUT/fingertest.dll" > "$OUT/f.out" 2>&1; then echo "ok   $(tail -1 "$OUT/f.out")"
   else echo "FAIL fingertest"; grep error "$OUT/f.log" | head -5; tail -8 "$OUT/f.out" 2>/dev/null; fail=1; fi
+  # v1.0.51: the built mod's save check against the installed Combat Extended (run ./build.sh first).
+  CEDIR=/mnt/user-data/uploads/294100/2890901044/Assemblies; GAME=/mnt/user-data/uploads/RimWorld
+  if [ -f "$CEDIR/CombatExtended.dll" ] && [ -f 1.7/Assemblies/BigMapPathing.dll ]; then
+    cp "$OUT/fingertest.runtimeconfig.json" "$OUT/savetrimtest.runtimeconfig.json"
+    if $CSC -nologo -noconfig -nostdlib -langversion:12 -nullable:annotations -optimize+ $refs -out:"$OUT/savetrimtest.dll" Tests/savetrimtest/Test.cs > "$OUT/s.log" 2>&1 \
+       && DOTNET_ROOT="$NET10" "$NET10/dotnet" "$OUT/savetrimtest.dll" 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME" > "$OUT/s.out" 2>&1; then echo "ok   $(tail -1 "$OUT/s.out")"
+    else echo "FAIL savetrimtest"; grep error "$OUT/s.log" | head -5; tail -12 "$OUT/s.out" 2>/dev/null; fail=1; fi
+  else echo "skip savetrimtest: needs CombatExtended.dll and a build"; fi
 else echo "skip fingertest: needs .NET 10 and 0Harmony.dll"; fi
 rm -rf "$OUT"
 exit $fail

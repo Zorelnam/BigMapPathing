@@ -1,6 +1,6 @@
 # ADR-0002: Nothing changes save files, except skipping empty mod grids
 
-- **Status:** Accepted (player rule; exception v0.67.1)
+- **Status:** Accepted (player rule; exception v0.67.1); amended by 0081
 
 ## Context
 Saves of the 1000x1000 map take 2.4-4.8 s; three mod map components (CE muzzle flash + danger, later VGE vacuum roof) write 1,000,000 values each per save even when empty. Mods that write into saves are dangerous to remove mid-game.
