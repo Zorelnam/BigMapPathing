@@ -86,7 +86,7 @@ Code: WildlifeLod, Adaptive, HerdLod, WanderJump, PlantBatch, MapTrims, WinterTr
 | Herds (followers off the tick list) | herdLod, herdMixedSpecies, herdRadius... | off (Max) | v0.38-v0.47 | riskiest code; removal candidate if Max unused. v1.0.27: followers always get the health update and missed giver beats; null-job followers stay in the herd; teleported followers get their path back; faction/downed/mental-state checks (D4, D10-D12) |
 | Resting loners | lonerLod | off (Max) | | v1.0.27: needs and hediff givers catch up their missed beats (ADR-0064) |
 | Wander jumps (X) | wanderJump | off (Max) | v0.41 | v0.94.4: trips over 40 cells walk; stands aside while another mod has a prefix/transpiler on Pawn_PathFollower.StartPath (As Above So Below II) |
-| Plant batching | plantBatch | 1 = off (Balanced 4, Max 8) | v0.38 | |
+| Plant batching | plantBatch | 1 = off (Balanced 4, Max 8) | v0.38 | v1.0.47: comps keep their 2000-tick beat (anima tree daily reset, self-healing) |
 | Wind / ground weather in coarser steps | windInterval, groundWeatherFactor | 1 (Balanced 10 / 4) | v0.8 | |
 | Winter: skip full snow, off-screen flecks, fish shadows | skipFullSnow, skipOffscreenFlecks, fewerFishShadows | on | v0.8/v0.16/v0.21. v1.0.27: skips only when the game would change nothing (exactly full, noise made, cell can hold snow) |
 | World size: wildlife %, plants %, thinning, edge-first, corpse cleanup | wildlifePct, plantPct, ... | 100% / off | v0.8 | changes the world, not the save format. v1.0.27: thinning only takes plants the biome regrows (or cave plants); wildlife removal skips Lord/quest animals |

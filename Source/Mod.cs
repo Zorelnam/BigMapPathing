@@ -390,7 +390,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.46";
+    public const string ModVersion = "1.0.47";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -891,7 +891,7 @@ public class BigMapPathingMod : Mod
             "Breath puffs, heat glow, dust, sparks and similar purely visual particles aren't created when they'd appear more than 10 cells outside your view or on a map you're not looking at.");
         Check(l, "Cache UI text measurement", ref s.guiTextCache,
             "Windows and labels measure the same text every frame. Sizes are remembered per font, size, wrapping, text and width. Nothing on screen changes; smoother UI, especially in big lists.");
-        Check(l, "Fewer fish shadows (visual only: their animation updates every 4th tick)", ref s.fewerFishShadows);
+        Check(l, "Fewer fish shadows (visual only: about a quarter as many)", ref s.fewerFishShadows);
 
         Section(l, "Alert checks (trim)");
         s.alertCheckMs = IntSlider(l, s.alertCheckMs == 0 ? "Alert checks: every frame (vanilla)" : $"Alert checks: at most every {s.alertCheckMs} ms", s.alertCheckMs, 0, 1000,

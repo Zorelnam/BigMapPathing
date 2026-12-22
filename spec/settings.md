@@ -133,7 +133,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `windInterval` | int | 1 | 10 | Wind: recalculate every {s.windInterval} ticks (1 = vanilla) | Nature / Weather and wind (trim) |
 | `groundWeatherFactor` | int | 1 | 4 | Ground weather: 1/{s.groundWeatherFactor} the cells, {s.groundWeatherFactor}x the effect ( | Nature / Weather and wind (trim) |
 | `freezeWaterOnly` | bool | true | true | Freezing: only visit water and cells near ice | Speed / Map and world bookkeeping (exact) |
-| `fewerFishShadows` | bool | true | true | Fewer fish shadows (visual only: their animation updates every 4th tick) | Drawing / Drawing (exact) |
+| `fewerFishShadows` | bool | true | true | Fewer fish shadows (visual only: about a quarter as many) | Drawing / Drawing (exact) |
 | `wildlifePct` | int | 100 | 100 | Wild animal population: {s.wildlifePct}% | Nature / Wild animal population (world size) |
 | `plantPct` | int | 100 | 100 | Wild plant density: {s.plantPct}% | Nature / Wild plant density (world size) |
 | `thinExistingPlants` | bool | false | false |     Gradually thin existing plants to that density | Nature / Wild plant density (world size) |

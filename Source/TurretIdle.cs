@@ -55,7 +55,7 @@ public static class TurretIdle
             int now = tm.TicksGame;
             if (tm != tmSeen) { tmSeen = tm; lastEmpty.Clear(); } // bugcheck: ok R6 cleared only when the tick changes; a re-entrant call is in the same tick
             if (S.ceTurretIdleBeat && ceTurret != null && ceTurret.IsInstanceOfType(t) && !t.CurrentTarget.IsValid
-                && (now + t.thingIDNumber) % 15 != 0)
+                && !t.IsHashIntervalTick(15)) // v1.0.47: the game's own turret beat, so a CE that adopts it can't miss ours
             {
                 CeBeatSkips++;
                 __result = LocalTargetInfo.Invalid;

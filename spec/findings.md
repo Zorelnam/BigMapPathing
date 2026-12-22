@@ -617,3 +617,12 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   spawned, so StatPart_EnvironmentalEffects doesn't apply and they deteriorate under a roof too. Known and left: with
   k > 1 the terrain fleck and heat-glow rolls in DoCellSteadyEffects still run once per visit (visual only). The review
   found no mismatch between our copied methods and the game; it didn't cover performance or mod compatibility.
+- 2026-12-22 (own review of v1.0.46: all code changed since v1.0.40, then the whole mod for two mistake classes):
+  **Skipping by a fixed rhythm on top of the game's own rhythm loses events for good when the periods share a factor.**
+  Found: PlantBatch skipped comps' CompTickLong (CompSpawnSubplant resets meditationTicksToday only in the update with
+  DayTick < 2000: 30 updates a day against N = 4 or 8 -> half the trees never; model: grass progress 0.18-0.88x at 4,
+  0.18-0.64x at 8, for 20,000 meditation ticks a day), fish shadows (every 4th tick against lake intervals of 450, 310,
+  50...: half the lakes never). Checked and fine: meditation check (DriverTick runs every tick, also in light ticks), CE
+  turret beat (CE asks every tick), wind, stored-item re-check, idle ideologies, Beats, herd follower beats.
+  Repeats that call themselves: ground weather's snow, sand, filth, conditions, heat and fire are right.
+  GetMethodBody: the remaining uses are null checks and SaveTrims' size limit (fails safe). Flags are cleared on errors.

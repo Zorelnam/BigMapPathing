@@ -9,7 +9,7 @@ namespace BigMapPathing;
 /// v0.38 plant batching (off by default). Every plant does its slow update (growth, age, dying from cold
 /// or darkness) once per 2000 ticks. Wild plants (not crops, not in a growing zone or hydroponics) now do
 /// it once every N of those, with N times the growth, age and dying damage, so they end up where they
-/// would have been. Their turns are spread evenly (by thing id), so the work per tick drops to about 1/N.
+/// would have been (their comps, like the anima tree's, still run every time). Their turns are spread evenly (by thing id), so the work per tick drops to about 1/N.
 /// Visible effect: wild plant growth moves in bigger steps. Crops and anything the player sowed are untouched.
 /// </summary>
 public static class PlantBatch
@@ -45,7 +45,15 @@ public static class PlantBatch
         if (!p.Spawned || p.def.plant == null || p.IsCrop || cultivated(p)) return true;
         // One call per plant every 2000 ticks; TicksGame / 2000 goes up by one between them.
         int phase = (int)((uint)(Find.TickManager.TicksGame / 2000 + p.thingIDNumber) % (uint)n);
-        if (phase != n - 1) { Skipped++; return false; }
+        if (phase != n - 1)
+        {
+            // v1.0.47: the plant's comps keep their normal 2000-tick beat. The anima tree resets its "meditation today" count
+            // in the one slow update that falls in the day's first 2000 ticks; batched, half the trees never did.
+            var comps = p.AllComps;
+            for (int i = 0; i < comps.Count; i++) comps[i].CompTickLong();
+            Skipped++;
+            return false;
+        }
         __state = new St { Age = ageRef(p), Unlit = unlitRef(p), N = n };
         scale = n;
         Batched++;

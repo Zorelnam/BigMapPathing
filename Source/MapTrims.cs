@@ -350,6 +350,8 @@ public static class MapTrims
     public static bool Fish_Prefix(bool __runOriginal)
     {
         if (!__runOriginal) return false; // another mod already replaced this call
-        return !BigMapPathingMod.Settings.fewerFishShadows || Find.TickManager.TicksGame % 4 == 0;
+        // A quarter of the ticks, picked by a mixed tick number. "Every 4th tick" lined up with the lakes' own intervals
+        // (450 ticks for a small one): half the lakes never got a shadow, the rest got twice the share (fixed v1.0.47).
+        return !BigMapPathingMod.Settings.fewerFishShadows || (uint)Find.TickManager.TicksGame * 2654435761u >> 30 == 0;
     }
 }
