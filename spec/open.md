@@ -7,6 +7,9 @@ finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it s
 1. **Publish v1.0.53.** Zip and notes sent 22 Dec after a clean test day (12:36 and 12:48). Tag v1.0.53 on main.
 2. **v1.0.54, one normal start with the colony:** the log should say "Map-edge shading: left to the mod that draws the map edge
    (cody.beyondtheborder)" and no longer "Exterior scenery disabled"; the player should see scenery outside the map edge.
+3. **"Pawns held in containers" self-check tripped once** (v1.0.53, 22 Dec 13:22:57, 5 → 6 held pawns, after 276 checks; asked by a RimFactory
+   drone being made, seconds after Kindred deaths that failed half-way). First trip since v1.0.13. It switched itself off for the session, as
+   designed. Cause not known, so nothing changed but the message: v1.0.54 names the pawn and its container. Fix when it shows up again.
 
 ## Measure when the chance comes
 - **Next battle test:** time AverageSharpArmor inside CE's ApplySuppression (CE-S2; build only if it is over half of the 21 us)

@@ -685,3 +685,5 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
 - **The extra camera is Realistic Rain's** (RR_ReflectionCapture, texture "RealisticRain_Things"): puddle reflections. On while the ground is wet, the
   camera size is under 34 and both "puddles" and "reflections" are on; it already redraws only every 65 ms (160 ms when zoomed out past
   22), more often while the view moves. About 1.7 ms per frame averaged. The player can switch reflections off in that mod; nothing for us to build.
+- 2026-12-22 13:10-13:29, normal play on v1.0.53 (raid, 19 minutes): no error starts in our code. 220 x "Exception drawing Corpse_Human..." (three corpses):
+  Facial Animation Performance Patch (astryl) reads `InAggroMentalState` of a corpse whose pawn has no mind state. Not ours (ADR-0049).

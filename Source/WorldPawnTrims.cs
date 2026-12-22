@@ -379,6 +379,24 @@ public static class HeldPawnsCache
         return holderByDef[i] > 0;
     }
 
+    // v1.0.54: names what the walk found, for the log line (22 Dec: 5 → 6 once, in a raid with Kindred deaths; cause not known)
+    private static string Diff(List<Pawn> was, List<Pawn> now)
+    {
+        static string Where(Pawn p)
+        {
+            var parts = new List<string>();
+            for (IThingHolder? h = p.ParentHolder; h != null && parts.Count < 6; h = h.ParentHolder) parts.Add(h is Thing t ? t.ToString() : h.GetType().Name);
+            return $"{p} ({p.kindDef?.defName}{(p.Dead ? ", dead" : "")}) in {(parts.Count == 0 ? "nothing" : string.Join(" < ", parts))}";
+        }
+        try
+        {
+            var added = now.Where(p => !was.Contains(p)).Take(3).Select(Where).ToList();
+            var gone = was.Where(p => !now.Contains(p)).Take(3).Select(Where).ToList();
+            return $"new: {(added.Count == 0 ? "none (order or repeats)" : string.Join("; ", added))}, gone: {(gone.Count == 0 ? "none" : string.Join("; ", gone))}";
+        }
+        catch (Exception e) { return "details not readable: " + e.Message; }
+    }
+
     private static bool SameList(List<Pawn> a, List<Pawn> b) // v1.0.25 (Kaj review #18): no enumerator allocation
     {
         if (a.Count != b.Count) return false;
@@ -415,7 +433,7 @@ public static class HeldPawnsCache
             if (!walked.TryGetValue(__instance, out var e)) walked[__instance] = e = new Entry();
             if (check && e.version == version && !SameList(e.snap, __result))
             {
-                Guard.Trip($"the pawns held in containers changed without a container change being seen ({e.snap.Count} → {__result.Count})");
+                Guard.Trip($"the pawns held in containers changed without a container change being seen ({e.snap.Count} → {__result.Count}); {Diff(e.snap, __result)}");
                 return;
             }
             Walks++;
