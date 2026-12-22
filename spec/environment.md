@@ -20,10 +20,12 @@
 ## Tools
 - `./build.sh`: Roslyn `csc` with `-nostdlib` against the game's .NET 10 assemblies, Harmony and CombatExtended.dll.
   Output: `1.7/Assemblies/BigMapPathing.dll` (committed).
-- `Tools/run_tests.sh`: builds and runs the stand-alone tests that link real mod code (listtest, gastest, neartest) against .NET 8.
-  Two more need a private .NET 10 (`/home/claude/tools/dotnet10`, from the NuGet package microsoft.netcore.app.runtime.linux-x64;
-  `NET10=` overrides): fingertest (fingerprints with the real Harmony) and savetrimtest (the built mod against the installed
-  CombatExtended.dll). They are skipped, and say so, when it is missing.
+- `Tools/run_tests.sh`: builds and runs the stand-alone tests that link real mod code. listtest, gastest and neartest use .NET 8; the others need a private .NET 10 (`/home/claude/tools/dotnet10`, from the NuGet package
+  microsoft.netcore.app.runtime.linux-x64; `NET10=` overrides) and the DLLs they check: fingertest and pacetest (real Harmony), savetrimtest (Combat Extended), exosuittest (Exosuit), gcedittest (RimWorld.runtimeconfig.json),
+  flagtest (mod DLLs). What is missing is skipped, and it says so.
+  **Since v1.0.58 the built mod runs outside the game:** `starttest` does its whole start-up (every patch with the Maximum speed preset, all timers) on the real game, engine and CE DLLs and fails on any warning; `patchtest` runs single hooks
+  on the game's own code. Run them after every build: they catch what used to show only in the player's log. They need these files from the game's folder next to Assembly-CSharp.dll: Brutal.Core.*, Brutal.Vulkan*, Brutal.ImGui/FreeType/Texture/Interop,
+  Microsoft.Extensions.*, Waylith.*, com.rlabrecque.steamworks.net.dll, ISharpZipLib.dll, AssetsTools.NET*.dll, Fmod5Sharp.dll. UnityEngine.* and Unity.* names resolve to UnityStubs.dll, as in the engine.
 - `python3 Tools/gen_patchmap.py`: regenerates `spec/patchmap.md`.
 - `python3 Tools/bugcheck.py`: static bug finder, rules R1-R9 (`--list` explains them; Docs/bug-finder.md).
 - `python3 Tools/gen_settings.py`: regenerates `spec/settings.md`.

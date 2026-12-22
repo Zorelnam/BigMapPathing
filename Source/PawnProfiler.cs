@@ -90,7 +90,7 @@ public static class PawnProfiler
         All(2, "Pawn_PathFollower", "TryEnterNextPathCell");
         All(2, "Pawn_PathFollower", "SetupMoveIntoNextCell");
         All(2, "Pawn_PathFollower", "NeedNewPath");
-        All(2, "Pawn_PathFollower", "TrySetNewPath");
+        All(2, "Pawn_PathFollower", "TrySetNewPathRequest");
         All(2, "Pawn_PathFollower", "GenerateNewPathRequest");
         All(1, "VerbTracker", "VerbsTick");
         All(1, "Pawn_RopeTracker", "RopingTick");
@@ -108,13 +108,19 @@ public static class PawnProfiler
         All(4, "RimWorld.MeditationUtility", "PsyfocusGainPerTick", "      Meditate: psyfocus gain per tick (two stat values)");
         All(4, "RimWorld.CompMeditationFocus", "Used", "      Meditate: focus object marked used");
         All(4, "RimWorld.JoyUtility", "JoyTickCheckEnd", "      Meditate: joy tick");
-        All(4, "Verse.Pawn", "GainComfortFromCellIfPossible", "      comfort from the cell");
+        All(4, "RimWorld.PawnUtility", "GainComfortFromCellIfPossible", "      comfort from the cell");
         All(4, "RimWorld.Pawn_SkillTracker", "Learn", "      skill learned (any job)");
         All(3, "RimWorld.MeditationUtility", "CanMeditateNow", "    Meditate: can meditate now (checked every tick)");
         All(3, "RimWorld.MeditationUtility", "SafeEnvironmentalConditions", "    Meditate: safe conditions (checked every tick)");
         All(3, "RimWorld.MeditationFocusDef", "CanPawnUse", "    Meditate: can use natural focus (anima tree cell loop follows)");
         foreach (var lm in LateChecks.HelpersOf(typeof(JobDriver_Meditate), "MakeNewToils"))
             Profiler.Add(h, s, 3, "    Meditate toil step " + lm.Name, lm);
+        // v1.0.58: a sleeping colonist's tick costs twice an idle one's (21 us, 6-7 asleep on 22 Dec): what inside it
+        All(3, "RimWorld.Toils_Bed", "BedNoLongerUsable", "    Sleep: can this bed still be used (asked every tick)");
+        All(3, "RimWorld.RestUtility", "ShouldWakeUp", "    Sleep: time to wake up (asked every tick)");
+        All(3, "RimWorld.Toils_LayDown", "ApplyBedRelatedEffects", "    Sleep: rest, comfort and bed thoughts");
+        foreach (var lm in LateChecks.HelpersOf(typeof(Toils_LayDown), "LayDown"))
+            Profiler.Add(h, s, 3, "    Sleep toil step " + lm.Name, lm);
         All(3, "Verse.AI.JobDriver_Wait", "CheckForAutoAttack", "    Wait: check for something to attack or a fire to beat");
         foreach (var lm in LateChecks.HelpersOf(typeof(JobDriver_Wait), "MakeNewToils"))
             Profiler.Add(h, s, 3, "    Wait toil step " + lm.Name, lm);
@@ -127,10 +133,6 @@ public static class PawnProfiler
         All(1, "BloodRainUtility", "BloodRainTick");
         All(1, "Sustainer", "Maintain", "Sustainer.Maintain (sounds)");
         All(1, "PawnRenderer", "EffectersTick");
-        All(1, "Pawn_DrawTracker", "DrawTrackerTick");
-        All(1, "Pawn_RotationTracker", "RotationTrackerTick");
-        All(1, "Pawn_CallTracker", "CallTrackerTick");
-        All(1, "Pawn_MindState", "MindStateTick");
         All(2, "HediffSet", "DirtyCache");
 
         // ---- Pawn.TickInterval (every few ticks, animals every 15) ----
@@ -163,7 +165,6 @@ public static class PawnProfiler
         All(1, "PollutionUtility", "PawnPollutionTickInterval");
         All(1, "Pawn_AgeTracker", "AgeTickInterval");
         All(1, "Pawn_RecordsTracker", "RecordsTickInterval");
-        All(1, "Pawn_StoryTracker", "StoryTrackerTickInterval");
 
         // ---- Pawn.TickRare (every 250 ticks) ----
         All(1, "Pawn_ApparelTracker", "ApparelTrackerTickRare");

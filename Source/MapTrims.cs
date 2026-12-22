@@ -11,7 +11,7 @@ namespace BigMapPathing;
 
 /// <summary>
 /// v0.8 map-system trims (all toggleable in settings):
-///  - Wind: full recalculation every N ticks; the plant-sway counter still advances every tick.
+///  - Plant sway: handed to the plant materials once per frame instead of on every tick (exact, v1.0.58).
 ///  - Ground weather (SteadyEnvironmentEffects): visits cells 1/k as often, with snow/sand/melt,
 ///    terrain heat, item deterioration, fire chances, rain on filth and game-condition effects scaled ×k
 ///    per visit so the average rates stay the same; deadlife dust keeps vanilla's visit rate (v0.35.4).
@@ -24,11 +24,16 @@ public static class MapTrims
     // and doesn't show up in other mods' compatibility checks. Installed by UiHooks.Sync with its own Harmony id.
     public static void ApplyWind(Harmony h)
     {
-        InitWind();
-        h.Patch(AccessTools.Method(typeof(WindManager), nameof(WindManager.WindManagerTick)),
-            prefix: new HarmonyMethod(typeof(MapTrims), nameof(Wind_Prefix)));
+        windMap = AccessTools.FieldRefAccess<WindManager, Map>("map");
+        swayHead = AccessTools.FieldRefAccess<WindManager, float>("plantSwayHead");
+        plants = AccessTools.StaticFieldRefAccess<List<Material>>(AccessTools.Field(typeof(WindManager), "plantMaterials"));
+        swayAll = Current.ProgramState != ProgramState.Entry; // switched on in a running game: its map sections were built unseen
+        h.Patch(AccessTools.Method(typeof(LayerSubMesh), nameof(LayerSubMesh.FinalizeMesh)),
+            postfix: new HarmonyMethod(typeof(MapTrims), nameof(FinalizeMesh_Postfix)));
         h.Patch(AccessTools.Method(typeof(Map), nameof(Map.MapUpdate)),
             postfix: new HarmonyMethod(typeof(MapTrims), nameof(MapUpdate_Postfix)));
+        h.Patch(AccessTools.Method(typeof(WindManager), nameof(WindManager.WindManagerTick)), // last: it relies on the other two
+            prefix: new HarmonyMethod(typeof(MapTrims), nameof(Wind_Prefix)) { priority = Priority.Last }, finalizer: new HarmonyMethod(typeof(MapTrims), nameof(Wind_Finalizer)) { priority = Priority.First });
     }
 
     public static void ApplyGround(Harmony h)
@@ -105,46 +110,55 @@ public static class MapTrims
         return n <= 1 || Find.TickManager.TicksGame % n == 0;
     }
 
-    // ---------------- Wind ----------------
-    private static AccessTools.FieldRef<WindManager, Map>? windMapRef;
-    private static AccessTools.FieldRef<WindManager, float>? swayHeadRef;
-    private static List<Material>? plantMaterials;
+    // ---------------- Plant sway (v1.0.58, ADR-0091: exact; replaced "recalculate the wind every N ticks") ----------------
+    // On every tick the game works out the wind (cheap), then hands the plants' sway to every plant material there is: ~0.3 ms with
+    // the few thousand of them plant mods bring, although only the last value before a frame is ever drawn. During the tick that loop
+    // finds an empty list here. It runs once per frame instead, over the plant materials some map section was built with; every
+    // 60th frame over all of them, for plants drawn another way (a tree being carried).
+    private static AccessTools.FieldRef<WindManager, Map> windMap = null!;
+    private static AccessTools.FieldRef<WindManager, float> swayHead = null!;
+    private static AccessTools.FieldRef<List<Material>> plants = null!;
+    private static readonly List<Material> none = new(), onMap = new();
+    private static readonly HashSet<Material> seen = new(); // bugcheck: ok R1 the game keeps its materials for the whole session
+    private static bool swayPending, swayAll;
+    private static int swayFrames;
+    private static float swayNow;
 
-    public static void InitWind()
+    public static void Wind_Prefix(out List<Material>? __state)
     {
-        windMapRef = AccessTools.FieldRefAccess<WindManager, Map>("map");
-        swayHeadRef = AccessTools.FieldRefAccess<WindManager, float>("plantSwayHead");
-        plantMaterials = AccessTools.Field(typeof(WindManager), "plantMaterials").GetValue(null) as List<Material>;
+        __state = plants();
+        if (__state == none) __state = null; // two maps ticking at once (a multithreading mod): the first one puts the list back
+        else plants() = none;
     }
 
-    public static bool Wind_Prefix(WindManager __instance, bool __runOriginal)
+    public static void Wind_Finalizer(WindManager __instance, List<Material>? __state)
     {
-        if (!__runOriginal) return false; // another mod already replaced this call
-        int n = BigMapPathingMod.Settings.windInterval;
-        if (n <= 1 || windMapRef == null) return true;
-        Map map = windMapRef(__instance);
-        if ((Find.TickManager.TicksGame + map.uniqueID) % n == 0) return true; // full update
-
-        // Per-tick part only: advance the plant sway animation with the cached wind speed.
-        ref float head = ref swayHeadRef!(__instance);
-        if (Prefs.PlantWindSway) head += Mathf.Min(__instance.WindSpeed, 1f);
-        else head = 0f;
-        // The shader value is only read when a frame is drawn: push it once per frame (MapUpdate_Postfix)
-        // instead of on every tick (~20 ticks per frame at high speed, thousands of plant materials).
-        if (Find.CurrentMap == map) swayPending = true;
-        return false;
+        if (__state == null) return;
+        plants() = __state;
+        if (Find.CurrentMap == windMap(__instance)) swayPending = true; // the game's own condition
     }
 
-    private static bool swayPending;
-
-    // Postfix on Map.MapUpdate (once per rendered frame).
+    // Once per rendered frame, before the engine reads the materials.
     public static void MapUpdate_Postfix(Map __instance)
     {
-        if (!swayPending || plantMaterials == null || swayHeadRef == null || Find.CurrentMap != __instance) return;
+        if (!swayPending || Find.CurrentMap != __instance) return;
         swayPending = false;
-        float head = swayHeadRef(__instance.windManager);
-        for (int k = 0; k < plantMaterials.Count; k++) plantMaterials[k].SetFloat(ShaderPropertyIDs.SwayHead, head);
+        swayNow = swayHead(__instance.windManager);
+        var list = swayAll || ++swayFrames % 60 == 0 ? plants() : onMap;
+        for (int k = 0; k < list.Count; k++) list[k].SetFloat(ShaderPropertyIDs.SwayHead, swayNow);
     }
+
+    // The game draws a part of the map mesh only after this ran for it.
+    public static void FinalizeMesh_Postfix(LayerSubMesh __instance)
+    {
+        if (!UnityData.IsInMainThread) { swayAll = true; return; } // not seen in the game's code; then all of them, as before
+        var m = __instance.material;
+        if (m == null || !seen.Add(m) || !plants().Contains(m)) return;
+        onMap.Add(m);
+        m.SetFloat(ShaderPropertyIDs.SwayHead, swayNow);
+    }
+
+    public static string SwayStatus => plants == null ? "" : swayAll ? $" Now: all {plants().Count:N0} plant materials (switched on in a running game)." : $" Now: {onMap.Count:N0} of {plants().Count:N0} plant materials have been on a map.";
 
     // ---------------- Ground weather ----------------
     private static AccessTools.FieldRef<SteadyEnvironmentEffects, Map>? steadyMapRef;

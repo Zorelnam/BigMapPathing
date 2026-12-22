@@ -35,7 +35,7 @@ public class BigMapPathingSettings : ModSettings
     public int deepWildInterval = 15;
 
     // Map systems (v0.8)
-    public int windInterval = 1;
+    public bool fastWind = true; // v1.0.58 (ADR-0091): plant sway once per frame (was windInterval, a trim)
     public int groundWeatherFactor = 1;
     public bool freezeWaterOnly = true;
     public bool fewerFishShadows = true;
@@ -98,6 +98,7 @@ public class BigMapPathingSettings : ModSettings
     // v0.84: small exact checks, quest pick, turret and prisoner trims, Combat Extended stage 1
     public bool fastDeepDrill = true, fastRepairList = true, fastFireStart = true, fastQuestPick = true;
     public bool fastItemAccess = true; // v0.96.1
+    public bool fastHaveBuilding = true; // v1.0.58 (ADR-0091)
     public bool workScanFilter = true; // v0.99.0
     public bool fastHuntCheck = true; // v0.99.7
     public bool fastMerge = true; // v1.0.5 stack merging: partial-stack list first (exact)
@@ -162,6 +163,7 @@ public class BigMapPathingSettings : ModSettings
     public bool billStorageFirst = false, billListSearch = false; // v0.56 (storage first replaces v0.42 storage only)
     public int alertCheckMs = 0;
     public int barPictureMs = 0; // v1.0.34 (audit K6): colonist bar drawn into a picture every N ms (0 = off)
+    public int gizmoRefreshMs = 0; // v1.0.58 (ADR-0093): command buttons collected at most this often (0 = every frame, vanilla)
     public int floatMenuRefreshMs = 0; // v1.0.18: right-click menu refresh limit (0 = vanilla, every 4th frame)
     public bool tidyOn = false, tidyRevealKey = true, tidyRevealZoomedIn = true;
     public bool tidyHideColonists, tidyHideColonyAnimals, tidyHidePrisoners, tidyHideHostiles, tidyHideVisitors;
@@ -174,6 +176,7 @@ public class BigMapPathingSettings : ModSettings
     public bool herdMixedSpecies = false;
     public bool lonerLod = false; // v0.49
     public bool steadyFps = false; public int steadyFpsTarget = 30; // v0.50
+    public int steadyFpsLowest = 0; // v1.0.58 (ADR-0092): how far the steady frame rate may drop while drawing is heavy (0 = not at all)
     public int handsOffFps = 0, handsOffSeconds = 20; // v1.0.56 (ADR-0086) hands-off mode: pictures per second (0 = off), after this many seconds without input
     public bool fastViewRate = false; // v1.0.56 (ADR-0089) trim: things in view at the off-screen update rate at speed 3 and 4
     public bool optimizeDebugMods = true; // v1.0.56 (ADR-0085) exact
@@ -259,6 +262,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref starvingScanShareFind, "starvingScanShareFind", false);
         Scribe_Values.Look(ref fastQuestPick, "fastQuestPick", true);
         Scribe_Values.Look(ref fastItemAccess, "fastItemAccess", true);
+        Scribe_Values.Look(ref fastHaveBuilding, "fastHaveBuilding", true);
         Scribe_Values.Look(ref workScanFilter, "workScanFilter", true);
         Scribe_Values.Look(ref fastHuntCheck, "fastHuntCheck", true);
         Scribe_Values.Look(ref fastMerge, "fastMerge", true);
@@ -320,7 +324,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref lodInterval, "lodInterval", 4);
         Scribe_Values.Look(ref lodMoving, "lodMoving", true);
         Scribe_Values.Look(ref deepWildInterval, "deepWildInterval", 60);
-        Scribe_Values.Look(ref windInterval, "windInterval", 10);
+        Scribe_Values.Look(ref fastWind, "fastWind", true);
         Scribe_Values.Look(ref groundWeatherFactor, "groundWeatherFactor", 4);
         Scribe_Values.Look(ref freezeWaterOnly, "freezeWaterOnly", true);
         Scribe_Values.Look(ref fewerFishShadows, "fewerFishShadows", true);
@@ -352,6 +356,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref billListSearch, "billListSearch", false);
         Scribe_Values.Look(ref alertCheckMs, "alertCheckMs", 0);
         Scribe_Values.Look(ref floatMenuRefreshMs, "floatMenuRefreshMs", 0);
+        Scribe_Values.Look(ref gizmoRefreshMs, "gizmoRefreshMs", 0);
         Scribe_Values.Look(ref barPictureMs, "barPictureMs", 0);
         Scribe_Values.Look(ref tidyOn, "tidyOn", false);
         Scribe_Values.Look(ref tidyRevealKey, "tidyRevealKey", true);
@@ -378,6 +383,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref lonerLod, "lonerLod", false);
         Scribe_Values.Look(ref steadyFps, "steadyFps", false);
         Scribe_Values.Look(ref steadyFpsTarget, "steadyFpsTarget", 30);
+        Scribe_Values.Look(ref steadyFpsLowest, "steadyFpsLowest", 0);
         Scribe_Values.Look(ref handsOffFps, "handsOffFps", 0);
         Scribe_Values.Look(ref handsOffSeconds, "handsOffSeconds", 20);
         Scribe_Values.Look(ref fastViewRate, "fastViewRate", false);
@@ -399,7 +405,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.57";
+    public const string ModVersion = "1.0.58";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -642,6 +648,9 @@ public class BigMapPathingMod : Mod
             for (int i = 0; i < choices.Length; i++)
                 if (Widgets.RadioButtonLabeled(new Rect(r.x + i * (bw + 10f), r.y, bw, 28f), choices[i].label, cur == choices[i].fps)) s.steadyFpsTarget = choices[i].fps;
             Note(l, "    Each frame's drawing time is taken from the time ticks could use, so a lower frame rate gives more TPS (on a big colony, ~+7% at 20 FPS and ~+20% at 15 FPS against 30). Only the screen updates less often; the game itself is the same.");
+            s.steadyFpsLowest = IntSlider(l, s.steadyFpsLowest < 10 ? "    While drawing is heavy: same frame rate" : $"    While drawing is heavy: the frame rate may drop to {s.steadyFpsLowest} FPS", s.steadyFpsLowest, 0, 30,
+                "With the map zoomed all the way out, or hundreds of pawns in view, drawing takes half of every frame at 30 FPS and the game runs at about half its speed. With this set, the frame rate steps down in those moments, at most to this number, until ticks have about 70% of the time again, and goes back up afterwards. You see it as a less smooth picture while zoomed far out or in a big fight at high speed. 20 is a good value: about a quarter more TPS zoomed far out, half more with 200 pawns in view (worked out from the test day of 22 Dec). Only while the game can't keep up with the chosen speed.");
+            if (s.steadyFpsLowest < 10) s.steadyFpsLowest = 0;
             Note(l, "    " + FrameCap.Status);
         }
         Check(l, "Smooth camera: ticks step back while the camera moves", ref s.smoothCamera,
@@ -683,8 +692,10 @@ public class BigMapPathingMod : Mod
             "While any gas exists (one rotting corpse's stink is enough), vanilla visits ~47,000 cells per tick on a 1000x1000 map to spread and fade it (~1 ms per tick). Only cells that actually hold gas are visited instead, in the same order. Identical gas and random numbers.");
         Check(l, "Faster ground weather visits", ref s.fastGroundVisits,
             "Each tick the game visits hundreds of cells for snow, rain, decay and game-condition effects. On every visit it asked each active game condition to act on the cell and checked every thing in it for decay, plants included. Now the condition step is skipped while no active condition has a per-cell effect, and things that can never decay (plants, buildings...) skip the decay check. Same results. Steps aside if another mod patches those effects. Skipped: " + GroundFast.ConditionSkips.ToString("N0") + " condition calls, " + GroundFast.DeteriorateSkips.ToString("N0") + " decay checks.");
+        Check(l, "Plant sway: set once per frame", ref s.fastWind,
+            "On every tick the game hands the wind's sway to every plant picture of every plant mod, thousands of them, although only the last value before a frame is drawn. Now that happens once per frame, for the plants that are on your maps. The wind itself is worked out on every tick by the game, as always." + MapTrims.SwayStatus);
         Check(l, "Freezing: only visit water and cells near ice", ref s.freezeWaterOnly,
-            "Odyssey's freezing/melting checks temperature and room for ~600 random cells per tick on a 1000x1000 map. Only water, freezable terrain, ice and cells within 3 of ice can ever change, so only those are visited (same order), from a candidate list refreshed in the background (a full pass every ~1,000 ticks on 1000x1000; water and freezable ground are always on it; new ice and new water join it at once). Same odds of freezing and melting, but not the same random numbers: the game rolls a melt chance on every warm cell it visits, so skipping cells that can't change shifts later random draws (\"same odds, different draw\").");
+            "Odyssey's freezing/melting checks temperature and room for ~600 random cells per tick on a 1000x1000 map. Only water, freezable terrain, ice and cells within 3 of ice can ever change, so only those are visited (same order), from a candidate list refreshed in the background (a full pass every ~1,000 ticks; water and freezable ground are always on it; new ice and new water join it at once). Same odds of freezing and melting, but not the same random numbers: the game rolls a melt chance on every warm cell it visits, so skipping cells that can't change shifts later random draws (\"same odds, different draw\").");
 
 
         Section(l, "Pathfinding (trim: paths may differ slightly)");
@@ -733,6 +744,8 @@ public class BigMapPathingMod : Mod
             "Whenever a building's hit points change or it is built, the game updates the list of damaged buildings; for an undamaged one that meant searching the list to remove it, even when it wasn't there. Skipped when it isn't listed. Same list. Status: " + SmallFast.RepairGuard.StatusText!() + $", {SmallFast.RepairSkips:N0} skipped");
         Check(l, "Fire: don't try to start a fire where one already burns", ref s.fastFireStart,
             "Spreading fires, burning things and incendiary fuel keep trying to start fires in cells that already burn; the game checks how flammable everything in the cell is before seeing the fire and giving up. A cell with a fire in it is answered \"no\" at once. Same result. Status: " + SmallFast.FireGuard.StatusText!() + $", {SmallFast.FireSkips:N0} skipped");
+        Check(l, "\"Does the colony have this building?\" remembered", ref s.fastHaveBuilding,
+            "Mods ask this on every tick and the build menu many times per frame, and the game walked every building of the colony for each answer. The answer is kept until a building is added or removed. Same answer; checks itself now and then. Status: " + SmallFast.HaveGuard.StatusText!() + $", {SmallFast.HaveReused:N0} reused");
         Check(l, "Path-cost upkeep: no table wipe per changed cell", ref s.fastConnectivity,
             "Before path searches run, the game updates its path data for every cell that changed since the last update. That only happens on ticks with path requests, so on a quiet big map thousands of changed cells pile up (snow is enough). For each one the connectivity part wiped a lookup table sized for 160,000 cells (~20 us each): 0.2-0.45 s stalls every few seconds in snow (Dec 8). Now each changed cell's block is recomputed with the game's own function and a cell already done in this update is skipped. Same path data. Status: " + ConnectivityFast.Guard.StatusText!() + $", {ConnectivityFast.Updates:N0} updates, {ConnectivityFast.Cells:N0} cells, {ConnectivityFast.Skipped:N0} repeats skipped");
         Check(l, "Starving wild animals' food search: edible-now check first", ref s.fastStarvingScan,
@@ -854,9 +867,7 @@ public class BigMapPathingMod : Mod
             "Plants update once every 2000 ticks. Wild plants (not crops, not in growing zones or hydroponics) can instead update once every N turns with N times the growth, age and dying damage, so they end up in the same place and cost about 1/N. Falling-leaf motes (only a picture) appear 1/N as often, and going leafless in the cold or from pollution can come up to N turns later. Takes effect at once. (3, 5 and 6 are left out: they would always meet a plant at the same few hours of the day.)"));
 
 
-        Section(l, "Weather and wind (trim)");
-        s.windInterval = IntSlider(l, $"Wind: recalculate every {s.windInterval} ticks (1 = vanilla)", s.windInterval, 1, 30,
-            "Wind speed barely changes tick to tick. The plant sway animation still advances every tick.");
+        Section(l, "Weather (trim)");
         s.groundWeatherFactor = IntSlider(l, $"Ground weather: 1/{s.groundWeatherFactor} the cells, {s.groundWeatherFactor}x the effect (1 = vanilla)", s.groundWeatherFactor, 1, 8,
             "Snow, sand, melting, terrain heat and outdoor item deterioration visit 600 cells per tick on a 1000x1000 map. Visiting 1/k as often with each visit k times stronger keeps the same average rates, in coarser steps.");
 
@@ -923,6 +934,10 @@ public class BigMapPathingMod : Mod
         s.floatMenuRefreshMs = IntSlider(l, s.floatMenuRefreshMs == 0 ? "Open right-click menu: options rebuilt every 4th frame (vanilla)" : $"Open right-click menu: options rebuilt at most every {s.floatMenuRefreshMs} ms", s.floatMenuRefreshMs, 0, 1000,
             "While a right-click menu is open, the game rebuilds every option the selected pawns could have every 4th frame (with many mods, every option provider and menu patch runs each time) just to grey out options that stopped being possible. With a limit, it rebuilds at most this often. An option can look clickable a little longer after it stopped being possible; clicking it is still checked by the game first, so nothing invalid happens. 0 = vanilla; the Maximum speed preset sets 500 ms. Idea from Float Menu Performance Optimizer (our own code). Measured on an end-game colony with ~164 mods: the game rebuilt the menu 207 times in 15 s at 5 ms each (70 ms of every second); with 500 ms, 30 times (10 ms per second).");
         Note(l, "Right-click menu: " + FloatMenuLimit.Status());
+
+        Section(l, "Command buttons (trim)");
+        s.gizmoRefreshMs = IntSlider(l, s.gizmoRefreshMs == 0 ? "Command buttons: collected for every frame (vanilla)" : $"Command buttons: collected at most every {s.gizmoRefreshMs} ms", s.gizmoRefreshMs, 0, 500,
+            "While something is selected, the game collects all its command buttons again for every frame: orders, weapons, abilities and what every mod adds. On the player's colony (22 Dec) one selected colonist cost about 2 ms per frame and all twenty 10 to 13 ms, a third of the frame. With this on, the buttons are kept this long. A click or a key press always gets freshly collected buttons, and so does every frame while the mouse is on a button. The rest of the time a button can look up to this old: it can turn grey, or appear, that much later. 0 = vanilla; the Maximum speed preset sets 200 ms." + ButtonRefresh.Status);
 
         Section(l, "Colonist bar (trim, experimental)");
         s.barPictureMs = IntSlider(l, s.barPictureMs == 0 ? "Colonist bar drawn every frame (vanilla)" : $"Colonist bar drawn as a picture, redrawn every {s.barPictureMs} ms", s.barPictureMs, 0, 1000,
@@ -1068,8 +1083,8 @@ public class BigMapPathingMod : Mod
         CompatAuto.Row(l, s, "ceLightingStamp", "Only with Combat Extended. CE remembers the cover height and light it looked up for each map cell during the current tick, and the first lookup of every new tick wipes that memory for the whole map (two arrays of 1,000,000 cells, about 8 MB written per tick in a fight). Here only the cells looked up since the last wipe are put back, which leaves the arrays exactly as CE's wipe would; CE's own lookup code then runs unchanged. Same answers. Stands aside while another mod (e.g. the CE Performance Patch) patches it. Status: " + (CeCompat.Loaded ? CeCompat.LightingStatus() : "Combat Extended not loaded"));
         CompatAuto.Row(l, s, "compatCeLoadoutReuse", "Only with Combat Extended. When a colonist chooses a job, the game scores every option, tries the best one, and when it gives no job scores all the remaining ones again. CE's \"update my loadout\" option is expensive to score (it looks for loadout items across the map: ~1.8 ms on your colony) and was scored about twice per choice. Now its score is reused within the same choice. That is exact as long as nothing CE's score reads changes while the same choice is being made (only options that gave no job run in between). Checks itself now and then and turns itself off on any difference.");
         CompatAuto.Row(l, s, "ceRayCastSuppression", "Only with Combat Extended. For every flying bullet, every tick, CE finds the pawns near the bit of path it just flew (minus those near where it started) and suppresses them, building a new set object each time to do the \"minus\". Here one set is reused. Same pawns, same order, CE's own suppression code. Stands aside while another mod (e.g. the CE Performance Patch) patches it. Status: " + (CeCompat.Loaded ? CeCompat.SuppressionStatus() : "Combat Extended not loaded"));
-        Check(l, "Idle CE turrets search on a 15-tick beat (trim)", ref s.ceTurretIdleBeat,
-            (CeCompat.Loaded ? "" : "(Combat Extended isn't loaded, so this does nothing.) ") + "Only with Combat Extended; a trim (the Balanced and Maximum presets turn it on; Vanilla-safe leaves it off). CE turrets with no target search for one every tick (vanilla turrets: every 15 ticks). With this on, a CE turret without a target or forced target searches every 15 ticks. Turrets with a target still decide every tick, so their rate of fire is unchanged; an idle CE turret may react up to 15 ticks (0.25 s) later. Skipped: " + TurretIdle.CeBeatSkips.ToString("N0"));
+        Check(l, "Idle CE turrets decide on a 15-tick beat (trim)", ref s.ceTurretIdleBeat,
+            (CeCompat.Loaded ? "" : "(Combat Extended isn't loaded, so this does nothing.) ") + "Only with Combat Extended; a trim (the Balanced and Maximum presets turn it on; Vanilla-safe leaves it off). CE turrets with no target decide on every tick whether to start shooting, and search for a target each time (vanilla turrets: every 15 ticks). With this on, a CE turret without a target or forced target does that every 15 ticks. Turrets with a target still decide every tick, so their rate of fire is unchanged; an idle CE turret may react up to 15 ticks (0.25 s) later. Turrets with a search of their own, like CE's point defence, keep deciding every tick. Skipped: " + TurretIdle.CeDecisionSkips.ToString("N0") + " decisions, " + TurretIdle.CeBeatSkips.ToString("N0") + " searches.");
 
         Section(l, "Simple Baby Carry" + (Loaded("b4ttl3m3ds.simplebabycarry") ? "  (loaded)" : "  (not loaded)"));
         CompatAuto.Row(l, s, "compatSbcWorkScan", "Only with Simple Baby Carry. That mod patches the game's breastfeeding and tending job checks, so \"Work searches look only at pawns the job can be for\" stood aside for them (test Dec 9: breastfeeding searches 0.5-0.8 ms each, never finding a job without babies). Its patches were read: on those two jobs they only turn a candidate down, or accept a baby the colony should tend (the test the filter keeps), so the filter can run with them. Bottle feeding still stands aside (its patch can redirect that job). The filter's self-check still compares with the job check including that mod's patches. Restart after changing. Status: " + WorkScanFilter.Status);

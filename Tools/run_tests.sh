@@ -63,6 +63,13 @@ if [ -n "$FW" ] && [ -f "$HARMONY" ]; then
   run10 pacetest "$refs -r:$HARMONY" Tests/pacetest/Test.cs Tests/pacetest/Stubs.cs Source/FrameCap.cs
   if [ -f "$GAME/RimWorld.runtimeconfig.json" ]; then run10 gcedittest "$refs" Tests/gcedittest/Test.cs Tests/gcedittest/Stubs.cs Source/GcTuner.cs -- "$GAME/RimWorld.runtimeconfig.json"; fi
   if [ -f "$GAME/Assembly-CSharp.dll" ]; then run10 flagtest "$refs" Tests/flagtest/Test.cs Source/DebugBuilds.cs -- /mnt/user-data/uploads/294100 "$GAME"; fi
+  # v1.0.58: the built mod (./build.sh first) on the real game, engine and Combat Extended DLLs. Besides the DLLs the build uses, the
+  # game's folder needs Brutal.*.dll, Microsoft.Extensions.*.dll, Waylith.*.dll, com.rlabrecque.steamworks.net.dll and ISharpZipLib.dll.
+  if [ -f "$GAME/Brutal.Core.Logging.dll" ] && [ -f "$CEDIR/CombatExtended.dll" ]; then
+    real="$refs -nowarn:CS1701,CS1702 -r:$HARMONY -r:$GAME/Assembly-CSharp.dll -r:$GAME/UnityStubs.dll -r:$GAME/RimWorld.dll -r:$CEDIR/CombatExtended.dll -r:1.7/Assemblies/BigMapPathing.dll"
+    run10 starttest "$real" Tests/starttest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
+    run10 patchtest "$real" Tests/patchtest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
+  else echo "skip starttest and patchtest: they need the game's own DLL folder and Combat Extended"; fi
 else echo "skip fingertest: needs .NET 10 and 0Harmony.dll"; fi
 rm -rf "$OUT"
 exit $fail

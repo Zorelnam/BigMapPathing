@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
@@ -184,9 +185,36 @@ public static class MapProfiler
         Profiler.AddAll(h, s, 1, "PlantFallColors", "SetFallShaderGlobals");
         // no timer on MapEdgeClipDrawer.DrawClippers: Beyond the Border switches its scenery off when it finds one there (v1.0.54)
         Profiler.AddAll(h, s, 2, "MapDrawer", "RegenerateEverythingNow");
-        Profiler.AddAll(h, s, 2, "Section", "RegenerateDirtyLayers", "  Section.RegenerateDirtyLayers (map mesh rebuilds)");
+        Profiler.AddAll(h, s, 2, typeof(Section), "RegenerateDirtyLayers", "  Section.RegenerateDirtyLayers (map mesh rebuilds)");
         Profiler.AddPatchesOf(h, s, 1, AccessTools.Method(typeof(Map), nameof(Map.MapUpdate)), "Map.MapUpdate"); // v1.0.29 (audit F14)
+        // v1.0.58: the things drawn fresh each frame, by kind (3.2 ms per frame with the map zoomed all the way out), and the engine's own work
+        // on the main thread after the game's frame (about 5.5 ms then; one item per draw call)
+        drawScope = s;
+        h.Patch(AccessTools.Method(typeof(Thing), nameof(Thing.DynamicDrawPhase)), prefix: new HarmonyMethod(typeof(MapProfiler), nameof(Drawn_Prefix)) { priority = Priority.First },
+            finalizer: new HarmonyMethod(typeof(MapProfiler), nameof(Drawn_Finalizer)) { priority = Priority.Last });
+        Profiler.AddAlways(h, s, 1, "Waylith.Rendering.FrameRenderer", "CaptureFrame", "engine: the frame put together for the render thread");
+        Profiler.AddAlways(h, s, 2, "RimWorldWaylith.Rendering.MapRenderFeature", "CaptureFrame", "  engine: map");
+        Profiler.AddAlways(h, s, 3, "Waylith.Rendering.MeshDrawSubmission", "CaptureSnapshot", "    engine: map, draw calls sorted and copied");
+        Profiler.AddAlways(h, s, 3, "RimWorldWaylith.Rendering.TransparentDepthOrder", "Compute", "    engine: map, see-through things put in order");
+        Profiler.AddAlways(h, s, 2, "RimWorldWaylith.Rendering.CameraCaptureFeature", "CaptureFrame", "  engine: extra cameras (reflections)");
+        Profiler.AddAlways(h, s, 2, "RimWorldWaylith.Imgui.ImGuiRenderFeature", "CaptureFrame", "  engine: interface");
         Profiler.Finish(s);
+    }
+
+    private static Profiler.Scope? drawScope;
+    private static readonly Dictionary<ThingDef, Profiler.Slot> drawn = new(); // bugcheck: ok R1 one timer per kind of thing drawn
+
+    public static void Drawn_Prefix(DrawPhase phase, out long __state) =>
+        __state = phase == DrawPhase.Draw && drawScope!.Enabled() && UnityData.IsInMainThread && Current.Game?.tickManager is { Paused: false } ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+
+    public static Exception? Drawn_Finalizer(Thing __instance, long __state, Exception? __exception)
+    {
+        if (__state == 0 || __instance.def == null) return __exception;
+        long took = System.Diagnostics.Stopwatch.GetTimestamp() - __state;
+        if (!drawn.TryGetValue(__instance.def, out var slot))
+            drawn[__instance.def] = slot = Profiler.Manual(drawScope!, 3, $"    drawn: {__instance.def.defName} ({__instance.GetType().Name}) [{__instance.GetType().Assembly.GetName().Name}]");
+        Profiler.Record(slot, took);
+        return __exception;
     }
 
     private static Profiler.Slot? doorJobSlot;

@@ -40,7 +40,7 @@ public static class GameReset
         (typeof(WorldPawnTrims), "mothGame"),
         (typeof(StarvingFoodScan), "memoGame"), (typeof(StarvingFoodScan), "emptyAt"), (typeof(StarvingFoodScan), "ctx"), (typeof(RefuelWake), "sleeping"), (typeof(PawnListReuse), "cached"), (typeof(ReqApparelFast), "cacheFor"), (typeof(ReqApparelFast), "cache"), (typeof(RefuelWake), "wakeDefs"), (typeof(RefuelWake), "buf"), (typeof(RefuelWake), "game"), (typeof(RefuelWake), "searching"), (typeof(StarvingFoodScan), "dietPawn"), (typeof(StarvingFoodScan), "dietRejects"), (typeof(StarvingFoodScan), "fromMate"), (typeof(StarvingFoodScan), "foundNear"), (typeof(StarvingFoodScan), "nearCheck"), (typeof(TestRunner), "map"), (typeof(TestRunner), "game"), (typeof(CalmAB), "game"),
         (typeof(HerdLod), "mateOf"), (typeof(HerdLod), "mateBuf"),
-        (typeof(SmallFast), "memoWorld"), (typeof(SmallFast), "tileHasRock"),
+        (typeof(SmallFast), "memoWorld"), (typeof(SmallFast), "tileHasRock"), (typeof(SmallFast), "haveMemo"),
         (typeof(TurretIdle), "tmSeen"),
         (typeof(MapTrims), "lastTempMap"), (typeof(MapTrims), "lastTempState"),
         (typeof(PawnPrewarm), "lastMap"),
@@ -91,6 +91,7 @@ public static class GameReset
         T("bill wake", BillWake.ForgetMap); T("bill search", BillScan.ForgetMap); T("graphics warm-up", PawnPrewarm.ForgetMap);
         T("work memory", WorkSkip.ForgetMap); T("labels", OverlayFast.ForgetMap); T("drawing", DrawFast.ForgetMap);
         T("wildlife", WildlifeLod.ForgetMap); T("near things", NearThings.ForgetMap); T("reservations", ReservationIndex.ForgetMap); T("cell caches", ColonyFast.ForgetMap); T("beat catch-up", Beats.ForgetMap);
+        T("building question", _ => SmallFast.ForgetBuildings());
         MapsForgotten++;
     }
 

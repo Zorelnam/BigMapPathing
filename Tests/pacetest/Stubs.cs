@@ -25,5 +25,5 @@ namespace Verse {
  public static class Log { public static void Message(string s)=>Console.WriteLine("LOG "+s); public static void Warning(string s)=>Console.WriteLine("WARN "+s); public static void ErrorOnce(string s,int k)=>Console.WriteLine("ERR "+s); }
  public static class Messages { public static void Message(string s,object t,bool h)=>Console.WriteLine("MSG "+s); }
 }
-namespace BigMapPathing { public class S { public bool steadyFps=true, smoothCamera=false; public int steadyFpsTarget=30, handsOffFps=0, handsOffSeconds=2; } public static class BigMapPathingMod { public static S Settings=new(); }
+namespace BigMapPathing { public class S { public bool steadyFps=true, smoothCamera=false; public int steadyFpsTarget=30, steadyFpsLowest=0, handsOffFps=0, handsOffSeconds=2; } public static class BigMapPathingMod { public static S Settings=new(); }
  public static class EngineCheck { public static void Frame(){} } public static class ViewRate { public static void Frame(Verse.TickManager t){} } public static class TestRunner { public static bool Running; } public static class CalmAB { public static bool Running; } }

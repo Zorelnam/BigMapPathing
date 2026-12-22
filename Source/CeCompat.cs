@@ -29,6 +29,7 @@ public static class CeCompat
         try { CeFast.Apply(h); } catch (System.Exception e) { CeFast.AmmoAside = true; CeFast.AmmoAsideBy = "setup failed"; Log.Warning("[BigMapPathing] CE ammo-to-projectile speed-up off: " + e.Message); } // v1.0.27: audit D8
         try { CeLighting.Apply(h); } catch (System.Exception e) { CeLighting.Aside = true; CeLighting.AsideBy = "setup failed"; Log.Warning("[BigMapPathing] CE cover/light lookups speed-up off: " + e.Message); }
         try { CeLoadoutReuse.Apply(h); } catch (System.Exception e) { CeLoadoutReuse.Aside = true; CeLoadoutReuse.AsideBy = "setup failed"; Log.Warning("[BigMapPathing] CE loadout check reuse off: " + e.Message); }
+        try { CeTurretStart.Apply(h); } catch (System.Exception e) { Log.Warning("[BigMapPathing] CE turret decision left as it is: " + e.Message); }
         try { CeSuppression.Apply(h); } catch (System.Exception e) { CeSuppression.Aside = true; CeSuppression.AsideBy = "setup failed"; Log.Warning("[BigMapPathing] CE suppression speed-up off: " + e.Message); }
     }
 

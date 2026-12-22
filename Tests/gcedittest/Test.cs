@@ -8,7 +8,7 @@ static class Test
     static void Is(string what, bool ok) { if (!ok) { bad++; Console.WriteLine("wrong: " + what); } }
     static int Main(string[] a)
     {
-        string o = File.ReadAllText(a[0]), on = GcTuner.Edit(o, true, 8);
+        string o = GcTuner.Edit(File.ReadAllText(a[0]), false, 8), on = GcTuner.Edit(o, true, 8); // the file as the game ships it, also when the player's has the setting
         Is("set", on.Contains("\"System.GC.Server\": true,") && on.Contains("\"System.GC.HeapCount\": 8,") && on != o);
         Is("undo gives the original", GcTuner.Edit(on, false, 8) == o);
         Is("set twice changes nothing more", GcTuner.Edit(on, true, 8) == on);

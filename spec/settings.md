@@ -69,6 +69,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `starvingScanShareFind` | bool | false | false |       Also share where food was found | Colony / Colony work (trim: timing changes) |
 | `fastQuestPick` | bool | true | true | Random quests: test-run only the quest that's picked | Colony / Colony (exact) |
 | `fastItemAccess` | bool | true | true | Quests: what the colony has, counted once | Colony / Colony (exact) |
+| `fastHaveBuilding` | bool | true | true | 'Does the colony have this building?' remembered | Colony / Colony (exact) |
 | `workScanFilter` | bool | true | true | Work searches look only at pawns the job can be for | Colony / Colony (exact) |
 | `fastHuntCheck` | bool | true | true | Hunting check stops at the first place to shoot from | Colony / Colony (exact) |
 | `fastMerge` | bool | true | true | Stack merging: look in the list of partial stacks first | Colony / Colony (exact) |
@@ -83,7 +84,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `turretIdleScan` | bool | false | false | Idle turrets search less often while all is calm | Colony / Colony work (trim: timing changes) |
 | `turretIdleTicks` | int | 60 | 60 |     Wait between searches: {s.turretIdleTicks} ticks | Colony / Colony work (trim: timing changes) |
 | `lodPrisoners` | bool | false | false | Idle prisoners: light updates | Colony / Colony work (trim: timing changes) |
-| `ceTurretIdleBeat` | bool | false | false | Idle CE turrets search on a 15-tick beat (trim) | Compatibility / Combat Extended |
+| `ceTurretIdleBeat` | bool | false | false | Idle CE turrets decide on a 15-tick beat (trim) | Compatibility / Combat Extended |
 | `ceAmmoProjectile` | bool | true | true |  | (not in window / computed) |
 | `ceLightingStamp` | bool | true | true |  | (not in window / computed) |
 | `ceRayCastSuppression` | bool | true | true |  | (not in window / computed) |
@@ -130,8 +131,8 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `lodInterval` | int | 4 | 4 |     Full update every {s.lodInterval} ticks | Nature / Wildlife detail (trim) |
 | `lodMoving` | bool | true | true |     Include walking animals | Nature / Wildlife detail (trim) |
 | `deepWildInterval` | int | 15 | 60 | Slow updates of off-screen wild animals: every {s.deepWildInterval} ticks (vanilla 15) | Nature / Wildlife detail (trim) |
-| `windInterval` | int | 1 | 10 | Wind: recalculate every {s.windInterval} ticks (1 = vanilla) | Nature / Weather and wind (trim) |
-| `groundWeatherFactor` | int | 1 | 4 | Ground weather: 1/{s.groundWeatherFactor} the cells, {s.groundWeatherFactor}x the effect ( | Nature / Weather and wind (trim) |
+| `fastWind` | bool | true | true | Plant sway: set once per frame | Speed / Map and world bookkeeping (exact) |
+| `groundWeatherFactor` | int | 1 | 4 | Ground weather: 1/{s.groundWeatherFactor} the cells, {s.groundWeatherFactor}x the effect ( | Nature / Weather (trim) |
 | `freezeWaterOnly` | bool | true | true | Freezing: only visit water and cells near ice | Speed / Map and world bookkeeping (exact) |
 | `fewerFishShadows` | bool | true | true | Fewer fish shadows (visual only: about a quarter as many) | Drawing / Drawing (exact) |
 | `wildlifePct` | int | 100 | 100 | Wild animal population: {s.wildlifePct}% | Nature / Wild animal population (world size) |
@@ -162,6 +163,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `billListSearch` | bool | false | false | Bills search from a list instead of walking the map | Colony / Colony work (trim: timing changes) |
 | `alertCheckMs` | int | 0 | 0 |  | (not in window / computed) |
 | `floatMenuRefreshMs` | int | 0 | 0 |  | (not in window / computed) |
+| `gizmoRefreshMs` | int | 0 | 0 |  | (not in window / computed) |
 | `barPictureMs` | int | 0 | 0 |  | (not in window / computed) |
 | `tidyOn` | bool | false | false | Tidy the screen | Tidy / Map labels and icons |
 | `tidyRevealKey` | bool | true | true |     Show everything while holding Left Alt | Tidy / Map labels and icons |
@@ -184,6 +186,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `lonerLod` | bool | false | false | Resting loners pause | Nature / Off-screen nature (experimental) |
 | `steadyFps` | bool | false | false | Steady frame rate, everything else goes to TPS | Speed / Game speed and frame rate |
 | `steadyFpsTarget` | int | 30 | 30 |  | (not in window / computed) |
+| `steadyFpsLowest` | int | 0 | 0 |  | (not in window / computed) |
 | `handsOffFps` | int | 0 | 0 |  | (not in window / computed) |
 | `handsOffSeconds` | int | 20 | 20 |     starts after {s.handsOffSeconds} seconds | Speed / Game speed and frame rate |
 | `fastViewRate` | bool | false | false | (trim) At speed 3 and 4, things in view update as rarely as things off-screen | Speed / Game speed and frame rate |

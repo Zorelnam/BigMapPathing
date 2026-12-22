@@ -33,7 +33,8 @@ Code: FastListRemove, FastSpawnedRemove, FastGas + GasScan, FastIce, FastMembers
 | Fast spawned-things search | fastSpawnedSearch / fastSpawnedRemove | E | on | v0.4 | plant death 19 ms → 0.25 ms |
 | Instant spawned-things removal (swap, unordered) | spawnedUnordered | E~ | on | v0.9 | internal list order differs → ties may pick another thing |
 | Fast gas grid | fastGas | E | on | v0.10 | ~1 ms/tick saved whenever gas exists; offline test 0 mismatches |
-| Freezing: only water and cells near ice | freezeWaterOnly | E~ | on | v0.11 | without Odyssey: just advances the cycle (v0.82). v1.0.23 (audit B1, B15): new ice/water join the candidate set at once (terrain-change postfix), one start-up pass instead of two; relabelled E~ (ADR-0063): 1.7 FreezeManager.DoIceMelting rolls Rand.Chance on every visited cell at 2 °C or warmer, so skipping cells changes later draws (same odds). Gas/ice whole-map checks now trip a Guard (A8) |
+| Freezing: only water and cells near ice | freezeWaterOnly | E~ | on | v0.11 | without Odyssey: just advances the cycle (v0.82). v1.0.23 (audit B1, B15): new ice/water join the candidate set at once (terrain-change postfix), one start-up pass instead of two; relabelled E~ (ADR-0063): 1.7 FreezeManager.DoIceMelting rolls Rand.Chance on every visited cell at 2 °C or warmer, so skipping cells changes later draws (same odds). Gas/ice whole-map checks now trip a Guard (A8). v1.0.58 (ADR-0091): the background pass covers any map in ~1000 ticks (was 1024 cells per tick, more than the game's own code on small maps) |
+| Plant sway set once per frame (replaces the wind trim) | fastWind | E | on | v1.0.58 | ADR-0091: during WindManagerTick the game's plant material list is an empty one; MapUpdate sets the last value on the plant materials the map sections were built with (LayerSubMesh.FinalizeMesh), every 60th frame on all; switched on in a running game: always all |
 | Fast district and room bookkeeping | fastDistricts | E | on | v0.59 | one rebuild 35 s → 1.7 s at map generation |
 | Faster ground weather visits | fastGroundVisits | E | on | v0.62 | game conditions 0.22 → 0.01 ms/tick |
 | Fast reservation checks | fastReservations | E | on | v0.12 | index updated incrementally (v0.75); v0.94.3: per check, stands aside while another mod has a prefix or transpiler on it (Vehicle Map Framework cross-map bug), re-checked every 10 s; v1.0.33 (ADR-0069): runs after other mods' prefixes, stands aside only for transpilers or prefixes sorted after ours |
@@ -62,6 +63,7 @@ Code: ColonyFast (mood, beauty, storage cells, GenClosest), LazyScan, HuntCheckF
 | Deep drill base-resource memo | fastDeepDrill | E | on | v0.84 | per world tile |
 | Repair list skip | fastRepairList | E | on | v0.84. v1.0.26: damaged and already listed skips the list scan (C2-17) |
 | Meditation stop check every N ticks | meditateCheckTicks | T | off (1); Maximum 30 | v1.0.43 | ADR-0078: the meditate toil's CanMeditateNow/SafeEnvironmentalConditions FailOn runs every N ticks per pawn; danger noticed up to N ticks late |
+| "Does the colony have this building?" remembered | fastHaveBuilding | E | on | v1.0.58 | ADR-0091: ListerBuildings.ColonistsHaveBuilding(ThingDef) kept until the list's own change counter moves; self-checked; aside when another mod patches it |
 | No fire start where a fire burns | fastFireStart | E | on | v0.84 | generic; covers CE incendiary fuel |
 | Random quests: test-run only the picked quest | fastQuestPick | E~ | on | v0.84 | same odds, different draw (ADR-0013) |
 | Quests: what the colony has, counted once | fastItemAccess | E | on | v0.96.1 | PlayerItemAccessibilityUtility.Accessible/PossiblyAccessible: per-rebuild def→count tables instead of a walk over every thing per item (test day: 15 s trade request); self-checked; stands aside |
@@ -86,7 +88,7 @@ Code: WildlifeLod, Adaptive, HerdLod, WanderJump, PlantBatch, MapTrims, WinterTr
 | Resting loners | lonerLod | off (Max) | | v1.0.27: needs and hediff givers catch up their missed beats (ADR-0064) |
 | Wander jumps (X) | wanderJump | off (Max) | v0.41 | v0.94.4: trips over 40 cells walk; stands aside while another mod has a prefix/transpiler on Pawn_PathFollower.StartPath (As Above So Below II) v1.0.50: a jump takes as long as the real walk (job pace, minimum cost per cell) |
 | Plant batching | plantBatch | 1 = off (Balanced 4, Max 8) | v0.38 | v1.0.47: comps keep their 2000-tick beat (anima tree daily reset, self-healing) v1.0.50: damage rounded as in the game; turns spread evenly (peak ~155 -> ~20 updates in a tick, calculated). v1.0.48: only 1, 2, 4, 7, 8 turns |
-| Wind / ground weather in coarser steps | windInterval, groundWeatherFactor | 1 (Balanced 10 / 4) | v0.8 | v1.0.46: clothes on corpses roll the right number of times. v1.0.50: fire chances from hot rooms and burning ground as in the game |
+| Ground weather in coarser steps | groundWeatherFactor | 1 (Balanced 4) | v0.8 | v1.0.58: its wind half (windInterval) is gone, see plant sway above. v1.0.46: clothes on corpses roll the right number of times. v1.0.50: fire chances from hot rooms and burning ground as in the game |
 | Winter: skip full snow, off-screen flecks, fish shadows | skipFullSnow, skipOffscreenFlecks, fewerFishShadows | on | v0.8/v0.16/v0.21. v1.0.27: skips only when the game would change nothing (exactly full, noise made, cell can hold snow) v1.0.47: fish shadows: every lake gets its quarter |
 | World size: wildlife %, plants %, thinning, edge-first, corpse cleanup | wildlifePct, plantPct, ... | 100% / off | v0.8 | changes the world, not the save format. v1.0.27: thinning only takes plants the biome regrows (or cave plants); wildlife removal skips Lord/quest animals |
 | World pawns: early mothball (on), aggressive mothball | earlyMothball, aggressiveMothball | on / off (Max) | v0.10. v1.0.27: overrides only the hediff blocker |
@@ -107,6 +109,7 @@ Code: DrawFast, NearThings, OverlayFast, PawnPrewarm, MapTrims (edge shading), T
 | Off-screen pawns don't turn to face | offscreenFacing | T | off (Max) | v0.69 |
 | Alert check limit, switched-off alerts | alertCheckMs | U/T | 0 (Balanced 250) | v0.45/v0.52. v1.0.28: frames with frameCount % 20 == 0 always run (quest alerts, E8) |
 | Right-click menu refresh limit (open menu rebuilds its options at most every N ms instead of every 4th frame; clicks still checked by the game; Float Menu Performance Optimizer idea, our code) | floatMenuRefreshMs | U/T | 0 (Maximum 500) | v1.0.18 (preset v1.0.21) |
+| Command buttons collected at most every N ms (always new for a click, a key, the mouse on a button, another selection) | gizmoRefreshMs | U/T | 0 (Maximum 200) | v1.0.58 (ADR-0093): the game's own once-per-frame list kept for the next frames; ButtonRefresh.cs |
 | Portrait redraw limit | portraitLimit | U/T | off (Balanced 1 s, Max 2 s) | v0.53; v1.0.16: damage-flash redraws (PortraitsCache.SetAnimatedPortraitsDirty) at most 4 per second, plus one when the flash ends |
 | Colonist bar as a picture | barPictureMs | U/T | off (Balanced 250 ms, Max 500 ms; v1.0.35, ADR-0073) | v1.0.34 (ADR-0071, audit K6): bar drawn into a screen-size RenderTexture every N ms (100-1000), shown in between; clicks, reorder and tooltips every frame; live under the mouse, while dragging or highlighting; redrawn at once on selection/map/screen/colonist changes; player checked it 2026-12-21: no visible difference; v1.0.38 (ADR-0074): skips the whole bar call on picture frames (bookkeeping redone), finished after other mods' postfixes; stands aside only for transpilers or portrait-replacing prefixes (LFS Colonist Portrait; LTO Colony Groups replaces the bar) |
 | Camera (own tab since v1.0.0, master switch `cameraFeatures` unhooks everything live, ADR-0046; kept by the player, ADR-0079): zoom range, zoom to mouse, pawn markers, hide labels when zoomed out (v1.0.0), stack counts and bed owners up to a chosen zoom (v1.0.1) | cameraFeatures, zoomInMin, zoomOutMax, pawnMarkers, zoomHideLabels, labelShowZoom | U | on; 3/80, rest off | v0.64; v0.99.8 zoom range stands aside for camera mods (ADR-0041) |
@@ -119,6 +122,8 @@ steady frame rate (`steadyFps`, 15/20/30/60 since v1.0.14, off; Max on at 30; v1
 (`autosaveRealMinutes`), speed readout (off).
 - **Hands-off mode** (v1.0.56, ADR-0086, U, `handsOffFps` 0 = off, `handsOffSeconds` 20; Maximum speed 5): few pictures a second while nobody touches mouse or keyboard at speed 3
   or 4; any input, a letter, danger or a pause ends it. In FrameCap.cs. Estimate +27-35% TPS while on.
+- **Frame rate may drop while drawing is heavy** (v1.0.58, ADR-0092, U, `steadyFpsLowest` 0 = off; Maximum speed 20): steady frame rate steps down (by 5, at most once a second) until ticks have 70% of the time, and
+  back up. Map zoomed far out or hundreds of pawns in view. FrameCap.Step. Estimate +26% / +48% TPS in those moments.
 - **Things in view at the off-screen update rate at speed 3 and 4** (v1.0.56, ADR-0089, T, `fastViewRate`, off; Balanced and Maximum on): GenTicks.GetCameraUpdateRate answers 15. In
   SpeedTrims.cs (ViewRate). Estimate 3-5% of a tick.
 - **Optimizer for mods published as Debug builds** (v1.0.56, ADR-0085, E, `optimizeDebugMods`, on; restart): DebugBuilds.cs. Recognises them by the mark, no list; also DLLs loaded later (v1.0.57). Estimate about 5% on the player's mod list. The Speed tab names them,
@@ -143,7 +148,7 @@ active and no conflicting mod is; "Default" below means the Auto result when the
 | Combat Extended | Ammo to projectile without garbage | ceAmmoProjectile | E | on (Auto: off while CE Performance Patch is active) | v0.84 |
 | Combat Extended | Cover and light lookups without the whole-map wipe (ADR-0034) | ceLightingStamp | E | on (Auto: off while CE Performance Patch is active) | v0.97.0 |
 | Combat Extended | Suppression along a bullet's path without a new set each time (ADR-0034) | ceRayCastSuppression | E | on (Auto: off while CE Performance Patch is active) | v0.97.0 |
-| Combat Extended | Idle CE turrets on a 15-tick beat | ceTurretIdleBeat | T | off (Balanced+) | v0.84; v1.0.47: the game's own 15-tick beat; v1.0.48: never held back more than 30 ticks |
+| Combat Extended | Idle CE turrets on a 15-tick beat | ceTurretIdleBeat | T | off (Balanced+) | v0.84; v1.0.47: the game's own 15-tick beat; v1.0.48: never held back more than 30 ticks. v1.0.58 (ADR-0091): off the beat CE's whole decision (TryStartShootSomething) is skipped, for its own turret class only |
 | Exosuit Framework | Work searches ask the gantries first (ADR-0083) | compatExosuitGantry | E | on (Auto) | v1.0.52 |
 | Simple Baby Carry | Work search pawn filter alongside its breastfeeding and tending patches (ADR-0039) | compatSbcWorkScan | E | on (Auto) | v0.99.5 |
 | Vehicle Map Framework | Hunting check (ADR-0040) alongside its shooting-position prefix (ADR-0042) | compatVmfHuntCheck | E | on (Auto) | v0.99.10 |
@@ -168,7 +173,7 @@ Game reset (v0.89.1, always on, no setting): right after the game's own clean-up
 (MemoryUtility.ClearAllMapsAndWorld), our static references to the old game/maps/things are emptied (GameReset.Fields, rule R8).
 Profiler presets: Off, Quick look, Low FPS, Low TPS, New maps, Stutters, Bug hunt, Everything, plus "Ready-made
 tests" (v0.87.2): Freezes test (also sets the memory options under test), CE battle test (combat profiler alone), Stutter test (v0.87.3: hitch catcher 150 ms + map and pawn timers + slow paths 50 ms + path stats).
-End-game colony test (v1.0.4, ADR-0052, tests menu; v1.0.5: two sessions, the second with colonist detail timers, frame and interface profilers; v1.0.12: + stat profiler): "Choose the colony to copy as BMP-endgame" copies one of the player's saves (never changed); "Where the time goes on your own colony" runs the 10-minute Low TPS session from that copy with autosaves held (save timing from one save as "BMP-endgame-savetest"). v1.0.41: detailed timers inside meditation and waiting in position.
+End-game colony test (v1.0.4, ADR-0052, tests menu; v1.0.5: two sessions, the second with colonist detail timers, frame and interface profilers; v1.0.12: + stat profiler): "Choose the colony to copy as BMP-endgame" copies one of the player's saves (never changed); "Where the time goes on your own colony" runs the 10-minute Low TPS session from that copy with autosaves held (save timing from one save as "BMP-endgame-savetest"). v1.0.41: detailed timers inside meditation and waiting in position. v1.0.58: rows for things drawn fresh each frame by kind, the engine's own part of a frame, command buttons, a sleeping colonist's tick, conditions of the whole world.
 Automated tests (v0.95, Tools tab, TestRunner; nothing hooked until one starts): after the ready-made profiler preset +
 Engine settings test (v1.0.56, ADR-0090, tests menu; EngineLab.cs): the colony copy played for 25,000 ticks in a fresh game per setup (optimizer switch, server collector, ViewRate), three rounds, plus one session that times other mods' code; 13 sessions, ~1 hour; engine_lab.csv, mod_cost.csv + summary in testday_results.txt.
 Tests menu "Next round" (v0.99.12): where the time goes + frame/interface profilers (Wildlife LOD off), the same with Wildlife LOD on, one CE battle; settings restored.
@@ -185,7 +190,7 @@ frame, interface, map generation (v0.95.1: a progress line every 30 s while a ma
 hitch catcher (hitchMs; with it at startup GatherProbe also times path-cost upkeep and region rebuilds), tick phases, events, diagnostics (hitch catcher names slow game/map/world components since v0.86; + gc_events.csv since v0.85: reason/kind/pause of every bigger GC, GC.Collect callers), rate log. The storyteller profiler times inside arrivals since v0.85 (pawn generation, spawning, other mods' hooks).
 
 ## Settings that belong to the features above (sub-options)
-- Game speed: `neverSlowDown` (never slow down for events), `steadyFpsTarget` (15/20/30/60), `smoothCamera` (8 ms of ticks per frame while the camera moves; since v1.0.56 only without steady frame rate, ADR-0088).
+- Game speed: `neverSlowDown` (never slow down for events), `steadyFpsTarget` (15/20/30/60), `steadyFpsLowest`, `smoothCamera` (8 ms of ticks per frame while the camera moves; since v1.0.56 only without steady frame rate, ADR-0088).
 - Memory: `gcTuneApplied` (config button state).
 - World size: `thinExistingPlants`, `plantEdgeFirst`, `thinPerTick`, `corpseCleanupDays`.
 - Herds: `herdMaxSize`, `herdWakeRange` (and `herdRadius`, `herdMixedSpecies`).
@@ -208,6 +213,7 @@ Generated: `spec/patchmap.md` (by method and by feature). Our own features that 
 that's fine: `spec/overlaps.md`.
 
 ## Removed
+- v1.0.58: "Recalculate the wind every N ticks" (`windInterval`): working out the wind costs next to nothing; the time went into handing the sway to every plant material, which is exact now (ADR-0091).
 - v1.0.52: Comfortable temperature memo (`comfyTempMemo`, v0.84): the game's own stat cache answers the same question within a tick; ours only added 9 hooked methods. ADR-0082.
 - v1.0.32: Colonist bar groups (groupedBar and the bar* sizes, the Colonist bar tab): an interface option, not a speed-up; it cost ~0.5 ms per frame on top of the game's bar (Dec 15-16 runs). ADR-0066.
 - **One-class work lists (v1.0.9-v1.0.14, LazyScan):** corpse hauling's list cut to corpses. Removed in v1.0.15 (player, ADR-0057): on the player's mod list it always stood aside (bambaryla.bor.redux.settingswindow hooks the job check) and corpse hauling costs ~0.024 ms/tick.

@@ -17,13 +17,14 @@ namespace BigMapPathing;
 /// checks temperature and room for each, although only water and cells near ice can ever change.
 /// This keeps a bitset of candidate cells (water, freezable terrain, ice, and cells whose 7x7
 /// surroundings had ice on the last pass) and visits only those, in vanilla's order. The candidate
-/// set is rebuilt in the background, 1024 cells per tick (a full pass every ~980 ticks on 1000x1000; ice can only
-/// form on water or freezable ground, which are always candidates).
+/// set is rebuilt in the background, a full pass every ~1000 ticks at any map size (v1.0.58, ADR-0091: 1024 cells per tick was
+/// meant for 1000x1000 and cost more than the game's own code on small maps); ice can only form on water or freezable
+/// ground, which are always candidates, and terrain that changes joins at once.
 /// The scheduled removal of temporary terrain runs exactly as vanilla.
 /// </summary>
 public static class FastIce
 {
-    private const int Block = 8, ChunkPerTick = 1024;
+    private const int Block = 8;
 
     private sealed class State
     {
@@ -140,7 +141,7 @@ public static class FastIce
             }
             cycleRef(tm) = cycle;
 
-            Rebuild(st, map, ChunkPerTick);
+            Rebuild(st, map, area / 1000 + 1);
 
             // "Temporary Terrain Removal", exactly as vanilla.
             drain!(tm, map.terrainGrid, Find.TickManager.TicksGame); // the game's own loop: remove every queued ice whose time has come

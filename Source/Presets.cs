@@ -60,12 +60,11 @@ public static class Presets
         s.earlyMothball = true;
         s.optimizeDebugMods = true; // v1.0.56 (ADR-0085)
         s.fastDeepDrill = s.fastRepairList = s.fastFireStart = s.fastQuestPick = s.fastConnectivity = s.fastStarvingScan = s.fastStarvingNearest = s.fastStarvingDiet = s.fastFuelSearch = s.fastReqApparel = s.fastPawnListGen = true; // v0.84 (Compatibility-tab patches: their own Auto mode, v0.87)
-        s.smallPathBuffers = s.fastHuntCheck = s.workScanFilter = s.fastItemAccess = s.fastMerge = s.fastHeldPawns = s.fastMoodTotal = s.fastWealthPrices = true; // v1.0.22 exact speed-ups added after the list above
+        s.smallPathBuffers = s.fastHuntCheck = s.workScanFilter = s.fastItemAccess = s.fastMerge = s.fastHeldPawns = s.fastMoodTotal = s.fastWealthPrices = s.fastWind = s.fastHaveBuilding = true; // v1.0.22 exact speed-ups added after the list above
 
         bool bal = level >= 1, max = level >= 2;
         s.wildlifeLod = bal; s.lodInterval = 4; s.lodMoving = true; s.hostileLod = bal; s.lodDowned = bal; s.adaptiveLod = bal;
         s.deepWildInterval = bal ? 60 : 15;
-        s.windInterval = bal ? 10 : 1;
         s.groundWeatherFactor = bal ? 4 : 1;
         s.workSkipTicks = bal ? 600 : 0;
         s.haulRecheckInterval = bal ? 4 : 1;
@@ -73,6 +72,7 @@ public static class Presets
         s.longTripColonist = bal;
         s.alertCheckMs = bal ? 250 : 0;
         s.floatMenuRefreshMs = max ? 500 : 0; // v1.0.21 right-click menu limit (player: in Maximum speed)
+        s.gizmoRefreshMs = max ? 200 : 0;     // v1.0.58 (ADR-0093) command buttons kept for 0.2 s between clicks
         s.barPictureMs = max ? 500 : bal ? 250 : 0; // v1.0.35 (ADR-0073): colonist bar as a picture, after the player's visual check
         s.plantBatch = max ? 8 : bal ? 4 : 1;
         s.herdLod = s.herdMixedSpecies = s.lonerLod = s.wanderJump = max;
@@ -82,6 +82,7 @@ public static class Presets
         s.portraitLimit = bal; s.portraitLimitSeconds = max ? 2 : 1;
         s.smoothCamera = bal;                       // ticks step back while the camera moves (only without steady frame rate)
         s.steadyFps = max; s.steadyFpsTarget = 30;   // hold 30 FPS, the rest of each frame goes to TPS
+        s.steadyFpsLowest = max ? 20 : 0;           // v1.0.58 (ADR-0092): down to 20 while drawing is heavy
         s.handsOffFps = max ? 5 : 0; s.handsOffSeconds = 20; // v1.0.56 (ADR-0086): 5 pictures a second while nobody touches the game
         s.fastViewRate = bal;                       // v1.0.56 (ADR-0089): the game's off-screen update rate in view at speed 3 and 4
         s.sectionsPerFrame = max ? 4 : bal ? 8 : 0; // spread map redraws over frames

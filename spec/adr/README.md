@@ -95,3 +95,6 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0088](0088-steady-frame-rate-by-due-time.md) | Steady frame rate plans each frame by the time its picture is due (replaces the adapting controller) | Accepted (v1.0.56, 2026-12-22, player's go) |
 | [0089](0089-view-rate-at-high-speed.md) | At speed 3 and 4, things in view use the game's off-screen update rate (trim; Balanced and Maximum speed) | Accepted (v1.0.56, 2026-12-22) |
 | [0090](0090-engine-settings-test.md) | Engine settings test: one short game per setup for what is fixed at the start (optimizer switch, garbage collector), plus the cost of other mods' code (tests menu) | Accepted (v1.0.56, 2026-12-22) |
+| [0091](0091-fixed-costs-22-dec.md) | Four fixed costs taken out: idle CE turrets decide on their beat, plant sway once per frame (replaces the wind trim), ice pass by map size, "does the colony have this building" remembered | Accepted (v1.0.58, 2026-12-22) |
+| [0092](0092-frame-rate-may-drop.md) | The steady frame rate may drop (to 20 with Maximum speed) while drawing is heavy (option, off by default) | Accepted (v1.0.58, 2026-12-22) |
+| [0093](0093-command-buttons-kept.md) | Command buttons are kept for 200 ms between clicks (trim, off; Maximum speed) | Accepted (v1.0.58, 2026-12-22) |

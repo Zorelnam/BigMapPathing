@@ -67,6 +67,9 @@ public static class UiProfiler
         Profiler.AddAll(h, s, 2, "FleckManager", "FleckManagerOnGUI", "  FleckManager.FleckManagerOnGUI");
         Profiler.AddAll(h, s, 2, "BeautyDrawer", "BeautyDrawerOnGUI", "  BeautyDrawer.BeautyDrawerOnGUI");
         Profiler.AddAll(h, s, 2, "MapGizmoUtility", "MapUIOnGUI", "  MapGizmoUtility.MapUIOnGUI");
+        // v1.0.58 (ADR-0093): 1.9 ms per frame with one colonist selected, 10-13 ms with all of them; the rest of the first row is collecting
+        Profiler.AddAll(h, s, 3, "GizmoGridDrawer", "DrawGizmoGridFor", "    GizmoGridDrawer.DrawGizmoGridFor (command buttons of the selection)");
+        Profiler.AddAll(h, s, 4, "GizmoGridDrawer", "DrawGizmoGrid", "      GizmoGridDrawer.DrawGizmoGrid (grouping and drawing them)");
         Profiler.AddAll(h, s, 2, "GenMapUI", "DrawPawnLabel", "  GenMapUI.DrawPawnLabel (pawn name labels)");
         Profiler.AddAll(h, s, 2, "GenMapUI", "DrawThingLabel", "  GenMapUI.DrawThingLabel (item labels)");
         Profiler.AddAll(h, s, 2, "SelectionDrawer", "DrawSelectionOverlays");

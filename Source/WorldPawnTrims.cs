@@ -87,6 +87,10 @@ public static class WorldPawnTrims
         Profiler.AddAll(h, s, 1, typeof(WorldObjectsHolder), nameof(WorldObjectsHolder.WorldObjectsHolderTick), "WorldObjectsHolder.WorldObjectsHolderTick");
         Profiler.AddAll(h, s, 1, typeof(WorldPathGrid), nameof(WorldPathGrid.WorldPathGridTick), "WorldPathGrid.WorldPathGridTick");
         Profiler.AddAll(h, s, 1, typeof(IdeoManager), nameof(IdeoManager.IdeoManagerTick), "IdeoManager.IdeoManagerTick");
+        // v1.0.58: conditions that hold for the whole world tick here (0.022 ms/tick on 22 Dec, unnamed)
+        Profiler.AddAll(h, s, 1, "GameConditionManager", "GameConditionManagerTick", "GameConditionManager.GameConditionManagerTick (conditions of the whole world)");
+        foreach (Type t in typeof(GameCondition).AllSubclassesNonAbstract().OrderBy(t => t.FullName))
+            if (AccessTools.DeclaredMethod(t, "GameConditionTick") is { } ct) Profiler.Add(h, s, 2, $"  {t.Name}.GameConditionTick [{t.Assembly.GetName().Name}]", ct);
         Profiler.AddAll(h, s, 1, "WorldComponentUtility", "WorldComponentTick", "WorldComponentUtility.WorldComponentTick (all world components)");
         foreach (Type t in typeof(WorldComponent).AllSubclassesNonAbstract().OrderBy(t => t.FullName))
         {

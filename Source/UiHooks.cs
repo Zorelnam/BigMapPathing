@@ -37,6 +37,7 @@ public static class UiHooks
         Add("alertlimit", "Alert check limit", () => S.alertCheckMs > 0, UiTrims.Apply);
         Add("alertsoff", "Switch off single alerts", () => S.disabledAlerts.Count > 0, AlertToggle.Apply);
         Add("floatmenu", "Right-click menu refresh limit", () => S.floatMenuRefreshMs > 0 || FloatMenuLimit.TestMs >= 0, FloatMenuLimit.Apply);
+        Add("buttons", "Command buttons collected less often", () => S.gizmoRefreshMs > 0, ButtonRefresh.Apply); // v1.0.58 (ADR-0093)
         Add("portraits", "Portrait redraw limit", () => S.portraitLimit || S.profileUi, PortraitThrottle.Apply, PortraitThrottle.ReleaseAll);
         // v1.0.0: the camera's zoom range is hooked in only while the camera switch is on (its own tab)
         Add("camera", "Camera zoom range", () => S.cameraFeatures, CameraFeatures.Apply, CameraFeatures.Restore);
@@ -49,7 +50,7 @@ public static class UiHooks
         // looks after is gone (herd followers released).
         Trim("lighttick", "Light updates (wildlife, hostiles, prisoners, herds)", () => S.wildlifeLod || S.lodPrisoners || S.herdLod || S.lonerLod || HerdLod.Any, WildlifeLod.ApplyTick);
         Trim("deeprate", "Long update intervals (deep LOD, herds)", () => S.deepWildInterval > 15 || S.herdLod || S.lonerLod || HerdLod.Any, WorldTrims.ApplyDeepRate, Beats.Clear);
-        Trim("wind", "Wind every N ticks", () => S.windInterval > 1, MapTrims.ApplyWind);
+        Add("sway", "Plant sway once per frame", () => S.fastWind, MapTrims.ApplyWind);
         Trim("ground", "Ground weather in bigger steps", () => S.groundWeatherFactor > 1, MapTrims.ApplyGround);
         Trim("fish", "Fewer fish shadows", () => S.fewerFishShadows, MapTrims.ApplyFish);
         Trim("clippers", "Edge shading off-screen", () => S.skipEdgeClippers && !MapTrims.ClippersAside, MapTrims.ApplyClippers);

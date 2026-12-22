@@ -9,7 +9,7 @@ using Verse;
 namespace BigMapPathing;
 
 /// <summary>
-/// v0.84 three small exact speed-ups (ideas from Missile Girl, our own code; the comfortable temperature memo was removed in v1.0.52, ADR-0082). Each one stands aside if another mod
+/// v0.84 small exact speed-ups (the first three: ideas from Missile Girl, our own code; the comfortable temperature memo was removed in v1.0.52, ADR-0082). Each one stands aside if another mod
 /// patches the code it shortcuts, and checks itself against the game now and then (self-checks).
 ///
 ///  - Deep drills: "can this drill work now?" is asked every tick while a colonist drills (the job's fail check) and
@@ -23,15 +23,19 @@ namespace BigMapPathing;
 ///    to start a fire in cells that already hold one. The game then checks the flammability of everything in the
 ///    cell before noticing the fire and giving up (chance 0). A cell that already holds a fire is answered "no" at
 ///    once. (Idea from the CE Performance Patch's incendiary fuel fix; this one helps every fire.)
+///  - "Does the colony have a building of this kind?" (v1.0.58, ADR-0091): the game walks every building of the colony for each
+///    answer (15 us on the player's colony, asked by mods twice per tick; the build menu asks it many times per frame). The answer is
+///    kept until a building is added to or taken from that list, which the list itself counts.
 /// </summary>
 public static class SmallFast
 {
     private static BigMapPathingSettings S => BigMapPathingMod.Settings;
-    public static long DrillShort, RepairSkips, FireSkips;
-    public static bool DrillAside, RepairAside, FireAside;
+    public static long DrillShort, RepairSkips, FireSkips, HaveReused;
+    public static bool DrillAside, RepairAside, FireAside, HaveAside;
     public static readonly Guard DrillGuard = Std("Deep drill check", () => S.fastDeepDrill, () => DrillAside);
     public static readonly Guard RepairGuard = Std("Repair list update", () => S.fastRepairList, () => RepairAside);
     public static readonly Guard FireGuard = Std("No fire start where a fire burns", () => S.fastFireStart, () => FireAside);
+    public static readonly Guard HaveGuard = Std("Does the colony have this building", () => S.fastHaveBuilding, () => HaveAside);
 
     private static Guard Std(string name, Func<bool> setting, Func<bool> aside)
     {
@@ -79,6 +83,12 @@ public static class SmallFast
         if (start == null || startRewriters.Count > 0) { FireAside = true; notes.Add("fire start (" + string.Join(", ", startRewriters) + ")"); }
         else h.Patch(start, prefix: new HarmonyMethod(typeof(SmallFast), nameof(FireStart_Prefix)) { priority = Priority.First });
 
+        var have = AccessTools.Method(typeof(ListerBuildings), nameof(ListerBuildings.ColonistsHaveBuilding), new[] { typeof(ThingDef) });
+        var haveOthers = Others(have);
+        listVersion = AccessTools.FieldRefAccess<List<Building>, int>("_version");
+        if (have == null || haveOthers.Count > 0) { HaveAside = true; notes.Add("does the colony have this building (" + string.Join(", ", haveOthers) + ")"); }
+        else h.Patch(have, prefix: new HarmonyMethod(typeof(SmallFast), nameof(Have_Prefix)) { priority = Priority.First }, postfix: new HarmonyMethod(typeof(SmallFast), nameof(Have_Postfix)) { priority = Priority.Last });
+
         if (notes.Count > 0) Log.Message("[BigMapPathing] Small exact speed-ups standing aside because other mods patch the same code: " + string.Join("; ", notes));
         LateChecks.Add("small exact speed-ups", Late); // v0.94.4: again at game start, for mods that patch from startup classes
     }
@@ -105,6 +115,11 @@ public static class SmallFast
             var info = start == null ? null : Harmony.GetPatchInfo(start);
             var o = info == null ? new List<string>() : info.Transpilers.Select(t => t.owner).Where(x => !x.StartsWith("gabri.bigmappathing")).Distinct().ToList();
             if (o.Count > 0) { FireAside = true; notes.Add("fire start (" + string.Join(", ", o) + ")"); }
+        }
+        if (!HaveAside)
+        {
+            var o = Others(AccessTools.Method(typeof(ListerBuildings), nameof(ListerBuildings.ColonistsHaveBuilding), new[] { typeof(ThingDef) }));
+            if (o.Count > 0) { HaveAside = true; notes.Add("does the colony have this building (" + string.Join(", ", o) + ")"); }
         }
         if (notes.Count > 0) Log.Message("[BigMapPathing] Small exact speed-ups standing aside (seen at game start) because other mods patch the same code: " + string.Join("; ", notes));
     }
@@ -207,5 +222,35 @@ public static class SmallFast
             return false;
         }
         catch { return true; }
+    }
+
+    // ---------------- does the colony have a building of this kind? ----------------
+    private static AccessTools.FieldRef<List<Building>, int>? listVersion;
+    private static readonly Dictionary<ThingDef, (List<Building> list, int version, bool have)> haveMemo = new(); // bugcheck: ok R1 one entry per building kind asked for
+    internal static void ForgetBuildings() => haveMemo.Clear();
+
+    // __state: 0 answered from memory (or not ours), 1 the game answers and it is kept, 2 the game answers and is compared
+    public static bool Have_Prefix(ListerBuildings __instance, ThingDef def, ref bool __result, out int __state, bool __runOriginal)
+    {
+        __state = 0;
+        if (!__runOriginal || !S.fastHaveBuilding || HaveAside || !HaveGuard.Active || def == null || !UnityData.IsInMainThread) return true;
+        try
+        {
+            var list = __instance.allBuildingsColonist;
+            if (!haveMemo.TryGetValue(def, out var m) || m.list != list || m.version != listVersion!(list)) { __state = 1; return true; }
+            if (HaveGuard.Due()) { __state = 2; return true; }
+            HaveReused++;
+            __result = m.have;
+            return false;
+        }
+        catch (Exception e) { HaveGuard.Failed(e); return true; }
+    }
+
+    public static void Have_Postfix(ListerBuildings __instance, ThingDef def, bool __result, int __state)
+    {
+        if (__state == 0) return;
+        if (__state == 2 && haveMemo.TryGetValue(def, out var m) && m.have != __result) HaveGuard.Trip($"{def.defName}: game {__result}, remembered {m.have}");
+        var list = __instance.allBuildingsColonist;
+        haveMemo[def] = (list, listVersion!(list), __result);
     }
 }

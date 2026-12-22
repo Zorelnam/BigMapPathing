@@ -35,7 +35,8 @@ public static class FrameCap
     private static bool On => BigMapPathingMod.Settings.steadyFps && Current.ProgramState == ProgramState.Playing;
     private static bool clockReady;
     // v1.0.14: 15 and 20 FPS too (player: drawing took ~16 ms of each 33 ms frame at 30 FPS)
-    private static int Fps => BigMapPathingMod.Settings.steadyFpsTarget switch { >= 60 => 60, >= 30 => 30, >= 20 => 20, _ => 15 };
+    private static int Chosen => BigMapPathingMod.Settings.steadyFpsTarget switch { >= 60 => 60, >= 30 => 30, >= 20 => 20, _ => 15 };
+    private static int Fps => lowered > 0 ? lowered : Chosen;
 
     public static void Apply(Harmony h)
     {
@@ -161,10 +162,35 @@ public static class FrameCap
             HandsOff.Frame(__instance);
             ViewRate.Frame(__instance);
             if (!On) { Restore(); return; }
+            Step();
             Enforce();
             BudgetMs = Plan(1000f / Fps);
         }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Steady frame rate failed: {e}", 0xF2A3E); }
+    }
+
+    private static int lowered;           // the frame rate while it is below the chosen one, else 0
+    // when it last changed; share of frames whose ticks ran out of time; ticks and drawing per frame. Averages over about a second, so one slow frame changes nothing
+    private static float steppedAt, outOfTime, tickMsAvg, afterAvg = 8f;
+
+    /// <summary>v1.0.58 (ADR-0092, option): drawing can take half of every frame (map zoomed all the way out: 14 ms, hundreds of pawns in view: 20 ms),
+    /// and at a fixed frame rate ticks only get the rest. With a lowest frame rate set, the frame rate goes down in steps of 5 until ticks
+    /// have 70% of the time (or, when they reach the game speed with less, until they have that), and up again when drawing gets
+    /// cheaper; at most one change per second.</summary>
+    private static void Step()
+    {
+        int top = Chosen, low = BigMapPathingMod.Settings.steadyFpsLowest;
+        if (low <= 0 || low >= top) { lowered = 0; return; }
+        float now = Time.realtimeSinceStartup;
+        if (now - steppedAt < 1f) return; // bugcheck: ok R2 real-time seconds
+        int cur = Fps;
+        float ticks = outOfTime > 0.5f ? 700f : Math.Min(700f, tickMsAvg * cur * 1.15f); // ms per second they should have
+        float fits = (1000f - ticks) / Math.Max(1f, afterAvg);                            // frames per second the rest is enough for
+        int step = Mathf.Clamp((int)(fits / 5f) * 5, low, top);
+        if (step > cur) step = Mathf.Clamp((int)(fits / 5.5f) * 5, cur, top); // up only with a tenth to spare, so it doesn't hop between two steps
+        if (step == cur) return;
+        lowered = step < top ? step : 0;
+        steppedAt = now;
     }
 
     // How long the main thread stood still before this frame because the render thread or the graphics card was more than one
@@ -209,6 +235,7 @@ public static class FrameCap
         float ms = (Stopwatch.GetTimestamp() - ticksEndedAt) * 1000f / Stopwatch.Frequency;
         ticksEndedAt = 0;
         if (ms < 250f) AfterMs = AfterMs * 0.8f + ms * 0.2f; // longer: a window or a save, not drawing
+        afterAvg = afterAvg * 0.95f + Math.Min(ms, 40f) * 0.05f;
         afterSum += ms; handed++; drawCalls += FrameClock.DrawCalls;
         if (On && !HandsOff.Active && FrameClock.MsUntilDue() < 0f) NotReady++;
         handedOverAt = Stopwatch.GetTimestamp();
@@ -231,6 +258,8 @@ public static class FrameCap
                 if (StoppedByBudget) BudgetFramesStopped++;
                 avgTickMs = avgTickMs * 0.8f + tickMs / n * 0.2f;
             }
+            outOfTime = outOfTime * 0.95f + (StoppedByBudget ? 0.05f : 0f);
+            tickMsAvg = tickMsAvg * 0.95f + (n > 0 ? ticksMs * 0.05f : 0f);
             if (On && !HandsOff.Active)
             {
                 // for speed.csv: how much longer than planned the engine reports this frame (a dropped picture is a whole frame)
@@ -283,7 +312,7 @@ public static class FrameCap
     }
 
     public static string Status => !BigMapPathingMod.Settings.steadyFps ? "off" : !Patched ? "not active (game code changed)"
-        : $"{Fps} FPS, ticks get {(On ? Budget() : 0f):0.0} ms per frame";
+        : $"{Fps} FPS{(lowered > 0 ? " (lowered from " + Chosen + ": drawing is heavy)" : "")}, ticks get {(On ? Budget() : 0f):0.0} ms per frame";
 }
 
 /// <summary>v1.0.56 (ADR-0088): when the picture of the frame being made is due. Waylith keeps it in EngineApplication; its own
