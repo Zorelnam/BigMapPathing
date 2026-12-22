@@ -687,3 +687,6 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   22), more often while the view moves. About 1.7 ms per frame averaged. The player can switch reflections off in that mod; nothing for us to build.
 - 2026-12-22 13:10-13:29, normal play on v1.0.53 (raid, 19 minutes): no error starts in our code. 220 x "Exception drawing Corpse_Human..." (three corpses):
   Facial Animation Performance Patch (astryl) reads `InAggroMentalState` of a corpse whose pawn has no mind state. Not ours (ADR-0049).
+- 2026-12-22 13:32-14:33, normal play on v1.0.54: no self-check trips, no error from our code. Errors seen, none ours: world pawn clean-up
+  stopped twice at a pawn without needs (GainedOrLostDirectRelation; likely left by a Kindred death that failed half-way, not proven); one raid
+  that failed to start (IncidentWorker_RaidEnemy, index out of range); a thing ("Asnacan") whose tick casts CE's BulletCE to Projectile.
