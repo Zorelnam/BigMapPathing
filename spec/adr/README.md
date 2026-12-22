@@ -88,3 +88,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0081](0081-skip-muzzle-flash-grid.md) | The muzzle-flash grid is really skipped; old firing spots stay dark after a load (amends 0002) | Accepted (v1.0.51, 2026-12-22) |
 | [0082](0082-remove-comfy-temperature-memo.md) | The comfortable temperature memo and its 8 forget hooks are removed: the game caches the same answer within the tick | Accepted (v1.0.52, 2026-12-22) |
 | [0083](0083-exosuit-gantries-first.md) | Exosuit Framework: the gantries are asked before the building search (Compatibility tab, exact, Auto) | Accepted (v1.0.52, 2026-12-22) |
+| [0084](0084-no-roof-scan-filter.md) | Roof builders: no filter for finished roofs (~0.015 ms/tick, below the bar; player: leave it) | Rejected (2026-12-22) |

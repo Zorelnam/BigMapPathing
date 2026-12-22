@@ -6,7 +6,6 @@ finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it s
 ## Waiting for the player
 1. **Play or test v1.0.55.** Look for: no "bill fail-fast counted too few" warning; Overview "things held in containers listed / reused" shows reuse; labels
    fine; ms per failing bill in bills.csv (was ~3) at the next test day.
-   Optional, the player's call: hand out only unroofed cells to roof builders (audit-2026-12-22-own/TRACKER.md).
 2. **"Pawns held in containers" self-check tripped once** (v1.0.53, 22 Dec 13:22:57, 5 → 6 held pawns, after 276 checks; asked by a RimFactory
    drone being made, seconds after Kindred deaths that failed half-way). First trip since v1.0.13. It switched itself off for the session, as
    designed. Cause not known, so nothing changed but the message: v1.0.54 names the pawn and its container. Fix when it shows up again.

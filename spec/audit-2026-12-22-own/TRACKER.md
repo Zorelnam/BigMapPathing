@@ -16,7 +16,7 @@ before being called a bug. The build, bugcheck and the stand-alone tests pass; *
   build-roof area has 7,684 cells and **all of them are roofed**, so the time is the game asking about finished roofs one by one. Handing
   out only unroofed cells would remove nearly all of it. Below the 0.05 ms/tick bar, and mods patch `HasJobOnCell`: Field Tents (prefix, only says
   no) and Vanilla Gravship Expanded (postfix, only touches a yes) would be fine; True Levels (not in the player's list) can say yes
-  for a roofed cell, so it would have to stand aside there. Player's call.
+  for a roofed cell, so it would have to stand aside there. Player: leave it (ADR-0084).
 - **WG_RepairAtGantry** (~2.2 ms per search, ~0.01 ms/tick): the repair giver's own ammo search. Below the bar.
 - **Rest of the tick** (test day v1.0.53): map tick 0.45 ms, mostly other mods' map components; ours 0.004 ms.
 
