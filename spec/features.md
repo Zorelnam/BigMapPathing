@@ -134,7 +134,7 @@ active and no conflicting mod is; "Default" below means the Auto result when the
 | Mod | Feature | Key | Type | Default | Since |
 |---|---|---|---|---|---|
 | Combat Extended | Faster new maps (deferred sorted-list inserts) | ceDeferMapGen | E | on | v0.60 |
-| Combat Extended | Skip empty muzzle-flash and danger grids in saves | skipEmptySaveGrids | save exception | on | v0.28. v1.0.27: each save method checked against its known calls and key |
+| Combat Extended | Skip empty muzzle-flash (**not working up to v1.0.50**, CE-1) and danger grids in saves | skipEmptySaveGrids | save exception | on | v0.28. v1.0.27: each save method checked against its known calls and key |
 | Combat Extended | Ammo to projectile without garbage | ceAmmoProjectile | E | on (Auto: off while CE Performance Patch is active) | v0.84 |
 | Combat Extended | Cover and light lookups without the whole-map wipe (ADR-0034) | ceLightingStamp | E | on (Auto: off while CE Performance Patch is active) | v0.97.0 |
 | Combat Extended | Suppression along a bullet's path without a new set each time (ADR-0034) | ceRayCastSuppression | E | on (Auto: off while CE Performance Patch is active) | v0.97.0 |

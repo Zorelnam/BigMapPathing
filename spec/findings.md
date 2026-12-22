@@ -644,3 +644,6 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
 - 2026-12-22 (v1.0.48 test day, 325x325): `PathFinderTick` 0.033 ms/tick with everything in it; `GatherData` 0.005.
 - `AreaSource.areaToDeltas` is never emptied: after one area edit since loading every gather reports a change and all path cost
   grids are rebuilt (matters on big maps). `Area.Invert()` and `Area.Clear()` never tell the path data (game bug).
+- 2026-12-22: `AccessTools.TypeByName` needs `Outer+Inner` for a nested type and returns null without a word otherwise. Take the
+  type from a field where possible, and log when a mod is loaded but its type isn't found (SaveTrims' muzzle grid was dead
+  since v0.28 this way).

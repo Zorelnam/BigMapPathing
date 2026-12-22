@@ -5,6 +5,8 @@ _Last updated: v1.0.39 (2026-12-21, mod update watch); before that v1.0.35 (pres
 project doc claude/audit-2026-12-19-verification.md. Earlier history below._
 
 ## Waiting for the player (2026-12-21, after v1.0.50)
+- **CE muzzle-flash grid (CE-1/CE-2):** the skip never worked (nested type name). Asked the player on 22 Dec whether to fix it, since old firing spots then stop glowing for ~8 s after a load. ~0.08 s per save at 325x325 (scaled from 793 ms at 1000x1000).
+- **Next battle test:** time AverageSharpArmor inside CE's ApplySuppression (CE-S2); build only if it is over half of the 21 us.
 - **Comfortable temperature memo (SPEED-B):** the game already caches it within the tick; removing it with its 8 forget hooks was offered on 22 Dec.
 - **v1.0.50 to see in play:** alert arrows steady (Balanced only), wild animals amble normally off-screen, no new errors.
 - **Exosuit Framework gantry work searches** grew to ~0.15 ms/tick (22 Dec, about half of all work searching, ~5% of a tick): offered to the player as the next speed item.
