@@ -12,7 +12,7 @@ namespace BigMapPathing;
 /// <summary>
 /// v0.41 off-screen wander trips in one jump (off by default). When an off-screen calm wild animal starts a
 /// wander trip, no path is searched and it doesn't walk: it waits where it is for as long as the walk would
-/// take (straight distance x its move speed x 1.25), then appears at the destination and its job carries on as
+/// take (straight distance at the job's walking pace, with 1.25 for terrain), then appears at the destination and its job carries on as
 /// if it had walked there. The game picks wander destinations inside the animal's reachable area, and the
 /// trip is only skipped when the destination is reachable, so it never ends up somewhere it couldn't walk to.
 /// If its herd has followers, they come along, keeping their places around the leader.
@@ -76,7 +76,7 @@ public static class WanderJump
             // links levels that lie far apart on the map), so the straight-line wait would be wrong: let it walk
             if (dist > MaxJumpCells) return true;
             int now = Find.TickManager.TicksGame;
-            int ticks = Mathf.Max(1, Mathf.CeilToInt(dist * p.TicksPerMoveCardinal * TerrainFactor));
+            int ticks = WalkTicks(p, job, cell - start);
             __instance.StopDead();
             trips[p] = new Trip { pawn = p, job = job, jobId = job.loadID, start = start, dest = cell, peMode = peMode, startTick = now, arriveTick = now + ticks };
             return false; // no path search, no walking
@@ -87,6 +87,26 @@ public static class WanderJump
             Remove(p);
             return true;
         }
+    }
+
+    /// <summary>v1.0.50: how long the walk takes, with the job's pace as in Pawn_PathFollower.CostToMoveIntoCell (1.7.5041):
+    /// Walk is x2 and at least 50 ticks a cell, Amble x3 and at least 60. Wander jobs walk; without this animals arrived
+    /// 1.6 to 4 times too early.</summary>
+    private static int WalkTicks(Pawn p, Job job, IntVec3 d)
+    {
+        float Cell(float t)
+        {
+            t *= TerrainFactor;
+            switch (job.locomotionUrgency)
+            {
+                case LocomotionUrgency.Amble: return Mathf.Max(60f, t * 3f);
+                case LocomotionUrgency.Walk: return Mathf.Max(50f, t * 2f);
+                case LocomotionUrgency.Sprint: return t * 0.75f;
+                default: return t;
+            }
+        }
+        int x = Math.Abs(d.x), z = Math.Abs(d.z), diagonal = Math.Min(x, z), straight = Math.Max(x, z) - diagonal;
+        return Mathf.Max(1, Mathf.CeilToInt(straight * Cell(p.TicksPerMoveCardinal) + diagonal * Cell(p.TicksPerMoveDiagonal)));
     }
 
     // v1.0.27 (audit D3): the game reuses Job objects from a pool; the same object can come back as a different job.

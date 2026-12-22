@@ -20,11 +20,13 @@ public static class UiTrims
     public static void Apply(Harmony h)
     {
         activeRef = AccessTools.FieldRefAccess<AlertsReadout, System.Collections.Generic.List<Alert>>("activeAlerts");
+        mouseoverRef = AccessTools.FieldRefAccess<AlertsReadout, int>("mouseoverAlertIndex");
         h.Patch(AccessTools.Method(typeof(AlertsReadout), nameof(AlertsReadout.AlertsReadoutUpdate)),
             prefix: new HarmonyMethod(typeof(UiTrims), nameof(Alerts_Prefix)));
     }
 
     private static AccessTools.FieldRef<AlertsReadout, System.Collections.Generic.List<Alert>> activeRef = null!;
+    private static AccessTools.FieldRef<AlertsReadout, int> mouseoverRef = null!;
 
     public static bool Alerts_Prefix(AlertsReadout __instance, bool __runOriginal)
     {
@@ -55,6 +57,15 @@ public static class UiTrims
             try { a.AlertActiveUpdate(); }
             catch (System.Exception ex) { Log.ErrorOnce("Exception updating alert " + a + ": " + ex, 743575); list.RemoveAt(i); }
         }
+        // v1.0.50: the other thing the game does every frame: arrows to the culprits of the alert under the mouse. They are
+        // cleared each frame, so on skipped frames they flickered. (AlertsReadoutUpdate, 1.7.5041)
+        ref int over = ref mouseoverRef(r);
+        if (over >= 0 && over < list.Count)
+        {
+            var culprits = list[over].GetReport().AllCulprits;
+            if (culprits != null) foreach (var t in culprits) TargetHighlighter.Highlight(t);
+        }
+        over = -1;
     }
 }
 

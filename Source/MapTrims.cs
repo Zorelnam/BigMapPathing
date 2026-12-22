@@ -48,8 +48,11 @@ public static class MapTrims
         h.Patch(AccessTools.Method(typeof(SteadyEnvironmentEffects), "TryDoDeteriorate"),
             prefix: new HarmonyMethod(typeof(MapTrims), nameof(Deteriorate_Prefix)), postfix: new HarmonyMethod(typeof(MapTrims), nameof(Deteriorate_Postfix)));
         // fires, rain on filth, game conditions, deadlife dust
-        h.Patch(AccessTools.Method(typeof(FireUtility), nameof(FireUtility.ChanceToStartFireIn)),
-            postfix: new HarmonyMethod(typeof(MapTrims), nameof(FireChance_Postfix)));
+        fireOddsFound = false;
+        h.Patch(AccessTools.Method(typeof(SteadyEnvironmentEffects), "DoCellSteadyEffects"), transpiler: new HarmonyMethod(typeof(MapTrims), nameof(FireOdds_Transpiler)));
+        if (!fireOddsFound) // another build or another mod's rewrite: the old way, too few fires in things that burn easily
+            h.Patch(AccessTools.Method(typeof(FireUtility), nameof(FireUtility.ChanceToStartFireIn)),
+                postfix: new HarmonyMethod(typeof(MapTrims), nameof(FireChance_Postfix)));
         CopyPins.Require("ground weather", AccessTools.Method(typeof(GameConditionManager), nameof(GameConditionManager.DoSteadyEffects)));
         h.Patch(AccessTools.Method(typeof(GameConditionManager), nameof(GameConditionManager.DoSteadyEffects)),
             prefix: new HarmonyMethod(typeof(MapTrims), nameof(Conditions_Prefix)));
@@ -180,6 +183,23 @@ public static class MapTrims
     [ThreadStatic] private static bool inConditionRepeat, inFilthRepeat, inGasSweep;
     private sealed class GasCursor { public int index; }
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Map, GasCursor> gasCursors = new();
+
+    // v1.0.50: a fire needs two rolls: an outer one (3% next to igniting terrain, up to 70% in a very hot room) and the
+    // cell's flammability. Only the outer one has room for k: flammability is often 1 already, and scaling that did nothing.
+    private static bool fireOddsFound;
+    public static float FireOdds(float chance) => groundScale > 1 ? chance * groundScale : chance;
+
+    public static IEnumerable<CodeInstruction> FireOdds_Transpiler(IEnumerable<CodeInstruction> instructions)
+    {
+        var code = instructions.ToList();
+        bool Is(CodeInstruction c, float v) => c.opcode == System.Reflection.Emit.OpCodes.Ldc_R4 && c.operand is float f && f == v;
+        fireOddsFound = code.Count(c => Is(c, 0.7f)) == 1 && code.Count(c => Is(c, 0.03f)) == 1;
+        foreach (var c in code)
+        {
+            yield return c;
+            if (fireOddsFound && (Is(c, 0.7f) || Is(c, 0.03f))) yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Call, AccessTools.Method(typeof(MapTrims), nameof(FireOdds)));
+        }
+    }
 
     public static void FireChance_Postfix(ref float __result)
     {

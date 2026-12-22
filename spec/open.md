@@ -4,7 +4,9 @@ _Last updated: v1.0.39 (2026-12-21, mod update watch); before that v1.0.35 (pres
 (v1.0.23-v1.0.30, ADR-0062..0065); every verdict is in spec/audit-2026-12-19/TRACKER.md. Long write-up: claude.ai
 project doc claude/audit-2026-12-19-verification.md. Earlier history below._
 
-## Waiting for the player (2026-12-21, after v1.0.49)
+## Waiting for the player (2026-12-21, after v1.0.50)
+- **Comfortable temperature memo (SPEED-B):** the game already caches it within the tick; removing it with its 8 forget hooks was offered on 22 Dec.
+- **v1.0.50 to see in play:** alert arrows steady (Balanced only), wild animals amble normally off-screen, no new errors.
 - **Exosuit Framework gantry work searches** grew to ~0.15 ms/tick (22 Dec, about half of all work searching, ~5% of a tick): offered to the player as the next speed item.
 - **Look at the bar picture once** on a game without [LFS]/[LTO] bar mods (v1.0.48 fixed its flicker; it has never been seen working since v1.0.38).
 - **On a 1000x1000 map only:** audit 2026-12-22 SPEED-2 (table wiped per path update, 0.23 ms) and SPEED-3 (whole-map cost grids): read `requests`, `gatherMsPerSec`, `gridJobs` before building.

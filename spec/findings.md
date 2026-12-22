@@ -638,3 +638,9 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   search together, ~0.15 ms/tick. More colonists reached them (WG_RepairAtGantry in 11% of searches, was 6%).
   Rimfactory drones: 566 "Vanilla Pathing Failed - Drone Returning to Station" in 3 minutes of session 1; StartPath fails its
   reachability check, so no path search runs. In the logs since 15 Dec, in varying numbers.
+- 2026-12-22 (hooks compared with the game): **anything the game counts or rounds per call goes wrong when it is called less
+  often.** Rounded damage (CeilToInt per plant update), cooldowns counted per tick call (flight, comps, EMP), minimum costs
+  per cell (Walk 50, Amble 60), chances capped at 1. When adding a trim that skips calls, look for all four.
+- 2026-12-22 (v1.0.48 test day, 325x325): `PathFinderTick` 0.033 ms/tick with everything in it; `GatherData` 0.005.
+- `AreaSource.areaToDeltas` is never emptied: after one area edit since loading every gather reports a change and all path cost
+  grids are rebuilt (matters on big maps). `Area.Invert()` and `Area.Clear()` never tell the path data (game bug).

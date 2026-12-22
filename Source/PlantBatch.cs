@@ -10,7 +10,7 @@ namespace BigMapPathing;
 /// or darkness) once per 2000 ticks. Wild plants (not crops, not in a growing zone or hydroponics) now do
 /// it once every N of those, with N times the growth, age and dying damage, so they end up where they
 /// would have been (their comps, like the anima tree's, still run every time). Their turns are spread evenly (by thing id), so the work per tick drops to about 1/N.
-/// Visible effect: wild plant growth moves in bigger steps. Crops and anything the player sowed are untouched.
+/// Visible effect: wild plant growth moves in bigger steps, and leaves fall up to N-1 updates later. Crops and anything the player sowed are untouched.
 /// </summary>
 public static class PlantBatch
 {
@@ -34,9 +34,9 @@ public static class PlantBatch
             prefix: new HarmonyMethod(typeof(PlantBatch), nameof(TickLong_Prefix)) { priority = Priority.First + 200 }, // v1.0.29 (audit F7): before the plant timer (800), like wildlife LOD
             finalizer: new HarmonyMethod(typeof(PlantBatch), nameof(TickLong_Finalizer)));
         h.Patch(AccessTools.PropertyGetter(typeof(Plant), "GrowthPerTick"),
-            postfix: new HarmonyMethod(typeof(PlantBatch), nameof(Scaled_Postfix)));
+            postfix: new HarmonyMethod(typeof(PlantBatch), nameof(Growth_Postfix)));
         h.Patch(AccessTools.PropertyGetter(typeof(Plant), nameof(Plant.CurrentDyingDamagePerTick)),
-            postfix: new HarmonyMethod(typeof(PlantBatch), nameof(Scaled_Postfix)));
+            postfix: new HarmonyMethod(typeof(PlantBatch), nameof(Damage_Postfix)));
     }
 
     public static bool TickLong_Prefix(Plant __instance, bool __runOriginal, out St __state)
@@ -48,7 +48,8 @@ public static class PlantBatch
         Plant p = __instance;
         if (!p.Spawned || p.def.plant == null || p.IsCrop || cultivated(p)) return true;
         // One call per plant every 2000 ticks; TicksGame / 2000 goes up by one between them.
-        int phase = (int)((uint)(Find.TickManager.TicksGame / 2000 + p.thingIDNumber) % (uint)n);
+        // id / 2000 (v1.0.50): the game's 2000 buckets go by id % 2000, so without it a whole bucket did its work in one tick.
+        int phase = (int)((uint)(Find.TickManager.TicksGame / 2000 + p.thingIDNumber + p.thingIDNumber / 2000) % (uint)n);
         if (phase != n - 1)
         {
             // v1.0.47: the plant's comps keep their normal 2000-tick beat. The anima tree resets its "meditation today" count
@@ -79,9 +80,17 @@ public static class PlantBatch
         return __exception;
     }
 
-    // Growth and dying damage per tick, times N while a batched update runs.
-    public static void Scaled_Postfix(ref float __result)
+    // Growth per tick, times N while a batched update runs.
+    public static void Growth_Postfix(ref float __result)
     {
         if (scale > 1) __result *= scale;
+    }
+
+    // Dying damage: the game deals CeilToInt(rate x 2000) per update, so small rates (pollution, dim light on cave plants)
+    // cost a whole hit point each time. N updates cost N times the rounded damage; half a point less, so the game's own
+    // rounding lands exactly on it. (Before v1.0.50 the rate was multiplied before the rounding: 2 to 8 times too little.)
+    public static void Damage_Postfix(ref float __result)
+    {
+        if (scale > 1 && __result > 0f) __result = (scale * (float)UnityEngine.Mathf.CeilToInt(__result * 2000f) - 0.5f) / 2000f;
     }
 }

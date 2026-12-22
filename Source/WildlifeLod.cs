@@ -190,14 +190,26 @@ public static class WildlifeLod
         return null;
     }
 
+    private static readonly AccessTools.FieldRef<Pawn_FlightTracker, int> flightCooldown = AccessTools.FieldRefAccess<Pawn_FlightTracker, int>("flightCooldownTicks");
+
+    /// <summary>v1.0.50: things the game counts per call, not by the clock, which ran 4 to 16 times too slowly in light ticks:
+    /// a bird's rest between flights, and for hostiles and prisoners the stun handler (getting used to EMP). For those two
+    /// every comp ticks too (mech power, launch cooldowns, turrets, shields, other mods' comps): there are few of them.</summary>
+    private static void Counters(Pawn p, bool wild)
+    {
+        if (!p.Spawned) return;
+        if (p.flight != null && flightCooldown(p.flight) > 0) p.flight.FlightTick();
+        if (!wild) p.stances?.StanceTrackerTick();
+    }
+
     /// <summary>v0.88: the light tick with each step timed, so the hitch log can name a slow step of an animal that
     /// isn't inside Pawn.Tick's own timer (light ticks skip Pawn.Tick). Same steps, same order as LightTick.</summary>
-    private static bool LightTickTimed(Pawn p, bool beat, bool moving)
+    private static bool LightTickTimed(Pawn p, bool beat, bool moving, bool wild)
     {
         string who = p.def.defName; // a def's name: no allocation
         var comps = p.AllComps;
         for (int i = 0; i < comps.Count; i++)
-            if (beat || comps[i] is CompHasGatherableBodyResource)
+            if (beat || !wild || comps[i] is CompHasGatherableBodyResource)
             {
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 comps[i].CompTick();
@@ -209,6 +221,7 @@ public static class WildlifeLod
         long t = System.Diagnostics.Stopwatch.GetTimestamp();
         if (beat) { p.TickRare(); t = Lap(t, "light tick: TickRare", who); }
         if (moving) { p.pather.PatherTick(); t = Lap(t, "light tick: path follower", who); }
+        Counters(p, wild);
         p.jobs?.JobTrackerTick(); t = Lap(t, "light tick: job tracker", who);
         if (p.health.hediffSet.hediffs.Count != 0) { p.health.HealthTick(); t = Lap(t, "light tick: health", who); }
         if (p.Spawned && !p.Dead) { BloodRainUtility.BloodRainTick(p); Lap(t, "light tick: blood rain", who); }
@@ -283,15 +296,16 @@ public static class WildlifeLod
             var comps = p.AllComps;
             if (TickPhases.Collecting)
             {
-                if (!LightTickTimed(p, beat, moving)) return false; // v0.88: same steps, each timed
+                if (!LightTickTimed(p, beat, moving, wild)) return false; // v0.88: same steps, each timed
             }
             else
             {
                 for (int i = 0; i < comps.Count; i++)
-                    if (beat || comps[i] is CompHasGatherableBodyResource) comps[i].CompTick();
+                    if (beat || !wild || comps[i] is CompHasGatherableBodyResource) comps[i].CompTick();
                 if (p.Destroyed) return false; // a comp destroyed it (vanilla also stops there)
                 if (beat) p.TickRare();
                 if (moving) p.pather.PatherTick(); // walking stays exact: movement still advances every tick
+                Counters(p, wild);
                 p.jobs?.JobTrackerTick();
                 if (p.health.hediffSet.hediffs.Count != 0) p.health.HealthTick();
                 if (p.Spawned && !p.Dead) BloodRainUtility.BloodRainTick(p);
