@@ -668,3 +668,10 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   profiler hides waiting unless "Ignore throttle" is off.
 - 2026-12-22: the endgame test run does save once ("BMP-endgame-savetest", minute 5). I missed it at first and wrote that no save was made.
 - 2026-12-22 v1.0.52 first play (11:59-12:06): Exosuit shortcut on for all 6 givers, no exceptions, no self-check trips, no watch warnings.
+- 2026-12-22 12:25, second frame profiler reading (v1.0.52, normal play, no profilers of ours, top speed only, 292 frames): frame 35.8 ms (28
+  FPS, target 30), 13.5 ticks per frame (~377 TPS; test runs with profilers showed 244-258). GameUpdate 29.2, CaptureFrame 6.5: interface 3.1
+  (OnGUI 2.4), extra cameras 1.74, map draw calls 1.6. **No waiting:** the parts add up to the whole frame, and 292 x 35.8 ms is the ~10 s
+  recorded. With the map's per-frame updates (~4 ms by our timers) that explains the "unexplained ~10 ms". E6 is answered.
+- 2026-12-22 (RimWorld.dll `CameraCaptureFeature`): for each enabled camera with a target texture (water depth excluded) the engine makes a
+  draw item from every map draw command again, sorts and draws them. Vanilla's gravship mask camera starts off; VGE's, VMF's and
+  SmashTools' cameras are inactive or used on demand. So a mod keeps one on: not found yet.

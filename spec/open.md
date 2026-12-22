@@ -1,20 +1,19 @@
 # Open items (update every release)
 
-_Last updated: 2026-12-22, v1.0.52 (on GitHub main, not yet released). Only what is still open lives here;
+_Last updated: 2026-12-22, v1.0.53 (on GitHub main, not yet released). Only what is still open lives here;
 finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
 
 ## Waiting for the player
-1. **One test day on v1.0.52** (own colony, both sessions). Check: log line "Exosuit gantry shortcut: on for ..." with 6 givers; its
+1. **One test day on v1.0.53** (own colony, both sessions). Check: log line "Exosuit gantry shortcut: on for ..." with 6 givers; its
    self-check line; work_givers.csv scans and ms of the six gantry givers (22 Dec 10:48: 10,370 scans, 19.9 s) and total
    work-search time (43.2 s in 11,149 searches).
 2. **Load "BMP-endgame-savetest" once** (made by the v1.0.51 test run, 22 Dec 10:54). Saving works: the gun-flash grid went from
    105,625 cells to none, 151.3 to 143.7 MB, valid XML. Only loading such a save is unseen.
-3. **Then release v1.0.52** (replaces the prepared v1.0.51: main is at v1.0.52 now). Zip and notes to be prepared after 1.
+3. **Then release v1.0.53** (replaces the prepared v1.0.51). Zip and notes to be prepared after 1.
    Last published: v1.0.44.
-4. **Second reading of the game's own "Frame profiler"** (dev mode, debug actions, General): Settings, untick "Ignore throttle"
-   (on by default: it hides the waiting), Clear, ~10 s at top speed only, Pause, "+", Copy, paste the text here. First reading
-   (screenshot 12:05, 1,871 frames, two speeds mixed): GameUpdate 19.6 ms, CaptureFrame 6.1 ms. It should explain the 8-12 ms
-   per frame outside ticks (audit E6; spec/audit-2026-12-22/VERDICTS-speed-ideas.md).
+4. **Which camera costs 1.7 ms per frame?** Read "Cameras" in the test report (v1.0.53): any that is on, draws into a texture and is
+   not WaterDepth is drawn by CameraCaptureFeature, which rebuilds every map draw command for each such camera. Find the mod, then
+   decide (pause it while its picture isn't shown?). Up to ~5% of a frame. Remove the listing once answered (rule 6).
 
 ## Measure when the chance comes
 - **Next battle test:** time AverageSharpArmor inside CE's ApplySuppression (CE-S2; build only if it is over half of the 21 us)
@@ -55,6 +54,6 @@ PathHeatmap, RateLog, finished profilers (stat look-ups, plants), herds / wander
 ## Releases
 | Version | State |
 |---|---|
-| v1.0.51 | Prepared 2026-12-22, not published; v1.0.52 replaces it |
+| v1.0.51 | Prepared 2026-12-22, not published; v1.0.53 replaces it |
 | v1.0.44 | Published 2026-12-21 (tag at 659cd19). Its notes say it ran in the game; it had not (the test day was v1.0.42, the play session v1.0.43). A corrected text was given to the player |
 | v1.0.17, v1.0.2, v1.0.1, v1.0.0 | Published 10-16 Dec |
