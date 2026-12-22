@@ -303,8 +303,15 @@ internal static class FrameClock
         paced = AccessTools.FieldRefAccess<global::Waylith.EngineApplication, bool>("_pacingPresents");
         MsUntilDue(); // throws here if the engine changed
         drawn = AccessTools.Field(typeof(global::Waylith.Rendering.MeshDrawSubmission), "Commands")?.GetValue(null) as System.Collections.ICollection;
-        global::Waylith.EngineApplication.Instance.FrameEnqueued += _ => handedOver();
-        global::Waylith.EngineApplication.Instance.PrePollEvents += _ => frameStarts();
+        global::Waylith.EngineApplication.Instance.FrameEnqueued += _ => Safe(handedOver);
+        global::Waylith.EngineApplication.Instance.PrePollEvents += _ => Safe(frameStarts);
+    }
+
+    // an error in one of the engine's own events would end the game
+    private static void Safe(Action a)
+    {
+        try { a(); }
+        catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] Steady frame rate, frame times: {e}", 0xF2A40); }
     }
 
     /// <summary>Negative when the time has passed; not a number while the engine isn't timing pictures (no frame rate limit).</summary>
