@@ -675,3 +675,13 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
 - 2026-12-22 (RimWorld.dll `CameraCaptureFeature`): for each enabled camera with a target texture (water depth excluded) the engine makes a
   draw item from every map draw command again, sorts and draws them. Vanilla's gravship mask camera starts off; VGE's, VMF's and
   SmashTools' cameras are inactive or used on demand. So a mod keeps one on: not found yet.
+- 2026-12-22 test day on v1.0.53 (12:36, 12:48; a newer copy of the colony than in the morning): Exosuit gantry givers 1.05 / 1.58 s instead of
+  15.0 / 19.9 s; per work search 0.13 / 0.15 ms instead of 1.25 / 1.79; share of work-search time 7% instead of 42-46%. All work: 1.97 /
+  2.08 ms per search instead of 3.01 / 3.87. About 0.09-0.13 ms/tick saved at the morning's search rate (3-4% of a tick). 13,842 searches skipped, 0 left
+  to the game, 169 self-checks passed. What is left is WG_RepairAtGantry looking for ammo (~0.95 / 1.47 s).
+- Same runs: a 6,400-point Sabbat raid (Kindred Gehenna) came ~3 minutes in both times and killed 9-12 of ~20 colonists, so whole-session TPS
+  (298 / 262) can't be compared. First 135 s, before the raid: 310 / 261 TPS against 232 / 183 on v1.0.51 (another colony state; per-frame cost
+  outside ticks 7 ms against 12-16, perhaps wet ground and the camera below). Not credited to us.
+- **The extra camera is Realistic Rain's** (RR_ReflectionCapture, texture "RealisticRain_Things"): puddle reflections. On while the ground is wet, the
+  camera size is under 34 and both "puddles" and "reflections" are on; it already redraws only every 65 ms (160 ms when zoomed out past
+  22), more often while the view moves. About 1.7 ms per frame averaged. The player can switch reflections off in that mod; nothing for us to build.
