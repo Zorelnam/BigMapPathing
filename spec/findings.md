@@ -603,3 +603,11 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   the timed job/work givers (ClosestThingReachable 0.125 ms/tick is the largest named part).
 - 2026-12-21 (same run, work_givers.csv 15:04-15:14): 5,510 work searches, 15.8 s total, 2.9 ms per search, ~0.24 ms/tick (≈ the 0.19 ms/tick job choice row). Top: Exosuit MF_CarryPilotToGantry_Haul 3.8 s (1.7 ms per scan), BuildRoofs 1.35 s, DBH LoadWashing 1.0 s; Exosuit gantry givers together ~5.7 s (~0.09 ms/tick). Exosuit's PotentialWorkThingsGlobal walks every maintenance bay and asks PilotToFetch (auto-assist, capability checks). Not patched (ADR-0078).
 - 2026-12-21 (normal play, v1.0.43): the v1.0.42 code-only fingerprint (opcodes, constants, strings; no member resolution) of 5 CE methods differed between the record made during the 15:04 test-day session and the 16:24 normal start. CE DLL unchanged (6 Dec). Cause unknown; candidates: a load-time assembly rewrite that differs between the test day's mod setup and normal play (Waylith or a prepatcher), or a different copy of the assembly. v1.0.44 dumps the listings with module mvid and assembly path.
+- 2026-12-22 (cause of the mod-watch false alarms; replaces the guesses of 21 Dec): on 1.7 HarmonyMod.RuntimeIL.dll
+  installs patches into the method body (MethodBodyUpdater: a "default" and a "current" body per method).
+  MethodBase.GetMethodBody gives the patched code: all 13 recorded fingerprints checked (9 CE, Rimatomics, Rimefeller,
+  GlitterNet, VEF) differ from the same fingerprint of the DLL on disk. The record was made in a test-day session;
+  its combat timers sat on TryFindNewTarget, CurAmmoProjectile, HighestCoverAt and RayCastSuppression and its pawn
+  timers on every ThinkNode.GetPriority (JobGiver_UpdateLoadout): exactly the five reported. v1.0.41's false alarms
+  (start-up vs game start) fit too: patches were added in between. **Rule: to read a method's own code use
+  PatchProcessor.GetOriginalInstructions, never GetMethodBody().GetILAsByteArray().** GetMethodBody() == null is fine.

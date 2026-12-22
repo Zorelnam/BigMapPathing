@@ -25,6 +25,8 @@ public static class CopyPins
     /// <summary>The game build the copies were last checked against (decompiled 1.7.5041).</summary>
     public const string CheckedBuild = "1.7.5041";
 
+    private const string PinId = CheckedBuild + " f2"; // f2: v1.0.45 fingerprints
+
     public static readonly List<string> Aside = new();
     public static string Status = "not checked";
     private static Dictionary<string, string>? pinned;
@@ -50,7 +52,7 @@ public static class CopyPins
                 }
         }
         catch (Exception e) { Log.Warning("[BigMapPathing] Copy pins: couldn't read " + FilePath + ": " + e.Message); }
-        if (pinned.TryGetValue("build", out var b) && b != CheckedBuild) pinned.Clear(); // pins from another checked build
+        if (pinned.TryGetValue("build", out var b) && b != PinId) pinned.Clear(); // pins from another checked build or older fingerprints
         Status = onChecked ? $"game {game} is the build the copies were checked against" : $"game {game}, copies checked against {CheckedBuild}: each is compared before use";
     }
 
@@ -64,7 +66,7 @@ public static class CopyPins
             string key = GameWatch.Describe(m), fp = GameWatch.Fingerprint(m);
             current[key] = fp;
             if (onChecked) { if (!pinned!.TryGetValue(key, out var old) || old != fp) Save(); continue; }
-            if (!pinned!.TryGetValue(key, out var was) || was != fp)
+            if (!pinned!.TryGetValue(key, out var was) || was != fp || fp == GameWatch.Unreadable)
             {
                 string why = was == null ? "no fingerprint from " + CheckedBuild + " to compare with" : "game code changed since this copy was made";
                 Aside.Add($"{feature}: {key} ({why})");
@@ -79,7 +81,7 @@ public static class CopyPins
         {
             var all = new SortedDictionary<string, string>(pinned!, StringComparer.Ordinal);
             foreach (var kv in current) all[kv.Key] = kv.Value;
-            all["build"] = CheckedBuild;
+            all["build"] = PinId;
             pinned = new Dictionary<string, string>(all);
             var sb = new System.Text.StringBuilder();
             foreach (var kv in all) sb.Append(kv.Value).Append('\t').Append(kv.Key).Append('\n');
@@ -91,7 +93,7 @@ public static class CopyPins
 
 /// <summary>
 /// v1.0.39 (audit K16, ADR-0077): the same idea for other mods' code. Every method of another mod that a speed-up of
-/// ours hooks is fingerprinted; the fingerprints are kept in BigMapPathing_mod_pins.txt (the first time a method is seen,
+/// ours hooks is fingerprinted; the fingerprints are kept in BigMapPathing_mod_pins3.txt (the first time a method is seen,
 /// its fingerprint is simply recorded). When a mod update changes one of them, all hooks of that speed-up (the class
 /// that holds them) are taken out for the session and the log and the Compatibility tab say which mod changed what.
 /// After the player's Claude has re-checked it, "Accept the changed mod code" records the new fingerprints.
@@ -104,10 +106,9 @@ public static class ModPins
     private static Dictionary<string, string>? pins;
     private static readonly Dictionary<string, string> seen = new();
     private static readonly HashSet<System.Type> removed = new();
-    // v1.0.42: a new file. v1.0.39-v1.0.41 wrote fingerprints at start-up and compared them at game start, and the
-    // member names inside a mod's code don't always resolve the same way at both moments, so every hooked Combat
-    // Extended method looked "changed" and its speed-ups were taken out. The old file is ignored.
-    private static string FilePath => Path.Combine(GenFilePaths.ConfigFolderPath, "BigMapPathing_mod_pins2.txt");
+    // v1.0.45: a new file. The fingerprints of v1.0.39-v1.0.44 were taken from the patched code (see
+    // GameWatch.Fingerprint), so any other patch or a profiler of ours looked like a mod update.
+    private static string FilePath => Path.Combine(GenFilePaths.ConfigFolderPath, "BigMapPathing_mod_pins3.txt");
 
     private static Dictionary<Assembly, string>? modOf;
     private static string? ModName(Assembly a)
@@ -128,65 +129,6 @@ public static class ModPins
     private static bool SpeedUp(System.Type? t) => t != null && t.Assembly == typeof(ModPins).Assembly
         && !(t.Name.Contains("Profiler") || t.Name.Contains("Probe") || t.Name.StartsWith("Stub") || t.Name == "ModCost"
              || t.Name == "LookupCounter" || t.Name == "Diagnostics" || t.Name == "Hitches" || t.Name == "SlowPathLog");
-
-    /// <summary>A fingerprint that doesn't depend on when it is taken: the opcodes, constants, strings and branch
-    /// offsets of the method's code, without resolving the members it refers to (which needs other assemblies and
-    /// didn't give the same names at start-up and at game start). A real code change almost always changes these.</summary>
-    private static string Shape(MethodBase m) => Shape(m, out _);
-
-    private static string Shape(MethodBase m, out string text)
-    {
-        byte[]? il;
-        try { il = m.GetMethodBody()?.GetILAsByteArray(); } catch { il = null; }
-        if (il == null) { text = "no-body"; return "no-body"; }
-        var sb = new System.Text.StringBuilder(il.Length * 3);
-        Module mod = m.Module;
-        int i = 0;
-        while (i < il.Length)
-        {
-            short code = il[i++];
-            if (code == 0xFE && i < il.Length) code = (short)(0xFE00 | il[i++]);
-            if (!Ops.TryGetValue(code, out var op)) { sb.Append('?').Append(code).Append('\n'); continue; }
-            sb.Append(op.Name);
-            switch (op.OperandType)
-            {
-                case System.Reflection.Emit.OperandType.InlineNone: break;
-                case System.Reflection.Emit.OperandType.ShortInlineBrTarget:
-                case System.Reflection.Emit.OperandType.ShortInlineI:
-                case System.Reflection.Emit.OperandType.ShortInlineVar: sb.Append(' ').Append(il[i]); i += 1; break;
-                case System.Reflection.Emit.OperandType.InlineVar: sb.Append(' ').Append(BitConverter.ToInt16(il, i)); i += 2; break;
-                case System.Reflection.Emit.OperandType.InlineI:
-                case System.Reflection.Emit.OperandType.InlineBrTarget:
-                case System.Reflection.Emit.OperandType.ShortInlineR: sb.Append(' ').Append(BitConverter.ToInt32(il, i)); i += 4; break;
-                case System.Reflection.Emit.OperandType.InlineI8:
-                case System.Reflection.Emit.OperandType.InlineR: sb.Append(' ').Append(BitConverter.ToInt64(il, i)); i += 8; break;
-                case System.Reflection.Emit.OperandType.InlineSwitch:
-                {
-                    int n = BitConverter.ToInt32(il, i); i += 4;
-                    for (int k = 0; k < n; k++) { sb.Append(' ').Append(BitConverter.ToInt32(il, i)); i += 4; }
-                    break;
-                }
-                case System.Reflection.Emit.OperandType.InlineString:
-                {
-                    int tok = BitConverter.ToInt32(il, i); i += 4;
-                    string str; try { str = mod.ResolveString(tok); } catch { str = "?"; }
-                    sb.Append(" \"").Append(str).Append('"');
-                    break;
-                }
-                default: i += 4; break; // a member, type or signature: left out on purpose
-            }
-            sb.Append('\n');
-        }
-        text = sb.ToString();
-        ulong h = 14695981039346656037UL;
-        foreach (char ch in text) { h ^= ch; h *= 1099511628211UL; }
-        return h.ToString("x16");
-    }
-
-    private static Dictionary<short, System.Reflection.Emit.OpCode>? ops;
-    private static Dictionary<short, System.Reflection.Emit.OpCode> Ops => ops ??= typeof(System.Reflection.Emit.OpCodes)
-        .GetFields(BindingFlags.Public | BindingFlags.Static).Select(f => f.GetValue(null)).OfType<System.Reflection.Emit.OpCode>()
-        .GroupBy(o => o.Value).ToDictionary(g => g.Key, g => g.First());
 
     /// <summary>Run once every hook is in, at game start (always the same moment).</summary>
     public static void Check()
@@ -209,7 +151,8 @@ public static class ModPins
                     .Where(p => p.owner.StartsWith("gabri.bigmappathing") && SpeedUp(p.PatchMethod.DeclaringType)).ToList();
                 if (ours.Count == 0) continue;
                 watched++;
-                string key = mod + " | " + GameWatch.Describe(m), fp = Shape(m, out string text);
+                string key = mod + " | " + GameWatch.Describe(m), fp = GameWatch.Fingerprint(m, out string text);
+                if (fp == GameWatch.Unreadable) continue;
                 seen[key] = fp;
                 string? asmLoc = null; try { asmLoc = m.DeclaringType.Assembly.Location; } catch { }
                 dump.Append("=== ").Append(key).Append(" | ").Append(fp).Append(" | mvid ").Append(m.Module.ModuleVersionId)
@@ -224,9 +167,8 @@ public static class ModPins
             if (changedFile) Save();
             WriteDump(dump.ToString());
             if (bad.Count == 0) return;
-            // v1.0.44: report only. v1.0.42's fingerprints still came out different between a test-day session and normal
-            // play for Combat Extended, whose file hadn't changed, and took its speed-ups out. Until the cause is found
-            // (the code listings written next to the record file are compared between two starts), nothing is taken out.
+            // Report only since v1.0.44: hooks are taken out again once the v1.0.45 fingerprints have proved stable
+            // between a start with timers and a normal one (ADR-0077).
             var lines = bad.Select(kv => $"{kv.Key.Name}: {kv.Value}").ToList();
             Off.AddRange(lines);
             Log.Warning("[BigMapPathing] Mod update watch (report only, nothing switched off): the code these speed-ups rely on looks different from the checked version: "

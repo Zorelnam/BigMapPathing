@@ -32,3 +32,11 @@ otherwise, is no longer noticed; rare, and the old way was not usable.
 
 ## Amendment 2 (v1.0.44, 2026-12-21): report only until the cause is found
 The v1.0.42 fingerprint still gave a false change for 5 Combat Extended methods (record from a test-day session, compare in normal play). Taking speed-ups out on a false report costs the player speed, so the watch now only reports; it writes the full listings (with module mvid and assembly path) each start so the next mismatch can be diffed. Taking hooks out comes back only once the fingerprint is shown stable.
+
+## Amendment 3 (v1.0.45, 2026-12-22): cause found
+GetMethodBody returns the code with patches in it on 1.7, so other patches and our own timers counted as changes.
+Fingerprints (watch, game-update watcher, CopyPins) now come from one function, GameWatch.Fingerprint in
+Source/Fingerprint.cs, which reads through Harmony (PatchProcessor.GetOriginalInstructions); member names are included
+again. Tests/fingertest checks it is stable under patches. Record file BigMapPathing_mod_pins3.txt. Still report only:
+taking hooks out comes back after a quiet start with timers and a quiet normal start on v1.0.45 or later; the listings
+(_now/_prev) go then too.

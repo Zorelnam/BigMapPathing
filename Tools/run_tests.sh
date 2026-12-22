@@ -13,7 +13,7 @@ run() { # name, files...
   local name=$1; shift
   local refs=""; for r in "$REF"/*.dll; do refs="$refs -r:$r"; done
   if ! $CSC -nologo -noconfig -nostdlib -langversion:12 -nullable:disable -optimize+ -nowarn:CS8632,CS0168,CS0219 $refs -out:"$OUT/$name.dll" "$@" > "$OUT/$name.log" 2>&1; then
-    echo "FAIL (build) $name"; grep " error " "$OUT/$name.log" | head -5; fail=1; return
+    echo "FAIL (build) $name"; grep "error" "$OUT/$name.log" | head -5; fail=1; return
   fi
   cat > "$OUT/$name.runtimeconfig.json" <<JSON
 {"runtimeOptions":{"tfm":"net8.0","framework":{"name":"Microsoft.NETCore.App","version":"8.0.0"}}}
@@ -24,5 +24,18 @@ JSON
 run listtest Tests/listtest/Test.cs Tests/listtest/Stubs.cs Source/FastListRemove.cs
 run gastest Tests/gastest/Test.cs Source/GasScan.cs
 run neartest Tests/neartest/Test.cs Source/NearestOrder.cs
+# v1.0.45: the real Harmony needs .NET 10. NET10 = a folder with a .NET 10 runtime (made from the NuGet package
+# microsoft.netcore.app.runtime.linux-x64); skipped, and said so, when it or Harmony isn't there.
+NET10=${NET10:-/home/claude/tools/dotnet10}
+HARMONY=/mnt/user-data/uploads/294100/2009463077/1.7/Assemblies/0Harmony.dll
+FW=$(ls -d "$NET10"/shared/Microsoft.NETCore.App/10.* 2>/dev/null | head -1)
+if [ -n "$FW" ] && [ -f "$HARMONY" ]; then
+  refs=""; for r in "$FW"/System*.dll "$FW"/netstandard.dll "$FW"/mscorlib.dll; do refs="$refs -r:$r"; done
+  cp -f "$HARMONY" "$OUT/0Harmony.dll"
+  echo '{"runtimeOptions":{"tfm":"net10.0","framework":{"name":"Microsoft.NETCore.App","version":"10.0.0"}}}' > "$OUT/fingertest.runtimeconfig.json"
+  if $CSC -nologo -noconfig -nostdlib -langversion:12 -nullable:annotations -optimize+ $refs -r:"$HARMONY" -out:"$OUT/fingertest.dll" Tests/fingertest/Test.cs Source/Fingerprint.cs > "$OUT/f.log" 2>&1 \
+     && DOTNET_ROOT="$NET10" "$NET10/dotnet" "$OUT/fingertest.dll" > "$OUT/f.out" 2>&1; then echo "ok   $(tail -1 "$OUT/f.out")"
+  else echo "FAIL fingertest"; grep error "$OUT/f.log" | head -5; tail -8 "$OUT/f.out" 2>/dev/null; fail=1; fi
+else echo "skip fingertest: needs .NET 10 and 0Harmony.dll"; fi
 rm -rf "$OUT"
 exit $fail
