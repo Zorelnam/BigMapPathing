@@ -20,3 +20,8 @@ version is running.
 ## Consequences
 One game start per launch instead of two when it was on. If allocation rates rise again (more mods, bigger colonies),
 re-measure with gc_events.csv before bringing anything like it back (features.md "Rejected").
+
+## Note 2026-12-22
+Both sides of the 9 Dec comparison ran server GC, because RimWorld Loading Optimizer passes it to a game that restarts itself and the test day
+restarts the game. The result says nothing about normal starts from Steam, which use workstation GC (spec/findings.md 2026-12-22). The removal stands; the
+GC button (GcTuner) should offer server GC instead of its two gen0 keys, if the player wants it.

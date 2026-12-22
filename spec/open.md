@@ -10,6 +10,14 @@ finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it s
    drone being made, seconds after Kindred deaths that failed half-way). First trip since v1.0.13. It switched itself off for the session, as
    designed. Cause not known, so nothing changed but the message: v1.0.54 names the pawn and its container. Fix when it shows up again.
 
+## Ideas offered 2026-12-22, waiting for the player's go (numbers in findings.md)
+- **Hands-off mode:** no mouse or keyboard for a few seconds at speed 3 or 4: ~5 FPS; any input, threat or letter brings 30 back. End the tick loop early on
+  input (GetLastInputInfo). Could also use the game's off-screen update rate meanwhile. Estimate +27-35% TPS.
+- **Server GC in normal play:** GcTuner writes System.GC.Server and HeapCount. Then A/B: same save, both modes.
+- **Steady frame rate controller** from busy time instead of deltaTime (no more dropped pictures).
+- Self-running option tests overnight (on top of the calm A/B test). Exact parking of things that provably do nothing (~1,250 cheap calls,
+  0.31 ms/tick on 16 Dec at most; about 5% realistic).
+
 ## Measure when the chance comes
 - **Next battle test:** time AverageSharpArmor inside CE's ApplySuppression (CE-S2; build only if it is over half of the 21 us)
   and JobGiver_TakeAndEquip.TryGiveJob (NEW-4).

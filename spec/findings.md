@@ -693,3 +693,18 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
 - 2026-12-22, own audit: a failing bill's cost is not its recipe but the walk through every container (~3 ms each, bills.csv 09:15), repeated for
   every bill in the same tick until v1.0.55. BuildRoofs' 4.7 ms per search is 7,684 build-roof cells that are all roofed already (read from the save).
   `Harmony.GetPatchInfo` costs 27-41 us and ~24 KB per call with 4 patches (.NET 10): never per frame.
+- 2026-12-22, **normal play and test days run different garbage collectors.** Started from Steam the game uses workstation GC (1 heap, 8 MB gen0
+  budget); log line "GC: server False" in both of today's play sessions, and 17 collections in 292 frames (~10 s) in the 12:25 frame profile.
+  RimWorld Loading Optimizer (GcLatency.PassOnServerGc, read) sets DOTNET_gcServer=1 and DOTNET_GCHeapCount for a game that *restarts itself*,
+  which is what the test day does: 43 of 46 saved test logs say "server True" (8 heaps, 200 MB). This is the "source unknown" of 2 Dec, and
+  HeapCount 8 means the PC has at least 16 logical processors. The three "server False" tests were started by hand; two have speed.csv rows (21 Dec
+  09:07 and 15:04) and are the slowest of the twelve (121 and 114 TPS against 155-258). The first had a raid, the second is unexplained: a lead,
+  not proof. Expected gain in normal play: a couple of percent (pauses of 3-14 ms measured on 2 and 7 Dec). `System.GC.Server` and
+  `System.GC.HeapCount` in a runtimeconfig.json work on a standard .NET 10; not tried on the game's build.
+- 2026-12-22, **time that isn't ticks:** 26-58% of each second in twelve test sessions (speed.csv), 25-30% in normal play (frame profile 12:25). The
+  cost per frame stays ~10-13 ms from 17 to 29 FPS, so fewer frames give more ticks. Model: 15 FPS +15-20% TPS, 5 FPS +27-35%.
+- 2026-12-22, **steady frame rate drops a picture almost twice a second by itself.** Waylith schedules each frame one interval after the last
+  (EngineApplication.NextPresentTime) and reports that as deltaTime, so small overruns are invisible until a whole interval is used up; then the
+  frame is at least one interval late and our controller cuts the budget by a quarter. A simulation of both gives 8 late frames per 5 s
+  (measured 7-12). A controller that works from the measured busy time gave 0, for about 4% fewer TPS at 30 FPS.
+- 2026-12-22, GenTicks.GetCameraUpdateRate: things in view get TickInterval every 1-5 ticks (by zoom), out of view or with the world map open every 15.
