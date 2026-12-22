@@ -647,3 +647,7 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
 - 2026-12-22: `AccessTools.TypeByName` needs `Outer+Inner` for a nested type and returns null without a word otherwise. Take the
   type from a field where possible, and log when a mod is loaded but its type isn't found (SaveTrims' muzzle grid was dead
   since v0.28 this way).
+- 2026-12-22: Waylith draws on its own render thread; the main thread waits only in the profiler zones "Throttle" and
+  "WaitForRenderThreadDequeue". RimWorld 1.7 ships a frame profiler (debug actions, General, "Frame profiler") that shows them.
+- 2026-12-22, from older profiles: turret reload scans 0.005 ms/tick (longest 2-19 ms), room cleanliness look-ups ~0.001,
+  world pawn clean-up 3.0 ms worst tick: none worth a patch (spec/audit-2026-12-22/VERDICTS-speed-ideas.md).

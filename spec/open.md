@@ -6,7 +6,9 @@ project doc claude/audit-2026-12-19-verification.md. Earlier history below._
 
 ## Waiting for the player (2026-12-21, after v1.0.50)
 - **v1.0.51 is built but NOT in the game folder:** deploy after the v1.0.50 play session. Then check the log says "Skip empty save grids: 3 grids watched" and make one save in a quiet colony.
-- **Next battle test:** time AverageSharpArmor inside CE's ApplySuppression (CE-S2); build only if it is over half of the 21 us.
+- **Screenshot of the game's own "Frame profiler"** (dev mode, debug actions, General) at full speed: splits the ~10 ms/frame outside ticks into work and waiting (E6; asked 22 Dec, VERDICTS-speed-ideas.md).
+- **After a big fight:** read `ReloadTurrets` in work_givers.csv (NEW-1); build only if scans often take several ms.
+- **Next battle test:** also time JobGiver_TakeAndEquip.TryGiveJob (NEW-4); time AverageSharpArmor inside CE's ApplySuppression (CE-S2); build only if it is over half of the 21 us.
 - **Comfortable temperature memo (SPEED-B):** the game already caches it within the tick; removing it with its 8 forget hooks was offered on 22 Dec.
 - **v1.0.50 to see in play:** alert arrows steady (Balanced only), wild animals amble normally off-screen, no new errors.
 - **Exosuit Framework gantry work searches** grew to ~0.15 ms/tick (22 Dec, about half of all work searching, ~5% of a tick): offered to the player as the next speed item.
