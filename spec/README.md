@@ -33,7 +33,7 @@ Read in this order at the start of every session (CLAUDE.md says the same):
 
 - 2026-12-21/22: the mod update watch raised false alarms because on 1.7 Harmony writes patches into the method body, so
   `GetMethodBody` returns patched code. Read a method's own code only with `PatchProcessor.GetOriginalInstructions` (v1.0.45).
-- 2026-12-22: four reviews were checked item by item (spec/audit-2026-12-22/). Nearly every real bug was in a trim that **skips
+- 2026-12-22: five reviews were checked item by item (four are in spec/audit-2026-12-22/). Nearly every real bug was in a trim that **skips
   or bundles calls**: before adding one, look for things the game counts, rounds or caps per call, and for the game's own rhythm
   sharing a factor with ours (findings.md, "anything the game counts").
 - 2026-12-22: check older profiles before building an idea from a review; most measured far below the 0.05 ms/tick bar.
