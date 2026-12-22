@@ -14,6 +14,8 @@ Read in this order at the start of every session (CLAUDE.md says the same):
 | [architecture.md](architecture.md) | How the code is organised and the safety frameworks | structure changes |
 | [environment.md](environment.md) | Paths, tools, build and release procedure, runtime facts | paths or procedure change |
 | [plan-*.md](plan-fast-lookups.md) | Plans waiting for the player's go | a plan is made or done |
+| [open-history.md](open-history.md) | Open items as they stood up to v1.0.51 (history) | never |
+| [audit-*/](audit-2026-12-22/) | Reviews by other Claude sessions, with our verdict on every item (TRACKER.md, VERDICTS*.md) | a review comes in |
 | [findings.md](findings.md) | Short list of measurements and game-code facts; index of the long project docs | new measurements |
 
 **Things worth remembering** (one line each, details in the ADR):
@@ -28,6 +30,16 @@ Read in this order at the start of every session (CLAUDE.md says the same):
   then the player's picks from its suggestions were built (v1.0.33-v1.0.34, ADR-0067..0072): error guard, trims
   hooked only while on, reservations after other mods' prefixes, exact beauty/storage memos, mech timers, colonist bar
   as a picture (experimental), calm A/B test.
+
+- 2026-12-21/22: the mod update watch raised false alarms because on 1.7 Harmony writes patches into the method body, so
+  `GetMethodBody` returns patched code. Read a method's own code only with `PatchProcessor.GetOriginalInstructions` (v1.0.45).
+- 2026-12-22: four reviews were checked item by item (spec/audit-2026-12-22/). Nearly every real bug was in a trim that **skips
+  or bundles calls**: before adding one, look for things the game counts, rounds or caps per call, and for the game's own rhythm
+  sharing a factor with ours (findings.md, "anything the game counts").
+- 2026-12-22: check older profiles before building an idea from a review; most measured far below the 0.05 ms/tick bar.
+- 2026-12-22: backups made from a shallow clone looked fine and did not restore. Test a restore (environment.md, Backups).
+
+Newest long write-up: `claude/reviews-and-fixes-2026-12-22.md` (v1.0.35-v1.0.51).
 
 Long write-ups (profiling sessions, reviews, other mods' ideas) live in the claude.ai project "Rimworld modding
 project" as `claude/*.md`; findings.md lists them. CHANGELOG.md has every version's details.

@@ -80,15 +80,15 @@ Code: ColonyFast (mood, beauty, storage cells, GenClosest), LazyScan, HuntCheckF
 Code: WildlifeLod, Adaptive, HerdLod, WanderJump, PlantBatch, MapTrims, WinterTrims, WorldTrims, WorldPawnTrims, ClusterIndex + PlantBfs.
 | Feature | Key | Default | Since | Notes |
 |---|---|---|---|---|
-| Wildlife LOD (light ticks for off-screen calm wild animals) | wildlifeLod, lodInterval, lodMoving | off (Balanced+) | v0.6 | job tracker always ticks; TickInterval never touched |
+| Wildlife LOD (light ticks for off-screen calm wild animals) | wildlifeLod, lodInterval, lodMoving | off (Balanced+) | v0.6 | job tracker always ticks; TickInterval never touched v1.0.50: flight cooldowns, hostiles' and prisoners' comps and stance timers count at normal speed |
 | + far hostiles / downed animals / adaptive stretch | hostileLod, lodDowned, adaptiveLod | off (Balanced+) | v0.19/v0.22/v0.24 |. v1.0.28: adaptive raises when most frames run out of tick time (A7) |
 | Deep wildlife (slow updates off-screen) | deepWildInterval, deepOthers, deepColonyAnimals | 15 (Balanced 60) | v0.8/v0.11. v1.0.27: needs and hediff givers catch up their missed beats (ADR-0064); answer worked out once per pawn per tick |
 | Herds (followers off the tick list) | herdLod, herdMixedSpecies, herdRadius... | off (Max) | v0.38-v0.47 | riskiest code; removal candidate if Max unused. v1.0.27: followers always get the health update and missed giver beats; null-job followers stay in the herd; teleported followers get their path back; faction/downed/mental-state checks (D4, D10-D12) |
 | Resting loners | lonerLod | off (Max) | | v1.0.27: needs and hediff givers catch up their missed beats (ADR-0064) |
-| Wander jumps (X) | wanderJump | off (Max) | v0.41 | v0.94.4: trips over 40 cells walk; stands aside while another mod has a prefix/transpiler on Pawn_PathFollower.StartPath (As Above So Below II) |
-| Plant batching | plantBatch | 1 = off (Balanced 4, Max 8) | v0.38 | v1.0.47: comps keep their 2000-tick beat (anima tree daily reset, self-healing) |
-| Wind / ground weather in coarser steps | windInterval, groundWeatherFactor | 1 (Balanced 10 / 4) | v0.8 | |
-| Winter: skip full snow, off-screen flecks, fish shadows | skipFullSnow, skipOffscreenFlecks, fewerFishShadows | on | v0.8/v0.16/v0.21. v1.0.27: skips only when the game would change nothing (exactly full, noise made, cell can hold snow) |
+| Wander jumps (X) | wanderJump | off (Max) | v0.41 | v0.94.4: trips over 40 cells walk; stands aside while another mod has a prefix/transpiler on Pawn_PathFollower.StartPath (As Above So Below II) v1.0.50: a jump takes as long as the real walk (job pace, minimum cost per cell) |
+| Plant batching | plantBatch | 1 = off (Balanced 4, Max 8) | v0.38 | v1.0.47: comps keep their 2000-tick beat (anima tree daily reset, self-healing) v1.0.50: damage rounded as in the game; turns spread evenly (peak ~155 -> ~20 updates in a tick, calculated). v1.0.48: only 1, 2, 4, 7, 8 turns |
+| Wind / ground weather in coarser steps | windInterval, groundWeatherFactor | 1 (Balanced 10 / 4) | v0.8 | v1.0.46: clothes on corpses roll the right number of times. v1.0.50: fire chances from hot rooms and burning ground as in the game |
+| Winter: skip full snow, off-screen flecks, fish shadows | skipFullSnow, skipOffscreenFlecks, fewerFishShadows | on | v0.8/v0.16/v0.21. v1.0.27: skips only when the game would change nothing (exactly full, noise made, cell can hold snow) v1.0.47: fish shadows: every lake gets its quarter |
 | World size: wildlife %, plants %, thinning, edge-first, corpse cleanup | wildlifePct, plantPct, ... | 100% / off | v0.8 | changes the world, not the save format. v1.0.27: thinning only takes plants the biome regrows (or cave plants); wildlife removal skips Lord/quest animals |
 | World pawns: early mothball (on), aggressive mothball | earlyMothball, aggressiveMothball | on / off (Max) | v0.10. v1.0.27: overrides only the hediff blocker |
 | Fast wild plant spawning checks (map generation) | fastPlantClusters | E, on | v0.58-v0.64 | ClusterIndex + PlantBfs; v0.94.4: PlantBfs's replayed region walk stands aside when another mod patches RegionTraverser (True Levels' stair links) |
@@ -138,7 +138,7 @@ active and no conflicting mod is; "Default" below means the Auto result when the
 | Combat Extended | Ammo to projectile without garbage | ceAmmoProjectile | E | on (Auto: off while CE Performance Patch is active) | v0.84 |
 | Combat Extended | Cover and light lookups without the whole-map wipe (ADR-0034) | ceLightingStamp | E | on (Auto: off while CE Performance Patch is active) | v0.97.0 |
 | Combat Extended | Suppression along a bullet's path without a new set each time (ADR-0034) | ceRayCastSuppression | E | on (Auto: off while CE Performance Patch is active) | v0.97.0 |
-| Combat Extended | Idle CE turrets on a 15-tick beat | ceTurretIdleBeat | T | off (Balanced+) | v0.84 |
+| Combat Extended | Idle CE turrets on a 15-tick beat | ceTurretIdleBeat | T | off (Balanced+) | v0.84; v1.0.47: the game's own 15-tick beat; v1.0.48: never held back more than 30 ticks |
 | Simple Baby Carry | Work search pawn filter alongside its breastfeeding and tending patches (ADR-0039) | compatSbcWorkScan | E | on (Auto) | v0.99.5 |
 | Vehicle Map Framework | Hunting check (ADR-0040) alongside its shooting-position prefix (ADR-0042) | compatVmfHuntCheck | E | on (Auto) | v0.99.10 |
 | Vehicle Map Framework | Wider zoom range alongside its camera pan-limit transpiler (ADR-0048) | compatVmfCamera | E | on (Auto) | v1.0.0 |

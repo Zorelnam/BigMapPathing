@@ -39,7 +39,8 @@ rule names where it came from. If a rule seems to conflict with a request, ask.
   ADR-0009); say when something is unmeasured.
 - The player wants **plain explanations**; profiler outputs are read by Claude from the device.
 - **Expensive or ambiguous work: ask first** (e.g. the CE patch replacement scope, ADR-0014).
-- **Speed only, no quality-of-life features** (player, 2026-12-19, ADR-0059).
+- **Speed only, no quality-of-life features** (player, 2026-12-19, ADR-0059). The Camera tab stays: no other mod does
+  it at the same TPS cost (player, 2026-12-22, ADR-0079).
 - **Don't patch other mods' bugs** (ADR-0049); report them to the player instead.
 - **No clean-up of existing code for its own sake** (ADR-0051); remove code only with a measured gain or the player's go.
 - **Don't edit README.md** (the player keeps it).
@@ -48,7 +49,7 @@ rule names where it came from. If a rule seems to conflict with a request, ask.
 - Push with `git push https://github.com/Zorelnam/BigMapPathing.git HEAD` (the repo moved).
 - Commit messages end with:
   ```
-  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+  Co-Authored-By: Claude <the model in use, e.g. Opus 5.6> <noreply@anthropic.com>
   Claude-Session: <the session URL given in the session>
   ```
 

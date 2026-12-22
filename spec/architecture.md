@@ -6,7 +6,9 @@
 - `Patches.cs`: registers every speed-up through `Try("name", () => X.Apply(harmony))`, so one failure only disables
   that feature (logged). Several features defer patching with `LongEventHandler.ExecuteWhenFinished` so they can see
   every other mod's patches first (needed for stand-aside checks).
-- Harmony ids: main `gabri.bigmappathing`; on-demand parts use ids starting with it (`gabri.bigmappathing.ui.*`,
+  Since v1.0.48 every group gets its own Harmony id (`gabri.bigmappathing.gN`); when a group fails, `UnpatchAll` on that id takes
+  back everything it added. Installing takes ~0.7 s (v1.0.42: 5.3 s, because one shared id made Harmony re-read every patch).
+- Harmony ids: patch groups `gabri.bigmappathing.gN`; on-demand parts use ids starting with it (`gabri.bigmappathing.ui.*`,
   `.trim.*` (v1.0.33), `.storyteller`, `.calmab` (only while a calm A/B test runs), ...). Every "is this another mod?" check uses `owner.StartsWith("gabri.bigmappathing")`.
 
 ## Safety frameworks (read these before writing a speed-up)
@@ -23,6 +25,11 @@
 - **Hook readers**: some speed-ups read other mods' hook IL to accept harmless patterns (void before-hooks that take
   no by-ref args, after-hooks that only set the result to null, draw-call-only rewrites, near-view shadow layers).
 - **GameWatch.cs**: fingerprints every patched game method; tells the player after a game update which changed.
+- **Fingerprint.cs** (v1.0.45): the one shared fingerprint function (GameWatch, CopyPins, ModPins). It reads the original code with
+  `PatchProcessor.GetOriginalInstructions`; `GetMethodBody` returns patched code on 1.7. Tested by Tests/fingertest.
+- **ModPins** (in CopyPins.cs, ADR-0077): the mod update watch. It records the other mods' methods our speed-ups rely on; when one
+  changes, that speed-up stays off until re-checked and accepted (Compatibility tab). Files in the Config folder:
+  BigMapPathing_mod_pins3.txt (record), _mod_pins_now.txt and _prev.txt (what this start and the last one read).
 - **Error guard** (v1.0.33, ADR-0067): every prefix that replaces the game's answer wraps its work in `try` and calls
   `guard.Failed(e)` in the catch: the speed-up turns off for the session (one warning) and the game's code runs. Where
   our code may have half-changed game state (region move, spawned removal, gas, ice) it rethrows once instead.
@@ -52,26 +59,26 @@
 - `CeCompat.cs` is the gate (`Loaded`, NoInlining calls). `CeFast.cs` is compiled against CombatExtended.dll and only
   touched when CE is loaded. Older CE code (`CEDefer.cs`, `SaveTrims.cs`, `CombatProfiler.cs`) uses reflection.
 
-## Source files by area (counts from v1.0.17, 2026-12-16: 113 files, 23,429 lines; v1.0.34: 117 files, 25,265 lines)
+## Source files by area (counts from v1.0.51, 2026-12-22: 119 files, 25,711 lines)
 Line counts from `wc -l`; regenerate the numbers when files move.
 
 | Area | Lines | Files (lines) |
 |---|---|---|
-| Startup and settings | 1,921 | Mod (1237: settings fields, Scribe, window), Patches (371), Presets (216), UiHooks (97: interface options and, since v1.0.33, trim groups) |
-| Safety frameworks | 1,122 | Guard (196: self-checks, ErrorGuards, Failed), Verify (152), Rewrites (113), LateChecks (70), CompatAuto (138), GameReset (95), GameWatch (195), MemoryWatch (136) |
-| Pathfinding | 996 | FastSearch (318), PathBuffers (137), NearCellFast (110), ConnectivityFast (143), SlowPathLog (135), PathHeatmap (153) |
-| Map bookkeeping | 2,054 | FastListRemove (126), FastSpawnedRemove (108), FastMembership (128), ReservationIndex (284), ColonyFast (713: region moves, exact beauty and storage memos (v1.0.34), mood, GenClosest), FastGas (181) + GasScan (77), FastIce (229), GroundFast (101), MapTrims (295), WinterTrims (76) |
-| Plants | 543 | ClusterIndex (281), PlantBfs (187), PlantBatch (75) |
-| Wildlife and pawns | 3,210 | WildlifeLod (320: light ticks, hostiles, downed, prisoners), HerdLod (636), WanderJump (257), Adaptive (63), StarvingFoodScan (451) + NearestOrder (57), PawnPrewarm (66), ApparelFast (136), ReqApparelFast (156), PawnListReuse (122), WorldPawnTrims (401: world pawn trims, world/goodwill timers, HeldPawnsCache), MoodTotalFast (148), WorldTrims (340), IdeoTrims (57) |
-| Colony work | 2,618 | WorkSkip (149), WorkScanFilter (236), LazyScan (114: all-things scans), HuntCheckFast (151), FuelSearchFast (152), RefuelWake (172), BillScan (538), BillWake (140), BillPrecheck (215), SmallFast (277: deep drill, repair list, comfortable temperature, fire start), ItemAccessFast (165), MergeFast (309: stack merging, partial-stack counts and the work list filter) |
+| Startup and settings | 1,923 | Mod (1249: settings fields, Scribe, window), Patches (359), Presets (217), UiHooks (98: interface options and, since v1.0.33, trim groups) |
+| Safety frameworks | 1,443 | Guard (196: self-checks, ErrorGuards, Failed), Verify (167), Rewrites (149), LateChecks (74), CompatAuto (153), GameReset (122), GameWatch (116), Fingerprint (79: shared fingerprint), CopyPins (251: copied code check, and ModPins, the mod update watch), MemoryWatch (136) |
+| Pathfinding | 1,065 | FastSearch (371), PathBuffers (149), NearCellFast (109), ConnectivityFast (147), SlowPathLog (136), PathHeatmap (153) |
+| Map bookkeeping | 2,548 | FastListRemove (133), FastSpawnedRemove (115), FastMembership (128), ReservationIndex (339), ColonyFast (721: region moves, exact beauty and storage memos (v1.0.34), mood, GenClosest), FastGas (187) + GasScan (77), FastIce (286), GroundFast (101), MapTrims (377), WinterTrims (84) |
+| Plants | 575 | ClusterIndex (288), PlantBfs (191), PlantBatch (96) |
+| Wildlife and pawns | 3,675 | WildlifeLod (336: light ticks, hostiles, downed, prisoners), HerdLod (640), WanderJump (294), Adaptive (71), StarvingFoodScan (459) + NearestOrder (57), PawnPrewarm (74), ApparelFast (186), ReqApparelFast (183), PawnListReuse (126), WorldPawnTrims (427: world pawn trims, world/goodwill timers, HeldPawnsCache), MoodTotalFast (148), WorldTrims (387), IdeoTrims (57), WealthPriceMemo (105: wealth recount base prices), MeditateTrim (57: meditation stop check, ADR-0078), Beats (68: need and hediff beats after long intervals) |
+| Colony work | 2,916 | WorkSkip (240), WorkScanFilter (253), LazyScan (134: all-things scans), HuntCheckFast (151), FuelSearchFast (167), RefuelWake (197), BillScan (595), BillWake (147), BillPrecheck (243), SmallFast (299: deep drill, repair list, comfortable temperature, fire start), ItemAccessFast (165), MergeFast (325: stack merging, partial-stack counts and the work list filter) |
 | Storyteller | 129 | QuestPickFast (129) |
-| Combat | 768 | TurretIdle (88), CeCompat (47: the CE gate), CeFast (205: ammo lookups, CeLoadoutReuse), CEDefer (83), CeLighting (203), CeSuppression (142) |
-| Drawing | 1,254 | DrawFast (465), NearThings (484), OverlayFast (133), SectionSpread (68), TextCache (104) |
-| Interface options | 1,755 | UiTrims (290: alerts, portraits), ScreenTidy (205), CameraFeatures (323), SpeedReadout (228), BarPicture (133, v1.0.34: colonist bar as a picture, experimental); GroupBar (709) removed in v1.0.32 |
-| Game speed, saves, memory | 696 | FrameCap (147), SpeedTrims (115), AutosaveRealTime (64), SaveTrims (160), GcTuner (210) |
-| Compatibility tab (mod-specific) | 340 | SbcCompat (33), VmfCompat (41), DaRocks (182), DbhCompat (84); CE entries live under Combat, the bill corrections in BillScan |
-| Profilers and logs | 4,844 | Profiler (375) + Stubs (79) + AllocBias (96) + Stats (179) = the engine; MapProfiler (209), PawnProfiler (268), ThingProfiler (204), StatProfiler (209), UiProfiler (127), MapGenProfiler (403), WorkGiverProfiler (142), BillProfiler (118), CombatProfiler (123), SpikeProfiler (54), SaveProfiler (197), StorytellerProfiler (371), PlantProfiler (56), TickPhases (161), Hitches (136), Events (96), Diagnostics (263), RateLog (114), ModCost (222), LookupCounter (224), GatherProbe (287: path-cost upkeep and region timers, only with the hitch catcher), GcEvents (131) |
-| Automated tests (dev mode menu) | 1,503 | TestBase (368: the test colony and base), TestRunner (399: profiler sessions), TestDay (590: the unattended chain with restarts), CalmAB (146, v1.0.34: calm A/B speed test in one game) |
+| Combat | 826 | TurretIdle (92), CeCompat (58: the CE gate), CeFast (220: ammo lookups, CeLoadoutReuse), CEDefer (91), CeLighting (208), CeSuppression (157) |
+| Drawing | 1,302 | DrawFast (482), NearThings (489), OverlayFast (134), SectionSpread (81), TextCache (116) |
+| Interface options | 1,396 | UiTrims (377: alerts, portraits), ScreenTidy (205), CameraFeatures (345), SpeedReadout (234), BarPicture (235: colonist bar as a picture) |
+| Game speed, saves, memory | 838 | FrameCap (236), SpeedTrims (118), AutosaveRealTime (65), SaveTrims (197), GcTuner (222) |
+| Compatibility tab (mod-specific) | 356 | SbcCompat (33), VmfCompat (41), DaRocks (198), DbhCompat (84); CE entries live under Combat, the bill corrections in BillScan |
+| Profilers and logs | 5,102 | Profiler (508) + Stubs (79) + AllocBias (96) + Stats (184) = the engine; MapProfiler (200), PawnProfiler (245), ThingProfiler (228), StatProfiler (218), UiProfiler (116), MapGenProfiler (413), WorkGiverProfiler (157), BillProfiler (129), CombatProfiler (123), SpikeProfiler (54), SaveProfiler (204), StorytellerProfiler (392), PlantProfiler (56), TickPhases (163), Hitches (140), Events (96), Diagnostics (270), RateLog (124), ModCost (236), LookupCounter (225), GatherProbe (292: path-cost upkeep and region timers, only with the hitch catcher), GcEvents (154) |
+| Automated tests (dev mode menu) | 1,617 | TestBase (369: the test colony and base), TestRunner (413: profiler sessions), TestDay (689: the unattended chain with restarts), CalmAB (146, v1.0.34: calm A/B speed test in one game) |
 
 Frameworks added after this file was first written:
 - **CompatAuto.cs** (ADR-0026): the Compatibility tab's Auto/On/Off entries: packageId needed, mods that already do the job.

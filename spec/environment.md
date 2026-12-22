@@ -21,6 +21,10 @@
 - `./build.sh`: Roslyn `csc` with `-nostdlib` against the game's .NET 10 assemblies, Harmony and CombatExtended.dll.
   Output: `1.7/Assemblies/BigMapPathing.dll` (committed).
 - `Tools/run_tests.sh`: builds and runs the stand-alone tests that link real mod code (listtest, gastest, neartest) against .NET 8.
+  Two more need a private .NET 10 (`/home/claude/tools/dotnet10`, from the NuGet package microsoft.netcore.app.runtime.linux-x64;
+  `NET10=` overrides): fingertest (fingerprints with the real Harmony) and savetrimtest (the built mod against the installed
+  CombatExtended.dll). They are skipped, and say so, when it is missing.
+- `python3 Tools/gen_patchmap.py`: regenerates `spec/patchmap.md`.
 - `python3 Tools/bugcheck.py`: static bug finder, rules R1-R9 (`--list` explains them; Docs/bug-finder.md).
 - `python3 Tools/gen_settings.py`: regenerates `spec/settings.md`.
 - IL tools (fallback; ILSpy is available since 2026-12-19, see "Decompiling mod DLLs" below): `Tools/dis.py <dll> "Type::Method"` (type = short name),
@@ -35,8 +39,10 @@
 2. Bump `ModVersion` in `Source/Mod.cs` and `<modVersion>` in `About/About.xml`; CHANGELOG entry (newest on top);
    About.xml description is a current summary, not a version list.
 3. Copy DLL, About.xml, CHANGELOG to `/mnt/user-data/outputs/bmp/...` and write them into the mod folder on the
-   player's PC (device commit, force). If the DLL is locked, ask the player to close the game.
-4. `git commit` (attribution lines), push with the full URL, `git bundle create ... --all`, copy the bundle to the
+   player's PC (device commit; stage the three files first and pass their mtimes). First check the player isn't mid-test (Logs
+   times). The folder is also a git checkout: on 22 Dec v1.0.51 got there by itself 37 s after the push (probably a git pull), so
+   compare the DLL's SHA-256 before assuming what runs. The log line "vX loaded" says what ran. If the DLL is locked, ask the player to close the game.
+4. `git commit` (attribution lines), push with the full URL, make the backup (see Backups above), copy it to the
    backup folder on D:.
 5. Update `spec/` (features, open items, ADRs) and the project docs.
 6. Releases/tags: only prepared (zip + notes); the player publishes.
