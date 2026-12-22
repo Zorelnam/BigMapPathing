@@ -9,6 +9,7 @@ rule names where it came from. If a rule seems to conflict with a request, ask.
    detail may be trimmed where it doesn't matter for gameplay, but trims are labelled and off by default (ADR-0001).
 2. **Ideas from other mods, never their code.** Reading another mod's DLL/source to learn the idea is fine; copying
    code is not (ADR-0003). Reading the *target* mod's code (e.g. Combat Extended's source) to patch it is fine.
+   **Kindred is the exception:** its author allows no AI use of any kind (its About.xml, seen 2026-12-22). Don't open or decompile it; only time it from outside.
 3. **Mod-specific patches are allowed, but their settings live only on the Compatibility tab, under that mod's
    name.** Everything else must recognise patterns in code, never mod names in the logic (ADR-0004).
 4. **Nothing may touch saves** (what is written or read). Only exception, the player's call: "skip empty mod grids"
