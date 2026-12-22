@@ -40,7 +40,7 @@
    About.xml description is a current summary, not a version list.
 3. Copy DLL, About.xml, CHANGELOG to `/mnt/user-data/outputs/bmp/...` and write them into the mod folder on the
    player's PC (device commit; stage the three files first and pass their mtimes). First check the player isn't mid-test (Logs
-   times). The folder is also a git checkout: on 22 Dec v1.0.51 got there by itself 37 s after the push (probably a git pull), so
+   times). The folder is also a git checkout: on 22 Dec v1.0.51 got there 37 s after the push and v1.0.53 18 s after the game closed, without a deploy (something pulls it), so
    compare the DLL's SHA-256 before assuming what runs. The log line "vX loaded" says what ran. If the DLL is locked, ask the player to close the game.
 4. `git commit` (attribution lines), push with the full URL, make the backup (see Backups above), copy it to the
    backup folder on D:.

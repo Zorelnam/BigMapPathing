@@ -7,8 +7,8 @@ finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it s
 1. **One test day on v1.0.53** (own colony, both sessions). Check: log line "Exosuit gantry shortcut: on for ..." with 6 givers; its
    self-check line; work_givers.csv scans and ms of the six gantry givers (22 Dec 10:48: 10,370 scans, 19.9 s) and total
    work-search time (43.2 s in 11,149 searches).
-2. **Load "BMP-endgame-savetest" once** (made by the v1.0.51 test run, 22 Dec 10:54). Saving works: the gun-flash grid went from
-   105,625 cells to none, 151.3 to 143.7 MB, valid XML. Only loading such a save is unseen.
+2. ~~Save check~~ **Done 22 Dec:** "Eastern Isuay 2" was saved on v1.0.52 (12:06) without the gun-flash grid and loaded again (12:24)
+   without errors; the player saw nothing wrong.
 3. **Then release v1.0.53** (replaces the prepared v1.0.51). Zip and notes to be prepared after 1.
    Last published: v1.0.44.
 4. **Which camera costs 1.7 ms per frame?** Read "Cameras" in the test report (v1.0.53): any that is on, draws into a texture and is
