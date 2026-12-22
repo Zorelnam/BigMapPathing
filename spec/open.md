@@ -11,6 +11,11 @@ finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it s
    designed. Cause not known, so nothing changed but the message: v1.0.54 names the pawn and its container. Fix when it shows up again.
 
 ## Ideas offered 2026-12-22, waiting for the player's go (numbers in findings.md)
+- **Optimizer for mods published as Debug builds** (16 active mods, Combat Extended and RimFactory among them): in our mod's constructor, before their
+  code is compiled, set the "may optimize" bit (0x800) in each such module's flags. Find the place in memory by comparing all loaded DLLs with their marks
+  and do nothing unless exactly one place fits; atomic write; one log line with the names; a switch. Methods compiled earlier stay slow. Proof in the game:
+  WaylithClr.SelfProfiler lists each method's compile level. Test program: Tools/experiments/debugflag/FlagBench.cs. Guess: about 5%.
+  For everybody: tell the mod authors (publish a Release build) and Ludeon (the runtime could ignore the mark for mods).
 - **Hands-off mode:** no mouse or keyboard for a few seconds at speed 3 or 4: ~5 FPS; any input, threat or letter brings 30 back. End the tick loop early on
   input (GetLastInputInfo). Could also use the game's off-screen update rate meanwhile. Estimate +27-35% TPS.
 - **Server GC in normal play:** GcTuner writes System.GC.Server and HeapCount. Then A/B: same save, both modes.

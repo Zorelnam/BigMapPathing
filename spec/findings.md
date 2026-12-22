@@ -708,3 +708,17 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   frame is at least one interval late and our controller cuts the budget by a quarter. A simulation of both gives 8 late frames per 5 s
   (measured 7-12). A controller that works from the measured busy time gave 0, for about 4% fewer TPS at 30 FPS.
 - 2026-12-22, GenTicks.GetCameraUpdateRate: things in view get TickInterval every 1-5 ticks (by zoom), out of view or with the world map open every 15.
+- 2026-12-22, **mod DLLs published as Debug builds run without the optimizer on 1.7.** .NET obeys a mark in the DLL (DebuggableAttribute, value 0x107) and
+  compiles every method of that DLL unoptimized, for good: no second, faster version later. Read in the player's coreclr.dll: Module::AreJITOptimizationsDisabled
+  tests bit 0x800 at Module+0xD8; no setting overrides it. 16 active mods have such a DLL, of the 69 whose DLLs were checked: Combat Extended, Project
+  RimFactory, Vanilla Expanded Framework (MVCF.dll only), Vanilla Vehicles Expanded, its Tier 3, Facial Animation Performance Patch, Guild Faction, Breaking
+  News, Deep And Deeper, Dynamic Effects Forge, Character Editor, OgreStack, SimpleBabyCarry, Better Growth Moments, RT Fuse, Dark Ages: Beasts and
+  Monsters (EmergingAnimals.dll). The game and our DLL are optimized.
+  Test on a standard .NET 10 with the real CombatExtended.dll, types already loaded, bit set in memory (no file changed), against the DLL as shipped:
+  shield/smoke hit 110.8 -> 34.4 ns, distance to segment 20.5 -> 8.0, line crossing 18.7 -> 7.0, closest distance 28.6 -> 4.7, bullet height 9.3 -> 5.6,
+  bullet position 15.0 -> 2.6, landing point 50.8 -> 24.6; bullet path cells 9.1 us, no gain; every result identical to the last digit. Three repeats
+  gave the same picture (landing point 1.3-2.1x, path cells 2-6% slower). Small maths functions, so the best case. Guess for the game: about 5% of a quiet tick (RimFactory's and CE's own things took 0.37 of ~2.7 ms per tick on 16 Dec,
+  game code they call included), a little more in fights. Not tried on the game's runtime.
+- 2026-12-22, other switches in the runtime, read and not tried: `WaylithClr.SatoriGC` (another garbage collector; the runtime's own error text says it can't
+  move objects that get extra fields, which Vanilla Expanded Framework's MVCF.dll asks for) and `WaylithClr.FieldInjectionAllowStackAlloc` (off: objects of
+  game and mod classes never go on the stack; small gain at best). RimWorld's methods are inlined normally; only dynamic methods can't take them in.
