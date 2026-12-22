@@ -46,7 +46,8 @@ public static class OverlayFast
 
     private static Action<Thing>? swapDraw;
     private static string swapCheckedFor = "";
-    private static bool swapOk;
+    private static bool swapOk, swapChecked;
+    private static int swapCheckMs;
     public static string SwapNote = "";
     public static string Status => !BigMapPathingMod.Settings.fastOverlays ? "off" : !Rewrites.Overlays ? $"on, {Frames:N0} frames"
         : swapOk ? $"on alongside another mod ({SwapNote}), {Frames:N0} frames" : "standing aside: another mod rewrites the label drawing";
@@ -55,6 +56,9 @@ public static class OverlayFast
     private static bool RewriteOk()
     {
         if (!Rewrites.Overlays) { swapDraw = null; return true; }
+        // v1.0.55 (own audit): the patch list costs ~30-40 us and ~24 KB of garbage to read, so at most every 10 s, not every GUI event
+        if (swapChecked && unchecked(Environment.TickCount - swapCheckMs) < 10000) return swapOk;
+        swapChecked = true; swapCheckMs = Environment.TickCount;
         var m = AccessTools.Method(typeof(ThingOverlays), nameof(ThingOverlays.ThingOverlaysOnGUI));
         var info = Harmony.GetPatchInfo(m);
         string sig = info == null ? "" : string.Join(",", info.Transpilers.Select(t => t.owner + "/" + t.PatchMethod.Name));

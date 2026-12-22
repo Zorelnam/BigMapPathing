@@ -22,7 +22,7 @@ public static class GameReset
     // (class, static field): reassignable fields are set to null; readonly collections (ours) are emptied.
     private static readonly (Type type, string field)[] Fields =
     {
-        (typeof(BillScan), "game"), (typeof(BillScan), "inner"), (typeof(BillScan), "seen"), (typeof(BillScan), "cands"), (typeof(BillScan), "pick"),
+        (typeof(BillScan), "game"), (typeof(BillScan), "held"), (typeof(BillScan), "inner"), (typeof(BillScan), "seen"), (typeof(BillScan), "cands"), (typeof(BillScan), "pick"),
         (typeof(ItemAccessFast), "haveList"), (typeof(WorkScanFilter), "lists"), (typeof(DaRocks), "parked"),
         (typeof(HerdLod), "game"), (typeof(HerdLod), "off"), (typeof(HerdLod), "lastInterval"), (typeof(HerdLod), "driveBuf"), (typeof(HerdLod), "leaderOf"),
         (typeof(HerdLod), "herdOf"), (typeof(HerdLod), "napUntil"), (typeof(HerdLod), "napRecheck"), (typeof(HerdLod), "napBuf"), (typeof(HerdLod), "candidates"),

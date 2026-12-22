@@ -392,7 +392,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.54";
+    public const string ModVersion = "1.0.55";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -570,7 +570,7 @@ public class BigMapPathingMod : Mod
     {
 
         Section(l, "Quick setup");
-        Note(l, "Presets set the (exact), (trim) and (experimental) options on the Speed, Colony, Nature, Drawing and Compatibility tabs, the world pawn options and the frame-rate tools. Vanilla-safe: no trims (a few exact-in-spirit options choose equally valid paths or cells differently, see its tooltip). Balanced: adds the trims that are hard to notice, smooth camera, portrait limit and spread map redraws. Maximum speed: adds herds, loners, wander jumps, deeper mothballing, all bill speed-ups, longer work memory, and a steady 30 FPS with the rest of each frame going to TPS. Game speed caps, autosave, world size, the camera options, labels and tidy screen, the alert list, the colonist bar and tools are left alone. Current: " + Presets.Current(s));
+        Note(l, "Presets set the (exact), (trim) and (experimental) options on the Speed, Colony, Nature, Drawing and Compatibility tabs, the world pawn options and the frame-rate tools. Vanilla-safe: no trims (a few exact-in-spirit options choose equally valid paths or cells differently, see its tooltip). Balanced: adds the trims that are hard to notice, smooth camera, portrait limit, the colonist bar as a picture and spread map redraws. Maximum speed: adds herds, loners, wander jumps, deeper mothballing, all bill speed-ups, longer work memory, and a steady 30 FPS with the rest of each frame going to TPS. Game speed caps, autosave, world size, the camera options, labels and tidy screen, the alert list and tools are left alone. Current: " + Presets.Current(s));
         Rect row = l.GetRect(30f);
         float bw = (row.width - 20f) / 3f;
         if (Widgets.ButtonText(new Rect(row.x, row.y, bw, 30f), "Vanilla-safe")) Presets.Apply(s, 0);
@@ -838,7 +838,7 @@ public class BigMapPathingMod : Mod
         s.windInterval = IntSlider(l, $"Wind: recalculate every {s.windInterval} ticks (1 = vanilla)", s.windInterval, 1, 30,
             "Wind speed barely changes tick to tick. The plant sway animation still advances every tick.");
         s.groundWeatherFactor = IntSlider(l, $"Ground weather: 1/{s.groundWeatherFactor} the cells, {s.groundWeatherFactor}x the effect (1 = vanilla)", s.groundWeatherFactor, 1, 8,
-            "Snow, sand, melting, terrain heat and outdoor item deterioration visit 600 cells per tick on a 1000x1000 map. Visiting 1/k as often with each visit k times stronger keeps the same average rates, in coarser steps. Filth washing and rare random fires happen slightly less often.");
+            "Snow, sand, melting, terrain heat and outdoor item deterioration visit 600 cells per tick on a 1000x1000 map. Visiting 1/k as often with each visit k times stronger keeps the same average rates, in coarser steps.");
 
         Section(l, "Wild animal population (world size)", "World size options change how much exists in the world. 100% = vanilla.");
         s.wildlifePct = IntSlider(l, $"Wild animal population: {s.wildlifePct}%", s.wildlifePct, 10, 100,
@@ -1088,7 +1088,7 @@ public class BigMapPathingMod : Mod
         Note(l, $"Wander jumps: {WanderJump.Jumps:N0} done, {WanderJump.Active:N0} on the way, {WanderJump.Interrupted:N0} interrupted, {WanderJump.FollowersMoved:N0} followers moved");
         Note(l, $"Wild plants: {PlantBatch.Batched:N0} batched updates, {PlantBatch.Skipped:N0} skipped");
         Note(l, $"Alert batches skipped: {UiTrims.AlertBatchesSkipped:N0}");
-        Note(l, $"Bills: storage first {BillScan.Searches:N0} ({BillScan.QuickFails:N0} not in storage, {BillScan.OutsideSearches:N0} outside searches, {BillScan.OutsideWaits:N0} waits); list search {BillScan.ListHits:N0} found, {BillScan.ListNone:N0} answered \"nothing usable\" without the game's full search ({BillScan.ListNoneChecks:N0} checked against it{(BillScan.ListNoneBroken.Length > 0 ? ", OFF: " + BillScan.ListNoneBroken : "")}); game\'s full search used: {BillScan.GamePathSummary()}; fail-fast {BillScan.MapChecks:N0} checks, {BillScan.MapQuickFails:N0} failed without a map search, self-checks {BillScan.SelfChecks:N0}{(BillScan.FailFastBroken.Length > 0 ? " (OFF this session: " + BillScan.FailFastBroken + ")" : "")}{(BillScan.StepAsideReason.Length > 0 ? " [" + BillScan.StepAsideReason + "]" : "")}; asleep now {BillWake.SleepingNow:N0}, slept {BillWake.Slept:N0}, woken by ingredients {BillWake.Woken:N0}, timed out {BillWake.TimedOut:N0}");
+        Note(l, $"Bills: things held in containers listed {BillScan.HeldWalks:N0} times, reused {BillScan.HeldReused:N0} times in the same tick; storage first {BillScan.Searches:N0} ({BillScan.QuickFails:N0} not in storage, {BillScan.OutsideSearches:N0} outside searches, {BillScan.OutsideWaits:N0} waits); list search {BillScan.ListHits:N0} found, {BillScan.ListNone:N0} answered \"nothing usable\" without the game's full search ({BillScan.ListNoneChecks:N0} checked against it{(BillScan.ListNoneBroken.Length > 0 ? ", OFF: " + BillScan.ListNoneBroken : "")}); game\'s full search used: {BillScan.GamePathSummary()}; fail-fast {BillScan.MapChecks:N0} checks, {BillScan.MapQuickFails:N0} failed without a map search, self-checks {BillScan.SelfChecks:N0}{(BillScan.FailFastBroken.Length > 0 ? " (OFF this session: " + BillScan.FailFastBroken + ")" : "")}{(BillScan.StepAsideReason.Length > 0 ? " [" + BillScan.StepAsideReason + "]" : "")}; asleep now {BillWake.SleepingNow:N0}, slept {BillWake.Slept:N0}, woken by ingredients {BillWake.Woken:N0}, timed out {BillWake.TimedOut:N0}");
         Note(l, $"Work searches: {WorkSkip.Skipped:N0} work types skipped, {WorkSkip.Remembered:N0} remembered, reset by orders {WorkSkip.Clears:N0} times");
         Note(l, $"Reservations answered fast: {ReservationIndex.FastAnswers:N0}. Region moves skipped: {ColonyFast.RegionMovesSkipped:N0}. Beauty cached/computed: {ColonyFast.BeautyHits:N0}/{ColonyFast.BeautyMisses:N0}. Full storage cells skipped: {ColonyFast.StoreHits:N0}. Work candidates rejected early: {ColonyFast.WorkPrechecksRejected:N0}. Text cached/measured: {TextCache.Hits:N0}/{TextCache.Misses:N0}");
         Note(l, $"Spawned-thing removals: {FastSpawnedRemove.FastRemovals:N0} ({FastSpawnedRemove.UnorderedRemovals:N0} instant). List removals: {FastListRemove.FastHits:N0}, index rebuilds: {FastListRemove.Rebuilds:N0}");

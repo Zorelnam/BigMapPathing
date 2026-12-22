@@ -334,7 +334,8 @@ public static class HeldPawnsCache
         if (getter == null || added == null || removed == null || spawn == null || despawn == null || dead == null || back == null) { Aside = true; AsideWhy = "the game's code looks different"; return; }
         h.Patch(getter, prefix: new HarmonyMethod(typeof(HeldPawnsCache), nameof(Get_Prefix)) { priority = Priority.Last }, postfix: new HarmonyMethod(typeof(HeldPawnsCache), nameof(Get_Postfix)) { priority = Priority.First });
         var item = new HarmonyMethod(typeof(HeldPawnsCache), nameof(Item_Prefix));
-        h.Patch(added, prefix: item);
+        h.Patch(added, prefix: new HarmonyMethod(typeof(HeldPawnsCache), nameof(Added_Prefix)));
+        CountsAdded = true;
         h.Patch(removed, prefix: item);
         var holder = new HarmonyMethod(typeof(HeldPawnsCache), nameof(Holder_Prefix));
         h.Patch(spawn, prefix: holder);
@@ -368,6 +369,11 @@ public static class HeldPawnsCache
     // shuttles, CompThingContainer buildings): ThingRequestGroup.ThingHolder = def.ThisOrAnyCompIsThingHolder()
     public static void Item_Prefix(Thing item) { if (item is Pawn || item is IThingHolder || HolderDef(item.def)) Changed(); }
     public static void Holder_Prefix(Thing __instance) { if (__instance is IThingHolder || HolderDef(__instance.def)) Changed(); }
+
+    // v1.0.55: also counts every thing that goes into a container, for BillScan's list of held things
+    public static int ItemsAdded;
+    public static bool CountsAdded;
+    public static void Added_Prefix(Thing item) { System.Threading.Interlocked.Increment(ref ItemsAdded); Item_Prefix(item); }
 
     private static sbyte[] holderByDef = System.Array.Empty<sbyte>(); // per ThingDef.index: 1 holder, -1 not, 0 unknown
     private static bool HolderDef(ThingDef? d)

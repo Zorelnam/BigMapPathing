@@ -7,7 +7,7 @@ namespace BigMapPathing;
 /// v0.49 one-click presets, updated v0.65. They set the exact speed-ups, the simulation trims, world pawn
 /// mothballing, and (v0.65) the frame-rate tools: steady frame rate, smooth camera, portrait limit and spread map
 /// redraws. Game speed caps, autosave, world size (wildlife/plant density), the camera options, labels and the tidy
-/// screen, the alert list, the colonist bar and the tools are not touched.
+/// screen, the alert list and the tools are not touched. v1.0.35: the colonist bar as a picture is set too.
 /// </summary>
 public static class Presets
 {

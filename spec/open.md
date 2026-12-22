@@ -1,10 +1,12 @@
 # Open items (update every release)
 
-_Last updated: 2026-12-22, v1.0.54 (on GitHub main and in the game folder, not yet released). Only what is still open lives here;
+_Last updated: 2026-12-22, v1.0.55 (on GitHub main, not yet run in the game; v1.0.54 is the published release). Only what is still open lives here;
 finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
 
 ## Waiting for the player
-1. **Publish v1.0.54.** Zip and notes sent 22 Dec after one hour of clean play (13:32-14:33) and the v1.0.53 test day. Tag v1.0.54 on main.
+1. **Play or test v1.0.55.** Look for: no "bill fail-fast counted too few" warning; Overview "things held in containers listed / reused" shows reuse; labels
+   fine; ms per failing bill in bills.csv (was ~3) at the next test day.
+   Optional, the player's call: hand out only unroofed cells to roof builders (audit-2026-12-22-own/TRACKER.md).
 2. **"Pawns held in containers" self-check tripped once** (v1.0.53, 22 Dec 13:22:57, 5 → 6 held pawns, after 276 checks; asked by a RimFactory
    drone being made, seconds after Kindred deaths that failed half-way). First trip since v1.0.13. It switched itself off for the session, as
    designed. Cause not known, so nothing changed but the message: v1.0.54 names the pawn and its container. Fix when it shows up again.
@@ -49,6 +51,7 @@ PathHeatmap, RateLog, finished profilers (stat look-ups, plants), herds / wander
 ## Releases
 | Version | State |
 |---|---|
-| v1.0.54 | Prepared 2026-12-22 (replaces v1.0.51 and v1.0.53, never published): zip and notes sent to the player |
+| v1.0.55 | On main, not tested in the game, no release prepared |
+| v1.0.54 | Published 2026-12-22 (tag at 34fc9ac; the zip on GitHub is identical to the prepared one). Replaces v1.0.51 and v1.0.53, never published |
 | v1.0.44 | Published 2026-12-21 (tag at 659cd19). Its notes say it ran in the game; it had not (the test day was v1.0.42, the play session v1.0.43). A corrected text was given to the player |
 | v1.0.17, v1.0.2, v1.0.1, v1.0.0 | Published 10-16 Dec |

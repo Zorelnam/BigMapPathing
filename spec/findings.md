@@ -690,3 +690,6 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
 - 2026-12-22 13:32-14:33, normal play on v1.0.54: no self-check trips, no error from our code. Errors seen, none ours: world pawn clean-up
   stopped twice at a pawn without needs (GainedOrLostDirectRelation; likely left by a Kindred death that failed half-way, not proven); one raid
   that failed to start (IncidentWorker_RaidEnemy, index out of range); a thing ("Asnacan") whose tick casts CE's BulletCE to Projectile.
+- 2026-12-22, own audit: a failing bill's cost is not its recipe but the walk through every container (~3 ms each, bills.csv 09:15), repeated for
+  every bill in the same tick until v1.0.55. BuildRoofs' 4.7 ms per search is 7,684 build-roof cells that are all roofed already (read from the save).
+  `Harmony.GetPatchInfo` costs 27-41 us and ~24 KB per call with 4 patches (.NET 10): never per frame.

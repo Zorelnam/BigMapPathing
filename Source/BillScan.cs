@@ -35,6 +35,7 @@ public static class BillScan
     private static readonly Dictionary<Bill, int> lastOutside = new();
     internal static void ForgetMap(Map map) // v1.0.23 (audit C1-7): deleted bills and bills of a removed map
     {
+        if (map != null) held.Remove(map);
         if (lastOutside.Count == 0) return;
         var gone = new List<Bill>();
         foreach (var b in lastOutside.Keys) if (b.deleted || b.Map == null || (map != null && b.Map == map)) gone.Add(b);
@@ -368,6 +369,35 @@ public static class BillScan
     /// make the check say "maybe" more often). Recipes that take whole stacks accept any allowed stack.</summary>
     private static float Need(IngredientCount ing, bool takeWhole) => takeWhole ? float.Epsilon : Math.Max(ing.GetBaseCount() - 0.001f, 1e-6f);
 
+    // v1.0.55 (own audit): one colonist's work search asks bill after bill in the same tick, and each failing bill walked
+    // every container in the colony again (~3 ms per bill, whatever the recipe; 22 Dec bills.csv). The list of held things
+    // is now made once per map and tick, and again if anything went into a container or the colony's buildings changed.
+    // Stack sizes are read live; a thing taken out meanwhile can only make the count too high ("maybe"), as before.
+    private sealed class Held { public int tick = -1, added, buildings; public readonly List<Thing> things = new(); }
+    private static readonly Dictionary<Map, Held> held = new(); // bugcheck: ok R1 keyed by the map object; ForgetMap and GameReset empty it
+    public static long HeldWalks, HeldReused;
+
+    private static List<Thing> HeldInBuildings(Map m)
+    {
+        var buildings = m.listerBuildings.allBuildingsColonist;
+        int tick = Find.TickManager.TicksGame, added = HeldPawnsCache.ItemsAdded;
+        if (!held.TryGetValue(m, out var h)) held[m] = h = new Held();
+        if (HeldPawnsCache.CountsAdded && h.tick == tick && h.added == added && h.buildings == buildings.Count) { HeldReused++; return h.things; }
+        HeldWalks++;
+        h.tick = -1; // stays unusable if a container's own code throws half-way
+        h.things.Clear();
+        for (int i = 0; i < buildings.Count; i++)
+        {
+            if (!(buildings[i] is IThingHolder holder)) continue;
+            inner.Clear();
+            ThingOwnerUtility.GetAllThingsRecursively(holder, inner, allowUnreal: false);
+            for (int k = 0; k < inner.Count; k++) if (inner[k] != null && inner[k] != buildings[i]) h.things.Add(inner[k]);
+            inner.Clear();
+        }
+        h.tick = tick; h.added = added; h.buildings = buildings.Count;
+        return h.things;
+    }
+
     private static bool Exists(Bill bill, Pawn pawn, Thing billGiver, bool storageOnly)
     {
         FillKinds(bill);
@@ -446,15 +476,8 @@ public static class BillScan
             {
                 // v0.57: everything held inside colony buildings (mod storage, hoppers, containers...): counting more can
                 // only make this check say "maybe" more often, never fail a bill the game could do.
-                var buildings = m.listerBuildings.allBuildingsColonist;
-                for (int i = 0; i < buildings.Count && satisfied < ings.Count; i++)
-                {
-                    if (!(buildings[i] is IThingHolder holder)) continue;
-                    inner.Clear();
-                    ThingOwnerUtility.GetAllThingsRecursively(holder, inner, allowUnreal: false);
-                    foreach (Thing t in inner) if (t != buildings[i] && Kind(t) && seen.Add(t)) Count(t);
-                    inner.Clear();
-                }
+                var things = HeldInBuildings(m);
+                for (int i = 0; i < things.Count && satisfied < ings.Count; i++) if (Kind(things[i]) && seen.Add(things[i])) Count(things[i]);
             }
         }
         seen.Clear();

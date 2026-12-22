@@ -35,7 +35,7 @@ public static class LazyScan
     private static void ApplyNow(Harmony h)
     {
         var allThings = AccessTools.PropertyGetter(typeof(ListerThings), nameof(ListerThings.AllThings));
-        var post = new HarmonyMethod(typeof(LazyScan), nameof(Postfix));
+        var post = new HarmonyMethod(typeof(LazyScan), nameof(Postfix)) { priority = Priority.First }; // v1.0.55: before other mods' postfixes, so things they add are kept
         foreach (var t in GenTypes.AllSubclassesNonAbstract(typeof(WorkGiver_Scanner)))
         {
             if (t.ContainsGenericParameters) continue;
