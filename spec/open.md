@@ -7,12 +7,13 @@ finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it s
 1. **One test day on v1.0.52** (own colony, both sessions). Check: log line "Exosuit gantry shortcut: on for ..." with 6 givers; its
    self-check line; work_givers.csv scans and ms of the six gantry givers (22 Dec 10:48: 10,370 scans, 19.9 s) and total
    work-search time (43.2 s in 11,149 searches).
-2. **One save in a quiet colony**, then load it. "Skipped so far" on the Compatibility tab must go up. Nobody has saved with the
-   gun-flash fix (v1.0.51) yet.
+2. **Load "BMP-endgame-savetest" once** (made by the v1.0.51 test run, 22 Dec 10:54). Saving works: the gun-flash grid went from
+   105,625 cells to none, 151.3 to 143.7 MB, valid XML. Only loading such a save is unseen.
 3. **Then release v1.0.52** (replaces the prepared v1.0.51: main is at v1.0.52 now). Zip and notes to be prepared after 1.
    Last published: v1.0.44.
-4. **Screenshot of the game's own "Frame profiler"** (dev mode, debug actions, General) after ~10 s at top speed. Look for
-   Throttle and WaitForRenderThreadDequeue (waiting) against GameUpdate and CaptureFrame (work). It should explain the 8-12 ms
+4. **Second reading of the game's own "Frame profiler"** (dev mode, debug actions, General): Settings, untick "Ignore throttle"
+   (on by default: it hides the waiting), Clear, ~10 s at top speed only, Pause, "+", Copy, paste the text here. First reading
+   (screenshot 12:05, 1,871 frames, two speeds mixed): GameUpdate 19.6 ms, CaptureFrame 6.1 ms. It should explain the 8-12 ms
    per frame outside ticks (audit E6; spec/audit-2026-12-22/VERDICTS-speed-ideas.md).
 
 ## Measure when the chance comes

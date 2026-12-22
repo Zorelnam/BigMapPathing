@@ -661,3 +661,10 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   (every HasJobOnThing read so far needs a Building_MaintenanceBay; WG_LoadWildcardAmmo is in Exosuit's CE DLL, not read yet).
   WG_RepairAtGantry costs more per scan (3.4 ms): probably an ammo search for a suit that needs reloading. DBH's LoadWashing (0 found, 2.2 s)
   may be the same pattern: check.
+- 2026-12-22 12:05, the game's own frame profiler (v1.0.52, player's colony, 1,871 frames, about half at top speed and half at a lower one or
+  paused): frame 25.8 ms = GameUpdate 19.6 (ticks and the per-frame updates) + CaptureFrame 6.1. CaptureFrame runs on the main thread after the
+  game's update: it collects the map's draw calls (MapRenderFeature 1.6 in the frame shown) and draws the interface (ImGuiRenderFeature 2.2,
+  this window included). Our timers don't cover most of it, so it is most of the "unexplained ~10 ms". Real work, not waiting. The
+  profiler hides waiting unless "Ignore throttle" is off.
+- 2026-12-22: the endgame test run does save once ("BMP-endgame-savetest", minute 5). I missed it at first and wrote that no save was made.
+- 2026-12-22 v1.0.52 first play (11:59-12:06): Exosuit shortcut on for all 6 givers, no exceptions, no self-check trips, no watch warnings.
