@@ -24,6 +24,7 @@ namespace BigMapPathing;
 public static class SpeedTrims
 {
     private static long simTicks, frames, ticksInFrames, ticksCounted;
+    public static long TotalSim, TotalTicks; // since launch (EngineLab)
     private static long lastFlush;
     private static bool header;
 
@@ -69,8 +70,8 @@ public static class SpeedTrims
     public static Exception? Tick_Finalizer(long __state, Exception? __exception)
     {
         long dt = Stopwatch.GetTimestamp() - __state;
-        simTicks += dt;
-        ticksCounted++;
+        simTicks += dt; TotalSim += dt;
+        ticksCounted++; TotalTicks++;
         Hitches.NoteTick(dt);
         Adaptive.NoteTick(dt);
         return __exception;
@@ -107,12 +108,37 @@ public static class SpeedTrims
             {
                 header = true;
                 // v1.0.28 (audit E3/E6): frame budget columns; an older file with fewer columns is kept aside
-                const string head = "time,speed,multiplier,targetTps,tps,fps,ticksPerFrame,simMsPerTick,simBusyPct,otherMsPerFrame,budgetMsMean,budgetMsMin,lateHalfToOneHalfMs,lateOver1_5Ms,lateOver8Ms,budgetEndedPct,adaptiveLevel\n";
+                const string head = "time,speed,multiplier,targetTps,tps,fps,ticksPerFrame,simMsPerTick,simBusyPct,otherMsPerFrame,budgetMsMean,budgetMsMin,lateHalfToOneHalfMs,lateOver1_5Ms,lateOver8Ms,budgetEndedPct,notReady,handsOffFrames,afterTicksMs,waitForPictureMs,drawCalls,forcedSlowPct,pausedPct,adaptiveLevel\n";
                 Stats.RotateIfHeaderChanged(FilePath, head.TrimEnd());
                 if (!File.Exists(FilePath)) File.AppendAllText(FilePath, head);
             }
             File.AppendAllText(FilePath, line);
         }
         catch (Exception e) { Log.ErrorOnce($"[BigMapPathing] speed.csv: {e.Message}", 77140405); }
+    }
+}
+
+/// <summary>
+/// v1.0.56 (ADR-0089) trim, off by default. The game gives everything that ticks a second, heavier update (needs, health,
+/// skills, mood, components: Thing.TickInterval) every 15 ticks when it is off-screen, but every 1 to 5 ticks when it is in
+/// view, depending on the zoom. That is for smoothness at normal speed. At speed 3 and 4 the picture shows only every 8th
+/// to 15th tick, so with this on, things in view get the game's off-screen rate there. It also saves working out "is it in
+/// view" for every ticking thing on every tick. Shots in the air and jumping pawns keep their own rate, and so does
+/// everything at speed 1 and 2.
+/// </summary>
+public static class ViewRate
+{
+    private static bool fast;
+
+    public static void Apply(Harmony h) => h.Patch(AccessTools.Method(typeof(GenTicks), nameof(GenTicks.GetCameraUpdateRate)), prefix: new HarmonyMethod(typeof(ViewRate), nameof(Prefix)) { priority = Priority.Low });
+
+    /// <summary>Once per frame, before its ticks.</summary>
+    public static void Frame(TickManager tm) => fast = BigMapPathingMod.Settings.fastViewRate && tm.CurTimeSpeed >= TimeSpeed.Superfast && !tm.slower.ForcedNormalSpeed;
+
+    public static bool Prefix(ref int __result, bool __runOriginal) // bugcheck: ok R9 nothing in it can throw
+    {
+        if (!fast || !__runOriginal) return __runOriginal;
+        __result = GenTicks.MaxTickInterval;
+        return false;
     }
 }

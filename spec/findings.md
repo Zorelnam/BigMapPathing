@@ -722,3 +722,27 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
 - 2026-12-22, other switches in the runtime, read and not tried: `WaylithClr.SatoriGC` (another garbage collector; the runtime's own error text says it can't
   move objects that get extra fields, which Vanilla Expanded Framework's MVCF.dll asks for) and `WaylithClr.FieldInjectionAllowStackAlloc` (off: objects of
   game and mod classes never go on the stack; small gain at best). RimWorld's methods are inlined normally; only dynamic methods can't take them in.
+- 2026-12-22 (afternoon), **what ticks:** 1,356 things tick per tick on the player's colony; 394 of them are corpses (0.034 ms/tick in all). Components whose tick method is empty: about 1% of a tick.
+- 2026-12-22, colonists' `TickInterval`: 3.17 calls per tick for 18 colonists, ~150 us each with timers on (0.475 ms/tick). At the off-screen rate it would be 18/15 = 1.2 calls. Part of the work
+  grows with the interval (needs fall by delta), part is paid per call: hence the estimate of 3-5% for ViewRate (ADR-0089).
+- 2026-12-22, one frame of normal play (35.8 ms): ticks ~25, map updates ~4, then the engine's CaptureFrame 6.5: interface 3.1, extra cameras 1.7, map draw calls 1.6 (one item made per draw command, on the main
+  thread). Interface ~3.0 by our timers: colonist bar 1.39 (with [LFS]'s portraits), command buttons 0.59, map labels 0.47, global controls 0.18, resources 0.12.
+- 2026-12-22, frame pacing model (Tests/pacetest has the real code): 30 FPS by due time 240 TPS and 30.0 real FPS against 246 TPS and 28.2 FPS with the old controller; 20 FPS 277 TPS, 15 FPS 296, vanilla's 45 ms
+  loop 288 TPS at 17 FPS; hands-off mode 360-377 against 225-244.
+- 2026-12-22, **settings of the runtime** (read in the player's coreclr.dll/clrjit.dll, environment variables, values in hexadecimal): DOTNET_TC_CallCountThreshold (1E), TieredPGO, TieredPGO_InstrumentOnlyHotCode,
+  JitGuardedDevirtualizationMaxTypeChecks, JitExtDefaultPolicyMaxIL/MaxBB, JitInlineBudget, ReadPGOData/WritePGOData/PGODataPath (a profile kept between sessions), GCLargePages, GCgen0size, SatoriGC, FieldInjectionAllowStackAlloc.
+  Only a few can live in RimWorld.runtimeconfig.json (System.GC.*); the rest need Steam's launch options. RimWorld's own DLLs and all mods are compiled while the game runs; only .NET's core library comes compiled.
+- 2026-12-22, patched methods on 1.7 keep their place: HarmonyMod.RuntimeIL gives the runtime a new body for the same method (WaylithClr.MethodBodyUpdater), no jump to a separate copy. Whether they still get the
+  second, profile-guided version isn't known; EngineCheck's log lines will show it.
+- 2026-12-22, **large memory pages, measured in a stand-in** (Roslyn compiling this mod in a loop on Linux, .NET 10, 6 runs each way in turns, 60% of the process on 2 MB pages): median 1,637 against 1,750 ms, best runs 1,424 against
+  1,480: 4-6% less time, with 10-20% noise between runs, in a virtual machine where address look-ups cost more than on a real PC. Compiler settings in the same stand-in (12, two passes): nothing outside the noise except
+  profile-guided optimization itself (without it up to a quarter slower in the first pass, no difference in the second).
+- 2026-12-22, a thrown and caught error costs about 2.5 us on .NET 10 with a short call stack: it takes ten per tick to matter.
+- mod_cost.csv is from 7 Dec (1000x1000 map, other mods): 80 s in 62,448 ticks = ~1.2 ms per tick after loading, timers' own cost included (1.1 billion calls). Never measured on the end-game colony.
+- 2026-12-22, **our own steady frame rate cost ticks when the camera moved and in raids** (speed.csv, read again with the camera in mind: sections drawn per frame in profile_frame.csv show when it moved). Camera moving: ticks got half of
+  their time (17 of 33 ms) and the main thread waited; TPS 250 against ~350 just before and after (12:56:55, 12:58:25). Over whole sessions of 22 Dec with full ticks it would have been +8% (12:36), +14% (12:48), +11% (14:58), +4% (15:10); 0% in the ones where
+  nobody touched the camera. Raids: late pictures had cut the tick time to 5-14 ms, then the moving camera froze that value and halved it: exactly one tick per frame (22 Dec 12:40, TPS = FPS = 24-26 for 20 s; 15 Dec 19:17, TPS = FPS = 30.0 for 65 s with 4-5 ms
+  ticks). Drawing really is slower in raids too (frames of 38-44 ms); map and interface code were 6-11 ms of that at 12:52. Whether the rest is drawing or waiting for the graphics card is what the new columns of speed.csv are for. Fixed in v1.0.56 (ADR-0088).
+- 2026-12-22 14:58-15:20, test day on v1.0.54 (the player ran it before v1.0.55 was pulled; found by reading the folder): no self-check tripped; 20 colonists, 108 hostiles at the end of session 2.
+- 2026-12-22, map components: 249 of them tick every tick on the end-game colony, 0.28 ms/tick together with the timers' own cost; 179 are Kindred's (0.12), Realistic Rain's puddles 0.028. In the raid 1.03 ms/tick. Kindred's author asks that AI isn't
+  used on the mod: measured from outside only, its code not read for this.

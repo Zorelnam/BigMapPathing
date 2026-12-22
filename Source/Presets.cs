@@ -58,6 +58,7 @@ public static class Presets
         s.prewarmPawnGraphics = s.skipEdgeClippers = s.skipFullSnow = s.skipOffscreenFlecks = s.guiTextCache = s.fewerFishShadows = s.fastDistricts = s.fastPlantClusters = s.fastOverlays = s.fastGroundVisits = s.fastLazyScans = s.fastSectionScan = s.fastMapDraw = s.fastThingCull = s.billPrecheck = true;
         s.speedAwareHeuristic = s.terrainAwareHeuristic = s.fastNearCellSearch = s.billFastFail = true;
         s.earlyMothball = true;
+        s.optimizeDebugMods = true; // v1.0.56 (ADR-0085)
         s.fastDeepDrill = s.fastRepairList = s.fastFireStart = s.fastQuestPick = s.fastConnectivity = s.fastStarvingScan = s.fastStarvingNearest = s.fastStarvingDiet = s.fastFuelSearch = s.fastReqApparel = s.fastPawnListGen = true; // v0.84 (Compatibility-tab patches: their own Auto mode, v0.87)
         s.smallPathBuffers = s.fastHuntCheck = s.workScanFilter = s.fastItemAccess = s.fastMerge = s.fastHeldPawns = s.fastMoodTotal = s.fastWealthPrices = true; // v1.0.22 exact speed-ups added after the list above
 
@@ -79,8 +80,10 @@ public static class Presets
         // v0.65: newer tools
         s.workSkipKeyedTicks = max ? 1500 : 0;      // longer work memory while nothing changed
         s.portraitLimit = bal; s.portraitLimitSeconds = max ? 2 : 1;
-        s.smoothCamera = bal;                       // ticks step back while the camera moves
+        s.smoothCamera = bal;                       // ticks step back while the camera moves (only without steady frame rate)
         s.steadyFps = max; s.steadyFpsTarget = 30;   // hold 30 FPS, the rest of each frame goes to TPS
+        s.handsOffFps = max ? 5 : 0; s.handsOffSeconds = 20; // v1.0.56 (ADR-0086): 5 pictures a second while nobody touches the game
+        s.fastViewRate = bal;                       // v1.0.56 (ADR-0089): the game's off-screen update rate in view at speed 3 and 4
         s.sectionsPerFrame = max ? 4 : bal ? 8 : 0; // spread map redraws over frames
         s.offscreenFacing = max;                    // off-screen pawns skip turning to face
         s.turretIdleScan = s.lodPrisoners = s.ceTurretIdleBeat = bal; // v0.84 turret and prisoner trims

@@ -52,6 +52,20 @@ if [ -n "$FW" ] && [ -f "$HARMONY" ]; then
        && DOTNET_ROOT="$NET10" "$NET10/dotnet" "$OUT/exosuittest.dll" 1.7/Assemblies "$EXO/Assemblies" "$EXO/CE/Assemblies" "$CEDIR" "$(dirname "$HARMONY")" "$GAME" > "$OUT/x.out" 2>&1; then echo "ok   $(tail -1 "$OUT/x.out")"
     else echo "FAIL exosuittest"; grep error "$OUT/x.log" | head -5; tail -12 "$OUT/x.out" 2>/dev/null; fail=1; fi
   else echo "skip exosuittest: needs the Exosuit DLLs and a build"; fi
+  # v1.0.56: tests that link the mod's source and need .NET 10
+  run10() { # name, extra references, source files, then -- and the program's arguments
+    local name=$1 extra=$2; shift 2; local files=(); while [ $# -gt 0 ] && [ "$1" != "--" ]; do files+=("$1"); shift; done; shift || true
+    cp "$OUT/fingertest.runtimeconfig.json" "$OUT/$name.runtimeconfig.json"
+    if $CSC -nologo -noconfig -nostdlib -langversion:12 -nullable:annotations -optimize+ $extra -out:"$OUT/$name.dll" "${files[@]}" > "$OUT/$name.log" 2>&1 \
+       && DOTNET_ROOT="$NET10" timeout 120 "$NET10/dotnet" "$OUT/$name.dll" "$@" > "$OUT/$name.out" 2>&1; then echo "ok   $(tail -1 "$OUT/$name.out")"
+    else echo "FAIL $name"; grep error "$OUT/$name.log" | head -5; tail -8 "$OUT/$name.out" 2>/dev/null; fail=1; fi
+  }
+  run10 pacetest "$refs -r:$HARMONY" Tests/pacetest/Test.cs Tests/pacetest/Stubs.cs Source/FrameCap.cs
+  if [ -f "$GAME/RimWorld.runtimeconfig.json" ]; then run10 gcedittest "$refs" Tests/gcedittest/Test.cs Tests/gcedittest/Stubs.cs Source/GcTuner.cs -- "$GAME/RimWorld.runtimeconfig.json"; fi
+  if [ -f "$GAME/System.Private.CoreLib.dll" ]; then # compiled against the game's runtime for WaylithClr.SelfProfiler, run on the standard one
+    grefs=""; for r in System.Runtime System.Private.CoreLib System.Collections System.Console System.Linq System.Runtime.InteropServices System.Runtime.Extensions; do grefs="$grefs -r:$GAME/$r.dll"; done
+    run10 flagtest "$grefs" Tests/flagtest/Test.cs Source/DebugBuilds.cs -- /mnt/user-data/uploads/294100
+  fi
 else echo "skip fingertest: needs .NET 10 and 0Harmony.dll"; fi
 rm -rf "$OUT"
 exit $fail

@@ -36,7 +36,8 @@ public static class TestDay
     private static readonly string[] StepNames = { "build the test colony", "Freezes test", "Arrivals test", "Battle test (first run)", "Battle test (repeat, without the CE Performance Patch: Big Map Pathing's own CE speed-ups instead)", "done" };
     private static readonly int[] StepPreset = { 4, 8, 10, 9, 9 }; // ProfilerPresets.Names: New maps, Freezes test, Stutter test, CE battle test x2
     private static string StepName(int i) =>
-        round && i == Freezes ? (roundPass == 0 ? $"round, session 1: where the time goes + drawing (Wildlife LOD {(lodFirst ? "on" : "off")})" : $"round, session 2: the same with Wildlife LOD {(lodFirst ? "off" : "on")}")
+        lab && i == Freezes ? EngineLab.Title(LabPass)
+        : round && i == Freezes ? (roundPass == 0 ? $"round, session 1: where the time goes + drawing (Wildlife LOD {(lodFirst ? "on" : "off")})" : $"round, session 2: the same with Wildlife LOD {(lodFirst ? "off" : "on")}")
         : round && i == BattleFirst ? "round, session 3: CE battle"
         : endgame && i == Freezes ? (roundPass == 0 ? "your colony, session 1: where the time goes (Low TPS profilers)" : "your colony, session 2: colonist tick parts, drawing and interface")
         : tpsOnly && i == Freezes ? "where the time goes (10 min at Superfast, Low TPS profilers)" : StepNames[i];
@@ -52,6 +53,11 @@ public static class TestDay
     // frame and interface profilers too, the same with Wildlife LOD on, then one CE battle
     private static bool round;
     private static int roundPass;
+    // v1.0.56 (ADR-0090): the engine settings test: one session of the colony copy per setup, twice (EngineLab)
+    private static bool lab;
+    public static int LabPass { get; private set; }
+    public static string LabRun { get; private set; } = "";
+    private static string labFailed = ""; // setups the game didn't start or finish with, "|" between them
     private static bool ceppOff, done, actedThisLaunch, buildDone, testStarted, restartPending;
     private static float firstMenuFrame = -1f, readyAt = -1f, nextWindowSweep;
     private static string lastNote = "";
@@ -104,6 +110,7 @@ public static class TestDay
             new FloatMenuOption("Next round: drawing, world pawns, wildlife, CE battle (three sessions, ~40 min)", ConfirmRound),
             new FloatMenuOption("Where the time goes (one 10-minute session, ~13-18 min)", ConfirmTps),
             new FloatMenuOption("Where the time goes on your own colony (copy \"" + EndgameSave + "\", two sessions, ~26 min)", ConfirmEndgame),
+            new FloatMenuOption($"Engine settings test on your own colony (copy \"{EndgameSave}\", {EngineLab.Sessions} short sessions, ~{EngineLab.Minutes} min)", ConfirmLab),
             new FloatMenuOption("Choose the colony to copy as \"" + EndgameSave + "\"", ChooseEndgameSave),
             new FloatMenuOption("CE battle tests only (two battles, ~15-20 min)", ConfirmCe),
             new FloatMenuOption("Run all tests (~55 min)", Confirm),
@@ -215,6 +222,18 @@ public static class TestDay
             () => Begin(false, true, endgameRun: true), destructive: false, title: "Where the time goes: your colony"));
     }
 
+    private static void ConfirmLab()
+    {
+        if (!File.Exists(GenFilePaths.FilePathForSavedGame(EndgameSave))) { ChooseEndgameSave(); return; }
+        Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
+            $"Big Map Pathing: engine settings test ({EngineLab.Sessions} short sessions, about {EngineLab.Minutes} minutes, unattended).\n\n" +
+            $"Some things are fixed the moment the game starts and can't be compared in one game. This plays the same {EngineLab.Ticks:N0} ticks of \"" + EndgameSave + "\" (the copy, never your own save) with each of these, three times in turns:\n" +
+            string.Join("\n", EngineLab.Setups.Select(s => "- " + s.Name)) + "\n\n" +
+            "The last session times the other mods' own code; it starts with a pause of up to a minute or two while the timers go in.\n\n" +
+            "No file of the game is changed and nothing is saved. At the end your Big Map Pathing settings are put back exactly as they are now.\nEvery start shows a 10 second countdown with a Cancel button.\n\nStart now?",
+            () => Begin(false, true, endgameRun: true, labTest: true), destructive: false, title: "Engine settings test"));
+    }
+
     private static void ConfirmTps()
     {
         bool have = File.Exists(GenFilePaths.FilePathForSavedGame(ColonySave));
@@ -227,7 +246,7 @@ public static class TestDay
             () => Begin(false, true), destructive: false, title: "Where the time goes"));
     }
 
-    private static void Begin(bool onlyCe, bool onlyTps = false, bool onlyBuild = false, bool nextRound = false, bool endgameRun = false)
+    private static void Begin(bool onlyCe, bool onlyTps = false, bool onlyBuild = false, bool nextRound = false, bool endgameRun = false, bool labTest = false)
     {
         try
         {
@@ -244,10 +263,12 @@ public static class TestDay
             File.AppendAllText(ResultsPath, $"\n=== Test day started {DateTime.Now:yyyy-MM-dd HH:mm:ss}, Big Map Pathing v{BigMapPathingMod.ModVersion} ===\n");
             lodFirst = DateTime.Now.DayOfYear % 2 == 1;
             ceppOff = false; done = false; ceOnly = onlyCe; tpsOnly = onlyTps; buildOnly = onlyBuild; round = nextRound; roundPass = 0; endgame = endgameRun;
+            lab = labTest; LabPass = 0; labFailed = ""; LabRun = DateTime.Now.ToString("yyyyMMdd-HHmmss");
             if (nextRound) Result("next round: drawing + world pawns, Wildlife LOD " + (lodFirst ? "on/off" : "off/on") + ", CE battle");
             if (onlyBuild) Result("rebuild the test base only");
             if (onlyCe) Result("CE battle tests only");
-            if (onlyTps) Result(endgameRun ? $"where the time goes on \"{EndgameSave}\" (Low TPS profilers, 10 min)" : "where the time goes (Low TPS profilers, 10 min)");
+            if (labTest) Result($"engine settings test on \"{EndgameSave}\", run {LabRun}, {EngineLab.Sessions} sessions");
+            else if (onlyTps) Result(endgameRun ? $"where the time goes on \"{EndgameSave}\" (Low TPS profilers, 10 min)" : "where the time goes (Low TPS profilers, 10 min)");
             bool have = File.Exists(GenFilePaths.FilePathForSavedGame(ColonySave));
             Prepare(endgameRun ? Freezes : !have || onlyBuild ? Build : onlyCe ? BattleFirst : onlyTps || nextRound ? Freezes : Build);
             Restart("starting the test day");
@@ -275,6 +296,10 @@ public static class TestDay
             round = kv.TryGetValue("round", out var rd) && rd == "1";
             roundPass = kv.TryGetValue("roundPass", out var rp) && int.TryParse(rp, out int rpi) ? rpi : 0;
             endgame = kv.TryGetValue("endgame", out var eg) && eg == "1";
+            lab = kv.TryGetValue("lab", out var lb) && lb == "1";
+            LabPass = kv.TryGetValue("labPass", out var lp) && int.TryParse(lp, out int lpi) ? lpi : 0;
+            LabRun = kv.TryGetValue("labRun", out var lr) ? lr : "";
+            labFailed = kv.TryGetValue("labFailed", out var lx) ? lx : "";
             lodFirst = kv.TryGetValue("lodFirst", out var lf) && lf == "1";
             done = step >= Done;
             return true;
@@ -289,7 +314,7 @@ public static class TestDay
     }
 
     private static void WriteState() =>
-        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\nceOnly={(ceOnly ? 1 : 0)}\ntpsOnly={(tpsOnly ? 1 : 0)}\nbuildOnly={(buildOnly ? 1 : 0)}\nround={(round ? 1 : 0)}\nroundPass={roundPass}\nendgame={(endgame ? 1 : 0)}\nlodFirst={(lodFirst ? 1 : 0)}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
+        File.WriteAllText(StatePath, $"step={step}\nattempt={attempt}\nceppOff={(ceppOff ? 1 : 0)}\nceOnly={(ceOnly ? 1 : 0)}\ntpsOnly={(tpsOnly ? 1 : 0)}\nbuildOnly={(buildOnly ? 1 : 0)}\nround={(round ? 1 : 0)}\nroundPass={roundPass}\nendgame={(endgame ? 1 : 0)}\nlodFirst={(lodFirst ? 1 : 0)}\nlab={(lab ? 1 : 0)}\nlabPass={LabPass}\nlabRun={LabRun}\nlabFailed={labFailed}\nupdated={DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
 
     private static void Result(string line)
     {
@@ -309,7 +334,8 @@ public static class TestDay
         step = next; attempt = 0;
         if (next < Done)
         {
-            ProfilerPresets.Apply(S, (tpsOnly || round) && next == Freezes ? 3 : StepPreset[next]); // 3 = Low TPS
+            if (lab && next == Freezes) EngineLab.ApplySettings(S, LabPass); // written by the next line
+            ProfilerPresets.Apply(S, lab ? 0 : (tpsOnly || round) && next == Freezes ? 3 : StepPreset[next]); // 0 = off, 3 = Low TPS
             if (endgame && next == Freezes && roundPass == 1)
             {
                 // v1.0.5: session 2 on the colony copy: what the colonists' ticks are made of (detail timers on
@@ -415,6 +441,7 @@ public static class TestDay
             }
             // the removed memory restart option (before v0.96.4) set these; a game started by it passes them on
             psi.Environment.Remove("DOTNET_GCgen0size"); psi.Environment.Remove("BIGMAPPATHING_RELAUNCHED");
+            if (lab) EngineLab.SetEnvironment(psi, step >= 0 && step < Done ? LabPass : null);
             Log.Message($"[BigMapPathing] Test day: restarting the game ({why}).");
             Process.Start(psi);
             Environment.Exit(0);
@@ -460,11 +487,12 @@ public static class TestDay
     {
         attempt++;
         WriteState();
-        if (attempt > 2)
+        if (attempt > 2 || (lab && step == Freezes && !EngineLab.Started(LabPass)))
         {
-            Result($"step {step + 1} ({StepName(step)}) failed twice; skipped");
-            Prepare(step + 1);
-            Restart("skipping a step that failed twice");
+            Result(attempt > 2 ? $"step {step + 1} ({StepName(step)}) failed twice; skipped" : $"{StepName(step)}: the game didn't start with these settings; skipped");
+            if (lab && step == Freezes) { labFailed += EngineLab.Of(LabPass).Name + "|"; NextLab(); }
+            else Prepare(step + 1);
+            Restart("skipping a step that failed");
             return;
         }
         if (step == Build)
@@ -558,9 +586,9 @@ public static class TestDay
             if (step >= Freezes && step < Done && !testStarted && !TestRunner.Running)
             {
                 testStarted = true;
-                TestRunner.Start(step switch { Freezes => TestRunner.Kind.Freezes, Arrivals => TestRunner.Kind.Arrivals, BattleFirst => TestRunner.Kind.BattleFirst, _ => TestRunner.Kind.BattleRepeat });
+                TestRunner.Start(step switch { Freezes when lab => TestRunner.Kind.Lab, Freezes => TestRunner.Kind.Freezes, Arrivals => TestRunner.Kind.Arrivals, BattleFirst => TestRunner.Kind.BattleFirst, _ => TestRunner.Kind.BattleRepeat });
             }
-            if (endgame && step == Freezes && roundPass == 1 && testStarted) MenuTest(now - readyAt); // v1.0.18
+            if (endgame && !lab && step == Freezes && roundPass == 1 && testStarted) MenuTest(now - readyAt); // v1.0.18
         }
         catch (Exception e) { Log.Error($"[BigMapPathing] Test day (in game): {e}"); }
     }
@@ -669,6 +697,16 @@ public static class TestDay
         }, "Saving", false, null);
     }
 
+    /// <summary>v1.0.56: after a session of the engine settings test, done or failed: the next one, or the end with its summary.</summary>
+    private static void NextLab()
+    {
+        do LabPass++; while (LabPass < EngineLab.Sessions && labFailed.Split('|').Contains(EngineLab.Of(LabPass).Name));
+        if (LabPass < EngineLab.Sessions) { Prepare(Freezes); return; }
+        Result("engine settings test, compared with the first line:");
+        foreach (var l in EngineLab.Summary(LabRun)) Result(l);
+        Prepare(Done);
+    }
+
     /// <summary>Called by TestRunner.Stop when a test of the test day ends (instead of its "done" window).</summary>
     public static void TestFinished(TestRunner.Kind k, string why, string summary)
     {
@@ -679,9 +717,10 @@ public static class TestDay
         {
             Find.WindowStack.Add(new Dialog_MessageBox(
                 "Big Map Pathing test day: this step was stopped (" + why + ").\n\nEnd the whole test day (your settings and mod list are put back, then the game restarts), or go on with the next step (the game restarts for it)?",
-                "End the test day", () => Cancel(), "Next step", () => { Prepare(step + 1); restartPending = true; }, title: "Test day"));
+                "End the test day", () => Cancel(), "Next step", () => { if (lab) NextLab(); else Prepare(step + 1); restartPending = true; }, title: "Test day"));
             return;
         }
+        if (lab) { NextLab(); restartPending = true; return; }
         if ((round || endgame) && step == Freezes && roundPass == 0) { roundPass = 1; Prepare(Freezes); restartPending = true; return; } // v0.99.12, v1.0.5
         Prepare(step + 1);
         restartPending = true;

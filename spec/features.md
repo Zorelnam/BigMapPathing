@@ -115,12 +115,18 @@ Code: DrawFast, NearThings, OverlayFast, PawnPrewarm, MapTrims (edge shading), T
 ## Game speed and frame rate (Speed tab)
 Code: SpeedTrims, FrameCap, AutosaveRealTime, SpeedReadout.
 Adjustable top speeds (`superfastMultiplier` 6, `ultrafastMultiplier` 15 = vanilla), never slow down for events,
-steady frame rate (`steadyFps`, 15/20/30/60 since v1.0.14, off; Max on at 30; v1.0.28: per-frame tick limit raised to the 60 FPS one, exact-time check with one average tick of headroom, re-tuned controller, budget columns in speed.csv: audit E1-E6), smooth camera (off; Balanced+), autosave by real time
+steady frame rate (`steadyFps`, 15/20/30/60 since v1.0.14, off; Max on at 30; v1.0.56, ADR-0088: ticks end by the time the picture is due, no adapting controller; v1.0.28: per-frame tick limit raised to the 60 FPS one, exact-time check with one average tick of headroom, re-tuned controller, budget columns in speed.csv: audit E1-E6), smooth camera (off; Balanced+), autosave by real time
 (`autosaveRealMinutes`), speed readout (off).
+- **Hands-off mode** (v1.0.56, ADR-0086, U, `handsOffFps` 0 = off, `handsOffSeconds` 20; Maximum speed 5): few pictures a second while nobody touches mouse or keyboard at speed 3
+  or 4; any input, a letter, danger or a pause ends it. In FrameCap.cs. Estimate +27-35% TPS while on.
+- **Things in view at the off-screen update rate at speed 3 and 4** (v1.0.56, ADR-0089, T, `fastViewRate`, off; Balanced and Maximum on): GenTicks.GetCameraUpdateRate answers 15. In
+  SpeedTrims.cs (ViewRate). Estimate 3-5% of a tick.
+- **Optimizer for mods published as Debug builds** (v1.0.56, ADR-0085, E, `optimizeDebugMods`, on; restart): DebugBuilds.cs. Estimate about 5% on the player's mod list. Status on the Speed tab,
+  proof in the log after two minutes of play (EngineCheck.cs).
 
 ## Memory
 Code: GcTuner, MemoryWatch, PathBuffers (see Pathfinding), GameReset.
-- GC config button (GcTuner, writes runtimeconfig; ~1/3 fewer small cleanups measured on Dec 2). See ADR-0009. The
+- Garbage collector button (GcTuner, Tools tab): since v1.0.56 it sets .NET's server collector in RimWorld.runtimeconfig.json (ADR-0087; before, two gen0 keys the runtime mostly ignores). The
   restart-at-launch option was removed in v0.96.4 (ADR-0033).
 - Out-of-memory recorder (MemoryWatch, v0.99.10, ADR-0042, always on, no setting): first 5 OutOfMemoryExceptions per
   session recorded at the throw point (stack + process/GC/Windows commit numbers) to oom.txt and the log; during
@@ -164,6 +170,7 @@ Profiler presets: Off, Quick look, Low FPS, Low TPS, New maps, Stutters, Bug hun
 tests" (v0.87.2): Freezes test (also sets the memory options under test), CE battle test (combat profiler alone), Stutter test (v0.87.3: hitch catcher 150 ms + map and pawn timers + slow paths 50 ms + path stats).
 End-game colony test (v1.0.4, ADR-0052, tests menu; v1.0.5: two sessions, the second with colonist detail timers, frame and interface profilers; v1.0.12: + stat profiler): "Choose the colony to copy as BMP-endgame" copies one of the player's saves (never changed); "Where the time goes on your own colony" runs the 10-minute Low TPS session from that copy with autosaves held (save timing from one save as "BMP-endgame-savetest"). v1.0.41: detailed timers inside meditation and waiting in position.
 Automated tests (v0.95, Tools tab, TestRunner; nothing hooked until one starts): after the ready-made profiler preset +
+Engine settings test (v1.0.56, ADR-0090, tests menu; EngineLab.cs): the colony copy played for 25,000 ticks in a fresh game per setup (optimizer switch, server collector, ViewRate), three rounds, plus one session that times other mods' code; 13 sessions, ~1 hour; engine_lab.csv, mod_cost.csv + summary in testday_results.txt.
 Tests menu "Next round" (v0.99.12): where the time goes + frame/interface profilers (Wildlife LOD off), the same with Wildlife LOD on, one CE battle; settings restored.
 Test day (v0.96; main menu "Big Map Pathing: run all tests", TestDay, ADR-0031): unattended chain with restarts: builds "BMP-test-colony" (fixed world seed, plain temperate-forest tile, 1000×1000, 15 colonists), then the Freezes, Arrivals, Battle and Battle-without-CEPP tests; restores settings and ModsConfig.xml at the end; 10 s countdown with Cancel on every launch; results in testday_results.txt. v0.97.1: second entry "CE battle tests only" (the two battles; builds the colony first if its save is missing). v0.97.2: third entry "where the time goes" (one 10-min Superfast session with the Low TPS profilers). v0.98.0: the colony is "BMP-test-base", built with a small working base and pending jobs (TestBase). v0.98.1: one main-menu entry "Big Map Pathing: tests" opening a menu with the choices. v0.99.2: hunters armed (rifle + CE ammo); "Rebuild the test base only".
 restart, one "Run" button plays the test on real time: Arrivals (10 min Superfast: traveler group 2:00, trader caravan
@@ -178,7 +185,7 @@ frame, interface, map generation (v0.95.1: a progress line every 30 s while a ma
 hitch catcher (hitchMs; with it at startup GatherProbe also times path-cost upkeep and region rebuilds), tick phases, events, diagnostics (hitch catcher names slow game/map/world components since v0.86; + gc_events.csv since v0.85: reason/kind/pause of every bigger GC, GC.Collect callers), rate log. The storyteller profiler times inside arrivals since v0.85 (pawn generation, spawning, other mods' hooks).
 
 ## Settings that belong to the features above (sub-options)
-- Game speed: `neverSlowDown` (never slow down for events), `steadyFpsTarget` (30/60), `smoothCamera`.
+- Game speed: `neverSlowDown` (never slow down for events), `steadyFpsTarget` (15/20/30/60), `smoothCamera` (8 ms of ticks per frame while the camera moves; since v1.0.56 only without steady frame rate, ADR-0088).
 - Memory: `gcTuneApplied` (config button state).
 - World size: `thinExistingPlants`, `plantEdgeFirst`, `thinPerTick`, `corpseCleanupDays`.
 - Herds: `herdMaxSize`, `herdWakeRange` (and `herdRadius`, `herdMixedSpecies`).
@@ -212,6 +219,10 @@ that's fine: `spec/overlaps.md`.
 | "Fast plant cluster lookup" (separate) | v0.59.2 | merged into "fast wild plant spawning checks" |
 
 ## Rejected or deferred ideas (don't rebuild without a new reason)
+- **Splitting the simulation over several cores** (2026-12-22, player: out of scope, too complex and too much work; rules.md).
+- **Skipping components whose tick does nothing** (2026-12-22, ours): 1,356 things tick per tick, but the empty calls add up to about 1% of a tick; below the bar.
+- **Compiler settings, Satori collector, objects on the stack, large memory pages** (2026-12-22, ours): see ADR-0090. Large pages gave ~5% in a stand-in, but lock the whole heap in memory and end the game when it outgrows its fixed size.
+- **Main thread or worker priorities, fewer workers** (2026-12-22, ours): the engine's workers get one or two short path jobs per tick (PathFinderTick 0.033 ms/tick with everything in it); nothing to win.
 - **Roof builders: hand out only unroofed cells** (2026-12-22, player: small, leave it; ADR-0084): ~0.015 ms/tick.
 - **Loosening stand-asides (audit K12)** (2026-12-21, player: too complicated for a small gain; ADR-0076).
 - **Picture mode for [LFS] UI Rethemed - Colonist Portrait's bar** (2026-12-21, player: cancel; ADR-0075): its whole bar costs ~0.22 ms/frame, so at most ~0.5% TPS to gain; it lays out, registers drag-and-drop and animates (reveal, hover unfold, hover cards) inside its own drawing, so skipping frames would need its internals and would make its animations stutter.

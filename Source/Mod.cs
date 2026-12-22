@@ -174,6 +174,9 @@ public class BigMapPathingSettings : ModSettings
     public bool herdMixedSpecies = false;
     public bool lonerLod = false; // v0.49
     public bool steadyFps = false; public int steadyFpsTarget = 30; // v0.50
+    public int handsOffFps = 0, handsOffSeconds = 20; // v1.0.56 (ADR-0086) hands-off mode: pictures per second (0 = off), after this many seconds without input
+    public bool fastViewRate = false; // v1.0.56 (ADR-0089) trim: things in view at the off-screen update rate at speed 3 and 4
+    public bool optimizeDebugMods = true; // v1.0.56 (ADR-0085) exact
     public bool smoothCamera = false; // v0.51
     public bool speedReadout = false; // v0.49
     public int speedReadoutCorner = 0; // v0.49: 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right
@@ -375,6 +378,10 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref lonerLod, "lonerLod", false);
         Scribe_Values.Look(ref steadyFps, "steadyFps", false);
         Scribe_Values.Look(ref steadyFpsTarget, "steadyFpsTarget", 30);
+        Scribe_Values.Look(ref handsOffFps, "handsOffFps", 0);
+        Scribe_Values.Look(ref handsOffSeconds, "handsOffSeconds", 20);
+        Scribe_Values.Look(ref fastViewRate, "fastViewRate", false);
+        Scribe_Values.Look(ref optimizeDebugMods, "optimizeDebugMods", true);
         Scribe_Values.Look(ref smoothCamera, "smoothCamera", false);
         Scribe_Values.Look(ref speedReadout, "speedReadout", false);
         Scribe_Values.Look(ref speedReadoutCorner, "speedReadoutCorner", 0);
@@ -392,7 +399,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.55";
+    public const string ModVersion = "1.0.56";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -430,6 +437,7 @@ public class BigMapPathingMod : Mod
             Settings.settingsVersion = 6;
             WriteSettings();
         }
+        DebugBuilds.Apply(); // v1.0.56: first, before more of the other mods' code is compiled
         CompatAuto.Resolve(Settings); // v0.87: on/off from the active mod list, before anything is patched
         try { Log.Message("[BigMapPathing] Compatibility patches: " + CompatAuto.Summary()); } catch { }
         var harmony = new Harmony("gabri.bigmappathing");
@@ -495,7 +503,7 @@ public class BigMapPathingMod : Mod
         catch (System.Exception e) { Log.Warning($"[BigMapPathing] {e.Message}"); }
     }
 
-    public static void GameReady_Postfix() { LateChecks.Run(); ModCost.Sync(); WorkGiverProfiler.Sync(); BillProfiler.Sync(); StorytellerProfiler.Sync(); }
+    public static void GameReady_Postfix() { EngineCheck.Start(); LateChecks.Run(); ModCost.Sync(); WorkGiverProfiler.Sync(); BillProfiler.Sync(); StorytellerProfiler.Sync(); }
 
     public override string SettingsCategory() => "Big Map Pathing";
 
@@ -576,9 +584,9 @@ public class BigMapPathingMod : Mod
         if (Widgets.ButtonText(new Rect(row.x, row.y, bw, 30f), "Vanilla-safe")) Presets.Apply(s, 0);
         TooltipHandler.TipRegion(new Rect(row.x, row.y, bw, 30f), "No trims: nothing is simulated less. Almost everything here gives exactly vanilla's results; a few speed-ups make equally valid choices a little differently (path estimates that account for speed and terrain, which of several reachable cells is picked, the order of an internal thing list, world pawns put to sleep a little earlier, ideologies nobody on your maps follows updating every 2000 ticks, beauty cell values remembered for up to 500 ticks only when a mod makes beauty change on its own (otherwise exact), the freezing check skipping cells that can't change, which shifts later random numbers). Fewer fish shadows changes only the picture. Untick those for strict vanilla.");
         if (Widgets.ButtonText(new Rect(row.x + bw + 10f, row.y, bw, 30f), "Balanced")) Presets.Apply(s, 1);
-        TooltipHandler.TipRegion(new Rect(row.x + bw + 10f, row.y, bw, 30f), "Exact speed-ups plus the tested light trims: off-screen wildlife, hostile and downed-pawn detail (adaptive), slower updates of far animals (every 60 ticks), wind, ground weather, work search memory (600 ticks), stored-item re-checks every 4th time, long colonist trips, alert limit 250 ms, wild plant batching 4, idle player turrets, prisoners' detail, the CE idle turret beat, starving animals' food search memory and sharing, refuelling waits until fuel appears. Interface: portrait redraw limit (1 s), smooth camera, map redraws spread over frames (8 per frame), colonist bar redrawn every 250 ms.");
+        TooltipHandler.TipRegion(new Rect(row.x + bw + 10f, row.y, bw, 30f), "Exact speed-ups plus the tested light trims: off-screen wildlife, hostile and downed-pawn detail (adaptive), slower updates of far animals (every 60 ticks), wind, ground weather, work search memory (600 ticks), stored-item re-checks every 4th time, long colonist trips, alert limit 250 ms, wild plant batching 4, idle player turrets, prisoners' detail, the CE idle turret beat, starving animals' food search memory and sharing, refuelling waits until fuel appears, things in view updated at the game's off-screen rate at speed 3 and 4. Interface: portrait redraw limit (1 s), smooth camera, map redraws spread over frames (8 per frame), colonist bar redrawn every 250 ms.");
         if (Widgets.ButtonText(new Rect(row.x + 2f * (bw + 10f), row.y, bw, 30f), "Maximum speed")) Presets.Apply(s, 2);
-        TooltipHandler.TipRegion(new Rect(row.x + 2f * (bw + 10f), row.y, bw, 30f), "Balanced plus every experimental option: herds (mixed species), resting loners, wander jumps, plant batching 8, bills: storage first, list search and wake-up, slow updates for visitors and colony animals, aggressive world pawn mothballing, longer work memory while nothing changed (1500 ticks), off-screen pawns don't turn to face. Interface: steady 30 FPS with the rest of each frame going to TPS, portrait limit 2 s, map redraws 4 per frame, right-click menu refresh 500 ms, colonist bar redrawn every 500 ms.");
+        TooltipHandler.TipRegion(new Rect(row.x + 2f * (bw + 10f), row.y, bw, 30f), "Balanced plus every experimental option: herds (mixed species), resting loners, wander jumps, plant batching 8, bills: storage first, list search and wake-up, slow updates for visitors and colony animals, aggressive world pawn mothballing, longer work memory while nothing changed (1500 ticks), off-screen pawns don't turn to face. Interface: steady 30 FPS with the rest of each frame going to TPS, hands-off mode (5 pictures a second after 20 s without mouse or keyboard), portrait limit 2 s, map redraws 4 per frame, right-click menu refresh 500 ms, colonist bar redrawn every 500 ms.");
         l.Gap(6f);
 
         Note(l, "Section titles say what an option does to the game: (exact) = same results as vanilla, only faster; (trim) = small, mostly off-screen changes to how the game is simulated; (experimental) = bigger simplifications, off unless you pick them. Hover any option for details.");
@@ -624,7 +632,7 @@ public class BigMapPathingMod : Mod
             "The game never ticks faster than the speed setting. Once your colony simulates faster than that, the spare time is spent drawing extra frames. Raise this to let it run faster. Check speed.csv: if simBusyPct is well below 100, you're held back by this cap. Doubles when nothing is happening.");
         s.ultrafastMultiplier = IntSlider(l, $"Speed 4 (dev): {s.ultrafastMultiplier}x ({s.ultrafastMultiplier * 60} TPS target, vanilla 15x)", s.ultrafastMultiplier, 15, 60);
         Check(l, "Steady frame rate, everything else goes to TPS", ref s.steadyFps,
-            "Vanilla spends up to 45 ms per frame on ticks and then draws, so a busy colony runs at an uneven 15-20 FPS, and a quiet one draws as many frames as your monitor allows. With this on, the game holds the frame rate you pick below and adjusts every frame how long ticks may run: if a frame comes late, ticks get less time; if frames are on time and ticks used all of theirs, they get more. The speed's target TPS is still the upper limit (raise Speed 3 above if TPS sits at the target). The game's own limit of 2 x speed ticks per frame is raised to what 60 FPS would allow, so Speed 1 and 2 keep their speed at 15-30 FPS. Turns off vsync while on. Status: " + FrameCap.Status);
+            "Vanilla spends up to 45 ms per frame on ticks and then draws, so a busy colony runs at an uneven 15-20 FPS, and a quiet one draws as many frames as your monitor allows. With this on, the game holds the frame rate you pick below. Every picture has a time to appear, and ticks get all the time until then that drawing doesn't need; after a slow tick or a memory cleanup the next frame makes up for it. When drawing or the graphics card can't keep up, as in a big fight, the frame rate gives way and ticks keep their time. The speed's target TPS is still the upper limit (raise Speed 3 above if TPS sits at the target). The game's own limit of 2 x speed ticks per frame is raised to what 60 FPS would allow, so Speed 1 and 2 keep their speed at 15-30 FPS. Turns off vsync while on. Status: " + FrameCap.Status);
         if (s.steadyFps)
         {
             Rect r = l.GetRect(28f);
@@ -637,11 +645,22 @@ public class BigMapPathingMod : Mod
             Note(l, "    " + FrameCap.Status);
         }
         Check(l, "Smooth camera: ticks step back while the camera moves", ref s.smoothCamera,
-            "While you pan or zoom the camera (and for a third of a second after), ticks get a smaller share of each frame so the movement stays smooth; the game catches up as soon as the camera stops. With steady frame rate on, ticks get 40% of their usual time (adjusting on its own if frames still come late); with it off, the 45 ms vanilla tick limit per frame drops to 8 ms. Nothing in the simulation changes, it only runs a little slower while you move the camera.");
+            "Only without steady frame rate: while you pan or zoom the camera (and for a third of a second after), the 45 ms vanilla tick limit per frame drops to 8 ms so the movement stays smooth. The game runs at about half its speed while you move the camera and catches up as soon as it stops. Nothing in the simulation changes. With steady frame rate on this does nothing: its pictures are evenly spaced anyway, and ticks keep their full time.");
+        s.handsOffFps = IntSlider(l, s.handsOffFps < 2 ? "Hands-off mode: off" : $"Hands-off mode: {s.handsOffFps} pictures a second after {s.handsOffSeconds} seconds without mouse or keyboard", s.handsOffFps, 0, 15,
+            "Drawing a frame costs the same whether anyone looks at it or not, and at 30 FPS it takes a quarter to a third of every second. With this on, the game draws only a few pictures a second while it runs at speed 3 or 4 and you haven't touched the mouse or keyboard for a while, and the time goes to ticks. The first touch brings the normal frame rate back at once; so do a new letter, danger on the map and a pause. While the game runs in the background, what you do in other programs doesn't wake it. The game itself is simulated the same; only power and light connections after a building changes can come a moment later. 5 is a good value. Estimate: about 30% more TPS while it is on.");
+        if (s.handsOffFps == 1) s.handsOffFps = 0;
+        if (s.handsOffFps > 0) s.handsOffSeconds = IntSlider(l, $"    starts after {s.handsOffSeconds} seconds", s.handsOffSeconds, 5, 120);
+        Check(l, "(trim) At speed 3 and 4, things in view update as rarely as things off-screen", ref s.fastViewRate,
+            "Everything that lives or works gets a second, heavier update now and then (needs, health, skills, mood). Off-screen the game does it every 15 ticks; in view every 1 to 5 ticks, depending on the zoom, so it looks smooth at normal speed. At speed 3 and 4 you only see every 8th to 15th tick anyway, so with this on, things in view get the game's own off-screen rate there. Small effects such as smoke puffs can look a little less even. Speed 1 and 2 are unchanged, and so are shots in the air.");
         Check(l, "Never slow down for events", ref s.neverSlowDown,
             "Vanilla drops the game to normal speed for a few seconds when a raid or other threat starts, and speed 3 runs at half its usual rate while anything is going on. With this on, the game keeps your chosen speed. The game's own \"pause on\" settings still apply.");
         s.autosaveRealMinutes = IntSlider(l, s.autosaveRealMinutes == 0 ? "Autosave: vanilla (every N game days)" : $"Autosave: every {s.autosaveRealMinutes} minutes of real play", s.autosaveRealMinutes, 0, 60,
             "Saving this map freezes the game for about 3 seconds. Vanilla autosaves every N game days, and at 450+ TPS a game day only takes about 2 real minutes, so the faster the game runs, the more often it freezes. With this set, the autosave comes every N minutes of unpaused play instead. 0 = vanilla. Permadeath games always use vanilla's rules.");
+
+
+        Section(l, "Other mods' code (exact)");
+        Check(l, "Let .NET optimize mods that were published as Debug builds", ref s.optimizeDebugMods,
+            "Some mods are published as the version their author uses for testing (a \"Debug build\"). RimWorld 1.7 sees the mark in the file and runs all code of that mod without the optimizer. Combat Extended, Project RimFactory and others are published like this. With this on, the optimizer is allowed for them when the game starts. Their files, your save and what their code does stay the same; in a test outside the game, Combat Extended's functions gave identical results and ran about 1.5 to 6 times faster. Checks itself before changing anything and does nothing on a version of the runtime it doesn't recognise. Restart after changing. Status: " + DebugBuilds.Status);
 
 
         Section(l, "Map and world bookkeeping (exact)");

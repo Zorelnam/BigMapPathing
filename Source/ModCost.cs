@@ -43,7 +43,7 @@ public static class ModCost
     public static void Sync()
     {
         bool want = BigMapPathingMod.Settings.modCost;
-        if (want == Active) return;
+        if (want == Active || forTest) return;
         if (want && Current.ProgramState != ProgramState.Playing && Current.ProgramState != ProgramState.Entry) return;
         try { if (want) Enable(); else Disable(); }
         catch (Exception e)
@@ -54,6 +54,17 @@ public static class ModCost
             BigMapPathingMod.Settings.modCost = false;
             Status = "off: failed to install (" + e.GetType().Name + ": " + e.Message + ")";
         }
+    }
+
+    // v1.0.56: for the engine settings test's last session. Not through the setting: the game restarts afterwards, and taking thousands of timers out again takes minutes on 1.7
+    private static bool forTest;
+    public static void StartForTest() { if (!Active) Enable(); forTest = true; }
+    public static void Restart() { Array.Clear(ticksOfId); Array.Clear(callsOfId); lastModTicks = new long[modNames.Count]; }
+    public static string Finish(long ticks)
+    {
+        Write();
+        var t = Totals();
+        return string.Join(", ", Enumerable.Range(0, t.Length).OrderByDescending(i => t[i]).Take(10).Select(i => FormattableString.Invariant($"{modNames[i]} {t[i] * 1000.0 / Stopwatch.Frequency / ticks:F3}")));
     }
 
     private static readonly Dictionary<Assembly, string> modOfAsm = new(); // v1.0.30 (audit G23): one scan per assembly, not per patch

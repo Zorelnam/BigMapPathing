@@ -184,6 +184,10 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `lonerLod` | bool | false | false | Resting loners pause | Nature / Off-screen nature (experimental) |
 | `steadyFps` | bool | false | false | Steady frame rate, everything else goes to TPS | Speed / Game speed and frame rate |
 | `steadyFpsTarget` | int | 30 | 30 |  | (not in window / computed) |
+| `handsOffFps` | int | 0 | 0 |  | (not in window / computed) |
+| `handsOffSeconds` | int | 20 | 20 |     starts after {s.handsOffSeconds} seconds | Speed / Game speed and frame rate |
+| `fastViewRate` | bool | false | false | (trim) At speed 3 and 4, things in view update as rarely as things off-screen | Speed / Game speed and frame rate |
+| `optimizeDebugMods` | bool | true | true | Let .NET optimize mods that were published as Debug builds | Speed / Other mods' code (exact) |
 | `smoothCamera` | bool | false | false | Smooth camera: ticks step back while the camera moves | Speed / Game speed and frame rate |
 | `speedReadout` | bool | false | false | Show a speed readout on screen | Overview / Speed readout |
 | `speedReadoutCorner` | int | 0 | 0 |  | (not in window / computed) |

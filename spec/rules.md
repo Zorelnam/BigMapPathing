@@ -42,6 +42,7 @@ rule names where it came from. If a rule seems to conflict with a request, ask.
 - **Speed only, no quality-of-life features** (player, 2026-12-19, ADR-0059). The Camera tab stays: no other mod does
   it at the same TPS cost (player, 2026-12-22, ADR-0079).
 - **Don't patch other mods' bugs** (ADR-0049); report them to the player instead.
+- **No multithreading** (player, 2026-12-22): splitting the simulation over several cores is out of scope, too complex and too much work.
 - **No clean-up of existing code for its own sake** (ADR-0051); remove code only with a measured gain or the player's go.
 - **Don't edit README.md** (the player keeps it).
 

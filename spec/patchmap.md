@@ -107,6 +107,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `GenSight.LineOfSight` | CombatProfiler (timer) |
 | `GenSight.LineOfSightToThing` | CombatProfiler (timer) |
 | `GenTemperature.PushHeat` | MapTrims (patch), PawnProfiler (timer) |
+| `GenTicks.GetCameraUpdateRate` | ViewRate (prefix) |
 | `GlobalControls.GlobalControlsOnGUI` | UiProfiler (timer) |
 | `GlobalRendererUtility.UpdateGlobalShadersParams` | MapProfiler (timer) |
 | `Harmony_Thing_SpawnSetup.Postfix` | CEDefer (prefix) |
@@ -319,7 +320,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | ⚠ `SteadyEnvironmentEffects.TryDoDeteriorate` | GroundFast (prefix), MapProfiler (timer), MapTrims (postfix), MapTrims (prefix) |
 | `StoreUtility.NoStorageBlockersIn` | ColonyFast (postfix), ColonyFast (prefix), ColonyFast (transpiler) |
 | `StoreUtility.TryFindBestBetterStorageFor` | PawnProfiler (timer) |
-| `Storyteller.StorytellerTick` | CalmAB (prefix), StorytellerProfiler (finalizer), StorytellerProfiler (prefix) |
+| ⚠ `Storyteller.StorytellerTick` | CalmAB (prefix), EngineLab (prefix), StorytellerProfiler (finalizer), StorytellerProfiler (prefix) |
 | `SuppressionUtility.GetCoverPositionFrom` | CombatProfiler (timer) |
 | `SuppressionUtility.GetRunForCoverJob` | CombatProfiler (timer) |
 | `SuppressionUtility.TryRequestHelp` | CombatProfiler (timer) |
@@ -360,7 +361,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `TickList.Tick` | TickPhases (finalizer), TickPhases (prefix) |
 | ⚠ `TickManager.DoSingleTick` | CalmAB (postfix), SpeedTrims (finalizer), SpeedTrims (prefix), StatProfiler (finalizer), StatProfiler (prefix) |
 | `TickManager.get_TickRateMultiplier` | SpeedTrims (postfix) |
-| ⚠ `TickManager.TickManagerUpdate` | CalmAB (postfix), FrameCap (postfix), FrameCap (transpiler), Hitches (prefix), SpeedTrims (postfix) |
+| ⚠ `TickManager.TickManagerUpdate` | CalmAB (postfix), FrameCap (postfix), FrameCap (prefix), FrameCap (transpiler), Hitches (prefix), SpeedTrims (postfix) |
 | `TimeSlower.get_ForcedNormalSpeed` | SpeedTrims (postfix) |
 | `TooltipGiverList.DispenseAllThingTooltips` | UiProfiler (timer) |
 | `TurretTop.TurretTopTick` | CombatProfiler (timer) |
@@ -438,6 +439,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **DbhCompat**: `MapComponent_Hygiene.spreadSewage`
 - **Diagnostics**: `JobGiver_Work.TryIssueJobPackage`, `RegionAndRoomUpdater.TryRebuildDirtyRegionsAndRooms`
 - **DrawFast**: `MapDrawer.DrawMapMesh`, `MapDrawer.MapMeshDrawerUpdate_First`, `PostTickVisuals.ProcessPostTickVisuals`, `Section.?`
+- **EngineLab**: `Storyteller.StorytellerTick`
 - **ExosuitCompat**: `JobGiver_Work.PawnCanUseWorkGiver`
 - **FastGas**: `GasGrid.SetDirect (int-index overloads)`, `GasGrid.Tick`
 - **FastIce**: `TempTerrainManager.Tick`, `TerrainGrid.DoTerrainChangedEffects`
@@ -500,6 +502,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **TurretIdle**: `Building_TurretGun.TryFindNewTarget`, `Building_TurretGunCE.TryFindNewTarget`
 - **UiProfiler**: `Alert.Recalculate`, `AlertsReadout.AlertsReadoutOnGUI`, `AlertsReadout.AlertsReadoutUpdate`, `BeautyDrawer.BeautyDrawerOnGUI`, `CameraDriver.Update`, `ColonistBar.ColonistBarOnGUI`, `ColonistBarColonistDrawer.DrawColonist`, `DesignatorManager.DesignationManagerOnGUI`, `DragBox.DragBoxOnGUI`, `EnvironmentStatsDrawer.EnvironmentStatsOnGUI`, `FleckManager.FleckManagerOnGUI`, `FloatMenuMakerMap.GetOptions`, `FloatMenuMap.DoWindowContents`, `GenMapUI.DrawPawnLabel`, `GenMapUI.DrawThingLabel`, `GlobalControls.GlobalControlsOnGUI`, `LetterStack.LettersOnGUI`, `MainButtonsRoot.MainButtonsOnGUI`, `Map.MapOnGUI`, `MapComponentUtility.MapComponentOnGUI`, `MapGizmoUtility.MapUIOnGUI`, `MapInterface.MapInterfaceOnGUI_AfterMainTabs`, `MapInterface.MapInterfaceOnGUI_BeforeMainTabs`, `MapInterface.MapInterfaceUpdate`, `MouseoverReadout.MouseoverReadoutOnGUI`, `PortraitsCache.Get`, `ResourceReadout.ResourceReadoutOnGUI`, `Root.OnGUI`, `ScreenshotModeHandler.ScreenshotModesOnGUI`, `SelectionDrawer.DrawSelectionOverlays`, `Selector.SelectorOnGUI_BeforeMainTabs`, `Targeter.TargeterOnGUI`, `ThingOverlays.ThingOverlaysOnGUI`, `TooltipGiverList.DispenseAllThingTooltips`, `UIRoot_Play.UIRootOnGUI`, `UIRoot_Play.UIRootUpdate`, `Widgets.ThingIcon`, `WindowStack.WindowStackOnGUI`, `WindowStack.WindowsUpdate`, `WorldInterface.WorldInterfaceOnGUI`, `WorldInterface.WorldInterfaceUpdate`
 - **UiTrims**: `AlertsReadout.AlertsReadoutUpdate`
+- **ViewRate**: `GenTicks.GetCameraUpdateRate`
 - **WanderJump**: `Pawn_PathFollower.StartPath`
 - **WealthPriceMemo**: `StatWorker_MarketValue.CalculatedBaseMarketValue`, `WealthWatcher.ForceRecount`
 - **WildlifeLod**: `Pawn.Tick`
@@ -537,7 +540,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | MapProfiler.cs:169 | `) Profiler.AddPatchesOf(h, s, 4, AccessTools.Method(AccessTools.TypeByName(t), m), t + "." + m)` |
 | MeditateTrim.cs:40 | `h.Patch(target, prefix: new HarmonyMethod(typeof(MeditateTrim), nameof(Prefix)))` |
 | MergeFast.cs:87 | `) if (m != null) h.Patch(m, postfix: regroup)` |
-| ModCost.cs:94 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
+| ModCost.cs:105 | `harmony!.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |
 | PathBuffers.cs:61 | `h.Patch(init, transpiler: new HarmonyMethod(typeof(PathBuffers), nameof(Init_Transpiler)))` |
 | PawnProfiler.cs:49 | `void All(int d, string type, string method, string? label = null) => Profiler.AddAll(h, s, d, type, method, label)` |
 | PawnProfiler.cs:117 | `foreach (var lm in LateChecks.HelpersOf(typeof(JobDriver_Meditate), "MakeNewToils")) Profiler.Add(h, s, 3, " Meditate toil step " + lm.Name, lm)` |

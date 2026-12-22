@@ -29,7 +29,7 @@ namespace BigMapPathing;
 /// </summary>
 public static class TestRunner
 {
-    public enum Kind { None, Arrivals, BattleFirst, BattleRepeat, Freezes }
+    public enum Kind { None, Arrivals, BattleFirst, BattleRepeat, Freezes, Lab }
     private sealed class Step { public float at; public string name = ""; public Action act = null!; public bool done; }
 
     private static Kind running = Kind.None;
@@ -56,6 +56,7 @@ public static class TestRunner
         Kind.BattleFirst => "Battle test (first run)",
         Kind.BattleRepeat => "Battle test (repeat)",
         Kind.Freezes => "Freezes test",
+        Kind.Lab => "Engine settings test",
         _ => "",
     };
 
@@ -65,6 +66,7 @@ public static class TestRunner
         Kind.Arrivals => "Stutter test",
         Kind.BattleFirst or Kind.BattleRepeat => "CE battle test",
         Kind.Freezes => "Freezes test",
+        Kind.Lab => "Off",
         _ => "",
     };
 
@@ -122,6 +124,12 @@ public static class TestRunner
                     string name = TestDay.Endgame ? TestDay.EndgameSaveTest : "BMP-savetest";
                     Add(300f, "save as " + name, () => LongEventHandler.QueueLongEvent(() => { GameDataSaveLoader.SaveGame(name); Mark("saved", name); }, "Saving", false, null));
                 }
+                break;
+            case Kind.Lab:
+                speed = TimeSpeed.Superfast;
+                holdAutosave = true;
+                endAfter = 900f; // it ends by ticks (EngineLab.Done); this is for a session that can't get there
+                EngineLab.Begin(TestDay.LabPass);
                 break;
             case Kind.BattleFirst:
             case Kind.BattleRepeat:
@@ -196,6 +204,7 @@ public static class TestRunner
                     break; // one step per frame
                 }
                 MemoryWatch.TestFrame(t, Title(running)); // v0.99.10
+                if (running == Kind.Lab && EngineLab.Done(TestDay.LabRun, TestDay.LabPass, out string measured)) { notes.AppendLine(measured); Stop(measured); return; }
                 if (t >= endAfter) { Stop("time is up"); return; }
                 if (t >= nextSpeedCheck && !LongEventHandler.AnyEventNowOrWaiting)
                 {

@@ -13,7 +13,7 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0006](0006-self-checks-each-speed-up-verifies-itself.md) | Self-checks: each speed-up verifies itself and only it turns off | Accepted (v0.71, v0.73) |
 | [0007](0007-stand-aside-when-another-mod-rewrites-or.md) | Stand aside when another mod rewrites or patches the replaced code | Accepted (v0.74; per-feature checks v0.62+) |
 | [0008](0008-watched-mode-for-hooks-we-can-t.md) | Watched mode for hooks we can't read | Accepted (v0.78) |
-| [0009](0009-garbage-collector-the-restart-option-stays-the.md) | Garbage collector: the restart option stays; the config button stays with honest text | Accepted (v0.33; correction 2026-12-07; size choice v0.83) |
+| [0009](0009-garbage-collector-the-restart-option-stays-the.md) | Garbage collector: the restart option stays; the config button stays with honest text | Superseded by 0033 (restart option) and 0087 (button) |
 | [0010](0010-fresh-install-vanilla-safe-scribe-defaults-stay.md) | Fresh install = Vanilla-safe; Scribe defaults stay the old defaults | Accepted (v0.81) |
 | [0011](0011-interface-options-hook-into-the-game-only.md) | Interface options hook into the game only while switched on | Accepted (v0.67 spread redraws, v0.81 all interface options) |
 | [0012](0012-releases-backups-and-where-the-code-lives.md) | Releases, backups and where the code lives | Accepted |
@@ -89,3 +89,9 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0082](0082-remove-comfy-temperature-memo.md) | The comfortable temperature memo and its 8 forget hooks are removed: the game caches the same answer within the tick | Accepted (v1.0.52, 2026-12-22) |
 | [0083](0083-exosuit-gantries-first.md) | Exosuit Framework: the gantries are asked before the building search (Compatibility tab, exact, Auto) | Accepted (v1.0.52, 2026-12-22) |
 | [0084](0084-no-roof-scan-filter.md) | Roof builders: no filter for finished roofs (~0.015 ms/tick, below the bar; player: leave it) | Rejected (2026-12-22) |
+| [0085](0085-optimizer-for-debug-builds.md) | .NET's optimizer allowed for mods published as Debug builds: one bit in the runtime's record of the DLL, found by comparison (exact, on) | Accepted (v1.0.56, 2026-12-22, player's go) |
+| [0086](0086-hands-off-mode.md) | Hands-off mode: a few pictures a second while nobody touches the game at speed 3 or 4 (off; Maximum speed 5 a second) | Accepted (v1.0.56, 2026-12-22, player's go) |
+| [0087](0087-server-gc-button.md) | The memory button sets the server garbage collector (replaces the button part of 0009; 0033 stands) | Accepted (v1.0.56, 2026-12-22, player's go) |
+| [0088](0088-steady-frame-rate-by-due-time.md) | Steady frame rate plans each frame by the time its picture is due (replaces the adapting controller) | Accepted (v1.0.56, 2026-12-22, player's go) |
+| [0089](0089-view-rate-at-high-speed.md) | At speed 3 and 4, things in view use the game's off-screen update rate (trim; Balanced and Maximum speed) | Accepted (v1.0.56, 2026-12-22) |
+| [0090](0090-engine-settings-test.md) | Engine settings test: one short game per setup for what is fixed at the start (optimizer switch, garbage collector), plus the cost of other mods' code (tests menu) | Accepted (v1.0.56, 2026-12-22) |
