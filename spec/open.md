@@ -39,7 +39,7 @@ lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything ol
 - **After a big fight:** `ReloadTurrets` in work_givers.csv (NEW-1). Build only if scans often take several ms.
 - **Colonist bar as a picture** without [LFS] Colonist Portrait or [LTO] Colony Groups: look at it once. v1.0.48 fixed its
   flicker; nobody has seen it working since v1.0.38. The published v1.0.44 still has the flicker.
-- **See in play:** alert arrows steady (Balanced), animals amble normally off-screen, anima grass grows normally.
+- **See in play:** alert arrows steady (Balanced), animals amble normally off-screen, anima grass grows normally. From v1.0.58, no word from the player yet: idle turrets answer a raid as before, plants sway as before, command buttons feel the same, the steps to 20 FPS don't disturb.
 - **Panning feels uneven?** Then measure map sections being redrawn twice (22 Dec audit, SPEED-C).
 - **Mining a lot?** Turn on Diagnostics and read regionRebuildMsPerTick in diag.csv (NEW-3).
 
