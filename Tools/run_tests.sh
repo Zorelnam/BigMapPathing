@@ -62,7 +62,7 @@ if [ -n "$FW" ] && [ -f "$HARMONY" ]; then
   }
   run10 pacetest "$refs -r:$HARMONY" Tests/pacetest/Test.cs Tests/pacetest/Stubs.cs Source/FrameCap.cs
   if [ -f "$GAME/RimWorld.runtimeconfig.json" ]; then run10 gcedittest "$refs" Tests/gcedittest/Test.cs Tests/gcedittest/Stubs.cs Source/GcTuner.cs -- "$GAME/RimWorld.runtimeconfig.json"; fi
-  if [ -f "$GAME/Assembly-CSharp.dll" ]; then run10 flagtest "$refs" Tests/flagtest/Test.cs Source/DebugBuilds.cs -- /mnt/user-data/uploads/294100 "$GAME"; fi
+  if [ -f "$GAME/Assembly-CSharp.dll" ]; then run10 flagtest "$refs" Tests/flagtest/Test.cs Source/DebugBuilds.cs -- /mnt/user-data/uploads/294100 "$GAME" 3813009890; fi # Kindred's folder is left out (spec/rules.md)
   # v1.0.58: the built mod (./build.sh first) on the real game, engine and Combat Extended DLLs. Besides the DLLs the build uses, the
   # game's folder needs Brutal.*.dll, Microsoft.Extensions.*.dll, Waylith.*.dll, com.rlabrecque.steamworks.net.dll and ISharpZipLib.dll.
   if [ -f "$GAME/Brutal.Core.Logging.dll" ] && [ -f "$CEDIR/CombatExtended.dll" ]; then
@@ -75,8 +75,9 @@ if [ -n "$FW" ] && [ -f "$HARMONY" ]; then
     run10 xraytest "$real" Tests/xraytest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
     run10 worldtest "$real" Tests/worldtest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
     run10 worktest "$real" Tests/worktest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
+    run10 peopletest "$real -r:$GAME/Waylith.dll" Tests/peopletest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
     run10 bartest "$real -unsafe -r:$GAME/Waylith.dll -r:$GAME/Brutal.ImGui.dll -r:$GAME/Brutal.Core.Numerics.dll -r:$GAME/Brutal.Core.Common.dll" Tests/bartest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
-  else echo "skip starttest, patchtest, drawtest, xraytest, worldtest, worktest and bartest: they need the game's own DLL folder and Combat Extended"; fi
+  else echo "skip starttest, patchtest, drawtest, xraytest, worldtest, worktest, peopletest and bartest: they need the game's own DLL folder and Combat Extended"; fi
 else echo "skip fingertest: needs .NET 10 and 0Harmony.dll"; fi
 rm -rf "$OUT"
 exit $fail

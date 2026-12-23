@@ -1,7 +1,7 @@
 // v1.0.56/57: the real DebugBuilds code on a standard .NET 10 with every mod DLL at hand, one marked DLL held back. Exactly one place fits and
 // every marked DLL is switched; the one held back is recognised by itself when it is loaded later; an ordinary DLL loaded later changes nothing.
 // Then .NET's own events say how it compiled methods of switched DLLs: none without the optimizer. A run that knows nothing of the first one
-// finds no place that fits and writes nothing.
+// finds no place that fits and writes nothing. Args: folder with the mods, the game's DLL folder, a mod folder to leave out (spec/rules.md).
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -61,7 +61,7 @@ static class Test
         const string Late = "CombatExtended", LateOrdinary = "0Harmony";
         AppDomain.CurrentDomain.AssemblyResolve += (_, e) => { string f = Path.Combine(a[1], new AssemblyName(e.Name).Name + ".dll"); return File.Exists(f) ? Assembly.LoadFrom(f) : null; };
         var files = new Dictionary<string, string>();
-        foreach (var f in Directory.GetFiles(a[0], "*.dll", SearchOption.AllDirectories)) try { files.TryAdd(AssemblyName.GetAssemblyName(f).Name!, f); } catch (Exception) { }
+        foreach (var d in Directory.GetDirectories(a[0])) if (Path.GetFileName(d) != a[2]) foreach (var f in Directory.GetFiles(d, "*.dll", SearchOption.AllDirectories)) try { files.TryAdd(AssemblyName.GetAssemblyName(f).Name!, f); } catch (Exception) { }
         foreach (var f in files) if (f.Key != Late && f.Key != LateOrdinary) try { Assembly.LoadFrom(f.Value); } catch (Exception) { }
         var all = AppDomain.CurrentDomain.GetAssemblies();
         var want = all.Where(Marked).ToHashSet();

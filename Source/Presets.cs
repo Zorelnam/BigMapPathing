@@ -75,6 +75,7 @@ public static class Presets
         s.floatMenuRefreshMs = max ? 500 : 0; // v1.0.21 right-click menu limit (player: in Maximum speed)
         s.gizmoRefreshMs = max ? 200 : 0;     // v1.0.58 (ADR-0093) command buttons kept for 0.2 s between clicks
         s.keepMapPieces = s.keepCorpses = max;  // v1.0.59 (ADR-0094); the map pieces are exact and move to every preset once the player has seen them work
+        s.keepPeopleMs = max ? 100 : 0;         // v1.0.60 (ADR-0099) trim, Maximum speed only
         s.barPictureMs = max ? 500 : bal ? 250 : 0; // v1.0.35 (ADR-0073): colonist bar as a picture, after the player's visual check
         s.plantBatch = max ? 8 : bal ? 4 : 1;
         s.herdLod = s.herdMixedSpecies = s.lonerLod = s.wanderJump = max;

@@ -17,6 +17,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `fastGas` | bool | true | true | Fast gas grid | Speed / Map and world bookkeeping (exact) |
 | `aggressiveMothball` | bool | false | false | Aggressive mothballing (injured off-map pawns too) | Nature / World pawns (trim) |
 | `earlyMothball` | bool | true | true | Put idle world pawns to sleep right after big arrivals | Nature / World pawns (trim) |
+| `worldTurns` | bool | true | true | Factions, places on the world map and the dead take turns | Nature / The world outside the map (exact) |
 | `prewarmPawnGraphics` | bool | true | true | Prepare pawn graphics in the background | Drawing / Drawing (exact) |
 | `superfastMultiplier` | int | 6 | 6 | Speed 3: {s.superfastMultiplier}x ({s.superfastMultiplier * 60} TPS target, vanilla 6x) | Speed / Game speed and frame rate |
 | `ultrafastMultiplier` | int | 15 | 15 | Speed 4 (dev): {s.ultrafastMultiplier}x ({s.ultrafastMultiplier * 60} TPS target, vanilla  | Speed / Game speed and frame rate |
@@ -70,6 +71,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `fastQuestPick` | bool | true | true | Random quests: test-run only the quest that's picked | Colony / Colony (exact) |
 | `fastItemAccess` | bool | true | true | Quests: what the colony has, counted once | Colony / Colony (exact) |
 | `fastHaveBuilding` | bool | true | true | 'Does the colony have this building?' remembered | Colony / Colony (exact) |
+| `fastDrugCheck` | bool | true | true | Drugs to carry: look first whether the policy has any | Colony / Colony (exact) |
 | `workScanFilter` | bool | true | true | Work searches look only at pawns the job can be for | Colony / Colony (exact) |
 | `fastHuntCheck` | bool | true | true | Hunting check stops at the first place to shoot from | Colony / Colony (exact) |
 | `fastMerge` | bool | true | true | Stack merging: look in the list of partial stacks first | Colony / Colony (exact) |
@@ -78,6 +80,8 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `fastHeldPawns` | bool | true | true | Pawns held in containers: walked again only after a change | Colony / Colony (exact) |
 | `compatCeLoadoutReuse` | bool | true | true |  | (not in window / computed) |
 | `compatDaRocks` | bool | true | true |  | (not in window / computed) |
+| `compatDroneStations` | bool | true | true |  | (not in window / computed) |
+| `compatLfsBar` | bool | false | false |  | (not in window / computed) |
 | `compatSbcWorkScan` | bool | true | true |  | (not in window / computed) |
 | `compatVmfHuntCheck` | bool | true | true |  | (not in window / computed) |
 | `compatVmfCamera` | bool | true | true |  | (not in window / computed) |
@@ -115,6 +119,10 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `profileWorkGivers` | bool | false | false |     Work givers: each kind of work's search cost (work_givers.csv, bills.csv) | Tools / Profiling and logs |
 | `modCost` | bool | false | false | Cost per mod (top 3 in the readout, all in mod_cost.csv) | Overview / Speed readout |
 | `workSkipKeyedTicks` | int | 0 | 0 |  | (not in window / computed) |
+| `workShareTicks` | int | 0 | 0 |  | (not in window / computed) |
+| `bedCheckTicks` | int | 1 | 1 |  | (not in window / computed) |
+| `moodTurns` | int | 1 | 1 |  | (not in window / computed) |
+| `keepPeopleMs` | int | 0 | 0 |  | (not in window / computed) |
 | `billFastFail` | bool | true | true | Bills: fail at once when the ingredients don't exist | Colony / Colony (exact) |
 | `billWake` | bool | false | false | Bills wake up when ingredients appear | Colony / Colony work (trim: timing changes) |
 | `profileMapGen` | bool | false | false |     Map generation, each step (mapgen.csv) | Tools / Profiling and logs |
