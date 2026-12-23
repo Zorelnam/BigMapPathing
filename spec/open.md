@@ -1,13 +1,11 @@
 # Open items (update every release)
 
-_Last updated: 2026-12-23, v1.0.62 (on main, not a release; tested outside the game only). The player played v1.0.61 for 90 minutes on 23 Dec (Maximum speed; three gravship landings, two pocket maps, raids): no error of ours in the log, nothing switched itself off; no word yet on how it looked. v1.0.62 is in his mod folder since 12:51, first start still to come. Published last: v1.0.59 (2026-12-22, tag at de98fed). Only what is still open lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
+_Last updated: 2026-12-23, v1.0.62 (on main, not a release; tested outside the game only). The player played v1.0.61 for 90 minutes on 23 Dec (Maximum speed; three gravship landings, two pocket maps, raids): no error of ours in the log, nothing switched itself off, "everything looks the same as before", 400 TPS on average and peaks of 500 at top speed. v1.0.62 is in his mod folder since 12:51, first start still to come. Published last: v1.0.59 (2026-12-22, tag at de98fed). Only what is still open lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
 
 ## Waiting for the player
-1. **Test day on v1.0.62** ("Where the time goes on your own colony", three sessions now, ~34 min); "Maximum speed" is pressed already (23 Dec, 11:23), v1.0.62 has no new setting. First by eye, a few minutes:
-   - v1.0.62: the work memory really works now, for the first time on this colony. Do colonists go at once for a roof order, a bill, a new gun attachment? Do dropped things and dirt stay longer than you like? (then a smaller number for "Colonists share", Colony tab)
-   - v1.0.60: do people walk as smoothly as before; do arms, weapons, auras look right at 10 steps a second; does anybody blink, lag behind or show twice (also carried, in bed, in the water, in tents, on vehicles). Does the colonist bar look and react as before (hover, fold out, drag, draft).
-   - v1.0.59, still unseen: rain, night, long play, zoomed far out: does anything flicker, lie on top of the wrong thing or go missing (map, shadows, corpses). If all is well, `keepMapPieces` becomes a normal exact speed-up (every preset); what stood against it on 1000x1000 maps is fixed (v1.0.61).
-   Everything can be switched off at once: "People and animals", "Corpses", "Colonist bar" on the Drawing and UI tab. Then read:
+1. **Test day on v1.0.62** ("Where the time goes on your own colony", three sessions now, ~34 min); "Maximum speed" is pressed already (23 Dec, 11:23), v1.0.62 has no new setting. First by eye, a few minutes: the work memory really works now, for the first time on this colony.
+   Do colonists go at once for a roof order, a bill, a new gun attachment? Do dropped things and dirt stay longer than he likes? (then a smaller number for "Colonists share", Colony tab). How v1.0.58 to v1.0.60 look is settled (23 Dec). Should anything ever blink, lag behind, show twice or go missing:
+   "People and animals", "Corpses", "Unchanged map pieces" and "Colonist bar" on the Drawing and UI tab can each be switched off at once. Then read:
    - test_*.txt, **first of all "What the speed-ups did"** (new in v1.0.62): looks left out against looks for nothing (estimate: half and half), what wiped the work memory how often (nobody clicks during a test, so nearly nothing should; more than one reset per 2,500 ticks means something else fires by itself),
      the drone stations' longer waits (0 so far), people and bar shown again.
    - test_*.txt (new in v1.0.61): "Memory cleanups during the test" (how many, ms each; before: 70-117 ms) and "Bodies on the map" (what keeps them from the game's one small picture).
@@ -27,10 +25,14 @@ _Last updated: 2026-12-23, v1.0.62 (on main, not a release; tested outside the g
 4. **The memory button's third line** is in his file (pressed 23 Dec, 11:23); it counts from the next start of the game. Compare the cleanups: 70-125 ms each before.
 5. The PC's memory speed, power plan and "memory integrity" (one read-only command, given to the player on 22 Dec): simulation speed depends on them.
 
+## Decided, for the next version
+- **`keepMapPieces` on by default and in every preset** (ADR-0094): the player has seen it work, and what stood against it on 1000x1000 maps is fixed since v1.0.61. Mod.cs (default, Scribe line, "(new)" in the label), Presets.cs (line and `words`), starttest. Nothing changes for the player, Maximum speed has it.
+- The speed readout's tooltip: 1-2%, not 2-5% (measured 23 Dec).
+
 ## Offered on 2026-12-23
 All five were built in v1.0.60 (ADR-0095 to 0099).
 
-Small, on the shelf: RimFactory's drones could use the work memory too (they look for work with the game's own search after every job; up to a third of the looks at hauling kinds; decide with the next work_givers.csv); people drawn anew less often the further out the view is (0.1 s near, 0.25 s far; the review's idea of 23 Dec,
+Small, on the shelf: the speed readout could time one tick in eight instead of every one (1-2% while it is shown, and the player always shows it); RimFactory's drones could use the work memory too (they look for work with the game's own search after every job; up to a third of the looks at hauling kinds; decide with the next work_givers.csv); people drawn anew less often the further out the view is (0.1 s near, 0.25 s far; the review's idea of 23 Dec,
 at most 0.08 ms per frame: about 6 living pawns in view when zoomed all the way out); RimFactory drones with light updates (0.1-0.17 ms per tick while 17-31 of them are out), a walking pawn's speed kept for 30 ticks (~1%), the tick list sorted by kind for the processor's caches (0-5%, a guess), portraits every 5 s instead of 2 (~0.6%).
 
 ## Ideas, not built (numbers in findings.md)
@@ -38,7 +40,7 @@ at most 0.08 ms per frame: about 6 living pawns in view when zoomed all the way 
 - **Small pawn pictures** make the main thread wait for the graphics card, one by one (engine). A possible cause of hitches when many pawns change their look at once while zoomed out; not measured.
 - **Meditation:** two stats worked out for every tick of it, 35 of its 67 us. A trim (keep them for 15 ticks) is ~1% of a tick with two people meditating.
 - **RimFactory drone stations** make and destroy a pawn for every try without work; since v1.0.62 they try less often (v1.0.60's option for that did nothing). Worth telling the author: ask the station's own work list first.
-- **More of the interface kept as triangles** (KeptUi, ADR-0098, could keep any piece of it): next largest are the command buttons (0.6-0.9 ms per frame with one colonist selected) and, if the bar works in play, the alerts and the resource list. Needs the same care: live under the mouse, anew after clicks. The whole interface at once (asked twice, no answer)
+- **More of the interface kept as triangles** (KeptUi, ADR-0098, could keep any piece of it): next largest are the command buttons (0.6-0.9 ms per frame with one colonist selected) and then the alerts and the resource list; the bar works in play (23 Dec). Needs the same care: live under the mouse, anew after clicks. The whole interface at once (asked twice, no answer)
   stays out: too many pieces that must stay live.
 - **Tell the authors** of the 16 mods to publish a Release build, and Ludeon that the runtime could ignore the mark for mods: helps everybody.
 - Self-running option tests overnight (on top of the calm A/B test). Exact parking of things that provably do nothing (~1,250 cheap calls,
@@ -49,7 +51,7 @@ at most 0.08 ms per frame: about 6 living pawns in view when zoomed all the way 
   and JobGiver_TakeAndEquip.TryGiveJob (NEW-4).
 - **Exosuit shortcut: a gantry that does have work.** In the test days no gantry ever had a job, so "one has work: the game searches as before" is unseen in play.
 - **After a big fight:** `ReloadTurrets` in work_givers.csv (NEW-1). Build only if scans often take several ms.
-- **See in play:** alert arrows steady (Balanced), animals amble normally off-screen, anima grass grows normally. From v1.0.58, no word from the player yet: idle turrets answer a raid as before, plants sway as before, command buttons feel the same, the steps to 20 FPS don't disturb.
+- **See in play:** alert arrows steady (Balanced), animals amble normally off-screen, anima grass grows normally.
 - **Panning feels uneven?** Then measure map sections being redrawn twice (22 Dec audit, SPEED-C).
 - **Mining a lot?** Turn on Diagnostics and read regionRebuildMsPerTick in diag.csv (NEW-3).
 
@@ -86,7 +88,7 @@ PathHeatmap, RateLog, finished profilers (stat look-ups, plants), herds / wander
 | Version | State |
 |---|---|
 | v1.0.62 | On main (2026-12-23): fixes from the audit of v1.0.61 and the work memory that drones wiped; tested outside the game only, no release |
-| v1.0.61 | On main (2026-12-23): fixes from the audit of v1.0.59. Played 90 minutes on 23 Dec with Maximum speed, no error of ours in the log; not measured, no release |
+| v1.0.61 | On main (2026-12-23): fixes from the audit of v1.0.59. Played 90 minutes on 23 Dec with Maximum speed: no error of ours, looks as before, best stretches 430-505 TPS (read from the save); no test day, no release |
 | v1.0.60 | On main (2026-12-23), no release; ran as part of v1.0.61 |
 | v1.0.59 | Published 2026-12-22 (tag at de98fed; the zip on GitHub is identical to the prepared one), played ~2 minutes without errors |
 | v1.0.58 | On main, ran in the test day of 22 Dec 18:43 (two sessions, no errors), no release |

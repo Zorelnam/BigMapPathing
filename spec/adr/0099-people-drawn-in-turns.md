@@ -21,7 +21,7 @@ Source/KeptPeople.cs, a check at the top of `Pawn.DynamicDrawPhaseAt` (transpile
 - Checked for per-frame counters: the game's drawing code and the drawing hooks of the active mods. Not Kindred's (his code isn't read); his effects on bodies may run in steps or more rarely.
 - Tests/peopletest runs the hook on the game's own method and the engine's own list: a crowd of 90 that walks, turns, fights, is hit, selected, comes and goes for 4,000 frames: in every frame every pawn whole, in order, at its place, from its last drawing. It found three faults before the first use: an older drawing shown
   after deselecting, another look kept from a second place in the same frame, and a check that never said no.
-- 1.6-2.1 us per pawn and frame, the test's own drawing included. Estimate: +30% TPS in a crowd like 22 Dec 17:22, 2-3% in a normal view. Not measured, not seen in the game yet.
+- 1.6-2.1 us per pawn and frame, the test's own drawing included. Estimate: +30% TPS in a crowd like 22 Dec 17:22, 2-3% in a normal view. Not measured in the game yet. Seen in play on 23 Dec (v1.0.61, 90 minutes, raids among it): the player can't tell the difference.
 
 ## References
 Source/KeptPeople.cs, Tests/peopletest, ADR-0094 (corpses), spec/findings.md (22 and 23 Dec)

@@ -1,6 +1,6 @@
 # ADR-0094: What doesn't change on the screen stays with the engine
 
-- **Status:** Accepted (v1.0.59, 2026-12-22). Three options: `fastDrawOrder` (exact, on), `keepMapPieces` (exact by design, off until the player has looked at it; Maximum speed: on), `keepCorpses` (trim, off; Maximum speed: on).
+- **Status:** Accepted (v1.0.59, 2026-12-22). Three options: `fastDrawOrder` (exact, on), `keepMapPieces` (exact by design; Maximum speed: on; off otherwise until the player had looked at it, which he has on 23 Dec, so on for everybody with the next version), `keepCorpses` (trim, off; Maximum speed: on).
 
 ## Context
 Test day of v1.0.58, map zoomed all the way out over the old battlefield: 27 ms of every frame are not ticks. 474 human corpses drawn fresh in about 24 pieces each (3.9 ms), ~5,000 map pieces handed over again (3.2 ms), and then the engine goes through all
@@ -28,7 +28,7 @@ nothing is kept for the next 20 seconds. Not used for the planet, a second map i
 - A change of a corpse's look that a mod doesn't announce shows up to 5 seconds late.
 - Cause unknown: why more and more corpses lose the game's small zoomed-out picture (one piece instead of ~24) as a session goes on. Not needed for this. The test report counts them by reason since v1.0.61.
 
-- First run in the game (22 Dec 20:56, about two minutes): on, no error, "it works" (player). The gain isn't measured yet.
+- First run in the game (22 Dec 20:56, about two minutes): on, no error, "it works" (player). 23 Dec, 90 minutes on v1.0.61, 12 game days with nights, rain, raids and a gravship trip: "everything looks the same as before, I can't even tell the difference". The gain isn't measured yet.
 
 ## Rejected
 - Joining 4x4 sections into bigger map pieces: more work (own meshes, more memory), and corpses, the larger half, would stay.

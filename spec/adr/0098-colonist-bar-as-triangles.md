@@ -18,7 +18,7 @@ come out paler, which a bar like [LFS]'s is full of.
 ## Consequences
 - Nothing of the other mod's code is copied; it draws its own bar, only less often. An update that renames the method switches this off, with a line in the log.
 - Mood bars and icons show up to 250 ms late with [LFS]'s bar, 500 with the game's.
-- Tests/bartest runs the engine's real interface code and the game's real bar code: 9,399 kept pieces in 6,000 pictures, the same triangles in the same order. Showing 2,000 rectangles costs 0.2 ms, checks included. Estimate +3-4% TPS with [LFS]'s bar, not measured in the game yet.
+- Tests/bartest runs the engine's real interface code and the game's real bar code: 9,399 kept pieces in 6,000 pictures, the same triangles in the same order. Showing 2,000 rectangles costs 0.2 ms, checks included. Estimate +3-4% TPS with [LFS]'s bar, not measured in the game yet. Seen in play on 23 Dec (v1.0.61, 90 minutes): the player can't tell the difference.
 - The same class could keep other pieces: the command buttons are the next largest (0.6-0.9 ms per frame with one colonist selected).
 
 ## References

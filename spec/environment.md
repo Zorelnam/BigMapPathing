@@ -31,6 +31,7 @@
   **v1.0.60:** `worldtest` (the world's per-tick loops both ways), `worktest` (work searches, beds, moods, drug policies, drone stations with days of made-up colony life; since v1.0.62 also what counts as an order, clicks, and drones that do what they do in the game), `peopletest` (a crowd drawn in turns through the engine's own list of draw calls), `bartest` (the engine's interface code and the game's bar code; needs `-unsafe`),
   `xraytest` (records itself; since v1.0.62 also leaves the game meanwhile). **v1.0.61:** `looktest` (the engine check, with a stand-in for the runtime's lists); `starttest` also reads the presets' tooltips and runs every code-rewriting method on code it doesn't know. 18 programs, ~2 minutes in all. After writing a hook, check the test too: change one line of the hook at a time and see that the test fails (that found most of the faults of v1.0.60).
 - `Tools/xrayread`: reads an X-ray (`dotnet build -c Release -o /tmp/xrayread` there, then `dotnet /tmp/xrayread/xrayread.dll FILE [-n 40] [-under TEXT] [-not TEXT] [-tree TEXT [-min 0.5]] [-callers TEXT]`).
+- `python3 -I Tools/playspeed.py SAVE.rws [more ...]` (23 Dec): TPS and FPS of the player's normal play, read from the messages in his saves; no timers, no test. Stage all autosaves of the session. For "look over my last session".
 - `python3 Tools/gen_patchmap.py`: regenerates `spec/patchmap.md`.
 - `python3 Tools/bugcheck.py`: static bug finder, rules R1-R10 (`--list` explains them; Docs/bug-finder.md).
 - `python3 Tools/gen_settings.py`: regenerates `spec/settings.md`.
