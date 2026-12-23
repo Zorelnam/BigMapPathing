@@ -71,8 +71,8 @@ at most 0.08 ms per frame: about 6 living pawns in view when zoomed all the way 
 - Project RimFactory drones that can't reach their station: hundreds of "Vanilla Pathing Failed" warnings per session (station at
   276,0,155 on 22 Dec). The player can free the path or remove the station.
 - Breaking News game component: 0.4-0.6 s now and then (ADR-0049).
-- **MUGB Goblin's ranged weapons don't fire with Combat Extended** (Player.log 23 Dec 12:38): that mod has no CE version of them. Its bolts inherit the game's base projectile, which CE turned into its own kind, while the weapon still fires the game's way: an error for every shot.
-  Enemy goblins with them are harmless at range; colonists shouldn't carry them. For that mod's author or a CE patch.
+- **MUGB Goblin's crossbow doesn't fire with Combat Extended** (Player.log 23 Dec 12:38), and by the code neither do its repeating crossbow, warbow and sling: nobody made a CE version. Their bolts, arrows and stones build on the game's `BaseProjectileNeolithic`, which CE turns into its own kind, while the weapon still
+  fires the game's way: an error instead of a shot. Its guns build on `BaseBullet`, which CE leaves alone; they fire by the game's old rules. For that mod's author or a CE patch.
 - [LFS] UI Rethemed keeps discarded raiders in its raid history: 39 warnings per save after a shambler raid (23 Dec). Harmless.
 - Wealth recount spike: down from ~37 to 10-17 ms (v1.0.20); the rest is item valuation.
 - Pawn outfit generation when groups arrive (~200 ms per pawn on some groups, 1000x1000 tests).
