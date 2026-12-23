@@ -1,6 +1,6 @@
 # Open items (update every release)
 
-_Last updated: 2026-12-23, v1.0.62 (on main, not a release; tested outside the game only). The player played v1.0.61 for 50 minutes on 23 Dec (Maximum speed): no error of ours in the log. Published last: v1.0.59 (2026-12-22, tag at de98fed). Only what is still open lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
+_Last updated: 2026-12-23, v1.0.62 (on main, not a release; tested outside the game only). The player played v1.0.61 for 90 minutes on 23 Dec (Maximum speed; three gravship landings, two pocket maps, raids): no error of ours in the log, nothing switched itself off; no word yet on how it looked. v1.0.62 is in his mod folder since 12:51, first start still to come. Published last: v1.0.59 (2026-12-22, tag at de98fed). Only what is still open lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
 
 ## Waiting for the player
 1. **Test day on v1.0.62** ("Where the time goes on your own colony", three sessions now, ~34 min); "Maximum speed" is pressed already (23 Dec, 11:23), v1.0.62 has no new setting. First by eye, a few minutes:
@@ -71,6 +71,9 @@ at most 0.08 ms per frame: about 6 living pawns in view when zoomed all the way 
 - Project RimFactory drones that can't reach their station: hundreds of "Vanilla Pathing Failed" warnings per session (station at
   276,0,155 on 22 Dec). The player can free the path or remove the station.
 - Breaking News game component: 0.4-0.6 s now and then (ADR-0049).
+- **MUGB Goblin's ranged weapons don't fire with Combat Extended** (Player.log 23 Dec 12:38): that mod has no CE version of them. Its bolts inherit the game's base projectile, which CE turned into its own kind, while the weapon still fires the game's way: an error for every shot.
+  Enemy goblins with them are harmless at range; colonists shouldn't carry them. For that mod's author or a CE patch.
+- [LFS] UI Rethemed keeps discarded raiders in its raid history: 39 warnings per save after a shambler raid (23 Dec). Harmless.
 - Wealth recount spike: down from ~37 to 10-17 ms (v1.0.20); the rest is item valuation.
 - Pawn outfit generation when groups arrive (~200 ms per pawn on some groups, 1000x1000 tests).
 - Saves of the 1000x1000 test map take 4.5-5.2 s; new 1000x1000 maps ~90 s.
@@ -83,7 +86,7 @@ PathHeatmap, RateLog, finished profilers (stat look-ups, plants), herds / wander
 | Version | State |
 |---|---|
 | v1.0.62 | On main (2026-12-23): fixes from the audit of v1.0.61 and the work memory that drones wiped; tested outside the game only, no release |
-| v1.0.61 | On main (2026-12-23): fixes from the audit of v1.0.59. Played 50 minutes on 23 Dec with Maximum speed, no error of ours in the log; not measured, no release |
+| v1.0.61 | On main (2026-12-23): fixes from the audit of v1.0.59. Played 90 minutes on 23 Dec with Maximum speed, no error of ours in the log; not measured, no release |
 | v1.0.60 | On main (2026-12-23), no release; ran as part of v1.0.61 |
 | v1.0.59 | Published 2026-12-22 (tag at de98fed; the zip on GitHub is identical to the prepared one), played ~2 minutes without errors |
 | v1.0.58 | On main, ran in the test day of 22 Dec 18:43 (two sessions, no errors), no release |
