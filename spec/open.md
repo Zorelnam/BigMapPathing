@@ -37,7 +37,7 @@ at most 0.08 ms per frame: about 6 living pawns in view when zoomed all the way 
 - **What is left of zoomed-out drawing** (after v1.0.59): things drawn fresh that aren't corpses (3.9 ms per frame), the interface (2.5). Living pawns far out could be drawn as small pictures: Facial Animation Performance Patch has an option for that ("farZoomCache", off); a tip for the player, not ours.
 - **Small pawn pictures** make the main thread wait for the graphics card, one by one (engine). A possible cause of hitches when many pawns change their look at once while zoomed out; not measured.
 - **Meditation:** two stats worked out for every tick of it, 35 of its 67 us. A trim (keep them for 15 ticks) is ~1% of a tick with two people meditating.
-- **RimFactory drone stations** make and destroy a pawn for every try without work; since v1.0.60 they try less often. Worth telling the author: ask the station's own work list first.
+- **RimFactory drone stations** make and destroy a pawn for every try without work; since v1.0.62 they try less often (v1.0.60's option for that did nothing). Worth telling the author: ask the station's own work list first.
 - **More of the interface kept as triangles** (KeptUi, ADR-0098, could keep any piece of it): next largest are the command buttons (0.6-0.9 ms per frame with one colonist selected) and, if the bar works in play, the alerts and the resource list. Needs the same care: live under the mouse, anew after clicks. The whole interface at once (asked twice, no answer)
   stays out: too many pieces that must stay live.
 - **Tell the authors** of the 16 mods to publish a Release build, and Ludeon that the runtime could ignore the mark for mods: helps everybody.
@@ -82,8 +82,9 @@ PathHeatmap, RateLog, finished profilers (stat look-ups, plants), herds / wander
 ## Releases
 | Version | State |
 |---|---|
-| v1.0.61 | On main (2026-12-23): fixes from the audit of v1.0.59, tested outside the game only, no release |
-| v1.0.60 | On main (2026-12-23), tested outside the game only, no release |
+| v1.0.62 | On main (2026-12-23): fixes from the audit of v1.0.61 and the work memory that drones wiped; tested outside the game only, no release |
+| v1.0.61 | On main (2026-12-23): fixes from the audit of v1.0.59. Played 50 minutes on 23 Dec with Maximum speed, no error of ours in the log; not measured, no release |
+| v1.0.60 | On main (2026-12-23), no release; ran as part of v1.0.61 |
 | v1.0.59 | Published 2026-12-22 (tag at de98fed; the zip on GitHub is identical to the prepared one), played ~2 minutes without errors |
 | v1.0.58 | On main, ran in the test day of 22 Dec 18:43 (two sessions, no errors), no release |
 | v1.0.55-v1.0.57 | On main, ran in the test day of 22 Dec 17:06 (two sessions, no errors), no release |

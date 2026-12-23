@@ -44,6 +44,7 @@
   method, and an error there would fail that mod's patch. Code that looks different: return it unchanged and stand aside. `starttest` runs all of them on code they don't know.
 - **"Remembered until something changes"** (v1.0.61, ADR-0054): count a change after it happened, or before and after, also when it fails half-way. Counted only before it,
   a question asked in between keeps the old answer under the new number.
+  Before that: who fires the event by itself, does the value really change, whose is it (v1.0.62, ADR-0100)? Drones that got their area again once a second wiped the work memory for days, and nothing showed it.
 - **Drawing something less often** (v1.0.60): put the "not now" check at the top of the game's method (transpiler), not in a prefix that skips it: other mods' later
   postfixes would see `__runOriginal` = false and blink. Count waits in real time, not in frames.
 
