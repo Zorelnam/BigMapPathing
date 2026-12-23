@@ -106,3 +106,4 @@ Format: Context (why it came up), Decision, Consequences, References.
 | [0099](0099-people-drawn-in-turns.md) | People and animals are drawn anew ten times a second, their last drawing moved along in between (trim, off; Maximum speed) | Accepted (v1.0.60, 2026-12-23, player's yes) |
 | [0100](0100-reports-say-what-the-speed-ups-did.md) | Every test summary says what the speed-ups did and what wiped their memory; check who fires an event by itself before a memory depends on it | Accepted (v1.0.62, 2026-12-23) |
 | [0101](0101-what-ends-the-work-memory.md) | What ends the work memory: orders, any click that can change a setting, and material for a building site (that one only for building work) | Accepted (v1.0.63, 2026-12-23) |
+| [0102](0102-longer-work-memory-removed.md) | "Longer memory while nothing changed" (v0.61, Maximum speed) is removed: the sharing of 0097 does the same job, and it held work back | Accepted (player, v1.0.64, 2026-12-23) |

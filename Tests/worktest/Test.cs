@@ -78,7 +78,7 @@ static class Test
 
     static (List<Kind> kinds, int searches, int asks) Play(int share, int days, int seed, int people = 20, int clicks = 0)
     {
-        BigMapPathingMod.Settings.workSkipTicks = 600; BigMapPathingMod.Settings.workSkipKeyedTicks = 0; BigMapPathingMod.Settings.workShareTicks = share;
+        BigMapPathingMod.Settings.workSkipTicks = 600; BigMapPathingMod.Settings.workShareTicks = share;
         var game = Raw<Game>(); game.tickManager = Raw<TickManager>(); Set(typeof(Current), "gameInt", game); // another game: nothing remembered
         var rnd = new Random(seed); now = 1000000; int id = 0;
         WorkTypeDef Type(string n) { var t = Raw<WorkTypeDef>(); t.defName = n; return t; }
@@ -150,9 +150,9 @@ static class Test
 
     // the game's lists of blueprints and frames change when one comes or goes, not when material goes into it
     static void Listed(ThingRequestGroup group, Site s, bool there) { ref var l = ref ((List<Thing>[])AccessTools.Field(typeof(ListerThings), "listsByGroup").GetValue(map.listerThings))[(int)group]; l ??= new List<Thing>(); if (there) l.Add(s.thing); else l.RemoveAt(l.FindIndex(t => ReferenceEquals(t, s.thing))); }
-    static List<int> Build(int skip, int keyed, int share, int people, int walls, int materials, bool otherWork, int seed)
+    static List<int> Build(int skip, int share, int people, int walls, int materials, bool otherWork, int seed)
     {
-        BigMapPathingMod.Settings.workSkipTicks = skip; BigMapPathingMod.Settings.workSkipKeyedTicks = keyed; BigMapPathingMod.Settings.workShareTicks = share;
+        BigMapPathingMod.Settings.workSkipTicks = skip; BigMapPathingMod.Settings.workShareTicks = share;
         var game = Raw<Game>(); game.tickManager = Raw<TickManager>(); Set(typeof(Current), "gameInt", game); now = 1000000; int id = 300; sites.Clear();
         var build = Raw<WorkTypeDef>(); build.defName = "Construction"; var haul = Raw<WorkTypeDef>(); haul.defName = "Hauling";
         WorkGiver K(WorkGiver g, WorkTypeDef t) { g.def = Raw<WorkGiverDef>(); g.def.index = (ushort)id++; g.def.workType = t; g.def.requiredCapacities = new List<PawnCapacityDef>(); g.def.priorityInType = 400 - id; return g; }
@@ -188,7 +188,7 @@ static class Test
         foreach (var (people, walls, materials, other, name) in new[] { (1, 1, 1, true, "a wall"), (1, 1, 1, false, "a wall, nothing else to do"), (1, 1, 0, true, "one that costs nothing"), (1, 1, 3, true, "three materials"), (3, 1, 3, true, "three materials, three builders"), (1, 24, 1, true, "24 walls"), (3, 24, 1, true, "24 walls, three builders") })
         {
             var game = new List<int>(); var balanced = new List<int>(); var max = new List<int>();
-            for (int seed = 0; seed < 60; seed++) { game.Add(Build(0, 0, 0, people, walls, materials, other, seed).Max()); balanced.Add(Build(600, 0, 0, people, walls, materials, other, seed).Max()); max.Add(Build(600, 1500, 2500, people, walls, materials, other, seed).Max()); }
+            for (int seed = 0; seed < 60; seed++) { game.Add(Build(0, 0, people, walls, materials, other, seed).Max()); balanced.Add(Build(600, 0, people, walls, materials, other, seed).Max()); max.Add(Build(600, 2500, people, walls, materials, other, seed).Max()); }
             string Of(List<int> l) { var o = l.OrderBy(x => x).ToList(); return $"{o[o.Count / 2]}/{o[^1]}"; }
             said += $"\n    {name}: the game {Of(game)}, Balanced {Of(balanced)}, Maximum {Of(max)}";
             Ok(game.SequenceEqual(balanced) && game.SequenceEqual(max), $"{name}: finished later with the memory: the game {Of(game)}, Balanced {Of(balanced)}, Maximum {Of(max)}");
@@ -209,15 +209,14 @@ static class Test
         foreach (var m in new[] { AccessTools.Method(typeof(Area), "MarkDirty"), AccessTools.Method(typeof(ListerFilthInHomeArea), "Notify_HomeAreaChanged") }) h.Patch(m, prefix: new HarmonyMethod(typeof(Test), nameof(Nothing)));
         T Get<T>(string f) => (T)AccessTools.Field(typeof(WorkSkip), f).GetValue(null);
         var until = Get<Dictionary<long, int>>("until"); var nothing = Get<System.Collections.IDictionary>("nothing"); var look = Activator.CreateInstance(nothing.GetType().GetGenericArguments()[1]);
-        var keyed = Get<System.Collections.IDictionary>("keyed"); var same = Activator.CreateInstance(keyed.GetType().GetGenericArguments()[1]);
         map.cellIndices = new CellIndices(10, 10); map.listerFilthInHomeArea = Raw<ListerFilthInHomeArea>(); var all = Raw<AreaManager>(); all.map = map;
         foreach (var t in new[] { typeof(Area_BuildRoof), typeof(Area_NoRoof), typeof(Area_SnowOrSandClear), typeof(Area_PollutionClear), typeof(Area_Allowed), typeof(Area_Home) })
         {
             var a = (Area)RuntimeHelpers.GetUninitializedObject(t); a.areaManager = all; var g = Raw<BoolGrid>(); Set(g, "arr", new bool[100]); Set(g, "width", 10); Set(g, "height", 10); AccessTools.Field(typeof(Area), "innerGrid").SetValue(a, g);
             bool Resets(bool to)
             {
-                bool changes = a[new IntVec3(3, 0, 4)] != to; until[7] = 1; nothing[7L] = look; keyed[7L] = same; a[new IntVec3(3, 0, 4)] = to; bool r = until.Count == 0;
-                Ok(a[new IntVec3(3, 0, 4)] == to && r == (nothing.Count == 0), t.Name + ": set, and all or nothing forgotten"); Ok(!changes || keyed.Count == 0, t.Name + ": the memory for unchanged lists ends with every change"); until.Clear(); nothing.Clear(); keyed.Clear(); return r;
+                until[7] = 1; nothing[7L] = look; a[new IntVec3(3, 0, 4)] = to; bool r = until.Count == 0;
+                Ok(a[new IntVec3(3, 0, 4)] == to && r == (nothing.Count == 0), t.Name + ": set, and all or nothing forgotten"); until.Clear(); nothing.Clear(); return r;
             }
             bool order = t != typeof(Area_Home);
             Ok(Resets(true) == order, t.Name + ": a cell switched on"); Ok(!Resets(true), t.Name + ": on already"); Ok(!Resets(false), t.Name + ": switched off"); Ok(Resets(true) == order, t.Name + ": and on again");

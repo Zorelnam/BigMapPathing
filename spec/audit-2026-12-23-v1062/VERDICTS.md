@@ -45,5 +45,5 @@ mined or harvested, sowing a cell just harvested, filling a barrel just emptied 
 - Everything new runs on a click, on a delivery, or once per frame (a few key questions to the engine).
 
 ## Also seen
-- The longer memory ("Longer memory while nothing changed", Maximum speed) brings very little: the kinds it applies to were 0.8-1.0% of all search time in the player's data of 22 Dec, and nearly all of them get their work from a change **inside** a thing, which the list doesn't show. Suggested for removal (open.md); the player decides.
+- The longer memory ("Longer memory while nothing changed", Maximum speed) brings next to nothing on top of the sharing, and nearly all kinds it applies to get their work from a change **inside** a thing, which the list doesn't show. The player agreed to remove it; done in v1.0.64 (ADR-0102). My first reason was wrong, though: these kinds are 12-16% of all search time in his data of 22 Dec, not 0.8-1.0% (that was without his mods' kinds).
 - More than 30 one-line mistakes were put into the new code on purpose, one at a time. Three got past the tests at first: two needed another test, the third had no effect at all (a condition that was never needed, and is gone).

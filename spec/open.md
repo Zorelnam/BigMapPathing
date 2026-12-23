@@ -1,11 +1,11 @@
 # Open items (update every release)
 
-_Last updated: 2026-12-23, v1.0.63 (fixes from the audit of v1.0.62), not played yet. v1.0.62 is published (14:35, tag at 9394d54, the zip identical to the prepared one); he had played it for 17 minutes (quiet, no error of ours, "almost 600 TPS"), and v1.0.61 for 90 minutes the same morning: "everything looks the same as before". No test day yet for v1.0.59 to v1.0.63. Only what is still open lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
+_Last updated: 2026-12-23, v1.0.64 (v1.0.63's fixes from the audit of v1.0.62, and the longer work memory removed), not played yet. v1.0.62 is published (14:35, tag at 9394d54, the zip identical to the prepared one); he had played it for 17 minutes (quiet, no error of ours, "almost 600 TPS"), and v1.0.61 for 90 minutes the same morning: "everything looks the same as before". No test day yet for v1.0.59 to v1.0.64. Only what is still open lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
 
 ## Waiting for the player
-**First: pull v1.0.63, start the game, let one builder make one wall:** he should finish it right after bringing the material. Then, when he wants it, **a release of v1.0.63**: with the published v1.0.62 a single wall takes almost twice as long on Balanced and Maximum speed (as with every version since v1.0.25 on colonies without RimFactory's drones). Until then a workaround for others: "Work search memory" on the Colony tab to 0.
+**First: pull v1.0.64, start the game, let one builder make one wall:** he should finish it right after bringing the material. Then, when he wants it, **a release of v1.0.64**: with the published v1.0.62 a single wall takes almost twice as long on Balanced and Maximum speed (as with every version since v1.0.25 on colonies without RimFactory's drones). Until then a workaround for others: "Work search memory" on the Colony tab to 0.
 
-1. **Test day on v1.0.63** ("Where the time goes on your own colony", three sessions now, ~34 min); "Maximum speed" is pressed already (23 Dec, 11:23), v1.0.63 has no new setting. First by eye, a few minutes: the work memory really works since v1.0.62, for the first time on this colony.
+1. **Test day on v1.0.64** ("Where the time goes on your own colony", three sessions now, ~34 min); "Maximum speed" is pressed already (23 Dec, 11:23), v1.0.63 and v1.0.64 have no new setting. First by eye, a few minutes: the work memory really works since v1.0.62, for the first time on this colony.
    Do colonists go at once for a roof order, a bill, a new gun attachment, something new a stockpile takes, a pod to load? Does a stove or tent near the greenhouse stay empty although fuel is lying around? Do dropped things and dirt stay longer than he likes? (then a smaller number for "Colonists share", Colony tab). How v1.0.58 to v1.0.60 look is settled (23 Dec). Should anything ever blink, lag behind, show twice or go missing:
    "People and animals", "Corpses", "Unchanged map pieces" and "Colonist bar" on the Drawing and UI tab can each be switched off at once. Then read:
    - test_*.txt, **first of all "What the speed-ups did"** (new in v1.0.62; counted since the game program was started, the headline has the ticks since v1.0.63): looks left out against looks for nothing (estimate: half and half; it counts looks, not time), what wiped the work memory how often (nobody clicks during a test, so nearly nothing should;
@@ -31,7 +31,7 @@ _Last updated: 2026-12-23, v1.0.63 (fixes from the audit of v1.0.62), not played
 ## Offered on 2026-12-23
 All five were built in v1.0.60 (ADR-0095 to 0099).
 
-Small, on the shelf: the speed readout could time one tick in eight instead of every one (1-2% while it is shown, and the player always shows it); RimFactory's drones could use the work memory too (they look for work with the game's own search after every job; up to a third of the looks at hauling kinds; decide with the next work_givers.csv; a drone's "nothing" is only true inside its station's area, so it would need the per-area rule of ADR-0027); people drawn anew less often the further out the view is (0.1 s near, 0.25 s far; the review's idea of 23 Dec,
+Small, on the shelf: the speed readout could time one tick in eight instead of every one (1-2% while it is shown, and the player always shows it); RimFactory's drones could use the work memory too (they look for work with the game's own search after every job; up to a third of the looks at hauling kinds; decide with the next work_givers.csv; a drone's "nothing" is only true inside its station's area, so it would need the per-area rule of ADR-0027); Dubs Bad Hygiene's question for clothes to wash (LoadWashing, 0.4 ms per look, 8-10% of all search time on 22 Dec; most of its looks should be gone since v1.0.62: only if the next work_givers.csv still has it near the top, ask the list of clothes first, exact, Compatibility tab); people drawn anew less often the further out the view is (0.1 s near, 0.25 s far; the review's idea of 23 Dec,
 at most 0.08 ms per frame: about 6 living pawns in view when zoomed all the way out); RimFactory drones with light updates (0.1-0.17 ms per tick while 17-31 of them are out), a walking pawn's speed kept for 30 ticks (~1%), the tick list sorted by kind for the processor's caches (0-5%, a guess), portraits every 5 s instead of 2 (~0.6%).
 
 ## Ideas, not built (numbers in findings.md)
@@ -81,15 +81,14 @@ at most 0.08 ms per frame: about 6 living pawns in view when zoomed all the way 
 - Reasoned and left (19 Dec tracker): F5, F11, F18, E15, E18, K12 (ADR-0076), K14, K15, K17, K18, G15, F8.
 
 ## Suggested removals (the player's call)
-**"Longer memory while nothing changed"** (Colony tab, under the work memory; Maximum speed 1,500 ticks): it holds for kinds whose list of things hasn't changed, but nearly all of those get their work from a change inside a thing (a barrel is ready, an egg box is full), which it can't see. They were 0.8-1.0% of all search time in his data of 22 Dec, and the work memory and the sharing should cover most of that. Without it that work is noticed up to 900 ticks sooner, and the memory gets simpler.
-
 PathHeatmap, RateLog, finished profilers (stat look-ups, plants), herds / wander jumps / resting loners if Maximum speed isn't used.
 
 ## Releases
 | Version | State |
 |---|---|
-| v1.0.63 | On main (2026-12-23): fixes from the audit of v1.0.62 (building, refuelling per area, settings as orders). Tested outside the game only |
-| v1.0.62 | Published 2026-12-23, 14:35 (tag at 9394d54; the zip on GitHub is identical to the prepared one, the text word for word). Fixes from the audit of v1.0.61 and the work memory that drones wiped. Played 17 minutes before that without errors, 522 TPS over 27 s (read from the save). **Known fault: single buildings are finished late (fixed in v1.0.63)** |
+| v1.0.64 | On main (2026-12-23): the longer work memory removed (ADR-0102), otherwise v1.0.63. Tested outside the game only |
+| v1.0.63 | On main (2026-12-23), no release: fixes from the audit of v1.0.62 (building, refuelling per area, settings as orders). Tested outside the game only |
+| v1.0.62 | Published 2026-12-23, 14:35 (tag at 9394d54; the zip on GitHub is identical to the prepared one, the text word for word). Fixes from the audit of v1.0.61 and the work memory that drones wiped. Played 17 minutes before that without errors, 522 TPS over 27 s (read from the save). **Known fault: single buildings are finished late (fixed since v1.0.63)** |
 | v1.0.61 | On main (2026-12-23): fixes from the audit of v1.0.59. Played 90 minutes on 23 Dec with Maximum speed: no error of ours, looks as before, best stretches 430-505 TPS (read from the save); no test day, no release |
 | v1.0.60 | On main (2026-12-23), no release; ran as part of v1.0.61 |
 | v1.0.59 | Published 2026-12-22 (tag at de98fed; the zip on GitHub is identical to the prepared one), played ~2 minutes without errors |

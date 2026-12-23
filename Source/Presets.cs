@@ -83,7 +83,6 @@ public static class Presets
         s.herdLod = s.herdMixedSpecies = s.lonerLod = s.wanderJump = max;
         s.billStorageFirst = s.billListSearch = s.billWake = s.deepOthers = s.deepColonyAnimals = s.aggressiveMothball = max;
         // v0.65: newer tools
-        s.workSkipKeyedTicks = max ? 1500 : 0;      // longer work memory while nothing changed
         s.workShareTicks = max ? 2500 : 0;          // v1.0.60 (ADR-0097): colonists share "nothing there"
         s.portraitLimit = bal; s.portraitLimitSeconds = max ? 2 : 1;
         s.smoothCamera = bal;                       // ticks step back while the camera moves (only without steady frame rate)
@@ -110,7 +109,7 @@ public static class Presets
         ("plantBatch", "wild plants grow in batches of {0}"), ("groundWeatherFactor", "ground weather on 1/{0} of the cells with {0}x the effect"),
         ("starvingScanMemo", "starving wild animals remember and share where there was no food"), ("starvingScanShareHerd", ""), ("starvingScanShareFind", ""),
         ("aggressiveMothball", "injured people outside the map put to sleep too"),
-        ("workSkipTicks", "work searches that found nothing remembered for {0} ticks"), ("workSkipKeyedTicks", "work searches that found nothing remembered for up to {0} ticks while nothing changed"), ("workShareTicks", "colonists share \"nothing there\" (each looks for himself every {0} ticks)"),
+        ("workSkipTicks", "work searches that found nothing remembered for {0} ticks"), ("workShareTicks", "colonists share \"nothing there\" (each looks for himself every {0} ticks)"),
         ("haulRecheckInterval", "better storage looked for every {0} ticks"), ("refuelWake", "refuelling waits until fuel appears"), ("longTripColonist", "long colonist trips planned faster (paths ~2-4% longer)"),
         ("billStorageFirst", "bills look in storage first, search from a list and wait until ingredients appear"), ("billListSearch", ""), ("billWake", ""),
         ("meditateCheckTicks", "the \"stop meditating\" check every {0} ticks"), ("bedCheckTicks", "the \"can I still use this bed\" check every {0} ticks"), ("moodTurns", "new moods looked for in {0} turns"),

@@ -131,7 +131,6 @@ public class BigMapPathingSettings : ModSettings
     public bool compatBillsAllMaps = false; // v0.94.5 Compatibility (Vehicle Map Framework): bill early give-up counts ingredients on every map
     public bool profileWorkGivers = false; // v0.61
     public bool modCost = false; // v0.61
-    public int workSkipKeyedTicks = 0; // v0.61
     public int workShareTicks = 0; // v1.0.60 (ADR-0097): colonists share "nothing there"
     public int bedCheckTicks = 1, moodTurns = 1; // v1.0.60 (ADR-0097)
     public int keepPeopleMs = 0; // v1.0.60 (ADR-0099): people drawn anew every N ms (0 = in every picture)
@@ -317,7 +316,6 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref offscreenFacing, "offscreenFacing", false);
         Scribe_Values.Look(ref profileWorkGivers, "profileWorkGivers", false);
         Scribe_Values.Look(ref modCost, "modCost", false);
-        Scribe_Values.Look(ref workSkipKeyedTicks, "workSkipKeyedTicks", 0);
         Scribe_Values.Look(ref workShareTicks, "workShareTicks", 0);
         Scribe_Values.Look(ref bedCheckTicks, "bedCheckTicks", 1);
         Scribe_Values.Look(ref moodTurns, "moodTurns", 1);
@@ -422,7 +420,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.63";
+    public const string ModVersion = "1.0.64";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -822,9 +820,6 @@ public class BigMapPathingMod : Mod
             "Your prisoners that stand still off-screen, with none of your pawns within 12 cells, get the same light updates as calm wild animals (Nature tab, Wildlife LOD): their job, health, comps and walking still run every tick; the full update runs every few ticks (same interval as the wildlife option). Needs, mood and prison-break checks are never touched. A warden, visitor or the camera brings full updates back at once. Light updates so far: " + WildlifeLod.PrisonerLightTicks.ToString("N0"));
         s.workSkipTicks = IntSlider(l, s.workSkipTicks == 0 ? "Work search memory: off" : $"Work search memory: {s.workSkipTicks} ticks", s.workSkipTicks, 0, 2500,
             "One colonist work search costs ~4 ms on a 1000x1000 map: about 50 kinds of work each search the map, and most find nothing. Kinds that just found nothing are skipped in that colonist's next searches for this long. Firefighting, doctoring and patient care are never skipped. Your orders are picked up at once: designations, blueprints, bills, zones, painted areas (roof, snow, pollution, allowed areas), another area for a colonist, something allowed again, another research project, and what you set in tabs, tables and windows or with buttons (what a stockpile takes, which crop, what a pod shall load, an animal's training, a prisoner's release). A building site that gets material counts at once too. Other work that comes without an order (something dropped, dirty or damaged, an empty turret, new material) can be noticed this much later by a colonist who has just looked. 0 = off.");
-        if (s.workSkipTicks > 0)
-            s.workSkipKeyedTicks = IntSlider(l, s.workSkipKeyedTicks == 0 ? "    Longer memory while nothing changed: off" : $"    Longer memory while nothing changed: up to {s.workSkipKeyedTicks} ticks", s.workSkipKeyedTicks, 0, 5000,
-                "For kinds of work whose candidates come straight from one of the game's lists of things (barrels, egg boxes, gene machines, plants to replant...), a kind that found nothing stays skipped while that list hasn't changed at all (nothing added or removed), up to this long. Orders and settings reset it. Changes to things already on the list (a barrel that is ready, a reservation released) are noticed when the time is up. Not used for building sites, bills, fuel, transport pods and portals. 0 = off. Skipped so far: " + WorkSkip.KeyedSkipped.ToString("N0"));
         if (s.workSkipTicks > 0)
             s.workShareTicks = IntSlider(l, s.workShareTicks <= s.workSkipTicks ? "    Colonists share \"nothing there\": off" : $"    Colonists share \"nothing there\": each looks for himself every {s.workShareTicks} ticks", s.workShareTicks, 0, 10000,
                 "Many kinds of work find nothing for hours, for every colonist again and again: on your colony 24-29 of the 40 dearest kinds found nothing in a whole test and took 60-74% of all search time. With this on, a kind that found nothing for a colonist stays skipped as long as the last three different colonists who looked in the last " + s.workSkipTicks + " ticks found nothing either. Each colonist still looks for himself at least this often, and always as before for a kind of work he did within the last day (a bill or a build only he may or can do). A job found by anyone, every order and any click or key press end that, until three have looked in vain again. Firefighting, doctoring, childcare and prisoners are never shared. Work that comes without an order (something dropped, something dirty) can be noticed up to about " + s.workSkipTicks + " ticks later; if only one colonist can do it and he hasn't done that kind of work within a day, up to the number set here after his own last look. 0 = off. Skipped so far: " + WorkSkip.SharedSkipped.ToString("N0"));

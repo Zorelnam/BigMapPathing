@@ -38,13 +38,7 @@ public static class WorkSkip
     [ThreadStatic] private static List<WorkGiver>? evaluated;
     [ThreadStatic] private static Pawn? searchingPawn;
     public static long Skipped, Remembered;
-    // v0.61 "nothing changed" memory: for givers whose candidates come straight from one ListerThings list, a giver
-    // that found nothing stays skipped while that list is unchanged (same list, same change counter), up to
-    // workSkipKeyedTicks. Orders, forbidding, zones and areas reset it like the normal memory.
-    private struct Keyed { public int tick; public List<Thing> list; public int version; }
-    private static readonly Dictionary<long, Keyed> keyed = new(); // bugcheck: ok R1 cleared with `until`
-    internal static void ForgetMap(Map map) { keyed.Clear(); until.Clear(); lastMapOf.Clear(); nothing.Clear(); foundAt.Clear(); } // v1.0.23 (audit C1-7): `keyed` holds the map's lister lists
-    private static readonly Dictionary<WorkGiverDef, bool> listFed = new(); // bugcheck: ok R1 one entry per def
+    internal static void ForgetMap(Map map) { until.Clear(); lastMapOf.Clear(); nothing.Clear(); foundAt.Clear(); }
     private static readonly Dictionary<int, int> lastMapOf = new(); // bugcheck: ok R1 pawn id -> map id, ints only, cleared with `until`
     private static readonly List<long> forgetBuf = new();
 
@@ -53,8 +47,7 @@ public static class WorkSkip
         long lo = (long)p.thingIDNumber << 20, hi = lo + (1L << 20);
         forgetBuf.Clear();
         foreach (var k in until.Keys) if (k >= lo && k < hi) forgetBuf.Add(k);
-        foreach (var k in keyed.Keys) if (k >= lo && k < hi) forgetBuf.Add(k);
-        foreach (var k in forgetBuf) { until.Remove(k); keyed.Remove(k); }
+        foreach (var k in forgetBuf) until.Remove(k);
     }
     // v1.0.60: when a kind of work was last looked for in vain on a map (the last three looks), and when a colonist last found work of a kind.
     // Three looks within workSkipTicks are three different colonists: nobody looks for a kind twice in that time.
@@ -69,9 +62,6 @@ public static class WorkSkip
     private static bool touched;
     public static long SharedSkipped;
     private static int siteAt = int.MinValue; // when a building site last got material, or a blueprint became one
-
-    private static AccessTools.FieldRef<List<Thing>, int>? listVersion;
-    public static long KeyedSkipped;
 
     private static long Key(Pawn p, WorkGiver g) => ((long)p.thingIDNumber << 20) | g.def.index;
 
@@ -91,7 +81,7 @@ public static class WorkSkip
         if (!want)
         {
             try { harmony!.UnpatchAll(Id); } catch (Exception e) { Log.Warning($"[BigMapPathing] Work search memory: unpatch failed: {e.Message}"); }
-            harmony = null; until.Clear(); keyed.Clear(); nothing.Clear(); foundAt.Clear(); Status = "off";
+            harmony = null; until.Clear(); nothing.Clear(); foundAt.Clear(); Status = "off";
             return;
         }
         var h = harmony = new Harmony(Id);
@@ -136,9 +126,8 @@ public static class WorkSkip
                 prefix: new HarmonyMethod(typeof(WorkSkip), nameof(Allowed_Prefix)), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Allowed_Postfix)));
             var billConfig = AccessTools.Method(typeof(Dialog_BillConfig), nameof(Dialog_BillConfig.DoWindowContents));
             if (billConfig != null) h.Patch(billConfig, postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Bill_Postfix)));
-            listVersion = AccessTools.FieldRefAccess<List<Thing>, int>("_version");
         }
-        catch (Exception e) { Log.Warning($"[BigMapPathing] Work search memory: \"nothing changed\" part off ({e.Message})"); listVersion = null; }
+        catch (Exception e) { Log.Warning($"[BigMapPathing] Work search memory: some orders can be noticed late ({e.Message})"); }
         // v1.0.63: one kind of work makes work for another: who brings material makes a frame that wants more, or one that can be finished
         h.Patch(AccessTools.Method(typeof(EnrouteManager), nameof(EnrouteManager.ReleaseFor)), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Brought_Postfix)));
         h.Patch(AccessTools.Method(typeof(Blueprint), nameof(Blueprint.TryReplaceWithSolidThing)), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Begun_Postfix)));
@@ -157,11 +146,11 @@ public static class WorkSkip
     private static void Order(int kind)
     {
         if (kind != Setting) DroneStations.Order(); // a setting: only when it is a station's own (Frame)
-        keyed.Clear(); nothing.Clear();
+        nothing.Clear();
         if (until.Count > 0) { until.Clear(); orders[kind]++; }
     }
 
-    public static string Counts => $"{Skipped + SharedSkipped + KeyedSkipped:N0} looks left out ({Skipped:N0} soon after his own, {SharedSkipped:N0} after three others', {KeyedSkipped:N0} at an unchanged list), {Remembered:N0} looks for nothing; "
+    public static string Counts => $"{Skipped + SharedSkipped:N0} looks left out ({Skipped:N0} soon after his own, {SharedSkipped:N0} after three others'), {Remembered:N0} looks for nothing; "
         + $"all forgotten {orders.Sum():N0} times" + string.Concat(orderNames.Select((n, i) => orders[i] == 0 ? "" : $", {n} {orders[i]:N0}"));
 
     public static void Designation_Postfix() => Order(0);
@@ -177,7 +166,7 @@ public static class WorkSkip
     public static void Allowed_Postfix(bool __state) { if (__state) Order(7); }
 
     public static void Forbid_Prefix(Thing t, bool value, out bool __state) =>
-        __state = !value && (until.Count > 0 || keyed.Count > 0) && t is ThingWithComps twc && twc.GetComp<CompForbiddable>() is { Forbidden: true };
+        __state = !value && until.Count > 0 && t is ThingWithComps twc && twc.GetComp<CompForbiddable>() is { Forbidden: true };
 
     public static void Forbid_Postfix(bool __state) { if (__state) Order(4); }
 
@@ -185,7 +174,7 @@ public static class WorkSkip
     public static void Area_Prefix(Area __instance, IntVec3 c, bool val, out bool __state) =>
         __state = val && __instance is Area_BuildRoof or Area_NoRoof or Area_SnowOrSandClear or Area_PollutionClear or Area_Allowed && !__instance[c];
 
-    public static void Area_Postfix(bool __state) { if (__state) Order(6); else if (keyed.Count > 0) keyed.Clear(); }
+    public static void Area_Postfix(bool __state) { if (__state) Order(6); }
 
     /// <summary>Once per frame, before its ticks (FrameCap). Whatever a click or a key press was, it may have made work for somebody that nobody else can see (a new
     /// attachment for one gun, a bill for one colonist): from here on three others have to look in vain again. In the frame of the click and in the next one, because the
@@ -271,7 +260,7 @@ public static class WorkSkip
 
     public static void Issue_Prefix(JobGiver_Work __instance, Pawn pawn)
     {
-        if (!ReferenceEquals(lastGame, Current.Game)) { lastGame = Current.Game; until.Clear(); keyed.Clear(); lastMapOf.Clear(); nothing.Clear(); foundAt.Clear(); siteAt = int.MinValue; } // bugcheck: ok R6 reset on game change, not per call
+        if (!ReferenceEquals(lastGame, Current.Game)) { lastGame = Current.Game; until.Clear(); lastMapOf.Clear(); nothing.Clear(); foundAt.Clear(); siteAt = int.MinValue; } // bugcheck: ok R6 reset on game change, not per call
         (evaluated ??= new List<WorkGiver>()).Clear();
         (refused ??= new List<WorkGiver>()).Clear();
         searchingPawn = pawn.Map != null && Active(__instance, pawn) ? pawn : null;
@@ -295,14 +284,12 @@ public static class WorkSkip
         var job = __result.Job;
         int n = job != null ? ev.Count - 1 : ev.Count, now = Find.TickManager.TicksGame;
         WorkGiverDef? producer = job == null || ev.Count == 0 ? null : job.workGiverDef ?? ev[n].def;
-        if (until.Count > 100000) { until.Clear(); keyed.Clear(); foundAt.Clear(); }
+        if (until.Count > 100000) { until.Clear(); foundAt.Clear(); }
         for (int i = 0; i < n; i++)
         {
             WorkGiver g = ev[i];
             if (Protected(g) || g.def == producer) continue;
             Nothing(pawn, g, now);
-            if (BigMapPathingMod.Settings.workSkipKeyedTicks > 0 && SourceList(g, pawn) is List<Thing> l)
-                keyed[Key(pawn, g)] = new Keyed { tick = now, list = l, version = listVersion!(l) };
         }
         // v1.0.60: turned down before the search, after some work (v1.0.62). Not when the colonist himself can't do it at the moment (that says nothing about the map).
         foreach (var g in refused!) if (Kind(g) == Shared && g.MissingRequiredCapacity(pawn) == null) Nothing(pawn, g, now);
@@ -352,40 +339,10 @@ public static class WorkSkip
                 skipping = giver;
                 return false;
             }
-            int max = BigMapPathingMod.Settings.workSkipKeyedTicks;
-            if (max > 0 && keyed.TryGetValue(key, out var k) && now - k.tick >= 0 && now - k.tick < max // bugcheck: ok R2 cleared on game change, negative age rejected
-                && SourceList(giver, pawn) is List<Thing> l && ReferenceEquals(l, k.list) && listVersion!(l) == k.version)
-            {
-                __result = false;
-                KeyedSkipped++;
-                skipping = giver;
-                return false;
-            }
             askedAt = Stopwatch.GetTimestamp();
             return true;
         }
         catch (System.Exception e) { return ErrorGuards.WorkSkip.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
-    }
-
-    /// <summary>The ListerThings list a scanner's candidates come from, or null when they come from anywhere else.</summary>
-    private static List<Thing>? SourceList(WorkGiver g, Pawn pawn)
-    {
-        if (listVersion == null || g is not WorkGiver_Scanner sc || pawn.Map == null) return null;
-        if (!listFed.TryGetValue(g.def, out bool ok))
-        {
-            // candidates come from the lister only if the giver scans things, not cells, and doesn't supply its own set
-            var m = AccessTools.Method(g.GetType(), nameof(WorkGiver_Scanner.PotentialWorkThingsGlobal));
-            ok = g.def.scanThings && !g.def.scanCells && m != null && m.DeclaringType == typeof(WorkGiver_Scanner)
-                // v1.0.23 (audit C1-13): their candidate lists (bill givers, refuelables) don't change when the
-                // ingredients or fuel they need appear elsewhere, so "list unchanged" doesn't mean "nothing changed".
-                // v1.0.63: the same for building sites, transport pods and portals, which also get their work without a change of the list
-                && g is not (WorkGiver_DoBill or WorkGiver_Refuel or WorkGiver_ConstructFinishFrames or WorkGiver_ConstructDeliverResources or WorkGiver_LoadTransporters or WorkGiver_HaulToPortal);
-            listFed[g.def] = ok;
-        }
-        if (!ok) return null;
-        ThingRequest req = sc.PotentialWorkThingRequest;
-        if (req.IsUndefined) return null;
-        return pawn.Map.listerThings.ThingsMatching(req);
     }
 
     public static void CanUse_Postfix(Pawn pawn, WorkGiver giver, bool __result)

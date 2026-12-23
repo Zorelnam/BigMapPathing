@@ -1,9 +1,9 @@
 # ADR-0101: What ends the work memory: orders, settings, and work that makes other work
 
-- **Status:** Accepted (v1.0.63, 2026-12-23), from the audit of v1.0.62. Collects the rules of v1.0.25 to v1.0.62 in one place.
+- **Status:** Accepted (v1.0.63, 2026-12-23), from the audit of v1.0.62. The third, longer memory that v1.0.63 still had is gone (ADR-0102). Collects the rules of v1.0.25 to v1.0.62 in one place.
 
 ## Context
-The work memory (WorkSkip, a trim) skips kinds of work that found nothing: for the colonist himself 600 ticks (Balanced, Maximum speed), up to 1,500 while the game's list hasn't changed and up to 2,500 while others find nothing either (Maximum). It is only as good as its knowledge of what makes new work.
+The work memory (WorkSkip, a trim) skips kinds of work that found nothing: for the colonist himself 600 ticks (Balanced, Maximum speed), and up to 2,500 while others find nothing either (Maximum). It is only as good as its knowledge of what makes new work.
 Until v1.0.62 it never lasted longer than a second on the player's colony (ADR-0100), so its gaps didn't show. Then the outside review found two:
 - **Building.** The game looks for frames to finish (80) before material to bring to frames (70) and to blueprints (60). A builder finds no frame, brings the steel, and still remembers "nothing to finish". A single wall took almost twice as long, in every version since v1.0.25 on colonies without RimFactory's drones.
 - **Settings.** What a stockpile takes, another crop, a transport pod's load, a bill switched on in the bench's list: orders for the player, nothing for the memory.
@@ -15,8 +15,6 @@ Everything that is remembered ends with:
   anything placed or aimed at on the map. Not: a click on the map, a colonist's own tabs and buttons, camera keys.
 
 What is remembered **about building sites** (kinds of work that go through the game's list of frames) ends for everybody when material goes into a frame or a blueprint becomes one. Nothing else does then.
-
-The longer memory ("the list hasn't changed") doesn't hold for kinds that get their work from a change inside a thing the player or a colonist makes: building sites, bills, fuel, transport pods, portals.
 
 Any other click or key press still ends only the sharing (ADR-0097).
 
