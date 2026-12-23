@@ -1,14 +1,15 @@
 # Open items (update every release)
 
-_Last updated: 2026-12-23, v1.0.62: release prepared (zip and notes sent to the player), he publishes. He played it for 17 minutes (14:05-14:25, quiet): no error of ours, "almost 600 TPS"; and v1.0.61 for 90 minutes the same morning (three gravship landings, two pocket maps, raids): "everything looks the same as before". No test day yet for v1.0.59 to v1.0.62. Published last: v1.0.59 (2026-12-22, tag at de98fed). Only what is still open lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
+_Last updated: 2026-12-23, v1.0.63 (fixes from the audit of v1.0.62), not played yet. v1.0.62 is published (14:35, tag at 9394d54, the zip identical to the prepared one); he had played it for 17 minutes (quiet, no error of ours, "almost 600 TPS"), and v1.0.61 for 90 minutes the same morning: "everything looks the same as before". No test day yet for v1.0.59 to v1.0.63. Only what is still open lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
 
 ## Waiting for the player
-**First: he publishes v1.0.62 on GitHub.** Then check the tag, the zip and the notes, and note it here (releases table).
+**First: pull v1.0.63, start the game, let one builder make one wall:** he should finish it right after bringing the material. Then, when he wants it, **a release of v1.0.63**: the published v1.0.62 builds single walls almost half as fast on Balanced and Maximum speed (as every version since v1.0.25 does on colonies without RimFactory's drones). Until then a workaround for others: "Work search memory" on the Colony tab to 0.
 
-1. **Test day on v1.0.62** ("Where the time goes on your own colony", three sessions now, ~34 min); "Maximum speed" is pressed already (23 Dec, 11:23), v1.0.62 has no new setting. First by eye, a few minutes: the work memory really works now, for the first time on this colony.
-   Do colonists go at once for a roof order, a bill, a new gun attachment? Do dropped things and dirt stay longer than he likes? (then a smaller number for "Colonists share", Colony tab). How v1.0.58 to v1.0.60 look is settled (23 Dec). Should anything ever blink, lag behind, show twice or go missing:
+1. **Test day on v1.0.63** ("Where the time goes on your own colony", three sessions now, ~34 min); "Maximum speed" is pressed already (23 Dec, 11:23), v1.0.63 has no new setting. First by eye, a few minutes: the work memory really works since v1.0.62, for the first time on this colony.
+   Do colonists go at once for a roof order, a bill, a new gun attachment, something new a stockpile takes, a pod to load? Does a stove or tent near the greenhouse stay empty although fuel is lying around? Do dropped things and dirt stay longer than he likes? (then a smaller number for "Colonists share", Colony tab). How v1.0.58 to v1.0.60 look is settled (23 Dec). Should anything ever blink, lag behind, show twice or go missing:
    "People and animals", "Corpses", "Unchanged map pieces" and "Colonist bar" on the Drawing and UI tab can each be switched off at once. Then read:
-   - test_*.txt, **first of all "What the speed-ups did"** (new in v1.0.62): looks left out against looks for nothing (estimate: half and half), what wiped the work memory how often (nobody clicks during a test, so nearly nothing should; more than one reset per 2,500 ticks means something else fires by itself),
+   - test_*.txt, **first of all "What the speed-ups did"** (new in v1.0.62; counted since the game program was started, the headline has the ticks since v1.0.63): looks left out against looks for nothing (estimate: half and half; it counts looks, not time), what wiped the work memory how often (nobody clicks during a test, so nearly nothing should;
+     more than one reset per 2,500 ticks means something else fires by itself. "Things allowed" high: look at RimFactory's ports first),
      the drone stations' longer waits (0 so far), people and bar shown again.
    - test_*.txt (new in v1.0.61): "Memory cleanups during the test" (how many, ms each; before: 70-117 ms) and "Bodies on the map" (what keeps them from the game's one small picture).
    - Player.log: "Unchanged map pieces stay with the engine: on, N kinds of map layer" (or why it is off); stand-asides of "The world takes turns"; "Colonist bar: not kept".
@@ -23,18 +24,14 @@ _Last updated: 2026-12-23, v1.0.62: release prepared (zip and notes sent to the 
    map component, 0.17). The next speed-ups are most likely to be found in that list. Then also: RimDark's rank component 20 us per tick, Isekai's rare tick 20 us; still in the mod list, not measured since.
 3. **"Pawns held in containers" self-check tripped once** (v1.0.53, 22 Dec 13:22:57, 5 → 6 held pawns, after 276 checks; asked by a RimFactory
    drone being made, seconds after Kindred deaths that failed half-way). First trip since v1.0.13. It switched itself off for the session, as
-   designed. Not seen in the test days of v1.0.57 and v1.0.58. v1.0.61 closes three gaps that give exactly such a difference (audit of 23 Dec, finding 5; a death that is stopped half-way fits best). Since v1.0.62 the check forgives nothing, so silence now means that the gap is closed. If it shows up again: the message names the pawn and its container (v1.0.54).
+   designed. Not seen in the test days of v1.0.57 and v1.0.58. v1.0.61 closes three gaps that give exactly such a difference (audit of 23 Dec, finding 5; a death that is stopped half-way fits best). Since v1.0.62 the check forgives nothing. A trip is proof; silence over many days is a good sign, not more: it compares only now and then, and a missed change that a counted one follows is never seen. If it shows up again: the message names the pawn and its container (v1.0.54).
 4. **The memory button's third line** is active since 23 Dec, 14:05. First look: 129 ms per cleanup in the first 120 s, 125 before, so no shorter. "Memory cleanups during the test" of the test day decides; if it is the same there, say so in the tooltip and in ADR-0087.
 5. The PC's memory speed, power plan and "memory integrity" (one read-only command, given to the player on 22 Dec): simulation speed depends on them.
-
-## Decided, for the next version
-- **`keepMapPieces` on by default and in every preset** (ADR-0094): the player has seen it work, and what stood against it on 1000x1000 maps is fixed since v1.0.61. Mod.cs (default, Scribe line, "(new)" in the label), Presets.cs (line and `words`), starttest. Nothing changes for the player, Maximum speed has it.
-- The speed readout's tooltip: 1-2%, not 2-5% (measured 23 Dec).
 
 ## Offered on 2026-12-23
 All five were built in v1.0.60 (ADR-0095 to 0099).
 
-Small, on the shelf: the speed readout could time one tick in eight instead of every one (1-2% while it is shown, and the player always shows it); RimFactory's drones could use the work memory too (they look for work with the game's own search after every job; up to a third of the looks at hauling kinds; decide with the next work_givers.csv); people drawn anew less often the further out the view is (0.1 s near, 0.25 s far; the review's idea of 23 Dec,
+Small, on the shelf: the speed readout could time one tick in eight instead of every one (1-2% while it is shown, and the player always shows it); RimFactory's drones could use the work memory too (they look for work with the game's own search after every job; up to a third of the looks at hauling kinds; decide with the next work_givers.csv; a drone's "nothing" is only true inside its station's area, so it would need the per-area rule of ADR-0027); people drawn anew less often the further out the view is (0.1 s near, 0.25 s far; the review's idea of 23 Dec,
 at most 0.08 ms per frame: about 6 living pawns in view when zoomed all the way out); RimFactory drones with light updates (0.1-0.17 ms per tick while 17-31 of them are out), a walking pawn's speed kept for 30 ticks (~1%), the tick list sorted by kind for the processor's caches (0-5%, a guess), portraits every 5 s instead of 2 (~0.6%).
 
 ## Ideas, not built (numbers in findings.md)
@@ -84,12 +81,15 @@ at most 0.08 ms per frame: about 6 living pawns in view when zoomed all the way 
 - Reasoned and left (19 Dec tracker): F5, F11, F18, E15, E18, K12 (ADR-0076), K14, K15, K17, K18, G15, F8.
 
 ## Suggested removals (the player's call)
+**"Longer memory while nothing changed"** (Colony tab, under the work memory; Maximum speed 1,500 ticks): it holds for kinds whose list of things hasn't changed, but nearly all of those get their work from a change inside a thing (a barrel is ready, an egg box is full), which it can't see. They were 0.8-1.0% of all search time in his data of 22 Dec, and the work memory and the sharing cover most of that. Without it that work is noticed up to 900 ticks sooner, and the memory gets simpler.
+
 PathHeatmap, RateLog, finished profilers (stat look-ups, plants), herds / wander jumps / resting loners if Maximum speed isn't used.
 
 ## Releases
 | Version | State |
 |---|---|
-| v1.0.62 | On main (2026-12-23): fixes from the audit of v1.0.61 and the work memory that drones wiped. Played 17 minutes on 23 Dec without errors, 522 TPS over 27 s (read from the save); release prepared, everything since v1.0.59 |
+| v1.0.63 | On main (2026-12-23): fixes from the audit of v1.0.62 (building, refuelling per area, settings as orders). Tested outside the game only |
+| v1.0.62 | Published 2026-12-23, 14:35 (tag at 9394d54; the zip on GitHub is identical to the prepared one, the text word for word). Fixes from the audit of v1.0.61 and the work memory that drones wiped. Played 17 minutes before that without errors, 522 TPS over 27 s (read from the save). **Known fault: single buildings are finished late (fixed in v1.0.63)** |
 | v1.0.61 | On main (2026-12-23): fixes from the audit of v1.0.59. Played 90 minutes on 23 Dec with Maximum speed: no error of ours, looks as before, best stretches 430-505 TPS (read from the save); no test day, no release |
 | v1.0.60 | On main (2026-12-23), no release; ran as part of v1.0.61 |
 | v1.0.59 | Published 2026-12-22 (tag at de98fed; the zip on GitHub is identical to the prepared one), played ~2 minutes without errors |

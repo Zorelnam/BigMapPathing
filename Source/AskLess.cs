@@ -71,13 +71,16 @@ public static class DroneStations
         if (!slow.Contains(__instance)) slow.Add(__instance);
     }
 
-    /// <summary>An order was given: the stations look again after the mod's own longest wait at the latest.</summary>
+    /// <summary>An order was given, or a station's own settings changed: the stations look again after the mod's own longest wait at the latest.</summary>
     public static void Order()
     {
         if (slow.Count == 0) return;
         foreach (var s in slow) { ref int w = ref wait!(s); if (w > ModsLongest) w = ModsLongest; }
         slow.Clear();
     }
+
+    /// <summary>v1.0.63: one of them is selected: its tab and its buttons are the only place for its own settings.</summary>
+    public static bool Selected() { foreach (var s in slow) if (Find.Selector.IsSelected(s)) return true; return false; }
 
     public static void ForgetMap(Map map) => slow.RemoveAll(s => s.Map == null || s.Map == map);
 }

@@ -106,7 +106,7 @@ Fresh-install value = the field initializer (since v0.81 that is the Vanilla-saf
 | `fastSectionScan` | bool | true | true | Faster changed-map check | Drawing / Drawing (exact) |
 | `fastMapDraw` | bool | true | true | Draw only the map near the view | Drawing / Drawing (exact) |
 | `fastDrawOrder` | bool | true | true | Draw calls put in order without sorting | Drawing / Drawing (exact) |
-| `keepMapPieces` | bool | (type default) | false | Unchanged map pieces stay with the engine (new) | Drawing / Drawing (exact) |
+| `keepMapPieces` | bool | true | false | Unchanged map pieces stay with the engine | Drawing / Drawing (exact) |
 | `keepCorpses` | bool | (type default) | false | Corpses' drawing kept for a few seconds (new) | Drawing / Corpses (trim) |
 | `selfChecks` | bool | true | true | Self-checks: speed-ups test themselves while you play | Overview / Status and self-checks |
 | `fastThingCull` | bool | true | true | Check only things near the view | Drawing / Drawing (exact) |

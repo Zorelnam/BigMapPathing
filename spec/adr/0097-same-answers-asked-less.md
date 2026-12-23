@@ -1,7 +1,7 @@
 # ADR-0097: The longer an answer stays the same, the less often it is asked
 
 - **Status:** Accepted (v1.0.60, 2026-12-23, player: "yes, build all five"). Trims, off by default, Maximum speed: on (`workShareTicks` 2500, `bedCheckTicks` 15, `moodTurns` 3); `compatDroneStations` on Auto; `fastDrugCheck` is exact and on in every preset.
-  Amended in v1.0.62 (audit of v1.0.61): what counts as an order, which refusals are remembered, clicks end the sharing.
+  Amended in v1.0.62 (audit of v1.0.61): what counts as an order, which refusals are remembered, clicks end the sharing. Since v1.0.63 what ends the memory is ADR-0101.
 
 ## Context
 Test day 22 Dec: of the 40 dearest kinds of work 24-29 found nothing in a whole session, for every colonist again and again: 60-74% of all search time (0.19 ms per tick). Kinds turned down before the search ("no such machine") were never remembered: 4.3-5.6 s of 21-22.5 per session, more than half of it one Exosuit question at 2 ms.
@@ -11,11 +11,10 @@ Sleepers ask on every tick whether the bed is still theirs (7 of the 19 us of a 
 - **Work (WorkSkip):** colonists share "nothing there". While the last three looks on this map (three different colonists: nobody looks twice in 600 ticks) found nothing within 600 ticks, a colonist whose own look found nothing too lets that stand, up to 2,500 ticks since his own look. He always looks for himself where he
   found work within the last day. A job found by anyone, every order and (v1.0.62) any click or key press end that until three have looked in vain again. Never shared: emergencies, doctoring, childcare, prisoners. A kind turned down before the search is remembered like a searched one if saying no took 10 us or more (v1.0.62),
   unless the colonist himself can't do it at the moment.
-- **What is an order** (all memories start afresh): designations, blueprints, bills, a research project, something allowed again, zones; since v1.0.62 also a cell switched on in a roof, no-roof, snow, pollution or allowed area (not the home area, which grows by itself), and another allowed area only for a **colonist** and only if it
-  is another one. Project RimFactory gives every drone its station's area once a second, and to each drone a station makes to look for work: until v1.0.62 that wiped everything here, on the player's colony all the time.
+- **What ends all of it:** orders, settings, and material for a building site: ADR-0101.
 - **Beds (AskLess.BedCheck):** a sleeper asks every 15 ticks; at once when awake, carried, or the bed is gone.
 - **Moods (ColonyFast):** thoughts a pawn doesn't have are looked for in turns, a third per update; all of them when the game asks for a fresh start.
-- **Drone stations (Compatibility tab):** the station's own growing wait goes on growing, 570 to 2,000 ticks; a found job or any order brings the mod's own waits back.
+- **Drone stations (Compatibility tab):** the station's own growing wait goes on growing, 570 to 2,000 ticks; a found job, any order and the station's own settings (v1.0.63) bring the mod's own waits back.
 - **Drugs (SmallFast, exact):** a policy with nothing to carry is recognised first.
 
 ## Consequences

@@ -45,7 +45,7 @@ static class Test
     public static bool Yes(ref bool __result) { __result = true; return false; }
     public static bool No(ref bool __result) { __result = false; return false; }
     public static bool MapOf(ref Map __result) { __result = map; return false; }
-    static readonly Pawn drone = Raw<Pawn>(); public static bool Colonist(Pawn __instance, ref bool __result) { __result = __instance != drone; return false; }
+    static readonly Pawn drone = Raw<Pawn>(), prisoner = Raw<Pawn>(); public static bool Colonist(Pawn __instance, ref bool __result) { __result = __instance != drone && __instance != prisoner; return false; }
 
     // a kind of work: jobs wait for anybody, or for the one who may do it
     public class Kind : WorkGiver
@@ -132,6 +132,74 @@ static class Test
             }
         }
         return (kinds, searches, kinds.Sum(k => k.looks + k.refusals));
+    }
+
+    // ---------------- building (audit of v1.0.62): finishing comes before bringing material, and bringing makes the work for it. The three kinds in the game's order, its own
+    // classes; the sites and the clock are made up. Every site must be finished at the very tick it is without the memory. ----------------
+    class Site { public int needs, brought, toCome; public bool frame, building, done; public int placed, finished; public readonly Frame thing = Raw<Frame>(); }
+    static readonly List<Site> sites = new List<Site>(); static Site got; static string what;
+    static int asks;
+    static Job Take(string w, Func<Site, bool> wants) { asks++; var x = sites.FirstOrDefault(wants); if (x == null) return null; got = x; what = w; return Raw<Job>(); }
+    public class Finish : WorkGiver_ConstructFinishFrames { public override Job NonScanJob(Pawn p) => Take("finish", x => x.frame && x.brought == x.needs && !x.building && !x.done); }
+    public class ToFrames : WorkGiver_ConstructDeliverResourcesToFrames { public override Job NonScanJob(Pawn p) => Take("bring", x => x.frame && x.brought + x.toCome < x.needs); }
+    public class ToBlueprints : WorkGiver_ConstructDeliverResourcesToBlueprints { public override Job NonScanJob(Pawn p) => Take("bring", x => !x.frame && x.toCome == 0); }
+    public class Other : WorkGiver { public bool waits; public override Job NonScanJob(Pawn p) { if (!waits) return null; what = "other"; return Raw<Job>(); } }
+    static Frame made; public static bool Replace(ref bool __result, out Thing createdThing, out bool jobEnded) { __result = true; createdThing = made; jobEnded = false; return false; }
+
+    public static bool Nowhere(ref Thing __result) { __result = null; return false; }
+
+    // the game's lists of blueprints and frames change when one comes or goes, not when material goes into it
+    static void Listed(ThingRequestGroup group, Site s, bool there) { ref var l = ref ((List<Thing>[])AccessTools.Field(typeof(ListerThings), "listsByGroup").GetValue(map.listerThings))[(int)group]; l ??= new List<Thing>(); if (there) l.Add(s.thing); else l.RemoveAt(l.FindIndex(t => ReferenceEquals(t, s.thing))); }
+    static List<int> Build(int skip, int keyed, int share, int people, int walls, int materials, bool otherWork, int seed)
+    {
+        BigMapPathingMod.Settings.workSkipTicks = skip; BigMapPathingMod.Settings.workSkipKeyedTicks = keyed; BigMapPathingMod.Settings.workShareTicks = share;
+        var game = Raw<Game>(); game.tickManager = Raw<TickManager>(); Set(typeof(Current), "gameInt", game); now = 1000000; int id = 300; sites.Clear();
+        var build = Raw<WorkTypeDef>(); build.defName = "Construction"; var haul = Raw<WorkTypeDef>(); haul.defName = "Hauling";
+        WorkGiver K(WorkGiver g, WorkTypeDef t) { g.def = Raw<WorkGiverDef>(); g.def.index = (ushort)id++; g.def.workType = t; g.def.requiredCapacities = new List<PawnCapacityDef>(); g.def.priorityInType = 400 - id; return g; }
+        var order = new List<WorkGiver> { K(Raw<Finish>(), build), K(Raw<ToFrames>(), build), K(Raw<ToBlueprints>(), build), K(Raw<ToFrames>(), haul), K(Raw<ToBlueprints>(), haul), K(new Other { waits = otherWork }, haul) };
+        foreach (var g in order) g.def.scanThings = g is WorkGiver_Scanner;
+        var pawns = Enumerable.Range(1, people).Select(i => { var p = Raw<Pawn>(); p.thingIDNumber = i; p.def = Raw<ThingDef>(); p.def.race = Raw<RaceProperties>(); p.jobs = Raw<Pawn_JobTracker>(); p.workSettings = Raw<Pawn_WorkSettings>(); Set(p.workSettings, "workGiversInOrderNormal", order); Set(p.workSettings, "workGiversDirty", false); return p; }).ToList();
+        var rnd = pawns.ToDictionary(p => p, p => new Random(seed * 100 + p.thingIDNumber)); var next = pawns.ToDictionary(p => p, p => now + rnd[p].Next(300)); var job = pawns.ToDictionary(p => p, p => ("", (Site)null)); var jg = new JobGiver_Work(); int start = now + 5000;
+        while (sites.Count == 0 || sites.Any(x => !x.done))
+        {
+            now++; Ok(now < start + 200000, "building goes on"); if (now >= start + 200000) break;
+            if (now == start) for (int i = 0; i < walls; i++) { var s = new Site { needs = materials, placed = now }; sites.Add(s); Listed(ThingRequestGroup.Blueprint, s, true); WorkSkip.Blueprint_Postfix(); }
+            foreach (var p in pawns)
+            {
+                if (now < next[p]) continue;
+                var (w, x) = job[p];
+                if (w == "bring")
+                {
+                    if (!x.frame) { made = x.thing; Listed(ThingRequestGroup.Blueprint, x, false); Listed(ThingRequestGroup.BuildingFrame, x, true); Raw<Blueprint_Build>().TryReplaceWithSolidThing(p, out _, out _); x.frame = true; } // as JobDriver_HaulToContainer does it
+                    x.toCome--; if (x.needs > 0) { x.brought++; map.enrouteManager.ReleaseFor(x.thing, p); } // what costs nothing is only marked out (JobDriver_PlaceNoCostFrame)
+                }
+                else if (w == "finish") { x.done = true; x.finished = now; Listed(ThingRequestGroup.BuildingFrame, x, false); }
+                what = ""; got = null; jg.TryIssueJobPackage(p, default); job[p] = (what, got); var r = rnd[p];
+                if (what == "bring") { got.toCome++; next[p] = now + 150 + r.Next(250); } else if (what == "finish") { got.building = true; next[p] = now + 200 + r.Next(300); } else next[p] = now + (what == "other" ? 300 + r.Next(1200) : 100 + r.Next(200));
+            }
+        }
+        return sites.Select(x => x.finished - x.placed).ToList();
+    }
+
+    static string Building(Harmony h)
+    {
+        h.Patch(AccessTools.Method(typeof(Blueprint), nameof(Blueprint.TryReplaceWithSolidThing)), prefix: new HarmonyMethod(typeof(Test), nameof(Replace))); map.enrouteManager = new EnrouteManager(map); map.listerThings = new ListerThings(ListerThingsUse.Global); string said = "";
+        h.Patch(AccessTools.Method(typeof(GenClosest), nameof(GenClosest.ClosestThingReachable)), prefix: new HarmonyMethod(typeof(Test), nameof(Nowhere))); h.Patch(AccessTools.GetDeclaredMethods(typeof(TraverseParms)).Single(m => m.Name == "For" && m.GetParameters()[0].ParameterType == typeof(Pawn)), prefix: new HarmonyMethod(typeof(Test), nameof(Nothing)));
+        foreach (var (people, walls, materials, other, name) in new[] { (1, 1, 1, true, "a wall"), (1, 1, 1, false, "a wall, nothing else to do"), (1, 1, 0, true, "one that costs nothing"), (1, 1, 3, true, "three materials"), (3, 1, 3, true, "three materials, three builders"), (1, 24, 1, true, "24 walls"), (3, 24, 1, true, "24 walls, three builders") })
+        {
+            var game = new List<int>(); var balanced = new List<int>(); var max = new List<int>();
+            for (int seed = 0; seed < 60; seed++) { game.Add(Build(0, 0, 0, people, walls, materials, other, seed).Max()); balanced.Add(Build(600, 0, 0, people, walls, materials, other, seed).Max()); max.Add(Build(600, 1500, 2500, people, walls, materials, other, seed).Max()); }
+            string Of(List<int> l) { var o = l.OrderBy(x => x).ToList(); return $"{o[o.Count / 2]}/{o[^1]}"; }
+            said += $"\n    {name}: the game {Of(game)}, Balanced {Of(balanced)}, Maximum {Of(max)}";
+            Ok(game.SequenceEqual(balanced) && game.SequenceEqual(max), $"{name}: finished later with the memory: the game {Of(game)}, Balanced {Of(balanced)}, Maximum {Of(max)}");
+        }
+        // and only the building kinds are looked at again
+        BigMapPathingMod.Settings.workSkipTicks = 600; sites.Clear(); var one = Raw<Pawn>(); one.thingIDNumber = 9; one.def = Raw<ThingDef>(); one.def.race = Raw<RaceProperties>(); one.jobs = Raw<Pawn_JobTracker>(); one.workSettings = Raw<Pawn_WorkSettings>(); var type = Raw<WorkTypeDef>(); type.defName = "Hauling"; now += 100000;
+        var both = new List<WorkGiver> { Raw<ToFrames>(), new Kind { what = "" } }; for (int i = 0; i < 2; i++) { both[i].def = Raw<WorkGiverDef>(); both[i].def.index = (ushort)(320 + i); both[i].def.workType = type; both[i].def.requiredCapacities = new List<PawnCapacityDef>(); }
+        Set(one.workSettings, "workGiversInOrderNormal", both); Set(one.workSettings, "workGiversDirty", false); var plain = (Kind)both[1]; asks = 0; void Search() { now += 50; new JobGiver_Work().TryIssueJobPackage(one, default); }
+        Search(); Search(); Ok(asks == 1 && plain.looks == 1, "remembered: looked once"); map.enrouteManager.ReleaseFor(Raw<Building_Storage>(), one); Search(); Ok(asks == 1, "something put on a shelf is no building site"); map.enrouteManager.ReleaseFor(Raw<Frame>(), one); Search(); Ok(asks == 2 && plain.looks == 1, $"material for a building site: only the building kinds look again ({asks}, {plain.looks})");
+        if (Environment.GetEnvironmentVariable("SAY") != null) Console.WriteLine("  ticks from placing to finished, middle/longest:" + said);
+        return "a building is finished as soon as without the memory";
     }
 
     // ---------------- what counts as an order: areas switched on by hand or by the game; and a click ends the sharing, in its frame and the next ----------------
@@ -232,6 +300,7 @@ static class Test
     }
 
     // ---------------- drone stations without work ----------------
+    static Thing theStation;
     static string Drones(Harmony mod, string dir)
     {
         if (!File.Exists(dir + "/ProjectRimFactory.dll")) return "drone stations not tested (no ProjectRimFactory.dll)";
@@ -256,11 +325,74 @@ static class Test
         // whose area is changed: only a colonist who gets another one is an order
         var until = (Dictionary<long, int>)AccessTools.Field(typeof(WorkSkip), "until").GetValue(null); bool Order(Pawn p, Area a, bool isNew = false) { until[7] = 1; Gets(p, a, isNew); bool r = until.Count == 0; until.Clear(); return r; }
         var man = Raw<Pawn>(); Ok(!Order(drone, area, true) && !Order(drone, area), "a drone and its area"); Ok(Order(man, area) && Order(man, null) && Order(man, Raw<Area_Allowed>()), "a colonist gets another area"); var his = man.playerSettings.AreaRestrictionInPawnCurrentMap; Ok(!Order(man, his), "the same area again");
-        // the same for the buildings that wait for fuel
-        RefuelWake.Apply(mod); var waiting = (System.Collections.IDictionary)AccessTools.Field(typeof(RefuelWake), "sleeping").GetValue(null); var sleep = RuntimeHelpers.GetUninitializedObject(waiting.GetType().GetGenericArguments()[1]);
-        bool Wakes(Pawn p, Area a, bool isNew = false) { waiting[station] = sleep; Gets(p, a, isNew); bool r = waiting.Count == 0; waiting.Clear(); return r; }
-        Ok(!Wakes(drone, area, true) && !Wakes(drone, area) && !Wakes(man, his), "a drone's area, or the same one again, wakes no building"); Ok(Wakes(man, area) && Wakes(man, null), "a colonist's other area does");
+        theStation = station;
         return $"a drone station without work looks {ours} times a day instead of {mods * 60 / 57}";
+    }
+
+    // ---------------- clicks: what can change a setting is an order, in the frame after it; whatever else ends only the sharing ----------------
+    static readonly WindowStack windows = new WindowStack(); static readonly Selector selector = Raw<Selector>(); static readonly DesignatorManager designators = Raw<DesignatorManager>(); static readonly Targeter targeter = new Targeter(); static UnityEngine.KeyCode pressed; static bool mouseDown;
+    public static bool Windows(ref WindowStack __result) { __result = windows; return false; }
+    public static bool Selected(ref Selector __result) { __result = selector; return false; }
+    public static bool Designators(ref DesignatorManager __result) { __result = designators; return false; }
+    public static bool Aim(ref Targeter __result) { __result = targeter; return false; }
+    public static bool Mouse(ref UnityEngine.Vector2 __result) { __result = new UnityEngine.Vector2(50f, 50f); return false; }
+    public static bool Down(int button, ref bool __result) { __result = mouseDown && button == 0; return false; }
+    public static bool Key(UnityEngine.KeyCode key, ref bool __result) { __result = pressed == key; return false; }
+    public class Pane : Window { public override void DoWindowContents(UnityEngine.Rect r) { } } // a tab of the inspect pane, a dialog
+    static string Settings(Thing station)
+    {
+        Set(typeof(Current), "programStateInt", ProgramState.Playing);
+        var until = (Dictionary<long, int>)AccessTools.Field(typeof(WorkSkip), "until").GetValue(null); var list = new List<object>(); Set(selector, "selected", list); var open = (List<Window>)AccessTools.Field(typeof(WindowStack), "windows").GetValue(windows);
+        var building = Raw<Building>(); var person = Raw<Pawn>(); var here = new UnityEngine.Rect(0f, 0f, 100f, 100f); var there = new UnityEngine.Rect(500f, 0f, 100f, 100f);
+        Window W(WindowLayer layer, UnityEngine.Rect at, bool immediate = false) { Window w = immediate ? Raw<ImmediateWindow>() : Raw<Pane>(); w.layer = layer; w.windowRect = at; return w; }
+        // 0 nothing forgotten in the frames after, 1 everything
+        int After(object chosen, Window window, bool mouse = true, UnityEngine.KeyCode key = UnityEngine.KeyCode.None, bool overButton = false, Action act = null)
+        {
+            list.Clear(); if (chosen != null) list.Add(chosen); open.Clear(); if (window != null) open.Add(window); Set(typeof(MapGizmoUtility), "lastMouseOverGizmo", overButton ? Raw<Command_Action>() : null);
+            WorkSkip.Frame(); WorkSkip.Frame(); until[7] = 1; mouseDown = mouse; click = true; pressed = key; WorkSkip.Frame(); Ok(until.Count == 1, "not before the interface has acted"); mouseDown = click = false; pressed = 0; act?.Invoke(); WorkSkip.Frame(); int r = until.Count == 0 ? 1 : 0; until[7] = 1; WorkSkip.Frame(); Ok(until.Count == 1, "only once"); until.Clear(); return r;
+        }
+        foreach (var share in new[] { 0, 2500 }) // Balanced shares nothing, and settings count there too
+        {
+            BigMapPathingMod.Settings.workShareTicks = share;
+            Ok(After(null, null) == 0, "a click on the map"); Ok(After(building, null) == 0, "a click on the map with a building selected"); Ok(After(person, W(WindowLayer.GameUI, here)) == 0, "a tab of a colonist"); Ok(After(null, W(WindowLayer.GameUI, here)) == 0, "a main tab");
+            Window animals = Raw<MainTabWindow_Animals>(); animals.layer = WindowLayer.GameUI; animals.windowRect = here; Ok(After(null, animals) == 1, "the table of animals"); animals.windowRect = there; Ok(After(null, animals) == 0, "beside it");
+            Ok(After(prisoner, W(WindowLayer.GameUI, here, true)) == 1, "a prisoner's tab"); Ok(After(prisoner, null, overButton: true) == 1, "a mech's button"); Ok(After(prisoner, null) == 0, "a click on the map with a prisoner selected");
+            Ok(After(building, W(WindowLayer.GameUI, here, true)) == 1, "a tab of a building"); Ok(After(Raw<Zone_Stockpile>(), W(WindowLayer.GameUI, here, true)) == 1, "a tab of a stockpile"); Ok(After(building, W(WindowLayer.GameUI, there, true)) == 0, "beside the tab");
+            Ok(After(building, W(WindowLayer.Super, here)) == 1, "a menu of a building"); Ok(After(person, W(WindowLayer.Super, here)) == 0, "a menu of a colonist"); Ok(After(null, W(WindowLayer.Dialog, here)) == 1, "a dialog"); Ok(After(null, W(WindowLayer.Dialog, here, true)) == 0, "a label drawn over the map");
+            Ok(After(building, null, overButton: true) == 1, "a button of a building"); Ok(After(person, null, overButton: true) == 0, "a button of a colonist");
+            Ok(After(null, W(WindowLayer.Dialog, there), mouse: false, key: UnityEngine.KeyCode.Return) == 1, "Enter in a dialog"); Ok(After(null, W(WindowLayer.Dialog, there), mouse: false, key: UnityEngine.KeyCode.W) == 0, "the camera key while a dialog is open"); Ok(After(building, null, mouse: false, key: UnityEngine.KeyCode.Return) == 0, "Enter without a dialog");
+            Ok(After(building, null, mouse: false, key: UnityEngine.KeyCode.F, act: () => new Command_Action { action = () => { } }.ProcessInput(null)) == 1, "a button by its key"); Ok(After(person, null, mouse: false, act: () => new Command_Action { action = () => { } }.ProcessInput(null)) == 0, "a colonist's button by its key");
+            Set(designators, "selectedDesignator", Raw<Designator_Cancel>()); Ok(After(null, null) == 1, "placing something on the map"); Set(designators, "selectedDesignator", null); Set(targeter, "action", (Action<LocalTargetInfo>)(_ => { })); Ok(After(null, null) == 1, "aiming at something"); Set(targeter, "action", null);
+        }
+        if (station != null)
+        {
+            var wait = AccessTools.Field(station.GetType(), "additionJobSearchTickDelay"); int Wait(Func<int> what) { wait.SetValue(station, 1000); DroneStations.Make_Prefix(station); Ok((int)wait.GetValue(station) == 1940, "the longest wait"); Ok(what() == 1, "an order"); return (int)wait.GetValue(station); }
+            Ok(Wait(() => After(building, W(WindowLayer.GameUI, here, true))) == 1940, "another building's setting is nothing to a drone station"); Ok(Wait(() => After(station, W(WindowLayer.GameUI, here, true))) == 510, "its own setting"); Ok(Wait(() => After(station, null, overButton: true)) == 510, "its own button");
+            Set(designators, "selectedDesignator", Raw<Designator_Cancel>()); Ok(Wait(() => After(null, null)) == 510, "something placed on the map, its area perhaps"); Set(designators, "selectedDesignator", null);
+        }
+        list.Clear(); open.Clear(); return "a building's settings are orders";
+    }
+
+    // ---------------- fuel: what somebody with an allowed area doesn't find holds only in there ----------------
+    static Pawn asker; static readonly HashSet<Area> fuelIn = new HashSet<Area>(); static bool fuelOutside; static int looked;
+    public static bool Fuel(Pawn __0, ref Thing __result) { looked++; var a = (Area)AccessTools.Method(typeof(RefuelWake), "AreaOf").Invoke(null, new object[] { __0 }); __result = (a == null ? fuelOutside || fuelIn.Count > 0 : fuelIn.Contains(a)) ? Raw<Thing>() : null; return false; }
+    static readonly MethodInfo find = AccessTools.Method(typeof(RefuelWorkGiverUtility), "FindBestFuel");
+    public static bool Ask(Pawn __0, Thing __1, ref bool __result) { __result = find.Invoke(null, new object[] { __0, __1 }) != null; return false; } // of the game's question only its last part: is there fuel for him?
+    static string Refuelling(Harmony h, Harmony mod)
+    {
+        RefuelWake.Apply(mod); h.Patch(find, prefix: new HarmonyMethod(typeof(Test), nameof(Fuel))); h.Patch(AccessTools.Method(typeof(RefuelWorkGiverUtility), "CanRefuel"), prefix: new HarmonyMethod(typeof(Test), nameof(Ask)) { priority = Priority.Last }); 
+        BigMapPathingMod.Settings.refuelWake = true; BigMapPathingMod.Settings.refuelWakeTicks = 2500; var waiting = (System.Collections.IDictionary)AccessTools.Field(typeof(RefuelWake), "sleeping").GetValue(null);
+        var stove = Raw<ThingWithComps>(); stove.def = Raw<ThingDef>(); stove.thingIDNumber = 4711; Set(stove, "mapIndexOrState", (sbyte)0); var comp = new CompRefuelable { parent = stove, props = new CompProperties_Refuelable { fuelFilter = new ThingFilter() } }; Set(stove, "comps", new List<ThingComp> { comp });
+        Area A(int cells = 1) { var a = Raw<Area_Allowed>(); var g = Raw<BoolGrid>(); Set(g, "arr", new bool[100]); Set(g, "trueCountInt", cells); AccessTools.Field(typeof(Area), "innerGrid").SetValue(a, g); return a; }
+        Pawn P(Area a) { var p = Raw<Pawn>(); p.playerSettings = Raw<Pawn_PlayerSettings>(); Set(p.playerSettings, "pawn", p); Set(p.playerSettings, "allowedAreas", new Dictionary<Map, Area> { [map] = a }); return p; }
+        bool Can(Pawn p, bool forced = false) => RefuelWorkGiverUtility.CanRefuel(p, stove, forced); bool Looks(Pawn p) { int was = looked; Can(p); return looked > was; }
+        Area north = A(), south = A(), empty = A(0); Pawn anna = P(null), ben = P(north), cleo = P(north), dora = P(south), emil = P(empty);
+        fuelOutside = true; Ok(!Can(ben) && !Looks(ben) && !Looks(cleo), "no fuel in the north: nobody kept there looks again"); Ok(Can(anna) && Can(emil), "somebody who may go everywhere fetches it, also with an area that has no cells");
+        Ok(Looks(dora) && !Looks(dora) && !Looks(cleo) && Can(anna), "in the south there is none either, and Anna still finds it"); fuelIn.Add(south); Set(dora.playerSettings, "allowedAreas", new Dictionary<Map, Area> { [map] = null }); Ok(Can(dora), "another area for somebody: he looks anew by himself");
+        fuelOutside = false; fuelIn.Clear(); now += 1000; Ok(!Can(anna) && !Looks(ben) && !Looks(P(A())) && !Looks(emil), "none anywhere: nobody looks again"); now += 2400; Ok(!Looks(ben) && !Looks(anna), "the wait counts from there"); now += 200; Ok(Looks(anna), "and ends");
+        waiting.Clear(); Can(ben); now += 2000; Can(dora = P(south)); now += 600; Ok(Looks(ben), "a second area doesn't make the first one's wait longer"); waiting.Clear(); fuelIn.Add(north); Can(dora); Ok(Can(ben) && waiting.Count == 1, "found in the north, still none in the south"); Ok(!Looks(dora), "nobody of the south looks again");
+        Can(dora, true); Ok(waiting.Count == 0, "ordered: awake for everybody"); waiting.Clear(); BigMapPathingMod.Settings.refuelWake = false;
+        Ok(ErrorGuards.Refuel.Active, "refuelling switched itself off: " + ErrorGuards.Refuel.Tripped); return "no fuel in one allowed area is not no fuel anywhere";
     }
 
     public static int Run()
@@ -276,6 +408,9 @@ static class Test
         var f = Raw<WorkTypeDef>(); f.defName = "Firefighter"; WorkTypeDefOf.Firefighter = f; var d = Raw<WorkTypeDef>(); d.defName = "Doctor"; WorkTypeDefOf.Doctor = d;
         BigMapPathingMod.Settings = new BigMapPathingSettings { workSkipTicks = 600 };
         P(AccessTools.PropertyGetter(typeof(Input), "anyKeyDown"), nameof(Clicked)); P(AccessTools.Method(typeof(Input), "GetMouseButtonUp"), nameof(No));
+        // before anything that asks for them is compiled: the interface, and who keeps to his area
+        foreach (var (name, with) in new[] { ("WindowStack", nameof(Windows)), ("Selector", nameof(Selected)), ("DesignatorManager", nameof(Designators)), ("Targeter", nameof(Aim)) }) P(AccessTools.PropertyGetter(typeof(Find), name), with);
+        P(AccessTools.PropertyGetter(typeof(UI), "MousePositionOnUIInverted"), nameof(Mouse)); P(AccessTools.Method(typeof(Input), "GetMouseButtonDown"), nameof(Down)); P(AccessTools.Method(typeof(Input), "GetKeyDown", new[] { typeof(UnityEngine.KeyCode) }), nameof(Key)); P(AccessTools.PropertyGetter(typeof(Pawn_PlayerSettings), "RespectsAllowedArea"), nameof(Yes));
         long real = Limit(); WorkSkip.Sync(); Ok(WorkSkip.Status == "on", "hooked: " + WorkSkip.Status);
         var a = Play(0, 8, 4); var b = Play(2500, 8, 4);
         Ok(ErrorGuards.WorkSkip.Active, "switched itself off: " + ErrorGuards.WorkSkip.Tripped);
@@ -291,7 +426,7 @@ static class Test
         Ok(less > 0.4 && none > 0.6, $"looks saved per search: {less:P0}, kinds without work {none:P0}");
         P(AccessTools.Method(typeof(RestUtility), "CanUseBedNow"), nameof(CanUse)); P(AccessTools.Method(typeof(Thought_Situational), "RecalculateState"), nameof(Recalculate)); P(AccessTools.PropertyGetter(typeof(ModsConfig), "IdeologyActive"), nameof(No));
         var mod = new Harmony("gabri.bigmappathing.t"); P(AccessTools.Method(typeof(PawnUtility), "CanTakeDrug"), nameof(Takes)); P(AccessTools.Method(typeof(ThingOwner), "Contains", new[] { typeof(ThingDef) }), nameof(Holds));
-        string rest = Orders(h) + "; " + Beds(mod) + "; " + Moods() + "; " + Pockets(mod) + "; " + Drones(mod, "/mnt/user-data/uploads/294100/2033979700/Assemblies");
+        string rest = Orders(h) + "; " + Building(h) + "; " + Beds(mod) + "; " + Moods() + "; " + Pockets(mod) + "; " + Drones(mod, "/mnt/user-data/uploads/294100/2033979700/Assemblies") + "; " + Settings(theStation) + "; " + Refuelling(h, mod);
         Console.WriteLine($"  waits, middle/longest: alone {Table(a)}; shared {Table(b)}; looks per search {(double)a.asks / a.searches:0.0} -> {(double)b.asks / b.searches:0.0}");
         Console.WriteLine(bad == 0 ? $"worktest: with sharing {less:P0} fewer looks per search, {none:P0} fewer for kinds without work; new work waits at most {Waits(b.kinds, "rare", 1)} ticks (alone {Waits(a.kinds, "rare", 1)}); {rest}" : $"worktest: {bad} wrong");
         return bad == 0 ? 0 : 1;

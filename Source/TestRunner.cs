@@ -103,7 +103,7 @@ public static class TestRunner
         Mark("start", $"preset now: {preset} (expected: {PresetFor(k)}); map {map.Size.x}x{map.Size.z}; tick {Find.TickManager.TicksGame}");
         MemoryWatch.TestStarted();
         notes.AppendLine("Memory at the start: " + MemoryWatch.Line()); // v0.99.10
-        cleanups0 = GC.CollectionCount(0); stopped0 = GC.GetTotalPauseDuration().TotalMilliseconds;
+        tick0 = Find.TickManager.TicksGame; cleanups0 = GC.CollectionCount(0); stopped0 = GC.GetTotalPauseDuration().TotalMilliseconds;
         if (preset != PresetFor(k) && k != Kind.XRay) notes.AppendLine($"Note: the profiler preset was \"{preset}\", not \"{PresetFor(k)}\" (press that ready-made test and restart for the full data).");
         switch (k)
         {
@@ -391,7 +391,7 @@ public static class TestRunner
         Log.Message($"[BigMapPathing] Test: {what}: {detail}");
     }
 
-    private static int cleanups0; private static double stopped0;
+    private static int cleanups0, tick0; private static double stopped0;
 
     /// <summary>v1.0.61: more and more bodies are drawn in ~24 pieces instead of one small picture when zoomed far out (findings.md, 22 Dec). This names
     /// the part of the game's own condition for that picture (PawnRenderer.GetPreRenderResults) that says no.</summary>
@@ -438,7 +438,9 @@ public static class TestRunner
             sb.AppendLine("  Error guard: " + ErrorGuards.Status);
             sb.AppendLine("  Mod update watch: " + ModPins.Status);
             // v1.0.62: a memory that something wipes all the time is worth nothing, and only these numbers show it
-            sb.AppendLine().AppendLine("What the speed-ups did:");
+            // v1.0.63: these numbers are never set back. With the ticks they were counted in they can be read as a rate
+            int tick = Find.TickManager?.TicksGame ?? 0;
+            sb.AppendLine().AppendLine($"What the speed-ups did since the game program was started (this colony loaded {tick - BigMapPathingMod.LoadedAt:N0} ticks ago, this test began {tick - tick0:N0} ticks ago):");
             try { foreach (string line in BigMapPathingMod.StatusLines()) sb.AppendLine("  " + line); } catch (Exception e) { sb.AppendLine("  " + e); }
             sb.AppendLine().AppendLine("Standing aside for other mods:");
             sb.AppendLine("  Rewrites: " + Rewrites.Status);

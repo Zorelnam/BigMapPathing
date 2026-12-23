@@ -11,7 +11,8 @@ Our own test said 55% fewer looks, because the made-up colony has no drones. The
 
 ## Decision
 - The status lines of the Tools tab (`BigMapPathingMod.StatusLines`) go into every test summary (test_*.txt, "What the speed-ups did"): looks left out, buildings and bills asleep, drone stations' waits, world, people and colonist bar drawn again.
-- A memory that orders wipe counts them by kind (`WorkSkip.Counts`: designations, blueprints, bills, research, things allowed, zones, painted areas, colonists' areas).
+- The counts run since the game program was started and are never set back. The headline says so and gives the ticks since the colony was loaded and since the test began (v1.0.63), so they can be read as rates. They count looks, not time: a look that costs 2 ms counts as much as one of 37 us (`work_givers.csv` has the time).
+- A memory that orders wipe counts them by kind (`WorkSkip.Counts`: designations, blueprints, bills, research, things allowed, zones, painted areas, colonists' areas, settings).
 - Before hooking an event that resets something: who fires it by itself, in the game and in the active mods? Compare with the old value; look at whose it is.
 - A test of a feature for another mod repeats what that mod really does around our hook (its calls in their order), not only the one method we hook.
 

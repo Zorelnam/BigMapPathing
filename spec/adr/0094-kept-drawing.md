@@ -1,6 +1,6 @@
 # ADR-0094: What doesn't change on the screen stays with the engine
 
-- **Status:** Accepted (v1.0.59, 2026-12-22). Three options: `fastDrawOrder` (exact, on), `keepMapPieces` (exact by design; Maximum speed: on; off otherwise until the player had looked at it, which he has on 23 Dec, so on for everybody with the next version), `keepCorpses` (trim, off; Maximum speed: on).
+- **Status:** Accepted (v1.0.59, 2026-12-22). Three options: `fastDrawOrder` (exact, on), `keepMapPieces` (exact; on in every preset since v1.0.63, after the player had seen it work for 90 minutes; settings files from before keep what they have until a preset is pressed, ADR-0010), `keepCorpses` (trim, off; Maximum speed: on).
 
 ## Context
 Test day of v1.0.58, map zoomed all the way out over the old battlefield: 27 ms of every frame are not ticks. 474 human corpses drawn fresh in about 24 pieces each (3.9 ms), ~5,000 map pieces handed over again (3.2 ms), and then the engine goes through all

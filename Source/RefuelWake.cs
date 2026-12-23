@@ -18,17 +18,19 @@ namespace BigMapPathing;
 /// (RefuelWorkGiverUtility.CanRefuel answers "no" at once) until
 ///  - fuel it accepts appears on its map (spawned, dropped, hauled, unloaded, or a stack of it grows),
 ///  - fuel it accepts is unforbidden,
-///  - a zone changes, an allowed area is painted or a colonist's allowed area changes (who can reach what may have changed),
+///  - a zone changes or an allowed area is painted (who can reach what may have changed),
 ///  - the building is selected, or someone is ordered to refuel it (an ordered job is never skipped),
 ///  - or the wait (default 2500 ticks) is up.
 /// Not exact: fuel that becomes usable in other ways (a reservation ends, a door opens, a wall is mined) is noticed
-/// only when the wait is up, and a colonist with a different allowed area than the one that searched waits too.
+/// only when the wait is up.
+/// v1.0.63 (audit of v1.0.62): somebody who has an allowed area looks for fuel only inside it, a drone station's drones too. What he doesn't find holds only for those
+/// with the same area; what somebody without one doesn't find holds for all. So another area for somebody needs no wake-up any more: he asks anew by himself.
 /// Nothing is saved: after loading every building starts awake.
 /// </summary>
 public static class RefuelWake
 {
     private static BigMapPathingSettings S => BigMapPathingMod.Settings;
-    private sealed class Sleep { public Map map = null!; public int until; public ThingFilter filter = null!; }
+    private sealed class Sleep { public Map map = null!; public int until; public ThingFilter filter = null!; public readonly List<Area?> inside = new(1); } // the areas in which there was none; null: everywhere
     private static readonly Dictionary<Thing, Sleep> sleeping = new();
     /// <summary>v1.0.23 (audit C1-7/B10): sleepers of a removed map (a caravan camp's tents) kept that map alive.</summary>
     internal static void ForgetMap(Map map)
@@ -62,7 +64,6 @@ public static class RefuelWake
         try { h.Patch(AccessTools.Method(typeof(ForbidUtility), nameof(ForbidUtility.SetForbidden), new[] { typeof(Thing), typeof(bool), typeof(bool) }), prefix: new HarmonyMethod(typeof(RefuelWake), nameof(Forbid_Prefix)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(Forbid_Postfix))); } catch (Exception e) { Missing("unforbidding", e); }
         try { h.Patch(AccessTools.Method(typeof(Zone), nameof(Zone.AddCell)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(WakeAll_Postfix))); } catch (Exception e) { Missing("zone changes", e); }
         try { h.Patch(AccessTools.Method(typeof(Zone), nameof(Zone.RemoveCell)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(WakeAll_Postfix))); } catch (Exception e) { Missing("zone changes", e); }
-        try { h.Patch(AccessTools.PropertySetter(typeof(Pawn_PlayerSettings), nameof(Pawn_PlayerSettings.AreaRestrictionInPawnCurrentMap)), prefix: new HarmonyMethod(typeof(RefuelWake), nameof(Allowed_Prefix)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(Allowed_Postfix))); } catch (Exception e) { Missing("allowed-area changes", e); }
         // v1.0.23 (audit C1-15): Area.Set (virtual, the real body) instead of the one-line indexer the JIT may inline
         try { h.Patch(AccessTools.Method(typeof(Area), "Set", new[] { typeof(IntVec3), typeof(bool) }), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(AreaSet_Postfix))); } catch (Exception e) { Missing("allowed-area painting", e); }
         try { h.Patch(AccessTools.Method(typeof(Selector), nameof(Selector.Select)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(Select_Postfix))); } catch (Exception e) { Missing("selecting a building", e); }
@@ -70,7 +71,10 @@ public static class RefuelWake
 
     public struct St { public Thing? prevSearching; public bool prevNone, mine; }
 
-    public static bool CanRefuel_Prefix(Thing __1, bool __2, ref bool __result, bool __runOriginal, out St __state)
+    /// <summary>The area somebody is kept to, as the game asks for it (ForbidUtility.InAllowedArea: an empty one keeps nobody in).</summary>
+    private static Area? AreaOf(Pawn p) => p.playerSettings?.EffectiveAreaRestrictionInPawnCurrentMap is { TrueCount: > 0 } a ? a : null;
+
+    public static bool CanRefuel_Prefix(Pawn __0, Thing __1, bool __2, ref bool __result, bool __runOriginal, out St __state)
     {
         __state = new St { prevSearching = searching, prevNone = foundNone };
         Thing t = __1; bool forced = __2;
@@ -80,7 +84,7 @@ public static class RefuelWake
             if (sleeping.Count != 0 && sleeping.TryGetValue(t, out var sl))
             {
                 if (!S.refuelWake || forced || t.Destroyed || !t.Spawned || t.Map != sl.map || !Asleep(sl)) Wake(t, timedOut: S.refuelWake && !forced && !Asleep(sl));
-                else { Skipped++; __result = false; return false; }
+                else if (sl.inside.Contains(null) || sl.inside.Contains(AreaOf(__0))) { Skipped++; __result = false; return false; }
             }
             if (!S.refuelWake || forced) return true;
             searching = t; foundNone = false; __state.mine = true;
@@ -89,7 +93,7 @@ public static class RefuelWake
         catch (System.Exception e) { __state.mine = false; return ErrorGuards.Refuel.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
     }
 
-    public static Exception? CanRefuel_Finalizer(Thing __1, bool __result, St __state, Exception? __exception)
+    public static Exception? CanRefuel_Finalizer(Pawn __0, Thing __1, bool __result, St __state, Exception? __exception)
     {
         Thing t = __1;
         try
@@ -102,8 +106,14 @@ public static class RefuelWake
                 if (filter != null)
                 {
                     if (!ReferenceEquals(game, Current.Game)) { sleeping.Clear(); wakeDefs.Clear(); game = Current.Game; }
-                    sleeping[t] = new Sleep { map = t.Map, until = Find.TickManager.TicksGame + Math.Max(60, S.refuelWakeTicks), filter = filter };
-                    defsDirty = true;
+                    Area? area = AreaOf(__0);
+                    // somebody without an area found none: for all, from now on. With one: only in there, until the others' wait is over too
+                    if (area == null || !sleeping.TryGetValue(t, out var sl))
+                    {
+                        sleeping[t] = sl = new Sleep { map = t.Map, until = Find.TickManager.TicksGame + Math.Max(60, S.refuelWakeTicks), filter = filter };
+                        defsDirty = true;
+                    }
+                    sl.inside.Add(area);
                     Slept++;
                 }
             }
@@ -188,10 +198,6 @@ public static class RefuelWake
     }
 
     public static void WakeAll_Postfix() { if (sleeping.Count != 0) WakeAll(); }
-
-    // v1.0.62: a colonist gets another area (drones get theirs again once a second, see WorkSkip.NewArea)
-    public static void Allowed_Prefix(Pawn_PlayerSettings __instance, Pawn ___pawn, Area value, out bool __state) => __state = sleeping.Count != 0 && WorkSkip.NewArea(__instance, ___pawn, value);
-    public static void Allowed_Postfix(bool __state) { if (__state) WakeAll(); }
 
     // an allowed area was painted (who can reach what may have changed); the home area and others don't matter
     public static void AreaSet_Postfix(Area __instance) { if (sleeping.Count != 0 && __instance is Area_Allowed) WakeAll(); }

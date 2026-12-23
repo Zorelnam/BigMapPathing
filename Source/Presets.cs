@@ -62,7 +62,7 @@ public static class Presets
         s.earlyMothball = true;
         s.optimizeDebugMods = true; // v1.0.56 (ADR-0085)
         s.fastDeepDrill = s.fastRepairList = s.fastFireStart = s.fastQuestPick = s.fastConnectivity = s.fastStarvingScan = s.fastStarvingNearest = s.fastStarvingDiet = s.fastFuelSearch = s.fastReqApparel = s.fastPawnListGen = true; // v0.84 (Compatibility-tab patches: their own Auto mode, v0.87)
-        s.smallPathBuffers = s.fastHuntCheck = s.workScanFilter = s.fastItemAccess = s.fastMerge = s.fastHeldPawns = s.fastMoodTotal = s.fastWealthPrices = s.fastWind = s.fastHaveBuilding = s.fastDrawOrder = s.worldTurns = s.fastDrugCheck = true; // v1.0.22 exact speed-ups added after the list above
+        s.smallPathBuffers = s.fastHuntCheck = s.workScanFilter = s.fastItemAccess = s.fastMerge = s.fastHeldPawns = s.fastMoodTotal = s.fastWealthPrices = s.fastWind = s.fastHaveBuilding = s.fastDrawOrder = s.keepMapPieces = s.worldTurns = s.fastDrugCheck = true; // v1.0.22 exact speed-ups added after the list above
 
         bool bal = level >= 1, max = level >= 2;
         s.wildlifeLod = bal; s.lodInterval = 4; s.lodMoving = true; s.hostileLod = bal; s.lodDowned = bal; s.adaptiveLod = bal;
@@ -76,7 +76,7 @@ public static class Presets
         s.alertCheckMs = bal ? 250 : 0;
         s.floatMenuRefreshMs = max ? 500 : 0; // v1.0.21 right-click menu limit (player: in Maximum speed)
         s.gizmoRefreshMs = max ? 200 : 0;     // v1.0.58 (ADR-0093) command buttons kept for 0.2 s between clicks
-        s.keepMapPieces = s.keepCorpses = max;  // v1.0.59 (ADR-0094); the map pieces are exact and move to every preset once the player has seen them work
+        s.keepCorpses = max;                    // v1.0.59 (ADR-0094)
         s.keepPeopleMs = max ? 100 : 0;         // v1.0.60 (ADR-0099) trim, Maximum speed only
         s.barPictureMs = max ? 500 : bal ? 250 : 0; // v1.0.35 (ADR-0073): colonist bar as a picture, after the player's visual check
         s.plantBatch = max ? 8 : bal ? 4 : 1;
@@ -119,7 +119,7 @@ public static class Presets
         ("steadyFps", "steady 30 FPS with the rest of each frame going to TPS"), ("steadyFpsLowest", "down to {0} FPS while drawing is heavy (zoomed far out, big fights)"),
         ("handsOffFps", "hands-off mode ({0} pictures a second after 20 s without mouse or keyboard)"), ("smoothCamera", "ticks step back while the camera moves (only without steady frame rate)"),
         ("sectionsPerFrame", "at most {0} changed map sections redrawn per frame"),
-        ("keepMapPieces", "unchanged map pieces stay with the engine (new: if the map ever flickers or shows something old, switch this one off)"), ("keepCorpses", "corpses' drawing kept for up to 5 seconds"), ("keepPeopleMs", "people and animals drawn anew every {0} ms"),
+        ("keepCorpses", "corpses' drawing kept for up to 5 seconds"), ("keepPeopleMs", "people and animals drawn anew every {0} ms"),
         ("barPictureMs", "colonist bar drawn every {0} ms"), ("portraitLimit", "portraits redrawn at most once a second"), ("portraitLimitSeconds", "portraits redrawn at most every {0} s"),
         ("gizmoRefreshMs", "command buttons collected every {0} ms"), ("floatMenuRefreshMs", "right-click menu refreshed every {0} ms"), ("alertCheckMs", "alerts checked every {0} ms"),
     };

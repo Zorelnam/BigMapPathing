@@ -28,6 +28,8 @@ namespace BigMapPathing;
 /// "he has no gun") cost 1 us per job search all together, often say more about the colonist than about the map, and held new work back for nothing.
 /// Roof, snow, pollution and allowed areas count as orders. And after any click or key press nobody relies on what the others found before it.
 /// Project RimFactory's drones no longer count as an order once a second: on the player's colony nothing of all this had ever lasted longer than that.
+/// v1.0.63 (audit of v1.0.62): now that it lasts, a builder forgot to finish what he had just brought the material for: "finish frames" comes before "bring material", so he
+/// had looked and found none. Whatever changes at a building site ends what is remembered about building sites. And settings are orders too (Frame).
 /// </summary>
 public static class WorkSkip
 {
@@ -66,6 +68,7 @@ public static class WorkSkip
     private static long dear = Stopwatch.Frequency / 100000; // 10 us; on the player's colony the quick refusals take 0.2-5 us, the others 18-2,000. The test sets its own
     private static bool touched;
     public static long SharedSkipped;
+    private static int siteAt = int.MinValue; // when a building site last got material, or a blueprint became one
 
     private static AccessTools.FieldRef<List<Thing>, int>? listVersion;
     public static long KeyedSkipped;
@@ -136,6 +139,10 @@ public static class WorkSkip
             listVersion = AccessTools.FieldRefAccess<List<Thing>, int>("_version");
         }
         catch (Exception e) { Log.Warning($"[BigMapPathing] Work search memory: \"nothing changed\" part off ({e.Message})"); listVersion = null; }
+        // v1.0.63: one kind of work makes work for another: who brings material makes a frame that wants more, or one that can be finished
+        h.Patch(AccessTools.Method(typeof(EnrouteManager), nameof(EnrouteManager.ReleaseFor)), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Brought_Postfix)));
+        h.Patch(AccessTools.Method(typeof(Blueprint), nameof(Blueprint.TryReplaceWithSolidThing)), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Begun_Postfix)));
+        h.Patch(AccessTools.Method(typeof(Command), nameof(Command.ProcessInput)), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Command_Postfix)));
         h.Patch(AccessTools.Method(typeof(JobGiver_Work), "PawnCanUseWorkGiver"),
             prefix: new HarmonyMethod(typeof(WorkSkip), nameof(CanUse_Prefix)),
             postfix: new HarmonyMethod(typeof(WorkSkip), nameof(CanUse_Postfix)));
@@ -144,12 +151,13 @@ public static class WorkSkip
     // ---------------- orders ----------------
     // Counted by what they were, for the settings window and the test summary: an "order" that comes by itself all the time leaves nothing of the memory, and nobody
     // notices. That happened twice: every split stack was "allowed" again (until v1.0.25), and drones got their area again (until v1.0.62).
-    private static readonly string[] orderNames = { "designations", "blueprints", "bills", "research", "things allowed", "zones", "painted areas", "colonists' areas" };
+    private static readonly string[] orderNames = { "designations", "blueprints", "bills", "research", "things allowed", "zones", "painted areas", "colonists' areas", "settings" };
     private static readonly int[] orders = new int[orderNames.Length];
 
     private static void Order(int kind)
     {
-        DroneStations.Order(); keyed.Clear(); nothing.Clear();
+        if (kind != Setting) DroneStations.Order(); // a setting: only when it is a station's own (Frame)
+        keyed.Clear(); nothing.Clear();
         if (until.Count > 0) { until.Clear(); orders[kind]++; }
     }
 
@@ -164,7 +172,7 @@ public static class WorkSkip
 
     /// <summary>A colonist gets another allowed area. Only then: Project RimFactory gives every drone its station's area once a second, and to each drone a station makes
     /// to look for work, so with drones on the map nothing was ever remembered for longer than a second.</summary>
-    internal static bool NewArea(Pawn_PlayerSettings his, Pawn pawn, Area? area) => pawn.IsColonist && !ReferenceEquals(area, his.AreaRestrictionInPawnCurrentMap);
+    private static bool NewArea(Pawn_PlayerSettings his, Pawn pawn, Area? area) => pawn.IsColonist && !ReferenceEquals(area, his.AreaRestrictionInPawnCurrentMap);
     public static void Allowed_Prefix(Pawn_PlayerSettings __instance, Pawn ___pawn, Area value, out bool __state) => __state = NewArea(__instance, ___pawn, value);
     public static void Allowed_Postfix(bool __state) { if (__state) Order(7); }
 
@@ -181,13 +189,56 @@ public static class WorkSkip
 
     /// <summary>Once per frame, before its ticks (FrameCap). Whatever a click or a key press was, it may have made work for somebody that nobody else can see (a new
     /// attachment for one gun, a bill for one colonist): from here on three others have to look in vain again. In the frame of the click and in the next one, because the
-    /// interface acts after the ticks. With a click per second the sharing still saves 45% of the looks instead of 55% (Tests/worktest).</summary>
+    /// interface acts after the ticks. With a click per second the sharing still saves 45% of the looks instead of 55% (Tests/worktest).
+    /// v1.0.63: a click that can change a setting (what a stockpile takes, which crop, what a pod shall load, a bill switched on again) is an order: everything is forgotten in
+    /// the frame after it. There are too many such settings, in the game and in mods, to hook each of them.</summary>
     public static void Frame()
     {
-        if (BigMapPathingMod.Settings.workShareTicks <= 0) return;
-        bool now = Input.anyKeyDown || Input.GetMouseButtonUp(0) || Input.GetMouseButtonUp(1);
+        if (harmony == null) return;
+        if (set != 0) { if (set == 2 || DroneStations.Selected()) DroneStations.Order(); set = 0; Order(Setting); }
+        bool mouse = Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1) || Input.GetMouseButtonUp(0) || Input.GetMouseButtonUp(1), now = mouse || Input.anyKeyDown;
         if (now || touched) nothing.Clear();
         touched = now;
+        if (now) set = Sets(mouse);
+    }
+
+    private const int Setting = 8;
+    private static byte set; // the last frame's click can have changed: 1 a setting, 2 something on the map
+
+    /// <summary>What can the click (or key) of this frame change? A setting, when it is on a dialog, on a table of people, animals or mechs, or on a tab or button of whatever is
+    /// selected (a stockpile takes something else, a prisoner may go). Something on the map, while the player places or aims something. Not what he does with free colonists
+    /// (their tabs show, their orders are for themselves), nor a click on the map.</summary>
+    private static byte Sets(bool mouse)
+    {
+        var windows = Find.WindowStack;
+        if (!mouse) return (byte)((Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Escape)) && windows.NonImmediateDialogWindowOpen ? 1 : 0); // the keys of buttons: Command_Postfix
+        if (Find.DesignatorManager.SelectedDesignator != null || Find.Targeter.IsTargeting) return 2;
+        var w = windows.GetWindowAt(UI.MousePositionOnUIInverted);
+        return (byte)(w is MainTabWindow_PawnTable or ({ layer: WindowLayer.Dialog } and not ImmediateWindow) || (w != null || MapGizmoUtility.LastMouseOverGizmo != null) && OtherSelected() ? 1 : 0);
+    }
+
+    private static bool OtherSelected() { foreach (var o in Find.Selector.SelectedObjectsListForReading) if (o is not Pawn { IsFreeNonSlaveColonist: true }) return true; return false; }
+
+    /// <summary>A button of the selected thing, by its key as well.</summary>
+    public static void Command_Postfix() { if (set == 0 && Current.ProgramState == ProgramState.Playing && OtherSelected()) set = 1; }
+
+    /// <summary>Material was put into something that waits for it (the game keeps count of who is on the way with what, and takes him off the list here).</summary>
+    public static void Brought_Postfix(IHaulEnroute container) { if (container is Frame) siteAt = Find.TickManager.TicksGame; }
+
+    /// <summary>A blueprint became a frame (one that costs nothing can be finished at once).</summary>
+    public static void Begun_Postfix(bool __result, Thing createdThing) { if (__result && createdThing is Frame) siteAt = Find.TickManager.TicksGame; }
+
+    private static byte[] sites = Array.Empty<byte>(); // per kind of work: 1 no, 2 looks at building sites
+    private static bool AtSites(WorkGiver g)
+    {
+        int i = g.def.index;
+        if (i >= sites.Length) Array.Resize(ref sites, Math.Max(i + 1, DefDatabase<WorkGiverDef>.DefCount));
+        if (sites[i] == 0)
+        {
+            sites[i] = 1;
+            try { if (g is WorkGiver_Scanner sc && sc.PotentialWorkThingRequest.group == ThingRequestGroup.BuildingFrame) sites[i] = 2; } catch { } // another mod's kind of work that can't answer now
+        }
+        return sites[i] == 2;
     }
 
     /// <summary>v1.0.23 (audit C1-6/A5): an exception inside the search can't leave the search state set.</summary>
@@ -220,7 +271,7 @@ public static class WorkSkip
 
     public static void Issue_Prefix(JobGiver_Work __instance, Pawn pawn)
     {
-        if (!ReferenceEquals(lastGame, Current.Game)) { lastGame = Current.Game; until.Clear(); keyed.Clear(); lastMapOf.Clear(); nothing.Clear(); foundAt.Clear(); } // bugcheck: ok R6 reset on game change, not per call
+        if (!ReferenceEquals(lastGame, Current.Game)) { lastGame = Current.Game; until.Clear(); keyed.Clear(); lastMapOf.Clear(); nothing.Clear(); foundAt.Clear(); siteAt = int.MinValue; } // bugcheck: ok R6 reset on game change, not per call
         (evaluated ??= new List<WorkGiver>()).Clear();
         (refused ??= new List<WorkGiver>()).Clear();
         searchingPawn = pawn.Map != null && Active(__instance, pawn) ? pawn : null;
@@ -283,7 +334,8 @@ public static class WorkSkip
         {
             int now = Find.TickManager.TicksGame, own = BigMapPathingMod.Settings.workSkipTicks;
             long key = Key(pawn, giver);
-            bool looked = until.TryGetValue(key, out int t);
+            int since = siteAt != int.MinValue && AtSites(giver) ? siteAt : int.MinValue; // what was seen up to then no longer counts
+            bool looked = until.TryGetValue(key, out int t) && t - own > since; // if he has looked since, so have the three others whose looks count (none older than his)
             if (looked && now < t && t - now <= own)
             {
                 __result = false;
@@ -325,8 +377,9 @@ public static class WorkSkip
             var m = AccessTools.Method(g.GetType(), nameof(WorkGiver_Scanner.PotentialWorkThingsGlobal));
             ok = g.def.scanThings && !g.def.scanCells && m != null && m.DeclaringType == typeof(WorkGiver_Scanner)
                 // v1.0.23 (audit C1-13): their candidate lists (bill givers, refuelables) don't change when the
-                // ingredients or fuel they need appear elsewhere, so "list unchanged" doesn't mean "nothing changed"
-                && g is not WorkGiver_DoBill && g is not WorkGiver_Refuel;
+                // ingredients or fuel they need appear elsewhere, so "list unchanged" doesn't mean "nothing changed".
+                // v1.0.63: the same for building sites, transport pods and portals, which also get their work without a change of the list
+                && g is not (WorkGiver_DoBill or WorkGiver_Refuel or WorkGiver_ConstructFinishFrames or WorkGiver_ConstructDeliverResources or WorkGiver_LoadTransporters or WorkGiver_HaulToPortal);
             listFed[g.def] = ok;
         }
         if (!ok) return null;
