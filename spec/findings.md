@@ -572,7 +572,8 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   time outside the ticks 9.2 ms/frame (17.5). Most of the gain is outside the simulation, and the frame profile shows
   fewer pawns on screen per frame (about 9 vs 19 in the 09:06 session): the camera position saved in each copy differs,
   so the drawing gain can't be credited to the mod. Interface drawing 0.54 ms/frame (0.78); colonist bar 0.217
-  ms/frame with LFS's bar (it replaces the portraits; our picture stood aside). No errors or self-check trips.
+  ms/frame with LFS's bar (it replaces the portraits; our picture stood aside). **Corrected 2026-12-23: these two are per tick, not per
+  frame; per frame the interface was 3.0 and the bar 1.38 ms.** No errors or self-check trips.
   K7: colony mechs 15 ticking, 0.22 ms/tick (Tick 0.137 + TickInterval 0.084); IsColonyMechRequiringMechanitor 380
   calls/tick, 0.009 ms/tick (mostly ForbidUtility); door/pawn cost grid per path search 0.004 ms/tick, its per-tick
   lists 0.001: nothing worth building. The overseer CompTick row was missing (short type name; v1.0.38 uses the full
@@ -770,7 +771,7 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
 - 2026-12-22, command buttons with `gizmoRefreshMs` 200: one selected 1.8-1.9 -> 0.8-0.9 ms per frame, many selected 9.6-13.6 -> 4.4-4.8 (one window 11.2). What is left is drawing them.
 - 2026-12-22, frame rate steps (ADR-0092) work: 25 and 20 FPS zoomed out, back to 30, no hopping. Ticks get 63% of the time at 18 ms of drawing (about 45% at fixed 30 FPS), 44-45% at 27 ms.
 - 2026-12-22, **zoomed all the way out over the old battlefield, 27 ms per frame aren't ticks:** the engine 14.6 (map 12.1: draw calls sorted and copied 4.0, see-through order 1.1, items 6.9; interface 2.5), the game's map update 12.4 (things drawn fresh 7.8, of which 474 human corpses 3.9; map mesh 3.2 for ~180 sections of ~40-60 layers). Ticks cost 3.1 ms there
-  instead of 2.15 (everything counts as in view). Normal view: 6.5 ms (things 2.0, map mesh 0.3, engine's map part 1.1 at 1,055 calls, interface 2.5).
+  instead of 2.15 (**not because of the zoom, see 2026-12-23**: the zoom itself is ~0.25). Normal view: 6.5 ms (things 2.0, map mesh 0.3, engine's map part 1.1 at 1,055 calls, interface 2.5).
 - 2026-12-22, **corpses lose the game's small zoomed-out picture over a session**, in steps at the same game ticks in both sessions (58-64,500: +3,000 draw calls; 79-82,000: +2,000; 92-95,000: +2,400): 4.7 -> 8.4 us per corpse, 13,300 -> 18,900 calls. In the end all ~475 are drawn in ~24 pieces. Checked against two saves and rejected or not proven: dried out, rot stage,
   time of death, time since hauled, swimming mod, mechanite swarm. Cause unknown; v1.0.59 doesn't need it (ADR-0094).
 - 2026-12-22, quiet tick: colonists 0.80 ms, job choice 0.246, mood 0.113, sleeping colonists 19 us each (the bed check 6.6): asking it every 15 ticks would give ~1.6% on average.
@@ -781,3 +782,18 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
 - 2026-12-22, a synchronous wait worth knowing: drawing one of the game's small pawn pictures (CameraTextureBaker.RecordAndSubmit) waits for the graphics card every time.
 - 2026-12-22, kept drawing outside the game on the engine's real classes (182 map sections, 475 corpses in 24 pieces, 1,500 other calls = 18,600): 19-22 ms per frame -> 3.1-3.4, no garbage; the walk 0.55, the list 1.1, the 1,500 fresh calls and the rest 1.3.
 - 2026-12-22, **my mistake:** while looking for what touches corpses I searched the DLLs of all active mods for names of game methods, Kindred's among them. Its author allows no AI use of any kind, and our rule is to only time it from outside. Nothing found in it was used; leave its folder out of every search.
+- 2026-12-23, **what makes ticks dearer on the test day's second evening** (both sessions, same game ticks compared): from ~hour 21 of day 2 a tick costs 3.0-3.5 ms instead of 2.0-2.5, zoomed in or out. RimFactory drones out working (17-31 of them, 11 us each per tick: 0.2-0.35 ms), a small
+  fight (colonists +0.2-0.4, CE turrets +0.1), 440-670 pieces of black smoke (0.06 with CE's tracker). Zooming all the way out costs ~0.25 ms per tick by itself: every part gets 10-30% slower (the drawing in between empties the processor's caches), wild animals get full updates.
+- 2026-12-23, **the colonist bar of [LFS] UI Rethemed - Colonist Portrait costs 1.08-1.38 ms per frame** in all seven test sessions since 21 Dec: half of the game's own interface (2.4-2.6), 3.5-4% of all time at 30 FPS. ADR-0075 was decided on 0.217, which was per tick. Portrait boxes 45-53 us each,
+  0.2-0.38 ms per frame of it portraits drawn anew (one per frame and three, our limit of one per 2 s and pawn).
+- 2026-12-23, interface: 3.2 of the 7.3 ms of a normal frame (the game's OnGUI 2.2, the engine around it ~1.0). Read the engine's side (ImGuiHost, ImGuiGuiBackend, TextLayout, ImGuiDrawSnapshot): nothing wasteful like the draw call sorting; letter widths are cached, the layout is cheap, the copy at the end ~0.05 ms.
+- 2026-12-23, **people in view:** RenderPawnAt 33-52 us per pawn and frame, 118-129 us in the fights of 15 and 16 Dec (90 pawns, 11 ms per frame). The crowd of 22 Dec 17:22 (185-245 pawns): 10-12.5 ms of 20-24 per frame outside ticks, about half of it one patch of Kindred. Normal view (11-19 pawns): 0.6-0.9 ms
+  plus 0.4-0.5 for PreDrawVisibleThings.
+- 2026-12-23, **work searches:** 0.16-0.18 ms per tick in the test days, ~9 ms for an idle colonist's full search. Of the 40 dearest kinds of work 24 and 29 found nothing in the whole session and took 60% and 74% of the time. If three colonists in a row finding nothing stood for all for 600 ticks: 54-59% of the
+  search time saved (counted from work_givers.csv), 0.09-0.11 ms per tick.
+- 2026-12-23, **the world outside the map: 0.23-0.26 ms per tick, 10% of a quiet tick:** WorldPawnsTick 0.096 (six pawns awake, 323 asleep, and a walk over 567 dead ones that only looks for an error), FactionTick 0.046 (79 factions, each looks up its goodwill to count one timer), WorldObjectsHolderTick 0.047 (256 places,
+  174 settlements; none had goods or a map), ideologies 0.016 (52, our skip already in), Breaking News' mechanite swarm 0.024.
+- 2026-12-23, checked and fine: the engine's and game's DLLs all have the optimizer on (only ISharpZipLib is a Debug build), mods aren't loaded into an unloadable context, ProfilerBlock and Profiler.BeginSample are empty. Realistic Rain's puddles (0.028 ms per tick) are a 3.4 ms pass over the map every 120 ticks while the
+  ground is wet: real work.
+- 2026-12-23, **a program can record itself with .NET's own sampling profiler** (tried on .NET 10 on Linux: 40 lines, no start options; connect to the process' own diagnostics pipe, start Microsoft-DotNETCore-SampleProfiler, write the stream to a file; 11% slower while it runs; read here with TraceEvent, names and shares come out).
+  The player's coreclr.dll has the profiler and the pipe, the game ships System.IO.Pipes.dll. Not tried in the game. It stops threads at safe points, so shares of single methods can be off by a third.

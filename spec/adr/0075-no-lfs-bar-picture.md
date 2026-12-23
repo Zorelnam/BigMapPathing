@@ -16,3 +16,6 @@ updates) and would make its animations stutter.
 
 ## Consequences
 With LFS Colonist Portrait on, the bar picture stays aside. The faster option is the game's bar with the picture.
+
+## Correction (2026-12-23)
+The 0.217 above is per tick, not per frame: the bar cost 1.38 ms per frame in that same run and 1.08-1.33 in every test session since, 3.5-4% of all time at 30 FPS instead of ~0.5%. The decision stands until the player, who was told the wrong number, decides again.
