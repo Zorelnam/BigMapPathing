@@ -30,7 +30,7 @@ public static class EngineLab
     {
         new("normal start from Steam", null, ("DOTNET_gcServer", "0")),
         new("the same without the optimizer for Debug-built mods", s => s.optimizeDebugMods = false, ("DOTNET_gcServer", "0")),
-        new("server garbage collector", null, ("DOTNET_gcServer", "1"), ("DOTNET_GCHeapCount", Math.Clamp(Environment.ProcessorCount / 2, 2, 8).ToString("X"))),
+        new("server garbage collector", null, ("DOTNET_gcServer", "1"), ("DOTNET_GCHeapCount", Math.Clamp(Environment.ProcessorCount / 2, 2, 8).ToString("X")), ("DOTNET_GCNoAffinitize", "1")), // as GcTuner sets it
         new("normal start, things in view at the game's own update rate", s => s.fastViewRate = false, ("DOTNET_gcServer", "0")),
     };
     private static readonly Setup timers = new("what the other mods' own code costs (timers on, not comparable)", null, ("DOTNET_gcServer", "0"));

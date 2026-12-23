@@ -29,10 +29,10 @@
   **`drawtest` (v1.0.59)** puts a made-up, changing map through the engine's own `MapRenderFeature.CaptureFrame`, once drawn by the game's code and once with kept drawing, and compares what the render thread would draw, in order (seed in the file: change it for other maps). It fakes what needs a
   graphics card: shader layouts, mesh buffers, texture uploads. It can't tell what the picture looks like. The build needs the game folder's System.Numerics.Vectors.dll since v1.0.59.
   **v1.0.60:** `worldtest` (the world's per-tick loops both ways), `worktest` (work searches, beds, moods, drug policies, drone stations with days of made-up colony life), `peopletest` (a crowd drawn in turns through the engine's own list of draw calls), `bartest` (the engine's interface code and the game's bar code; needs `-unsafe`),
-  `xraytest` (records itself). After writing a hook, check the test too: change one line of the hook at a time and see that the test fails (that found most of the faults of v1.0.60).
+  `xraytest` (records itself). **v1.0.61:** `looktest` (the engine check, with a stand-in for the runtime's lists); `starttest` also reads the presets' tooltips and runs every code-rewriting method on code it doesn't know. 18 programs, ~2 minutes in all. After writing a hook, check the test too: change one line of the hook at a time and see that the test fails (that found most of the faults of v1.0.60).
 - `Tools/xrayread`: reads an X-ray (`dotnet build -c Release -o /tmp/xrayread` there, then `dotnet /tmp/xrayread/xrayread.dll FILE [-n 40] [-under TEXT] [-not TEXT] [-tree TEXT [-min 0.5]] [-callers TEXT]`).
 - `python3 Tools/gen_patchmap.py`: regenerates `spec/patchmap.md`.
-- `python3 Tools/bugcheck.py`: static bug finder, rules R1-R9 (`--list` explains them; Docs/bug-finder.md).
+- `python3 Tools/bugcheck.py`: static bug finder, rules R1-R10 (`--list` explains them; Docs/bug-finder.md).
 - `python3 Tools/gen_settings.py`: regenerates `spec/settings.md`.
 - IL tools (fallback; ILSpy is available since 2026-12-19, see "Decompiling mod DLLs" below): `Tools/dis.py <dll> "Type::Method"` (type = short name),
   `Tools/listtypes.py <dll> <regex>`, `Tools/members.py <dll> Type[,Type]`, `Tools/params.py`; a copy with

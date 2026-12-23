@@ -54,7 +54,9 @@ static class Test
     // ---------------- the world around it ----------------
     static int frame = 100;
     static Map map; static Camera camera; static MeshUploader uploader; static float cameraHeight = 65f; static float zoom = 30f;
+    static float seconds = 50f, perFrame = 1f / 30f; // the clock on the wall
     public static bool Frame(ref int __result) { __result = frame; return false; }
+    public static bool Seconds(ref float __result) { __result = seconds; return false; }
     public static bool MapNow(ref Map __result) { __result = map; return false; }
     public static bool CameraNow(ref Camera __result) { __result = camera; return false; }
     public static bool Yes(ref bool __result) { __result = true; return false; }
@@ -115,7 +117,7 @@ static class Test
         var h = new Harmony("test");
         void P(MethodBase m, string with) { if (m == null) throw new Exception("not found: for " + with); h.Patch(m, prefix: new HarmonyMethod(typeof(Test), with)); }
         var game = Assembly.Load("RimWorld");
-        P(AccessTools.PropertyGetter(typeof(Time), "frameCount"), nameof(Frame));
+        P(AccessTools.PropertyGetter(typeof(Time), "frameCount"), nameof(Frame)); P(AccessTools.PropertyGetter(typeof(Time), "realtimeSinceStartup"), nameof(Seconds));
         P(AccessTools.PropertyGetter(typeof(Find), "CurrentMap"), nameof(MapNow));
         P(AccessTools.PropertyGetter(typeof(CameraDriver), "MyCamera"), nameof(CameraNow));
         P(AccessTools.PropertyGetter(typeof(RimWorld.Planet.WorldRendererUtility), "DrawingMap"), nameof(Yes));
@@ -154,8 +156,8 @@ static class Test
         capture2 = AccessTools.Method(ct, "CaptureFrame");
         mod = new Harmony("gabri.bigmappathing.test");
 
-        string heights = Heights(game), pieces = Pieces(), corpses = Corpses(h);
-        Console.WriteLine($"drawtest: {heights}; {pieces}; {corpses}{(bad == 0 ? "" : "; " + bad + " WRONG")}");
+        string heights = Heights(game), pieces = Pieces(), corpses = Corpses(h), big = Big();
+        Console.WriteLine($"drawtest: {heights}; {pieces}; {corpses}; {big}{(bad == 0 ? "" : "; " + bad + " WRONG")}");
         return bad == 0 ? 0 : 1;
     }
 
@@ -237,7 +239,7 @@ static class Test
         public int before, after;
         public override void DrawLayer()
         {
-            for (int i = 0; i < before; i++) { block.SetFloat(Amount, i + 1); Graphics.DrawMesh(shared[i], Matrix4x4.identity, looks[i % looks.Length], 0, null, 0, block); }
+            for (int i = 0; i < before; i++) { block.SetFloat(Amount, i + 1); Graphics.DrawMesh(shared[i % shared.Length], Matrix4x4.identity, looks[i % looks.Length], 0, null, 0, block); }
             if (ReferenceEquals(this, broken)) throw new InvalidOperationException("broken layer");
             base.DrawLayer();
             for (int i = 0; i < after; i++) Graphics.DrawMesh(shared[i], Matrix4x4.identity, looks[(i + 3) % looks.Length], 0);
@@ -289,7 +291,7 @@ static class Test
     public static bool ViewRect(ref CellRect __result) { __result = view; return false; }
     static readonly AccessTools.FieldRef<Section, List<SectionLayer>> layersOf = AccessTools.FieldRefAccess<Section, List<SectionLayer>>("layers");
 
-    static void MakeMap(int nx, int nz)
+    static void MakeMap(int nx, int nz, Func<int, int, int> crowd = null) // crowd: how many pieces a layer of that section gets at most (0: none)
     {
         all = new Section[nx, nz];
         for (int j = 0; j < nx; j++) for (int k = 0; k < nz; k++)
@@ -299,6 +301,7 @@ static class Test
                 var layers = new List<SectionLayer> { new Plain1(s), new Shadows(s), new Conditional(s), new OwnDrawing(s), new Plain2(s), new Twice(s), new Moved(s), new Plain1(s) };
                 Set(s, "layers", layers); Set(s, "dynamic", layers.OfType<SectionLayer_Dynamic>().ToList());
                 ((Layer)layers[0]).mine = new Material(shaders[rnd.Next(5)]) { name = $"only {j} {k}" };
+                if (crowd != null) { foreach (var l in layers) for (int n = crowd(j, k); n > 0; n--) Build(l, 1); continue; }
                 foreach (var l in layers) if (rnd.Next(4) != 0) l.Regenerate();
             }
         map.info = new Verse.MapInfo { Size = new IntVec3(nx * 17, 1, nz * 17) };
@@ -339,7 +342,7 @@ static class Test
     static readonly Queue<List<(FinalDrawItem, DrawSortKey, System.Numerics.Matrix4x4, MeshDrawGeometry, MaterialBinding, bool)>> waitingFrames = new Queue<List<(FinalDrawItem, DrawSortKey, System.Numerics.Matrix4x4, MeshDrawGeometry, MaterialBinding, bool)>>();
     static List<Drawn> OneFrame(bool keep, out int kept, out int calls, bool try_ = false)
     {
-        frame++; MeshDrawSubmission.BeginFrame(null, null);
+        frame++; seconds += perFrame; MeshDrawSubmission.BeginFrame(null, null);
         foreach (var o in first) Graphics.DrawMesh(o.mesh, o.at, o.look, 0, null, 0, o.block);
         BigMapPathingMod.Settings.fastMapDraw = keep || try_; // off: the game's own DrawMapMesh runs
         brokenSeen = false;
@@ -461,18 +464,72 @@ static class Test
         return $"{frames:N0} frames of a changing map in the same order as the game's (and {pictures} pictures by a second camera), {keptItems / (double)frames:F0} of {normalCalls / (double)frames:F0} draw calls kept";
     }
 
+    // a map as big as they get, with sections that have more pieces than an equal share of the places in the frame's order
+    static string Big()
+    {
+        KeptDrawing.Clear(); vehicle = 0; first.Clear(); others.Clear(); cameraHeight = 65; secondOn = tilted = false; DrawFast.SlotWalk = null; Set(typeof(KeptDrawing), "spare", 256);
+        MakeMap(59, 59, (j, k) => j is >= 20 and < 26 && k is >= 30 and < 36 ? ((j + k) % 3 == 0 ? 60 : 12) : rnd.Next(12) == 0 ? 2 : 0);
+        int most = 0; foreach (var x in all) most = Math.Max(most, layersOf(x).Sum(l => l.subMeshes.Count));
+        long wrong = 0, keptItems = 0; const int frames = 500;
+        for (int f = 0; f < frames; f++)
+        {
+            if (f % 25 == 0) view = new CellRect(17 * (17 + rnd.Next(5)), 17 * (28 + rnd.Next(5)), 60 + rnd.Next(60), 40 + rnd.Next(40));
+            for (int n = rnd.Next(6); n > 0; n--)
+            {
+                var ls = layersOf(all[20 + rnd.Next(6), 30 + rnd.Next(6)]); var l = ls[rnd.Next(ls.Count)]; if (l.subMeshes.Count == 0) continue; var sub = l.subMeshes[rnd.Next(l.subMeshes.Count)];
+                switch (rnd.Next(5)) { case 0: Shape(sub); break; case 1: sub.disabled = !sub.disabled; break; case 2: sub.mesh = new Mesh(); Shape(sub); break; case 3: sub.renderLayer = rnd.Next(3); break; case 4: looks[rnd.Next(23)].SetColor("_Color", new Color((float)rnd.NextDouble(), 0, 1f)); break; }
+            }
+            if (f == 250) { view = new CellRect(17 * 19, 17 * 29, 120, 80); ((OwnDrawing)layersOf(all[21, 31])[3]).before = 200; } // far more than ever before, from one frame to the next: that one frame may be off
+            GlobalShaderState.SetVector(Clock, new System.Numerics.Vector4(f, 0, 2, 0));
+            var a = OneFrame(true, out int kept, out _); var b = OneFrame(false, out _, out _); keptItems += kept; if (f == 250) continue;
+            Ok(a.Count == b.Count, "big map: as many things drawn");
+            for (int i = 0; i < Math.Min(a.Count, b.Count); i++) if (!a[i].Same(b[i])) { wrong++; Ok(false, $"big map: another order"); break; }
+        }
+        Ok(KeptDrawing.G.Active, "big map: a self-check failed: " + KeptDrawing.G.Tripped);
+        Ok(keptItems > frames * 500, "big map: pieces kept: " + keptItems / frames);
+        Tight();
+        return $"a map of 59x59 sections with up to {most} pieces in one: {(wrong == 0 ? "the same order" : wrong + " of " + frames + " frames in another order")}";
+    }
+
+    // the places run out: first the sections give back what they don't use, and only a map that really has too many pieces is drawn the usual way
+    static void Tight()
+    {
+        KeptDrawing.Clear(); first.Clear(); others.Clear();
+        MakeMap(12, 12, (j, k) => rnd.Next(6)); view = new CellRect(0, 0, 204, 204);
+        OneFrame(false, out _, out _); OneFrame(true, out _, out _);
+        int tight = 0, wide = ((int[])AccessTools.Field(typeof(KeptDrawing), "room").GetValue(null)).Length; var needs = AccessTools.Method(typeof(KeptDrawing), "Needs");
+        foreach (var st in (Array)AccessTools.Field(typeof(KeptDrawing), "sections").GetValue(null)) tight += (int)needs.Invoke(null, new[] { st, layersOf((Section)st.GetType().GetField("section").GetValue(st)) });
+        Ok(wide == 144 && tight > 144 * 10, $"few places: {wide} sections need {tight}");
+        void Room(int n) { Set(typeof(KeptDrawing), "places", n); KeptDrawing.Clear(); }
+        int off = 0;
+        bool Same(bool on = true) { var a = OneFrame(on, out _, out _, true); var b = OneFrame(false, out _, out _); return a.Count == b.Count && a.Zip(b).All(p => p.First.Same(p.Second)); }
+        Room(tight * 21 / 20); // each section's first growth would take 4/3
+        for (int f = 0; f < 60; f++)
+        {
+            var l = layersOf(all[rnd.Next(12), rnd.Next(12)])[0]; if (l.subMeshes.Count > 0) Shape(l.subMeshes[rnd.Next(l.subMeshes.Count)]);
+            GlobalShaderState.SetVector(Clock, new System.Numerics.Vector4(f, 0, 2, 0));
+            if (!Same()) { off++; Ok(f < 4, "few places: another order in frame " + f); }
+        }
+        Ok(KeptDrawing.G.Active, "few places: switched off: " + KeptDrawing.G.Tripped); OneFrame(false, out _, out _); OneFrame(true, out int kept, out _); Ok(kept > 500, "few places: pieces kept: " + kept);
+        Room(tight * 9 / 10);
+        for (int f = 0; f < 6; f++) { bool same = Same(false); Ok(f < 2 || same, "too few places: another order in frame " + f); }
+        if (Environment.GetEnvironmentVariable("SAY") != null) Console.WriteLine($"few places: {tight} needed, {off} of 60 frames in another order; then {KeptDrawing.G.Tripped}");
+        Ok(KeptDrawing.G.Tripped.Contains("more pieces than the frame has places"), "too few places: " + (KeptDrawing.G.Active ? "still on" : KeptDrawing.G.Tripped));
+        Set(typeof(KeptDrawing), "places", 393216); KeptDrawing.G.Tripped = "";
+    }
+
     // a mod's own picture in the middle of a frame has everything drawn so far, and nothing is kept for a while after it
     static List<MeshDrawCommand> own; static bool wantOwn;
     static void Own(int slack = 0)
     {
-        wantOwn = true; view = new CellRect(0, 0, 60, 60);
+        wantOwn = true; view = new CellRect(0, 0, 60, 60); perFrame = 1f / 30f;
         OneFrame(true, out int kept, out _); var a = own; OneFrame(false, out _, out _); var b = own; wantOwn = false;
         Ok(kept > 20 && Math.Abs(a.Count - b.Count) <= slack, $"a mod's own picture has everything: {a.Count} of {b.Count}, {kept} kept");
         var left = new List<MeshDrawCommand>(b);
         foreach (var c in a) { int i = left.FindIndex(d => ReferenceEquals(d.Mesh, c.Mesh) && ReferenceEquals(d.Material, c.Material) && d.Matrix == c.Matrix && d.Layer == c.Layer && d.PropertyRange.Count == c.PropertyRange.Count); if (i >= 0) left.RemoveAt(i); }
         Ok(left.Count <= slack, "a mod's own picture has every piece: " + left.Count + " missing");
         OneFrame(false, out kept, out _, true); Ok(kept == 0, "nothing kept after a mod's own picture");
-        Set(typeof(KeptDrawing), "quietUntil", 0);
+        for (int i = 0; i < 580; i++) OneFrame(false, out _, out _); OneFrame(false, out kept, out _, true); Ok(kept == 0, "nothing kept 19 seconds after it"); for (int i = 0; i < 40; i++) OneFrame(false, out _, out _); // 20 seconds at 30 frames a second
         MeshDrawSubmission.CopyPendingCommands(new List<MeshDrawCommand>(), 0); OneFrame(true, out kept, out _); Ok(kept > 20, "the game's own small pictures don't count");
     }
 
@@ -538,28 +595,29 @@ static class Test
                 foreach (var phase in new[] { DrawPhase.EnsureInitialized, DrawPhase.ParallelPreDraw, DrawPhase.Draw }) twice.DynamicDrawPhaseAt(phase, new Vector3(33, 8.5f, 33));
         };
         view = new CellRect(0, 0, 60, 60);
-        int zoomedAt = -100, stale = 0, calm = 0, oddFrames = 0, frames = 3000; long byGame = 0, total = 0;
-        var changedAt = new Dictionary<Corpse, int>();
-        // which corpses may still show their old look: a change the game doesn't announce is seen at the next look, 168 frames at most
+        float zoomedAt = -100; int stale = 0, calm = 0, oddFrames = 0, frames = 3000; long byGame = 0, total = 0;
+        var changedAt = new Dictionary<Corpse, float>();
+        // which corpses may still show their old look: a change the game doesn't announce is seen at the next look, 5 seconds later at most, at any frame rate
         for (int f = 0; f < frames; f++)
         {
             state = f; bool broken = false;
+            if (f % 500 == 0) perFrame = f % 1000 == 0 ? 1f / 60f : 1f / 10f; // 30 and 5 pictures a second (every one is made twice here)
             if (rnd.Next(50) == 0) { int i = rnd.Next(corpses.Count); twice = rnd.Next(2) == 0 || i == 7 ? null : corpses[i]; }
             if (rnd.Next(60) == 0) // only a colour changes
             {
                 var c = corpses[rnd.Next(corpses.Count)]; var part = bodies[inner[c]].look.FirstOrDefault(o => o.block != null);
-                if (part != null) { part.block = new MaterialPropertyBlock(); part.block.SetColor("_Color", new Color((float)rnd.NextDouble(), 0, 1)); changedAt[c] = frame; }
+                if (part != null) { part.block = new MaterialPropertyBlock(); part.block.SetColor("_Color", new Color((float)rnd.NextDouble(), 0, 1)); changedAt[c] = seconds; }
             }
             if (rnd.Next(60) == 0) // a small picture is thrown away and made again: missing for one frame, then drawn by the game again
             {
                 var part = bodies[inner[corpses[rnd.Next(corpses.Count)]]].look.FirstOrDefault(o => !shared.Contains(o.mesh));
                 if (part != null) { UnityEngine.Object.Destroy(part.mesh); part.mesh = Fresh(); broken = true; }
             }
-            if (rnd.Next(60) == 0) { var c = corpses[rnd.Next(corpses.Count)]; Dress(bodies[inner[c]]); if (rnd.Next(2) == 0) KeptDrawing_Look(c); else changedAt[c] = frame; }
+            if (rnd.Next(60) == 0) { var c = corpses[rnd.Next(corpses.Count)]; Dress(bodies[inner[c]]); if (rnd.Next(2) == 0) KeptDrawing_Look(c); else changedAt[c] = seconds; }
             if (rnd.Next(60) == 0) { int i = rnd.Next(corpses.Count); if (i != 7) bodies[inner[corpses[i]]].at += new Vector3(1, 0, 0); }
             if (rnd.Next(15) == 0) { int i = rnd.Next(corpses.Count); if (i != 7 && !hidden.Remove(corpses[i])) hidden.Add(corpses[i]); }
             if (rnd.Next(80) == 0) { int i = rnd.Next(corpses.Count); if (i != 7 && i != 8) { hidden.Remove(corpses[i]); corpses[i] = NewCorpse(); } }
-            if (rnd.Next(100) == 0) { zoom = 11f + rnd.Next(20); zoomedAt = frame; }
+            if (rnd.Next(100) == 0) { zoom = 11f + rnd.Next(20); zoomedAt = seconds; }
             if (rnd.Next(10) == 0) looks[rnd.Next(23)].SetColor("_Color", new Color((float)rnd.NextDouble(), 0, 1f));
             GlobalShaderState.SetVector(Clock, new System.Numerics.Vector4(f, 0, 1, 0));
             drawnByGame = 0; int kept; var a = OneFrame(true, out kept, out _); byGame += drawnByGame;
@@ -569,10 +627,10 @@ static class Test
             int missing = 0, odd = 0;
             foreach (var d in a) { var key = (d.buffer, d.binding, d.queue, d.layer, d.own, d.data, d.matrix); if (left.TryGetValue(key, out int n) && n > 0) left[key] = n - 1; else if (Rests(d)) missing++; else odd++; }
             if (odd > 0) oddFrames++;
-            int lagging = changedAt.Count(kv => frame - kv.Value < 170 && corpses.Contains(kv.Key));
+            int lagging = changedAt.Count(kv => seconds - kv.Value < 5f + perFrame * 3 && corpses.Contains(kv.Key));
             if (lagging == 0) calm++;
             if (broken) lagging++;
-            if (frame - zoomedAt > 24) // every corpse is looked at again within 20 frames of another zoom
+            if (seconds - zoomedAt > 0.65f + 3 * perFrame) // every corpse is looked at again within 0.6 seconds of another zoom
             Ok(missing <= lagging * 12 && a.Count >= b.Count - lagging * 12, $"frame {f}: {missing} pieces the game wouldn't draw now ({a.Count} against {b.Count}), {lagging} corpses may lag");
             if (missing == 0) stale++; 
             for (int i = 1; i < a.Count; i++) if (a[i - 1].through && a[i].through && a[i - 1].queue == a[i].queue) Ok(a[i - 1].rank <= a[i].rank, "see-through pieces from low to high");

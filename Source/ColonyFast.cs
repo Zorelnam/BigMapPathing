@@ -51,10 +51,11 @@ public static class ColonyFast
             h.Patch(AccessTools.Method(typeof(PollutionGrid), nameof(PollutionGrid.SetPolluted)), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(Pollution_Postfix)));
             h.Patch(AccessTools.Method(typeof(CompQuality), nameof(CompQuality.SetQuality)), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(Quality_Postfix)));
             h.Patch(AccessTools.Method(typeof(Thing), nameof(Thing.SetStuffDirect)), postfix: new HarmonyMethod(typeof(ColonyFast), nameof(Stuff_Postfix)));
-            // stacks on the map that shrink without SplitOff (the game's other "stackCount -=" on spawned things)
-            h.Patch(AccessTools.Method(typeof(CompDissolution), nameof(CompDissolution.TriggerDissolutionEvent)), prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Dissolve_Prefix)));
-            h.Patch(AccessTools.Method(typeof(TendUtility), nameof(TendUtility.DoTend)), prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Tend_Prefix)));
-            h.Patch(AccessTools.Method(typeof(Verse.AI.Group.PsychicRitualToil_InvokeHorax), nameof(Verse.AI.Group.PsychicRitualToil_InvokeHorax.ConsumeRequiredOffering)), prefix: new HarmonyMethod(typeof(ColonyFast), nameof(Offering_Prefix)));
+            // stacks on the map that shrink without SplitOff (the game's other "stackCount -=" on spawned things). v1.0.61: counted after the change, as
+            // everything else here; a question asked in between kept the old answer as a new one
+            h.Patch(AccessTools.Method(typeof(CompDissolution), nameof(CompDissolution.TriggerDissolutionEvent)), finalizer: new HarmonyMethod(typeof(ColonyFast), nameof(Dissolve_Finalizer)));
+            h.Patch(AccessTools.Method(typeof(TendUtility), nameof(TendUtility.DoTend)), finalizer: new HarmonyMethod(typeof(ColonyFast), nameof(Tend_Finalizer)));
+            h.Patch(AccessTools.Method(typeof(Verse.AI.Group.PsychicRitualToil_InvokeHorax), nameof(Verse.AI.Group.PsychicRitualToil_InvokeHorax.ConsumeRequiredOffering)), finalizer: new HarmonyMethod(typeof(ColonyFast), nameof(Offering_Finalizer)));
             LongEventHandler.ExecuteWhenFinished(CheckBeautyStat); // the stat defs are loaded after this mod's constructor
         });
         tryPatch("BeautyUtility.AverageBeautyPerceptible (beauty cache)", h =>
@@ -319,9 +320,9 @@ public static class ColonyFast
     public static void Pollution_Postfix(PollutionGrid __instance, IntVec3 cell) => Bump(pollutionGridMap(__instance), cell);
     public static void Quality_Postfix(CompQuality __instance) => BumpHeld(__instance.parent);
     public static void Stuff_Postfix(Thing __instance) => BumpHeld(__instance);
-    public static void Dissolve_Prefix(ThingComp __instance) => BumpHeld(__instance.parent);
-    public static void Tend_Prefix(Medicine medicine) => BumpHeld(medicine);
-    public static void Offering_Prefix(Verse.AI.Group.PsychicRitual psychicRitual) => BumpAll(psychicRitual?.Map, storage: true);
+    public static void Dissolve_Finalizer(ThingComp __instance) => BumpHeld(__instance.parent);
+    public static void Tend_Finalizer(Medicine medicine) => BumpHeld(medicine);
+    public static void Offering_Finalizer(Verse.AI.Group.PsychicRitual psychicRitual) => BumpAll(psychicRitual?.Map, storage: true);
 
     public static void Rooms_Prefix(RegionAndRoomUpdater __instance)
     {

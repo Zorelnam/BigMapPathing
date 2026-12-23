@@ -1,6 +1,6 @@
 # ADR-0054: Pawns held in containers: walked again only after a change (replaces the goodwill-only reuse)
 
-Status: Accepted (2026-12-16, v1.0.13; supersedes the v1.0.10 goodwill-scope reuse)
+Status: Accepted (2026-12-16, v1.0.13; supersedes the v1.0.10 goodwill-scope reuse; what counts as a change made complete in v1.0.61)
 
 ## Context
 `MapPawns.AllPawnsUnspawned` walks every container on the map (`ThingOwnerUtility.GetAllThingsRecursively`), every
@@ -16,9 +16,15 @@ One generic, exact-by-design cache replaces the goodwill-only version. It is on 
 - **What counts as a change:** a global counter is bumped by any of these:
   - `ThingOwner.NotifyAdded` or `NotifyRemoved` of a Pawn or an IThingHolder;
   - `Thing.SpawnSetup` or `DeSpawn` of an IThingHolder;
-  - `Pawn_HealthTracker.SetDead` or `Notify_Resurrected`.
+  - `Pawn_HealthTracker.Notify_Resurrected`;
+  - trade ships coming and going.
+- **When it counts (v1.0.61, audit of 23 Dec):** before and after the change, also when it fails half-way. A question asked in between got the list of
+  before; counted only before the change, that list stayed. (`NotifyAdded` and `NotifyRemoved` come after the change by themselves.)
+- **Dead or alive is looked at, not counted (v1.0.61):** for everybody on the list, and for the dead the walk met outside a body. A pawn dead in a
+  container without a body is a death in progress; a mod that stops one sets the state back by hand. There are practically none, so it costs nothing.
 - **Shared list:** if a caller changed the shared result list, it is restored from the snapshot.
-- **Self-check:** a fresh walk now and then, compared with the snapshot.
+- **Self-check:** a fresh walk now and then, compared with the snapshot. A difference switches the cache off at the next question, unless a change has
+  been counted by then (the walk may have met one half-way, v1.0.61).
 - **Stand-aside:** if another mod patches the getter.
 
 No mod is named in the code.

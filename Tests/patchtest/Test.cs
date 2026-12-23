@@ -5,6 +5,8 @@
 //  - idle CE turrets (ADR-0091): which turrets skip their decision, and which never do;
 //  - plant sway (ADR-0091): after every frame the plants on the map have the value the game's own tick would have given them, others within
 //    60 frames, and the game has its list back even when its tick fails.
+//  - pawns held in containers (ADR-0054): the game's own MapPawns.AllPawnsUnspawned over boxes, bodies and pawns that come, go, die, come back
+//    (also without the game being told) and fail half-way, asked at any moment, against a plain walk.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -59,8 +61,8 @@ static class Test
         BigMapPathingMod.Settings = new BigMapPathingSettings();
         var game = Raw<Game>(); game.tickManager = Raw<TickManager>(); Set(typeof(Current), "gameInt", game);
         var mod = new Harmony("gabri.bigmappathing");
-        string buttons = Buttons(h, mod), have = Have(mod), turrets = Turrets(mod), sway = Sway(h, mod);
-        Console.WriteLine(bad == 0 ? $"patchtest: {buttons}; {have}; {turrets}; {sway}" : "patchtest: " + bad + " wrong");
+        string buttons = Buttons(h, mod), have = Have(mod), turrets = Turrets(mod), sway = Sway(h, mod), held = Held(h, mod);
+        Console.WriteLine(bad == 0 ? $"patchtest: {buttons}; {have}; {turrets}; {sway}; {held}" : "patchtest: " + bad + " wrong");
         return bad == 0 ? 0 : 1;
     }
 
@@ -163,6 +165,9 @@ static class Test
         }
         Ok(SmallFast.HaveGuard.Active && SmallFast.HaveGuard.Checks > 100, "self-check ran and passed: " + SmallFast.HaveGuard.Tripped);
         Ok(SmallFast.HaveReused > 50000, "answered from memory: " + SmallFast.HaveReused);
+        long before = SmallFast.HaveReused; // v1.0.61: two maps asked in turn keep an answer each
+        for (int i = 0; i < 1000; i++) maps[i % 2].ColonistsHaveBuilding(defs[3]);
+        Ok(SmallFast.HaveReused > before + 900, $"two maps in turn: {SmallFast.HaveReused - before} of 1000 from memory");
         // a building that changes its kind in place isn't seen by the list; the self-check must notice
         var last = maps[0]; last.allBuildingsColonist.Clear(); var odd = Raw<Building>(); odd.def = defs[0]; last.allBuildingsColonist.Add(odd);
         last.ColonistsHaveBuilding(defs[1]); odd.def = defs[1];
@@ -279,5 +284,78 @@ static class Test
         Ok(AccessTools.Field(typeof(WindManager), "plantMaterials").GetValue(null) == (object)list, "the game has its list back with two maps ticking at once");
         var away = Raw<Map>(); game.Maps.Add(away); long s0 = sets; MapTrims.MapUpdate_Postfix(away); Ok(sets == s0, "another map sets nothing");
         return $"plant sway right after every frame with {(double)perFrame / frames:F0} instead of {(double)vanillaSets / frames:F0} values set per frame";
+    }
+
+    // ---------------- pawns held in containers ----------------
+    sealed class Box : Thing, IThingHolder, IThingHolderEvents<Thing>
+    {
+        public readonly ThingOwner<Thing> inner; public bool asks;
+        public Box() { inner = new ThingOwner<Thing>(this); }
+        public ThingOwner GetDirectlyHeldThings() => inner;
+        public void GetChildHolders(List<IThingHolder> o) => ThingOwnerUtility.AppendThingHoldersFromThings(o, inner);
+        public void Notify_ItemAdded(Thing t) { if (asks) Ask(false); } // a container that reacts to what comes in, and asks
+        public void Notify_ItemRemoved(Thing t) { if (asks) Ask(false); }
+    }
+    static readonly List<Thing> spawnedHolders = new List<Thing>(); static MapPawns mapPawns; static bool failing, askInside; static int asked, wrongInside;
+    public static bool Holders(ref List<Thing> __result) { __result = spawnedHolders; return false; }
+    public static bool SpawnIt(Thing __instance) { if (askInside) Ask(true); spawnedHolders.Add(__instance); if (failing) throw new InvalidOperationException("half-way"); return false; }
+    public static bool DeSpawnIt(Thing __instance) { if (askInside) Ask(true); spawnedHolders.Remove(__instance); if (failing) throw new InvalidOperationException("half-way"); return false; }
+    public static bool Never(ref bool __result) { __result = false; return false; }
+    public static bool Nothing() => false;
+    static void Life(Pawn p, string state) => Set(p.health, "healthState", Enum.Parse(AccessTools.Field(typeof(Pawn_HealthTracker), "healthState").FieldType, state));
+    public static bool Back(Pawn_HealthTracker __instance, Pawn ___pawn) { if (askInside) Ask(true); Life(___pawn, "Mobile"); return false; }
+    static List<Pawn> Walk()
+    {
+        var res = new List<Pawn>(); var stack = new Stack<IThingHolder>(); // as the game does it
+        foreach (var top in spawnedHolders.OfType<IThingHolder>())
+        {
+            stack.Push(top);
+            while (stack.Count > 0) { var h = stack.Pop(); if (h.GetDirectlyHeldThings() is { } things) res.AddRange(things.OfType<Pawn>()); var kids = new List<IThingHolder>(); h.GetChildHolders(kids); foreach (var k in kids) stack.Push(k); }
+        }
+        res.RemoveAll(p => p.Dead); return res;
+    }
+    static void Ask(bool exact) { asked++; bool same = mapPawns.AllPawnsUnspawned.SequenceEqual(Walk()); if (exact) Ok(same, "pawns in containers: another list than a walk finds"); else if (!same) wrongInside++; }
+
+    static string Held(Harmony h, Harmony mod)
+    {
+        void P(MethodBase m, string with) => h.Patch(m, prefix: new HarmonyMethod(typeof(Test), with) { priority = Priority.Low });
+        P(AccessTools.Method(typeof(ListerThings), "ThingsInGroup"), nameof(Holders)); P(AccessTools.Method(typeof(Thing), "SpawnSetup"), nameof(SpawnIt)); P(AccessTools.Method(typeof(Thing), "DeSpawn"), nameof(DeSpawnIt)); P(AccessTools.Method(typeof(Pawn_HealthTracker), "Notify_Resurrected"), nameof(Back));
+        P(AccessTools.Method(typeof(ThingOwnerUtility), "ShouldAutoExtinguishInnerThings"), nameof(Never)); P(AccessTools.Method(typeof(ThingOwnerUtility), "ShouldRemoveDesignationsOnAddedThings"), nameof(Never)); P(AccessTools.Method(typeof(ThingOwner), "NotifyColonistBarIfColonistCorpse"), nameof(Nothing)); P(AccessTools.Method(typeof(Corpse), "NotifyColonistBar"), nameof(Nothing));
+        var map = Raw<Map>(); map.listerThings = Raw<ListerThings>(); map.passingShipManager = Raw<PassingShipManager>(); map.passingShipManager.passingShips = new List<PassingShip>(); map.components = new List<MapComponent>();
+        mapPawns = Raw<MapPawns>(); Set(mapPawns, "map", map); Set(mapPawns, "allPawnsUnspawnedResult", new List<Pawn>());
+        HeldPawnsCache.Apply(mod); Ok(!HeldPawnsCache.Aside, "pawns in containers: stands aside: " + HeldPawnsCache.AsideWhy);
+        var human = Raw<ThingDef>(); human.defName = "Human"; human.category = ThingCategory.Pawn; human.index = 1; var boxDef = Raw<ThingDef>(); boxDef.defName = "Box"; boxDef.category = ThingCategory.Building; boxDef.index = 2; var bodyDef = Raw<ThingDef>(); bodyDef.defName = "Body"; bodyDef.category = ThingCategory.Item; bodyDef.index = 3; human.stackLimit = boxDef.stackLimit = bodyDef.stackLimit = 1;
+        Set(typeof(HeldPawnsCache), "holderByDef", new sbyte[] { -1, -1, 1, 1 });
+        var rnd = new System.Random(5); int number = 0; var kind = Raw<PawnKindDef>();
+        Pawn NewPawn() { var p = Raw<Pawn>(); p.def = human; p.thingIDNumber = ++number; p.stackCount = 1; p.health = Raw<Pawn_HealthTracker>(); Set(p.health, "pawn", p); p.health.hediffSet = Raw<HediffSet>(); p.health.hediffSet.hediffs = new List<Hediff>(); p.kindDef = kind; Set(p, "mapIndexOrState", (sbyte)-1); Life(p, "Mobile"); return p; }
+        var boxes = Enumerable.Range(0, 12).Select(i => new Box { def = boxDef, thingIDNumber = 1000 + i, stackCount = 1, asks = i % 4 == 0 }).ToList(); var pawns = Enumerable.Range(0, 60).Select(_ => NewPawn()).ToList();
+        var bodies = new List<Corpse>();
+        void Try(Action a) { try { a(); } catch (InvalidOperationException e) when (e.Message == "half-way") { } }
+        for (int round = 0; round < 60000 && bad == 0; round++)
+        {
+            failing = rnd.Next(8) == 0; askInside = rnd.Next(4) == 0;
+            var box = boxes[rnd.Next(12)]; var pawn = pawns[rnd.Next(60)];
+            switch (rnd.Next(12))
+            {
+                case 0: case 1: if (pawn.holdingOwner == null) box.inner.TryAdd(pawn, false); break;
+                case 2: if (box.inner.Count > 0) box.inner.Remove(box.inner[rnd.Next(box.inner.Count)]); break;
+                case 3: Try(() => { if (spawnedHolders.Contains(box)) box.DeSpawn(); else if (box.holdingOwner == null) box.SpawnSetup(map, false); }); break;
+                case 4: { var other = boxes[rnd.Next(12)]; if (other != box && !spawnedHolders.Contains(other) && other.holdingOwner == null && box.holdingOwner == null && other.inner.Count == 0) box.inner.TryAdd(other, false); break; } // a box in a box
+                case 5: if (!pawn.Dead) pawn.health.SetDead(); break;
+                case 6: if (pawn.Dead) pawn.health.Notify_Resurrected(); break;
+                case 7: if (rnd.Next(4) == 0 && pawn.Corpse == null) Life(pawn, pawn.Dead ? rnd.Next(2) == 0 ? "Down" : "Mobile" : "Dead"); break; // a mod that stops a death half-way, or kills by hand
+                case 9: case 10: if (pawn.Dead && pawn.holdingOwner == null) { var body = new Corpse { def = bodyDef, thingIDNumber = ++number, stackCount = 1 }; body.InnerPawn = pawn; bodies.Add(body); if (rnd.Next(2) == 0) box.inner.TryAdd(body, false); else Try(() => body.SpawnSetup(map, false)); } break;
+                case 11: if (bodies.Count > 0) { var body = bodies[rnd.Next(bodies.Count)]; bodies.Remove(body); if (rnd.Next(2) == 0) body.InnerPawn.health.Notify_Resurrected(); body.InnerPawn = null; body.holdingOwner?.Remove(body); if (spawnedHolders.Contains(body)) Try(() => body.DeSpawn()); } break;
+                case 8: { var list = mapPawns.AllPawnsUnspawned; if (rnd.Next(3) == 0) list.Clear(); break; } // somebody spoils the list he was given
+            }
+            for (int n = rnd.Next(4); n > 0; n--) Ask(true);
+            Ok(HeldPawnsCache.Guard.Active, "pawns in containers: the self-check tripped: " + HeldPawnsCache.Guard.Tripped);
+        }
+        Ok(HeldPawnsCache.Reused > asked * 0.3, $"pawns in containers: {HeldPawnsCache.Reused} of {asked} walks saved");
+        // a change nobody could have seen is still found out
+        failing = askInside = false; Ask(true);
+        var secret = NewPawn(); var open = boxes.First(b => spawnedHolders.Contains(b)); ((List<Thing>)AccessTools.Field(typeof(ThingOwner<Thing>), "innerList").GetValue(open.inner)).Add(secret);
+        for (int i = 0; i < 100000 && HeldPawnsCache.Guard.Active; i++) _ = mapPawns.AllPawnsUnspawned; Ok(!HeldPawnsCache.Guard.Active, "pawns in containers: a change behind its back is noticed"); HeldPawnsCache.Guard.Tripped = "";
+        return $"pawns in containers right {asked:N0} times, {HeldPawnsCache.Reused:N0} from the last walk ({wrongInside} questions from inside a change got the list of before)";
     }
 }

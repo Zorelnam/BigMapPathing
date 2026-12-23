@@ -55,7 +55,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `CompAmmoUser.get_CurAmmoProjectile` | CeFast (postfix), CeFast (prefix), CombatProfiler (timer) |
 | `CompAmmoUser.get_SelectedAmmoProjectile` | CeFast (postfix), CeFast (prefix) |
 | `CompDeepDrill.CanDrillNow` | SmallFast (prefix) |
-| `CompDissolution.TriggerDissolutionEvent` | ColonyFast (prefix) |
+| `CompDissolution.TriggerDissolutionEvent` | ColonyFast (finalizer) |
 | `CompEggLayer.ProduceEgg` | RateLog (postfix) |
 | `CompEmergingAnimal.PostPostApplyDamage` | DaRocks (postfix) |
 | `CompFragments.Throw` | CombatProfiler (timer) |
@@ -174,7 +174,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `MapInterface.MapInterfaceOnGUI_BeforeMainTabs` | UiProfiler (timer) |
 | `MapInterface.MapInterfaceUpdate` | UiProfiler (timer) |
 | `MapPawns.DeRegisterPawn` | PawnListReuse (postfix) |
-| `MapPawns.get_AllPawnsUnspawned` | HeldPawnsCache (postfix), HeldPawnsCache (prefix) |
+| `MapPawns.get_AllPawnsUnspawned` | HeldPawnsCache (postfix), HeldPawnsCache (prefix), HeldPawnsCache (transpiler) |
 | `MapPawns.RegisterPawn` | PawnListReuse (postfix) |
 | `MapRenderFeature.CaptureFrame` | MapProfiler (timer) |
 | `MechanitorUtility.IsColonyMechRequiringMechanitor` | PawnProfiler (timer) |
@@ -197,9 +197,9 @@ features hook the same method (fine when intended; check the order/priority and 
 | `OverlayDrawer.RenderNeedsPowerOverlay` | ScreenTidy (prefix) |
 | `OverlayDrawer.RenderOutOfFuelOverlay` | ScreenTidy (prefix) |
 | `OverlayDrawer.RenderPowerOffOverlay` | ScreenTidy (prefix) |
-| `PassingShipManager.AddShip` | HeldPawnsCache (prefix) |
-| `PassingShipManager.RemoveAllShipsOfFaction` | HeldPawnsCache (prefix) |
-| `PassingShipManager.RemoveShip` | HeldPawnsCache (prefix) |
+| `PassingShipManager.AddShip` | HeldPawnsCache (finalizer), HeldPawnsCache (prefix) |
+| `PassingShipManager.RemoveAllShipsOfFaction` | HeldPawnsCache (finalizer), HeldPawnsCache (prefix) |
+| `PassingShipManager.RemoveShip` | HeldPawnsCache (finalizer), HeldPawnsCache (prefix) |
 | `PathFinder.EnsureDoorsPawnsCached` | MapProfiler (timer) |
 | `PathFinder.PathFinderTick` | Patches (postfix), Patches (prefix) |
 | `PathFinder.ScheduleBatchedPathJobs` | Patches (prefix) |
@@ -235,8 +235,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `Pawn_GuestTracker.GuestTrackerTickInterval` | PawnProfiler (timer) |
 | `Pawn_HealthTracker.HealthTick` | PawnProfiler (timer) |
 | `Pawn_HealthTracker.HealthTickInterval` | PawnProfiler (timer) |
-| `Pawn_HealthTracker.Notify_Resurrected` | HeldPawnsCache (prefix) |
-| `Pawn_HealthTracker.SetDead` | HeldPawnsCache (prefix) |
+| `Pawn_HealthTracker.Notify_Resurrected` | HeldPawnsCache (finalizer), HeldPawnsCache (prefix) |
 | `Pawn_IdeoTracker.IdeoTrackerTickInterval` | PawnProfiler (timer) |
 | `Pawn_InteractionsTracker.InteractionsTrackerTickInterval` | PawnProfiler (timer) |
 | `Pawn_InventoryTracker.InventoryTrackerTick` | PawnProfiler (timer) |
@@ -305,7 +304,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `ProjectileCE.RayCastSuppression` | CeSuppression (prefix), CombatProfiler (timer) |
 | `ProjectileCE.Tick` | CombatProfiler (timer) |
 | `ProjectileCE.TryCollideWith` | CombatProfiler (timer) |
-| `PsychicRitualToil_InvokeHorax.ConsumeRequiredOffering` | ColonyFast (prefix) |
+| `PsychicRitualToil_InvokeHorax.ConsumeRequiredOffering` | ColonyFast (finalizer) |
 | `Reachability.CanReach` | CombatProfiler (timer), PawnProfiler (timer) |
 | `RefuelWorkGiverUtility.CanRefuel` | RefuelWake (finalizer), RefuelWake (prefix) |
 | `RefuelWorkGiverUtility.FindAllFuel` | RefuelWake (postfix) |
@@ -346,21 +345,21 @@ features hook the same method (fine when intended; check the order/priority and 
 | `Sustainer.Maintain` | PawnProfiler (timer) |
 | `Targeter.TargeterOnGUI` | UiProfiler (timer) |
 | `TempTerrainManager.Tick` | FastIce (prefix) |
-| `TendUtility.DoTend` | ColonyFast (prefix) |
+| `TendUtility.DoTend` | ColonyFast (finalizer) |
 | ⚠ `TerrainGrid.DoTerrainChangedEffects` | ColonyFast (postfix), FastIce (postfix) |
 | `TerrainGrid.RemoveGravshipTerrainUnsafe` | ColonyFast (postfix) |
 | `TerrainGrid.ResetGrids` | ColonyFast (postfix) |
 | `TerrainGrid.SetUnderTerrain` | ColonyFast (postfix) |
 | `Text.CalcHeight` | TextCache (patch) |
 | `Text.CalcSize` | TextCache (patch) |
-| `Thing.DeSpawn` | HeldPawnsCache (prefix) |
+| `Thing.DeSpawn` | HeldPawnsCache (finalizer), HeldPawnsCache (prefix) |
 | `Thing.DoTick` | ThingProfiler (finalizer), ThingProfiler (prefix), TickPhases (finalizer), TickPhases (prefix) |
 | `Thing.DrawGUIOverlay` | ScreenTidy (prefix) |
 | `Thing.DynamicDrawPhase` | MapProfiler (finalizer), MapProfiler (prefix) |
 | `Thing.get_MaxTickIntervalRate` | WorldTrims (postfix) |
 | ⚠ `Thing.set_Position` | ColonyFast (prefix), NearThings (postfix) |
 | `Thing.SetStuffDirect` | ColonyFast (postfix) |
-| `Thing.SpawnSetup` | HeldPawnsCache (prefix) |
+| `Thing.SpawnSetup` | HeldPawnsCache (finalizer), HeldPawnsCache (prefix) |
 | `Thing.SplitOff` | ColonyFast (postfix) |
 | `Thing.TakeDamage` | HerdLod (postfix) |
 | ⚠ `Thing.TryAbsorbStack` | BillWake (postfix), ColonyFast (postfix), RefuelWake (postfix) |
@@ -483,7 +482,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **GameReset**: `Game.DeinitAndRemoveMap`, `MemoryUtility.ClearAllMapsAndWorld`
 - **GatherProbe**: `<every IPathFinderDataSource>.UpdateIncrementally / ComputeAll`, `GenClosest.ClosestThing_Global`
 - **GroundFast**: `GameConditionManager.DoSteadyEffects`, `SteadyEnvironmentEffects.TryDoDeteriorate`
-- **HeldPawnsCache**: `MapPawns.get_AllPawnsUnspawned`, `PassingShipManager.AddShip`, `PassingShipManager.RemoveAllShipsOfFaction`, `PassingShipManager.RemoveShip`, `Pawn_HealthTracker.Notify_Resurrected`, `Pawn_HealthTracker.SetDead`, `Thing.DeSpawn`, `Thing.SpawnSetup`, `ThingOwner.NotifyAdded`, `ThingOwner.NotifyRemoved`
+- **HeldPawnsCache**: `MapPawns.get_AllPawnsUnspawned`, `PassingShipManager.AddShip`, `PassingShipManager.RemoveAllShipsOfFaction`, `PassingShipManager.RemoveShip`, `Pawn_HealthTracker.Notify_Resurrected`, `Thing.DeSpawn`, `Thing.SpawnSetup`, `ThingOwner.NotifyAdded`, `ThingOwner.NotifyRemoved`
 - **HerdLod**: `DesignationManager.AddDesignation`, `MentalStateHandler.TryStartMentalState`, `Pawn.DeSpawn`, `Pawn_JobTracker.JobTrackerTickInterval`, `Pawn_JobTracker.StartJob`, `Selector.Select`, `Thing.TakeDamage`
 - **Hitches**: `TickManager.TickManagerUpdate`
 - **HuntCheckFast**: `CastPositionFinder.EvaluateCell`, `WorkGiver_HunterHunt.CanFindHuntingPosition`
@@ -560,8 +559,8 @@ features hook the same method (fine when intended; check the order/priority and 
 | Events.cs:30 | `h.Patch(m, postfix: new HarmonyMethod(typeof(Events), postfix))` |
 | GcEvents.cs:49 | `h.Patch(m, prefix: new HarmonyMethod(typeof(GcEvents), nameof(Collect_Prefix)))` |
 | KeptDrawing.cs:65 | `h.Patch(compute, prefix: new HarmonyMethod(typeof(DrawOrder), nameof(Compute_Prefix)))` |
-| KeptDrawing.cs:358 | `h.Patch(map, transpiler: new HarmonyMethod(typeof(KeptDrawing), nameof(Map_Transpiler)))` |
-| KeptDrawing.cs:359 | `h.Patch(cameras, prefix: new HarmonyMethod(typeof(KeptDrawing), nameof(Cameras_Prefix)), finalizer: new HarmonyMethod(typeof(KeptDrawing), nameof(Cameras_Finali` |
+| KeptDrawing.cs:359 | `h.Patch(map, transpiler: new HarmonyMethod(typeof(KeptDrawing), nameof(Map_Transpiler)))` |
+| KeptDrawing.cs:360 | `h.Patch(cameras, prefix: new HarmonyMethod(typeof(KeptDrawing), nameof(Cameras_Prefix)), finalizer: new HarmonyMethod(typeof(KeptDrawing), nameof(Cameras_Finali` |
 | LookupCounter.cs:80 | `h.Patch(m, prefix: new HarmonyMethod(p))` |
 | MapGenProfiler.cs:43 | `h.Patch(m, prefix: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Prefix)), finalizer: new HarmonyMethod(typeof(MapGenProfiler), nameof(Step_Finalizer)))` |
 | MapGenProfiler.cs:99 | `h.Patch(m, prefix: new HarmonyMethod(pre), finalizer: new HarmonyMethod(fin))` |

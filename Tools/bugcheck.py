@@ -4,7 +4,7 @@
 Scans Source/*.cs for code patterns that caused real bugs in this mod (or are known to cause them in
 Harmony mods). It reads text only: no game, no build needed. Run it from the repo root:
 
-    python3 Tools/bugcheck.py            # report (rules R1-R9), exit code 1 if anything is found
+    python3 Tools/bugcheck.py            # report (rules R1-R10), exit code 1 if anything is found
     python3 Tools/bugcheck.py --list     # list the rules
 
 To accept a finding on purpose, put  // bugcheck: ok R1  (the rule's id, optional reason after it) on the
@@ -36,6 +36,8 @@ RULES = {
           "covers GasGrid / MapDrawer / DynamicDrawManager and this mod's own small classes that hold game objects.",
     "R9": "Prefix that replaces the game's answer (sets __result, returns false) with no try/catch: an error in our "
           "code would repeat on every call. Wrap the work in try and call a Guard's Failed(e) in the catch (ADR-0067).",
+    "R10": "throw in a method that rewrites code (a transpiler). Harmony runs it again whenever any mod patches the same "
+           "method, so an error there makes that mod's patch fail. Leave the code as it is and stand aside instead.",
 }
 
 SUPPRESS = re.compile(r"//\s*bugcheck:\s*ok\s+(R\d+)")
@@ -162,6 +164,11 @@ def check_file(path):
                 add("R8", i, f"static '{n}' not in GameReset.Fields")
 
     for start, sig, name, body in methods(text):
+        # R10 (v1.0.61): the rule of audit C2-2, broken again in v1.0.60
+        if "IEnumerable<CodeInstruction>" in sig.split("(")[0] and "IEnumerable<CodeInstruction>" in sig.split("(", 1)[1] and not any("catch (" in l for l in body):
+            for k, l in enumerate(body):
+                if re.search(r"\bthrow\b", l.split("//")[0]):
+                    add("R10", start + k, f"{name}: throws")
         is_prefix = name.endswith("_Prefix") or name == "Prefix"
         if not is_prefix:
             continue

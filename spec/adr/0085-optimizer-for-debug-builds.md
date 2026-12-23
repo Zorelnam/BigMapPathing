@@ -17,7 +17,7 @@ standard .NET 10, seven of eight functions ran 1.3-6x faster with the optimizer 
 - This is not patching another mod's bug (ADR-0049): the mod works, its author only published the test build. The authors should still be told.
 - Proof in the game: `EngineCheck` looks at the runtime's own list of compiled methods (WaylithClr.SelfProfiler) for the first two minutes of play of a session, then takes itself out and
   writes one log message. It also covers what no profiler shows: other code left without the optimizer or stuck before the last level (methods with Harmony patches are counted apart), errors that
-  are thrown and caught without a log line, and stops of the whole game by reason. This is the one check of ours that runs by itself (ADR-0005): it costs next to nothing and ends.
+  are thrown and caught without a log line, and stops of the whole game by reason. This is the one check of ours that runs by itself (ADR-0005): it costs next to nothing and ends. Leaving the game cuts it short, and the next game gets a full one (v1.0.61).
   The engine settings test (ADR-0090) measures the gain with the switch off and on.
 
 ## Consequences

@@ -422,7 +422,7 @@ public class BigMapPathingSettings : ModSettings
 public class BigMapPathingMod : Mod
 {
     public static BigMapPathingSettings Settings = null!;
-    public const string ModVersion = "1.0.60";
+    public const string ModVersion = "1.0.61";
     private static int tab; // v0.42.1: 0 exact, 1 simulation, 2 world, 3 tools
     private static string lastAction = "";
 
@@ -597,19 +597,21 @@ public class BigMapPathingMod : Mod
     }
 
     // ---------------- v0.61.1 tabs by topic; each section says whether it is exact or a trim ----------------
+    private static string? balancedTip, maximumTip;
+
     private static void DrawOverview(Listing_Standard l, BigMapPathingSettings s)
     {
 
         Section(l, "Quick setup");
-        Note(l, "Presets set the (exact), (trim) and (experimental) options on the Speed, Colony, Nature, Drawing and Compatibility tabs, the world pawn options and the frame-rate tools. Vanilla-safe: no trims (a few exact-in-spirit options choose equally valid paths or cells differently, see its tooltip). Balanced: adds the trims that are hard to notice, smooth camera, portrait limit, the colonist bar as a picture and spread map redraws. Maximum speed: adds herds, loners, wander jumps, deeper mothballing, all bill speed-ups, longer work memory, and a steady 30 FPS with the rest of each frame going to TPS. Game speed caps, autosave, world size, the camera options, labels and tidy screen, the alert list and tools are left alone. Current: " + Presets.Current(s));
+        Note(l, "Presets set the options on the Speed, Colony, Nature, Drawing and Compatibility tabs, the world pawn options and the frame-rate tools. Vanilla-safe: no trims. Balanced: adds the trims that are hard to notice. Maximum speed: adds the rest and a steady 30 FPS, with what is left of each frame going to TPS. Hold the mouse over a button for everything it changes. Game speed caps, autosave, world size, the camera options, labels and tidy screen, the alert list and tools are left alone. Current: " + Presets.Current(s));
         Rect row = l.GetRect(30f);
         float bw = (row.width - 20f) / 3f;
         if (Widgets.ButtonText(new Rect(row.x, row.y, bw, 30f), "Vanilla-safe")) Presets.Apply(s, 0);
         TooltipHandler.TipRegion(new Rect(row.x, row.y, bw, 30f), "No trims: nothing is simulated less. Almost everything here gives exactly vanilla's results; a few speed-ups make equally valid choices a little differently (path estimates that account for speed and terrain, which of several reachable cells is picked, the order of an internal thing list, world pawns put to sleep a little earlier, ideologies nobody on your maps follows updating every 2000 ticks, beauty cell values remembered for up to 500 ticks only when a mod makes beauty change on its own (otherwise exact), the freezing check skipping cells that can't change, which shifts later random numbers). Fewer fish shadows changes only the picture. Untick those for strict vanilla.");
         if (Widgets.ButtonText(new Rect(row.x + bw + 10f, row.y, bw, 30f), "Balanced")) Presets.Apply(s, 1);
-        TooltipHandler.TipRegion(new Rect(row.x + bw + 10f, row.y, bw, 30f), "Exact speed-ups plus the tested light trims: off-screen wildlife, hostile and downed-pawn detail (adaptive), slower updates of far animals (every 60 ticks), wind, ground weather, work search memory (600 ticks), stored-item re-checks every 4th time, long colonist trips, alert limit 250 ms, wild plant batching 4, idle player turrets, prisoners' detail, the CE idle turret beat, starving animals' food search memory and sharing, refuelling waits until fuel appears, things in view updated at the game's off-screen rate at speed 3 and 4. Interface: portrait redraw limit (1 s), smooth camera, map redraws spread over frames (8 per frame), colonist bar redrawn every 250 ms.");
+        TooltipHandler.TipRegion(new Rect(row.x + bw + 10f, row.y, bw, 30f), balancedTip ??= "The exact speed-ups, plus the trims that are hard to notice: " + Presets.Changes(1));
         if (Widgets.ButtonText(new Rect(row.x + 2f * (bw + 10f), row.y, bw, 30f), "Maximum speed")) Presets.Apply(s, 2);
-        TooltipHandler.TipRegion(new Rect(row.x + 2f * (bw + 10f), row.y, bw, 30f), "Balanced plus every experimental option: herds (mixed species), resting loners, wander jumps, plant batching 8, bills: storage first, list search and wake-up, slow updates for visitors and colony animals, aggressive world pawn mothballing, longer work memory while nothing changed (1500 ticks), off-screen pawns don't turn to face. Interface: steady 30 FPS with the rest of each frame going to TPS, hands-off mode (5 pictures a second after 20 s without mouse or keyboard), portrait limit 2 s, map redraws 4 per frame, right-click menu refresh 500 ms, colonist bar redrawn every 500 ms.");
+        TooltipHandler.TipRegion(new Rect(row.x + 2f * (bw + 10f), row.y, bw, 30f), maximumTip ??= "Everything in Balanced, and: " + Presets.Changes(2));
         l.Gap(6f);
 
         Note(l, "Section titles say what an option does to the game: (exact) = same results as vanilla, only faster; (trim) = small, mostly off-screen changes to how the game is simulated; (experimental) = bigger simplifications, off unless you pick them. Hover any option for details.");
@@ -666,7 +668,7 @@ public class BigMapPathingMod : Mod
                 if (Widgets.RadioButtonLabeled(new Rect(r.x + i * (bw + 10f), r.y, bw, 28f), choices[i].label, cur == choices[i].fps)) s.steadyFpsTarget = choices[i].fps;
             Note(l, "    Each frame's drawing time is taken from the time ticks could use, so a lower frame rate gives more TPS (on a big colony, ~+7% at 20 FPS and ~+20% at 15 FPS against 30). Only the screen updates less often; the game itself is the same.");
             s.steadyFpsLowest = IntSlider(l, s.steadyFpsLowest < 10 ? "    While drawing is heavy: same frame rate" : $"    While drawing is heavy: the frame rate may drop to {s.steadyFpsLowest} FPS", s.steadyFpsLowest, 0, 30,
-                "With the map zoomed all the way out, or hundreds of pawns in view, drawing takes half of every frame at 30 FPS and the game runs at about half its speed. With this set, the frame rate steps down in those moments, at most to this number, until ticks have about 70% of the time again, and goes back up afterwards. You see it as a less smooth picture while zoomed far out or in a big fight at high speed. 20 is a good value: about a quarter more TPS zoomed far out, half more with 200 pawns in view (worked out from the test day of 22 Dec). Only while the game can't keep up with the chosen speed.");
+                "With the map zoomed all the way out, or hundreds of pawns in view, drawing takes half of every frame at 30 FPS and the game runs at about half its speed. With this set, the frame rate steps down in those moments, at most to this number, until ticks have about 70% of the time again, and goes back up afterwards. You see it as a less smooth picture while zoomed far out or in a big fight at high speed. 20 is a good value. How much it gives depends on how long a frame takes to draw; since v1.0.59 and v1.0.60 made the map, corpses and people cheaper to draw, it has to step down less often. Only while the game can't keep up with the chosen speed.");
             if (s.steadyFpsLowest < 10) s.steadyFpsLowest = 0;
             Note(l, "    " + FrameCap.Status);
         }
@@ -677,7 +679,7 @@ public class BigMapPathingMod : Mod
         if (s.handsOffFps == 1) s.handsOffFps = 0;
         if (s.handsOffFps > 0) s.handsOffSeconds = IntSlider(l, $"    starts after {s.handsOffSeconds} seconds", s.handsOffSeconds, 5, 120);
         Check(l, "(trim) At speed 3 and 4, things in view update as rarely as things off-screen", ref s.fastViewRate,
-            "Everything that lives or works gets a second, heavier update now and then (needs, health, skills, mood). Off-screen the game does it every 15 ticks; in view every 1 to 5 ticks, depending on the zoom, so it looks smooth at normal speed. At speed 3 and 4 you only see every 8th to 15th tick anyway, so with this on, things in view get the game's own off-screen rate there. Small effects such as smoke puffs can look a little less even. Speed 1 and 2 are unchanged, and so are shots in the air.");
+            "Everything that lives or works gets a second, heavier update now and then (needs, health, skills, mood). Off-screen the game does it every 15 ticks; in view every 1 to 5 ticks, depending on the zoom, so it looks smooth at normal speed. At speed 3 and 4 you only see every 8th to 15th tick anyway, so with this on, things in view get the game's own off-screen rate there. Small effects such as smoke puffs can look a little less even. Speed 1 and 2 are unchanged, and so are shots in the air. While the game slows itself down for a raid or another threat, it steps aside; with \"Never slow down for events\" on, the game doesn't do that, so fights at speed 3 and 4 get the off-screen rate too.");
         Check(l, "Never slow down for events", ref s.neverSlowDown,
             "Vanilla drops the game to normal speed for a few seconds when a raid or other threat starts, and speed 3 runs at half its usual rate while anything is going on. With this on, the game keeps your chosen speed. The game's own \"pause on\" settings still apply.");
         s.autosaveRealMinutes = IntSlider(l, s.autosaveRealMinutes == 0 ? "Autosave: vanilla (every N game days)" : $"Autosave: every {s.autosaveRealMinutes} minutes of real play", s.autosaveRealMinutes, 0, 60,

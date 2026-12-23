@@ -11,7 +11,7 @@ A test-day mode: "BMP-endgame" is played for 5,000 + 20,000 ticks per setup in a
 games the test starts; no file is touched. Setups, three times each in the order A B C D, D C B A, A B C D:
 - A: normal start from Steam (workstation collector), optimizer switch and ViewRate on.
 - B: A without the optimizer switch (ADR-0085).
-- C: A with the server collector (ADR-0087).
+- C: A with the server collector as the button sets it (ADR-0087; with free thread placement since v1.0.61).
 - D: A without the update rate trim (ADR-0089).
 A 13th session times the other mods' own code (ModCost: their patches and tick methods). It was last measured on 7 Dec, with other mods, on the 1000x1000 map.
 A game that starts without its variables (started by hand after a crash) is skipped, and that setup isn't tried again.

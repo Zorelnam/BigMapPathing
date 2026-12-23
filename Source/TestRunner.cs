@@ -103,6 +103,7 @@ public static class TestRunner
         Mark("start", $"preset now: {preset} (expected: {PresetFor(k)}); map {map.Size.x}x{map.Size.z}; tick {Find.TickManager.TicksGame}");
         MemoryWatch.TestStarted();
         notes.AppendLine("Memory at the start: " + MemoryWatch.Line()); // v0.99.10
+        cleanups0 = GC.CollectionCount(0); stopped0 = GC.GetTotalPauseDuration().TotalMilliseconds;
         if (preset != PresetFor(k) && k != Kind.XRay) notes.AppendLine($"Note: the profiler preset was \"{preset}\", not \"{PresetFor(k)}\" (press that ready-made test and restart for the full data).");
         switch (k)
         {
@@ -390,6 +391,22 @@ public static class TestRunner
         Log.Message($"[BigMapPathing] Test: {what}: {detail}");
     }
 
+    private static int cleanups0; private static double stopped0;
+
+    /// <summary>v1.0.61: more and more bodies are drawn in ~24 pieces instead of one small picture when zoomed far out (findings.md, 22 Dec). This names
+    /// the part of the game's own condition for that picture (PawnRenderer.GetPreRenderResults) that says no.</summary>
+    private static string Bodies()
+    {
+        static string Why(Pawn p)
+        {
+            var r = p.Drawer.renderer;
+            return !p.RaceProps.Humanlike ? "no person" : r.CurRotDrawMode == RotDrawMode.Dessicated ? "dried out" : r.CurAnimation is { } a ? "animation " + a.defName : p.Crawling ? "crawling" : p.Swimming ? "swimming"
+                : p.carryTracker?.CarriedThing != null ? "carries something" : p.CarriedBy != null ? "is carried" : p.IsPsychologicallyInvisible() ? "invisible" : "nothing";
+        }
+        var bodies = map!.listerThings.ThingsInGroup(ThingRequestGroup.Corpse).OfType<Corpse>().Where(c => c.InnerPawn != null).ToList();
+        return $"Bodies on the map: {bodies.Count}. What keeps them from the game's one small picture when zoomed far out: " + string.Join(", ", bodies.GroupBy(c => Why(c.InnerPawn)).OrderByDescending(g => g.Count()).Select(g => $"{g.Key} ({g.Count()})"));
+    }
+
     private static string WriteSummary(Kind k, string why)
     {
         try
@@ -401,10 +418,15 @@ public static class TestRunner
             if (notes.Length > 0) sb.AppendLine().Append(notes);
             sb.AppendLine($"Wildlife LOD: {(S.wildlifeLod ? $"on (every {S.lodInterval} ticks)" : "off")}; herd simulation: {(S.herdLod ? "on" : "off")}; small path buffers: {PathBuffers.Status}; faster map labels: {OverlayFast.Status}"); // v0.99.12/13
             sb.AppendLine("Memory at the end: " + MemoryWatch.Line() + $"; out-of-memory errors recorded this session: {MemoryWatch.Recorded} (oom.txt)"); // v0.99.10
+            // v1.0.61: to compare one start setting of the memory cleaner with another (ADR-0087)
+            int cleanups = GC.CollectionCount(0) - cleanups0;
+            double stopped = GC.GetTotalPauseDuration().TotalMilliseconds - stopped0;
+            sb.AppendLine($"Memory cleanups during the test: {cleanups}, which stopped the game for {stopped:N0} ms together, {stopped / Math.Max(1, cleanups):F0} ms each; {GcTuner.Running}");
             if (map != null && !map.Disposed)
             {
                 sb.AppendLine();
                 sb.AppendLine($"Map {map.Size.x}x{map.Size.z}; pawns spawned {map.mapPawns.AllPawnsSpawnedCount}; colonists {map.mapPawns.FreeColonistsSpawnedCount}; hostiles {map.mapPawns.AllPawnsSpawned.Count(p => p.HostileTo(Faction.OfPlayer) && !p.Dead && !p.Downed)}");
+                try { sb.AppendLine(Bodies()); } catch (Exception e) { sb.AppendLine("Bodies: " + e.Message); }
             }
             sb.AppendLine().AppendLine("Self-checks:");
             foreach (var g in Guard.All)

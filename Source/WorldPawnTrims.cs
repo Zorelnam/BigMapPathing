@@ -300,6 +300,9 @@ public static class WorldPawnTrims
 /// changes when a pawn or a container goes into or out of a container, a container is spawned or despawned, or a pawn
 /// dies or comes back, or a trade ship arrives or leaves; each of those counts as a change, and until the next one the
 /// last walk's list is handed back.
+/// v1.0.61 (audit of 23 Dec): a change is counted when it begins and when it ends, also when it fails half-way: a question asked in between kept the list
+/// of before under the number of after. And whether somebody died or lives again is looked at directly: for everybody on the list, and for the dead the
+/// walk met outside a body. Those are deaths in progress, and a mod that stops one doesn't use the game's own way back.
 /// Checks itself against a fresh walk now and then; stands aside if another mod patches the list.
 /// Replaces v1.0.10's goodwill-only reuse (same getter; that was the special case of "nothing changes meanwhile").
 /// </summary>
@@ -312,7 +315,10 @@ public static class HeldPawnsCache
     public static long Reused, Walks, Changes;
     private static int version;
     private static bool checking;
-    private sealed class Entry { public int version = -1; public readonly List<Pawn> snap = new(); }
+    private sealed class Entry { public int version = -1; public readonly List<Pawn> snap = new(), dead = new(); } // dead: met by the walk outside a body, and left out
+    private static readonly List<Pawn> dead = new(); // bugcheck: ok R8 emptied after each walk
+    private static bool walking;
+    private static string suspect = ""; private static int suspectAt;
     private static readonly Dictionary<MapPawns, Entry> walked = new(); // bugcheck: ok R1 keyed by map pawn trackers; GameReset empties it
     internal static void ForgetMap(Map map) { if (map.mapPawns != null) walked.Remove(map.mapPawns); } // v1.0.23 (audit C2-1/D5): a removed map stayed alive here
     private static AccessTools.FieldRef<MapPawns, List<Pawn>>? resultOf;
@@ -333,28 +339,29 @@ public static class HeldPawnsCache
         var removed = AccessTools.Method(typeof(ThingOwner), "NotifyRemoved");
         var spawn = AccessTools.Method(typeof(Thing), nameof(Thing.SpawnSetup));
         var despawn = AccessTools.Method(typeof(Thing), nameof(Thing.DeSpawn));
-        var dead = AccessTools.Method(typeof(Pawn_HealthTracker), "SetDead");
         var back = AccessTools.Method(typeof(Pawn_HealthTracker), "Notify_Resurrected");
-        if (getter == null || added == null || removed == null || spawn == null || despawn == null || dead == null || back == null) { Aside = true; AsideWhy = "the game's code looks different"; return; }
-        h.Patch(getter, prefix: new HarmonyMethod(typeof(HeldPawnsCache), nameof(Get_Prefix)) { priority = Priority.Last }, postfix: new HarmonyMethod(typeof(HeldPawnsCache), nameof(Get_Postfix)) { priority = Priority.First });
-        var item = new HarmonyMethod(typeof(HeldPawnsCache), nameof(Item_Prefix));
-        h.Patch(added, prefix: new HarmonyMethod(typeof(HeldPawnsCache), nameof(Added_Prefix)));
-        CountsAdded = true;
-        h.Patch(removed, prefix: item);
-        var holder = new HarmonyMethod(typeof(HeldPawnsCache), nameof(Holder_Prefix));
-        h.Patch(spawn, prefix: holder);
-        h.Patch(despawn, prefix: holder);
-        var any = new HarmonyMethod(typeof(HeldPawnsCache), nameof(Changed));
-        h.Patch(dead, prefix: any);
-        h.Patch(back, prefix: any);
         // review 2026-12-16: trade ships are containers of the map too (slaves for sale are pawns in them); a ship that
         // leaves takes its contents along without removing them one by one
         var shipAdd = AccessTools.Method(typeof(PassingShipManager), nameof(PassingShipManager.AddShip));
         var shipRemove = AccessTools.Method(typeof(PassingShipManager), nameof(PassingShipManager.RemoveShip));
         var shipsGone = AccessTools.Method(typeof(PassingShipManager), nameof(PassingShipManager.RemoveAllShipsOfFaction));
-        if (shipAdd != null) h.Patch(shipAdd, prefix: any);
-        if (shipRemove != null) h.Patch(shipRemove, prefix: any);
-        if (shipsGone != null) h.Patch(shipsGone, prefix: any);
+        if (getter == null || added == null || removed == null || spawn == null || despawn == null || back == null || shipAdd == null || shipRemove == null || shipsGone == null) { Aside = true; AsideWhy = "the game's code looks different"; return; }
+        h.Patch(getter, prefix: new HarmonyMethod(typeof(HeldPawnsCache), nameof(Get_Prefix)) { priority = Priority.Last }, postfix: new HarmonyMethod(typeof(HeldPawnsCache), nameof(Get_Postfix)) { priority = Priority.First },
+            transpiler: new HarmonyMethod(typeof(HeldPawnsCache), nameof(Get_Transpiler)));
+        // these two come after the change itself
+        var item = new HarmonyMethod(typeof(HeldPawnsCache), nameof(Item_Prefix));
+        h.Patch(added, prefix: new HarmonyMethod(typeof(HeldPawnsCache), nameof(Added_Prefix)));
+        CountsAdded = true;
+        h.Patch(removed, prefix: item);
+        // the others are counted before and after, also after an error
+        var holder = new HarmonyMethod(typeof(HeldPawnsCache), nameof(Holder));
+        var changed = new HarmonyMethod(typeof(HeldPawnsCache), nameof(Changed));
+        h.Patch(spawn, prefix: holder, finalizer: holder);
+        h.Patch(despawn, prefix: holder, finalizer: holder);
+        h.Patch(back, prefix: changed, finalizer: changed);
+        h.Patch(shipAdd, prefix: changed, finalizer: changed);
+        h.Patch(shipRemove, prefix: changed, finalizer: changed);
+        h.Patch(shipsGone, prefix: changed, finalizer: changed);
         void Check()
         {
             var others = LateChecks.Others(getter);
@@ -372,7 +379,7 @@ public static class HeldPawnsCache
     // v1.0.25 (audit C2-7/D21): the game's walk also goes into things whose comp holds things (transport pods,
     // shuttles, CompThingContainer buildings): ThingRequestGroup.ThingHolder = def.ThisOrAnyCompIsThingHolder()
     public static void Item_Prefix(Thing item) { if (item is Pawn || item is IThingHolder || HolderDef(item.def)) Changed(); }
-    public static void Holder_Prefix(Thing __instance) { if (__instance is IThingHolder || HolderDef(__instance.def)) Changed(); }
+    public static void Holder(Thing __instance) { if (__instance is IThingHolder || HolderDef(__instance.def)) Changed(); }
 
     // v1.0.55: also counts every thing that goes into a container, for BillScan's list of held things
     public static int ItemsAdded;
@@ -414,16 +421,41 @@ public static class HeldPawnsCache
         return true;
     }
 
-    private static bool Applies => S.fastHeldPawns && !Aside && Guard.Active && UnityData.IsInMainThread;
+    public static IEnumerable<CodeInstruction> Get_Transpiler(IEnumerable<CodeInstruction> code)
+    {
+        var list = code.ToList();
+        var asks = list.Where(c => Equals(c.operand, AccessTools.PropertyGetter(typeof(Pawn), nameof(Pawn.Dead)))).ToList();
+        if (asks.Count != 1) { Aside = true; AsideWhy = "the list leaves out the dead in another way"; return list; }
+        asks[0].opcode = System.Reflection.Emit.OpCodes.Call; asks[0].operand = AccessTools.Method(typeof(HeldPawnsCache), nameof(IsDead));
+        return list;
+    }
+
+    public static bool IsDead(Pawn p) { bool d = p.Dead; if (d && walking && p.ParentHolder is not Corpse) dead.Add(p); return d; }
+
+    private static bool StillSo(Entry e)
+    {
+        foreach (var p in e.snap) if (p.Dead) return false;
+        foreach (var p in e.dead) if (!p.Dead) return false;
+        return true;
+    }
+
+    private static bool Applies => S.fastHeldPawns && !Aside && Guard.Active;
 
     public static bool Get_Prefix(MapPawns __instance, ref List<Pawn> __result, bool __runOriginal)
     {
-        checking = false;
+        if (!UnityData.IsInMainThread) return true;
+        checking = walking = false; dead.Clear(); // bugcheck: ok R6 what a walk that failed left behind
         if (!__runOriginal || !Applies) return true;
         try
         {
-            if (!walked.TryGetValue(__instance, out var e) || e.version != version) return true;
-            if (Guard.Due()) { checking = true; return true; } // walk and compare in the postfix
+            if (suspect.Length > 0) // the last check found a difference: a change that was only just happening then has been counted by now
+            {
+                string what = suspect; suspect = "";
+                if (version == suspectAt) { Guard.Trip(what); return true; }
+            }
+            if (!walked.TryGetValue(__instance, out var e) || e.version != version) return walking = true;
+            if (!StillSo(e)) { Changes++; return walking = true; }
+            if (Guard.Due()) return checking = walking = true; // walk and compare in the postfix
             var list = resultOf!(__instance);
             if (list == null) return true;
             if (!SameList(list, e.snap)) { list.Clear(); list.AddRange(e.snap); } // a caller changed the shared list
@@ -436,19 +468,21 @@ public static class HeldPawnsCache
 
     public static void Get_Postfix(MapPawns __instance, List<Pawn> __result, bool __runOriginal)
     {
-        bool check = checking; checking = false;
+        if (!UnityData.IsInMainThread) return;
+        bool check = checking; checking = walking = false;
         if (!__runOriginal || !Applies || __result == null) return;
         try
         {
             if (!walked.TryGetValue(__instance, out var e)) walked[__instance] = e = new Entry();
             if (check && e.version == version && !SameList(e.snap, __result))
             {
-                Guard.Trip($"the pawns held in containers changed without a container change being seen ({e.snap.Count} → {__result.Count}); {Diff(e.snap, __result)}");
-                return;
+                suspect = $"the pawns held in containers changed without a container change being seen ({e.snap.Count} → {__result.Count}); {Diff(e.snap, __result)}";
+                suspectAt = version;
             }
             Walks++;
             e.version = version;
             e.snap.Clear(); e.snap.AddRange(__result);
+            e.dead.Clear(); e.dead.AddRange(dead); dead.Clear();
         }
         catch (Exception ex) { Guard.Trip("error: " + ex.Message); }
     }

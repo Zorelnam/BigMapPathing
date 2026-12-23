@@ -13,7 +13,7 @@ namespace BigMapPathing;
 
 /// <summary>
 /// v1.0.56 (ADR-0085): one look at three things no profiler shows, during the first two minutes of play of a session. Then it
-/// takes itself out and writes one log message.
+/// takes itself out and writes one log message. Leaving the game cuts it short, and the next game gets a new one (v1.0.61).
 ///  - How the runtime compiled the code that ran, from its own list: the proof that the optimizer switch (DebugBuilds) works,
 ///    and whether other code is left without the optimizer or never gets the second, faster version.
 ///  - Errors that some code throws and catches without a word. Each costs time and no log shows them.
@@ -37,6 +37,14 @@ public static class EngineCheck
     /// <summary>Once per frame (FrameCap).</summary>
     public static void Frame() => step?.Invoke();
 
+    /// <summary>From GameReset: nobody would empty the runtime's lists in the main menu.</summary>
+    public static void GameLeft()
+    {
+        if (step == null) return;
+        asked = false;
+        Look.Cut();
+    }
+
     /// <summary>Its own class, so a runtime without these lists only loses the check.</summary>
     private static class Look
     {
@@ -56,6 +64,7 @@ public static class EngineCheck
         public static void Start()
         {
             if (SelfProfiler.CaptureJitCompilations) return; // the engine's own profiler is using these lists
+            Array.Clear(levels); Array.Clear(stops); Array.Clear(stopMs); slow.Clear(); errors.Clear(); patched.Clear(); errorCount = 0;
             foreach (var m in Harmony.GetAllPatchedMethods())
                 try { patched.Add(m.MethodHandle.Value); } catch { } // bugcheck: ok R3 a method without a handle just isn't in the group
             until = UnityEngine.Time.realtimeSinceStartup + Seconds;
@@ -65,9 +74,11 @@ public static class EngineCheck
             step = Step;
         }
 
+        public static void Cut() { until = 0f; Step(); }
+
         private static void Step()
         {
-            string? stopped = null;
+            string note = until == 0f ? " (cut short: the game was left)" : "";
             inside = true; // errors made by the look itself don't count
             try
             {
@@ -89,12 +100,12 @@ public static class EngineCheck
                 }
                 if (UnityEngine.Time.realtimeSinceStartup < until) return;
             }
-            catch (Exception e) { stopped = e.Message; }
+            catch (Exception e) { note = " (stopped early: " + e.Message + ")"; }
             finally { inside = false; }
             step = null;
             SelfProfiler.CaptureJitCompilations = false;
             AppDomain.CurrentDomain.FirstChanceException -= OnError;
-            Log.Message("[BigMapPathing] Engine check, first 120 s of play" + (stopped == null ? "" : " (stopped early: " + stopped + ")") + "\n" + Report());
+            Log.Message($"[BigMapPathing] Engine check, first {Stopwatch.GetElapsedTime(from).TotalSeconds:F0} s of play{note}\n{Report()}");
         }
 
         private static void Note(in SelfProfiler.JitCompilation c)

@@ -23,7 +23,7 @@ before being called a bug. The build, bugcheck and the stand-alone tests pass; *
 ## Suspected, checked, fine
 - `MoodTotalFast` prefix without a catch: errors come through as in the game's own code.
 - BillWake / RefuelWake wake only when a stack is absorbed whole: a partial absorb leaves the rest as a new thing, which wakes them.
-- HeldPawnsCache hooks run before the change: the version is read again at the next question. The single 5 to 6 trip stays unexplained (open.md).
+- ~~HeldPawnsCache hooks run before the change: the version is read again at the next question.~~ **Wrong** (audit of 23 Dec, finding 5): a question asked between the hook and the change kept the old list under the new number. Fixed in v1.0.61. Whether it caused the single 5 to 6 trip isn't proven.
 
 ## Files read
 - Adaptive.cs

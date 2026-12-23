@@ -1,12 +1,13 @@
 # Open items (update every release)
 
-_Last updated: 2026-12-23, v1.0.60 (on main, not a release; tested outside the game only). Published last: v1.0.59 (2026-12-22, tag at de98fed). Only what is still open lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
+_Last updated: 2026-12-23, v1.0.61 (on main, not a release; tested outside the game only, like v1.0.60). Published last: v1.0.59 (2026-12-22, tag at de98fed). Only what is still open lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
 
 ## Waiting for the player
-1. **Test day on v1.0.60** ("Where the time goes on your own colony", three sessions now, ~34 min), after pressing "Maximum speed" once. First by eye, a few minutes:
+1. **Test day on v1.0.61** ("Where the time goes on your own colony", three sessions now, ~34 min), after pressing "Maximum speed" once. First by eye, a few minutes:
    - v1.0.60: do people walk as smoothly as before; do arms, weapons, auras look right at 10 steps a second; does anybody blink, lag behind or show twice (also carried, in bed, in the water, in tents, on vehicles). Does the colonist bar look and react as before (hover, fold out, drag, draft).
-   - v1.0.59, still unseen: rain, night, long play, zoomed far out: does anything flicker, lie on top of the wrong thing or go missing (map, shadows, corpses). If all is well, `keepMapPieces` becomes a normal exact speed-up (every preset).
+   - v1.0.59, still unseen: rain, night, long play, zoomed far out: does anything flicker, lie on top of the wrong thing or go missing (map, shadows, corpses). If all is well, `keepMapPieces` becomes a normal exact speed-up (every preset); what stood against it on 1000x1000 maps is fixed (v1.0.61).
    Everything can be switched off at once: "People and animals", "Corpses", "Colonist bar" on the Drawing and UI tab. Then read:
+   - test_*.txt (new in v1.0.61): "Memory cleanups during the test" (how many, ms each; before: 70-117 ms) and "Bodies on the map" (what keeps them from the game's one small picture).
    - Player.log: "Unchanged map pieces stay with the engine: on, N kinds of map layer" (or why it is off); stand-asides of "The world takes turns"; "Colonist bar: not kept".
    - speed.csv: TPS at the same game ticks as 22 Dec 18:43 (quiet 392 TPS, 2.10 ms per tick; estimate for v1.0.60: 1.8-1.85); `keptPieces`, `drawCalls`, `afterTicksMs` (zoomed all the way out 27 ms before; estimate 11).
    - profile_frame.csv: `RenderPawnAt` calls per frame (should be about a third) and what `drawn: Human` costs now; the `engine:` rows, "kept pieces put in the list", "corpses shown again".
@@ -19,8 +20,9 @@ _Last updated: 2026-12-23, v1.0.60 (on main, not a release; tested outside the g
    map component, 0.17). The next speed-ups are most likely to be found in that list. Then also: RimDark's rank component 20 us per tick, Isekai's rare tick 20 us; still in the mod list, not measured since.
 3. **"Pawns held in containers" self-check tripped once** (v1.0.53, 22 Dec 13:22:57, 5 → 6 held pawns, after 276 checks; asked by a RimFactory
    drone being made, seconds after Kindred deaths that failed half-way). First trip since v1.0.13. It switched itself off for the session, as
-   designed. Cause not known, so nothing changed but the message: v1.0.54 names the pawn and its container. Not seen in the test days of v1.0.57 and v1.0.58. Fix when it shows up again.
-4. The PC's memory speed, power plan and "memory integrity" (one read-only command, given to the player on 22 Dec): simulation speed depends on them.
+   designed. Not seen in the test days of v1.0.57 and v1.0.58. v1.0.61 closes three gaps that give exactly such a difference (audit of 23 Dec, finding 5; a death that is stopped half-way fits best). If it shows up again: the message names the pawn and its container (v1.0.54).
+4. **The memory button once more** (Tools tab, "Shorter cleanups: add the line that was missing", then a restart of the game): his file has the two lines of v1.0.56-1.0.60. Optional, small.
+5. The PC's memory speed, power plan and "memory integrity" (one read-only command, given to the player on 22 Dec): simulation speed depends on them.
 
 ## Offered on 2026-12-23
 All five were built in v1.0.60 (ADR-0095 to 0099).
@@ -76,6 +78,7 @@ PathHeatmap, RateLog, finished profilers (stat look-ups, plants), herds / wander
 ## Releases
 | Version | State |
 |---|---|
+| v1.0.61 | On main (2026-12-23): fixes from the audit of v1.0.59, tested outside the game only, no release |
 | v1.0.60 | On main (2026-12-23), tested outside the game only, no release |
 | v1.0.59 | Published 2026-12-22 (tag at de98fed; the zip on GitHub is identical to the prepared one), played ~2 minutes without errors |
 | v1.0.58 | On main, ran in the test day of 22 Dec 18:43 (two sessions, no errors), no release |

@@ -263,7 +263,7 @@ public static class SmallFast
 
     // ---------------- does the colony have a building of this kind? ----------------
     private static AccessTools.FieldRef<List<Building>, int>? listVersion;
-    private static readonly Dictionary<ThingDef, (List<Building> list, int version, bool have)> haveMemo = new(); // bugcheck: ok R1 one entry per building kind asked for
+    private static readonly Dictionary<(List<Building>, ThingDef), (int version, bool have)> haveMemo = new(); // bugcheck: ok R1 one entry per map (its list) and building kind asked for
     internal static void ForgetBuildings() => haveMemo.Clear();
 
     // __state: 0 answered from memory (or not ours), 1 the game answers and it is kept, 2 the game answers and is compared
@@ -274,7 +274,7 @@ public static class SmallFast
         try
         {
             var list = __instance.allBuildingsColonist;
-            if (!haveMemo.TryGetValue(def, out var m) || m.list != list || m.version != listVersion!(list)) { __state = 1; return true; }
+            if (!haveMemo.TryGetValue((list, def), out var m) || m.version != listVersion!(list)) { __state = 1; return true; }
             if (HaveGuard.Due()) { __state = 2; return true; }
             HaveReused++;
             __result = m.have;
@@ -286,8 +286,8 @@ public static class SmallFast
     public static void Have_Postfix(ListerBuildings __instance, ThingDef def, bool __result, int __state)
     {
         if (__state == 0) return;
-        if (__state == 2 && haveMemo.TryGetValue(def, out var m) && m.have != __result) HaveGuard.Trip($"{def.defName}: game {__result}, remembered {m.have}");
         var list = __instance.allBuildingsColonist;
-        haveMemo[def] = (list, listVersion!(list), __result);
+        if (__state == 2 && haveMemo.TryGetValue((list, def), out var m) && m.have != __result) HaveGuard.Trip($"{def.defName}: game {__result}, remembered {m.have}");
+        haveMemo[(list, def)] = (listVersion!(list), __result);
     }
 }

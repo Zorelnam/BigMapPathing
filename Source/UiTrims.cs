@@ -343,10 +343,11 @@ public static class FloatMenuLimit
         var get = AccessTools.Method(typeof(FloatMenuMakerMap), nameof(FloatMenuMakerMap.GetOptions));
         int k = list.FindIndex(c => c.Calls(frame));
         if (k < 0 || k + 2 >= list.Count || list[k + 1].opcode != System.Reflection.Emit.OpCodes.Ldc_I4_4 || list[k + 2].opcode != System.Reflection.Emit.OpCodes.Rem
-            || list.FindIndex(k + 1, c => c.Calls(frame)) >= 0)
-            throw new System.Exception("the right-click menu's refresh check looks different");
-        int g = list.FindIndex(k, c => c.Calls(get));
-        if (g < 0) throw new System.Exception("the right-click menu's refresh looks different");
+            || list.FindIndex(k + 1, c => c.Calls(frame)) >= 0 || list.FindIndex(k, c => c.Calls(get)) is var g && g < 0)
+        {
+            Aside = true; AsideWhy = "its refresh check looks different";
+            return list;
+        }
         list[k].opcode = System.Reflection.Emit.OpCodes.Ldarg_0; list[k].operand = null; // labels stay on this instruction
         list[k + 1].opcode = System.Reflection.Emit.OpCodes.Call; list[k + 1].operand = AccessTools.Method(typeof(FloatMenuLimit), nameof(Remainder));
         list[k + 2].opcode = System.Reflection.Emit.OpCodes.Nop; list[k + 2].operand = null;

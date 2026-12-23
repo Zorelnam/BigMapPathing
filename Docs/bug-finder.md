@@ -31,7 +31,8 @@ plus the settings in effect. Play a few days with an option on and a few with it
 tick checks that break when the clock goes backwards, per-call allocations in patches, prefixes that ignore
 another mod having replaced the call, shared lists that a re-entered call would wipe, and (R8, v0.89.1) static fields
 holding game objects that aren't forgotten when the game is left (GameReset.Fields), and (R9, v1.0.33) prefixes that replace the
-game's answer without containing their own errors (ADR-0067). `--list` shows the rules.
+game's answer without containing their own errors (ADR-0067), and (R10, v1.0.61) methods that rewrite game code and throw when it
+looks different: Harmony runs them again whenever any mod patches the same method, and that mod's patch would fail. `--list` shows the rules.
 A deliberate exception is marked with `// bugcheck: ok R<n> <reason>`. The GitHub workflow runs it on every push
 and pull request.
 

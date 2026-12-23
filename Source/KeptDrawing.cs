@@ -80,6 +80,7 @@ public static class DrawOrder
             }
             else yield return c;
         }
+        // bugcheck: ok R10 the engine's own frame code: no mod rewrites it, and a kept picture without our part in it would miss things
         if (swapped != 1) throw new CopyPinException("the engine sorts its draw calls differently");
     }
 
@@ -389,7 +390,7 @@ public static class KeptDrawing
 
     private static string Status(Guard g, bool on) => !on ? "off in settings" : !g.Active ? "turned itself off: " + g.Tripped
         : !S.fastMapDraw ? "needs \"Draw only the map near the view\"" : !DrawOrder.Installed || !DrawOrder.G.Active ? "needs \"Draw calls put in order without sorting\"" : !hooked ? "not installed (see the log)"
-        : Aside.Length > 0 ? "off: " + Aside : Time.frameCount < quietUntil ? "paused: another mod takes pictures of the map by itself" : S.selfChecks ? $"on, {g.Checks} self-checks passed" : "on (self-checks off)";
+        : Aside.Length > 0 ? "off: " + Aside : Time.realtimeSinceStartup < quietUntil ? "paused: another mod takes pictures of the map by itself" : S.selfChecks ? $"on, {g.Checks} self-checks passed" : "on (self-checks off)";
 
     // Another mod's change to one of the methods this copies (or hooks around) turns it off; looked at again every 10 s, like the near-view drawing.
     private static bool Alone()
@@ -420,16 +421,27 @@ public static class KeptDrawing
     {
         int frame = Time.frameCount;
         bool pieces = S.keepMapPieces && G.Active;
-        if (!hooked || !(pieces || S.keepCorpses && corpsesHooked && GCorpses.Active) || frame < quietUntil || !DrawOrder.Installed || !DrawOrder.G.Active || !LooksDown || !handOver) return false;
+        if (!hooked || !(pieces || S.keepCorpses && corpsesHooked && GCorpses.Active) || (now = Time.realtimeSinceStartup) < quietUntil || !DrawOrder.Installed || !DrawOrder.G.Active || !LooksDown || !handOver) return false;
         Map m = all[0, 0].map;
         if (!ReferenceEquals(m, Find.CurrentMap) || MeshDrawSubmission.IsCapturing || calls.Count > MapFrom || DebugViewSettings.drawSectionEdges
             || WorldComponent_GravshipController.CutsceneInProgress || WorldComponent_GravshipController.GravshipRenderInProgess || !Alone()) return false;
-        if (!ReferenceEquals(m, map) || sections.Length != all.Length) { Clear(); map = m; sections = new SectionState?[all.Length]; }
+        if (!ReferenceEquals(m, map) || sections.Length != all.Length)
+        {
+            Clear(); map = m; sections = new SectionState?[all.Length];
+            room = new int[all.Length]; firstPlace = new int[all.Length];
+            Array.Fill(room, Math.Min(4096, places / 2 / all.Length)); // the other half goes to the sections that turn out to need more
+            Share();
+        }
+        if (full && pieces) // take back what no section uses
+        {
+            for (int i = 0; i < room.Length; i++) room[i] = sections[i] is { } st ? Needs(st, layersOf(st.section)) : 8;
+            Share();
+            if (full) { G.Trip($"the map has more pieces than the frame has places ({firstPlace[^1] + room[^1] - MapFrom:N0} of {places:N0})"); return false; }
+        }
         walkFrame = frame; walk++;
         zoomNow = Find.CameraDriver.ZoomRootSize;
         viewNow = (int)Find.CameraDriver.CurrentZoom * 2 + (zoomNow > 18f ? 1 : 0); // the game draws people as small pictures beyond 18
         segments = LiveCorpses = ShownCorpses = 0;
-        perSection = Math.Min(4096, MapRoom / all.Length);
         check = (pieces && G.Due()) | (S.keepCorpses && corpsesHooked && GCorpses.Due());
         if (check) checkRound++;
         drawingMap = pieces;
@@ -447,8 +459,30 @@ public static class KeptDrawing
     }
     private static bool told;
 
+    // v1.0.61: every section has as many places in the frame's order as it needs. Until then all had the same number, 112 on a 1000x1000 map, and a
+    // fuller section drew what was left over in any order. One that needs more than it has gets a third on top, before it is drawn; the sections
+    // behind it, which come later in the same walk, move up, and their pieces are made anew once.
+    private static int[] room = Array.Empty<int>(), firstPlace = Array.Empty<int>();
+    private static int places = MapRoom; // the test makes it smaller
+    private static bool full; // all places given away: for the rest of this frame the last sections share the last one, before the next Ready makes room
+
+    private static void Share()
+    {
+        int at = MapFrom;
+        for (int i = 0; i < room.Length; i++) { firstPlace[i] = at; at += room[i]; }
+        full = at > MapFrom + places;
+    }
+
+    // every piece its layers have or ever had, and an eighth more: a layer with drawing code of its own may draw more than ever before
+    private static int Needs(SectionState st, List<SectionLayer> layers)
+    {
+        int n = 8;
+        for (int i = 0; i < layers.Count; i++) n += Math.Max(layers[i].subMeshes.Count, st.states[i].room);
+        return n + n / 8;
+    }
+
     internal static bool KeepsPieces => drawingMap;
-    private static int perSection, checkRound;
+    private static int checkRound;
     private static bool check, compare;
     private static LayerState? current; private static MapDrawLayer? currentLayer;
     private static int next, lastPlace, mark; // the next free place, the section's last one, the frame's calls when the places were last counted
@@ -466,8 +500,10 @@ public static class KeptDrawing
         var st = sections[number];
         var layers = layersOf(section);
         if (st == null || !ReferenceEquals(st.section, section) || st.states.Length != layers.Count) sections[number] = st = NewSection(section, layers);
-        int at = MapFrom + number * perSection;
-        lastPlace = at + perSection - 1;
+        int needs = Needs(st, layers);
+        if (needs > room[number]) { room[number] = needs + needs / 3; Share(); }
+        int at = firstPlace[number];
+        lastPlace = Math.Min(at + room[number], MapFrom + places) - 1; // only a layer with drawing code of its own that suddenly draws far more than ever can get there, for one frame
         compare = check && number % 16 == checkRound % 16; // a sixteenth of the sections each time
         for (int i = 0; i < layers.Count; i++)
         {
@@ -835,6 +871,7 @@ public static class KeptDrawing
             else if (list && c.operand is MethodInfo { Name: "Sort" } s && s.DeclaringType == typeof(List<FinalDrawItem>)) { sorted++; c.opcode = OpCodes.Call; c.operand = AccessTools.Method(typeof(KeptDrawing), nameof(Finish)); }
             yield return c;
         }
+        // bugcheck: ok R10 as above
         if (made != 1 || sorted != (list ? 1 : 0)) throw new CopyPinException("the engine puts the map's picture together differently");
     }
 
@@ -888,8 +925,8 @@ public static class KeptDrawing
 
     // A mod that takes a picture of its own in the middle of a frame (Camera.Render) gets a copy of what the frame has drawn so far, and kept
     // pieces belong to that. Their places between the others are only worked out at the hand-over, so here they come first, in their own order,
-    // and nothing is kept for the next 600 frames.
-    private static int quietUntil;
+    // and nothing is kept for the next 20 seconds.
+    private static float quietUntil, now; // seconds; now: of the last walk
     private static bool Showing(Piece p) => !p.gone && p.on && p.owner.seen == walk;
 
     public static void Pending_Postfix(List<MeshDrawCommand> into, int layerMask)
@@ -904,7 +941,7 @@ public static class KeptDrawing
             if (kept.Count == 0) return;
             kept.Sort(byKey);
             into.InsertRange(0, kept.Select(p => Call(p, MeshDrawSubmission.ActiveArena)));
-            quietUntil = walkFrame + 600;
+            quietUntil = now + 20f;
         }
         catch (Exception e) { G.Failed(e); GCorpses.Failed(e); }
     }
@@ -913,11 +950,12 @@ public static class KeptDrawing
     private sealed class CorpseState : Owner
     {
         public Vector3 at;
-        public int decided, noted, until, wait = 10, view, place, odd;
-        public float zoom;
+        public int decided, noted, view, place, odd;
+        public float until, wait = FirstWait, zoom; // seconds, so that "5 seconds" holds at any frame rate (v1.0.61; it was 167 frames)
         public bool use, known, dirty, live;
     }
 
+    private const float FirstWait = 0.3f, LongestWait = 5f;
     private static int nextPlace;
     private static IDisposable? capture;
     private static int frameCalls;
@@ -955,21 +993,20 @@ public static class KeptDrawing
     private static bool Decide(Corpse c, CorpseState st, Vector3 at)
     {
         if (!S.keepCorpses || !GCorpses.Active || !ReferenceEquals(c.MapHeld, map)) return false;
-        int frame = walkFrame;
         if (st.live)
         {
             LiveCorpses++;
-            if (frame < st.until) return false;
-            st.live = st.known = false; st.odd = 0; st.wait = 10;
+            if (now < st.until) return false;
+            st.live = st.known = false; st.odd = 0; st.wait = FirstWait;
             return false;
         }
         if (!st.known || st.dirty) return false;
-        if (st.at != at) { Live(st, frame + 30); return false; } // on the move: leave it to the game for a second
-        if (st.until > frame + 20 && OtherView(st)) st.until = frame + 1 + c.thingIDNumber % 20;
-        return frame < st.until;
+        if (st.at != at) { Live(st, now + 1f); return false; } // on the move: leave it to the game for a second
+        if (st.until > now + 0.7f && OtherView(st)) st.until = now + 0.03f * (1 + c.thingIDNumber % 20);
+        return now < st.until;
     }
 
-    private static void Live(CorpseState st, int until) { st.live = true; st.until = until; Drop(st); }
+    private static void Live(CorpseState st, float until) { st.live = true; st.until = until; Drop(st); }
     private static void Show(CorpseState st) { ShownCorpses++; st.seen = walk; if (!st.listed) { st.listed = true; foreach (var p in st.pieces) Put(p); } }
 
     public static void Corpse_Postfix(Corpse __instance, Vector3 drawLoc, bool __state)
@@ -998,7 +1035,7 @@ public static class KeptDrawing
         if (!can || st.odd >= 2)
         {
             foreach (var call in noted) MeshDrawSubmission.Enqueue(in call); // into the frame, as the game would have
-            Live(st, walkFrame + 1800);
+            Live(st, now + 60f);
             return;
         }
         if (!same)
@@ -1010,8 +1047,8 @@ public static class KeptDrawing
                 st.pieces.Add(new Piece { owner = st, call = noted[i], properties = properties.IsEmpty ? null : properties.ToArray(), material = StateOf(noted[i].Material), order = CorpsesFrom + st.place * CorpsePieces + i, number = ++pieceNumber, on = true });
             }
         }
-        st.wait = same ? Math.Min(st.wait * 4, 160) : 10;
-        st.until = walkFrame + st.wait + c.thingIDNumber % 8;
+        st.wait = same ? Math.Min(st.wait * 4f, LongestWait) : FirstWait;
+        st.until = now + st.wait * (1f - c.thingIDNumber % 16 / 80f); // spread, so that they don't all come in one frame
         st.at = at; st.view = viewNow; st.zoom = zoomNow; st.known = true; st.dirty = false;
         Show(st);
     }

@@ -50,6 +50,13 @@ static class Test
         Set(typeof(UnityData), "mainThreadId", Thread.CurrentThread.ManagedThreadId);
         Set(typeof(Prefs), "data", RuntimeHelpers.GetUninitializedObject(typeof(PrefsData)));
         log.Clear(); // the game's own word about the line above
+        int bad = 0;
+        for (int level = 1; level <= 2; level++)
+        {
+            string says = Presets.Changes(level);
+            if (says.Contains("setting ") || says.Contains("{") || says.Length < 500) { bad++; Console.WriteLine($"preset {level}'s tooltip doesn't say all it changes: {says}"); }
+            if (Environment.GetEnvironmentVariable("SAY") != null) Console.WriteLine($"{level} ({says.Length}): {says}");
+        }
         var s = BigMapPathingMod.Settings = Presets.ValuesOn(new BigMapPathingSettings(), 2);
         s.compatModes = CompatAuto.Entries.Where(e => e.Needs.Any(n => n.ToLowerInvariant().Contains("combatextended"))).ToDictionary(e => e.Id, _ => CompatAuto.On); // no mod list here
         CompatAuto.Resolve(s);
@@ -63,7 +70,6 @@ static class Test
             ("interface timers", () => UiProfiler.Apply(h)), ("frame timers", () => MapProfiler.ApplyFrame(h)), ("thing timers", () => ThingProfiler.Apply(h)),
             ("combat timers", () => CombatProfiler.Apply(h)),
         };
-        int bad = 0;
         foreach (var (name, a) in steps)
             try { a(); } catch (Exception e) { bad++; Console.WriteLine($"FAIL {name}: {e.GetBaseException()}"); }
         foreach (var m in log)
@@ -81,7 +87,24 @@ static class Test
             string name = (string)sc.GetType().GetField("Name", F).GetValue(sc), status = (string)sc.GetType().GetField("Status", F).GetValue(sc);
             if (status.EndsWith("timers OK")) timers += int.Parse(status.Split(' ')[0]); else { bad++; Console.WriteLine(name + ": " + status); }
         }
-        Console.WriteLine(bad == 0 ? $"starttest: {Patches.Status} with the Maximum speed preset, {options} of the options that are hooked in only while on, {timers} timers" : $"starttest: {bad} wrong ({Patches.Status})");
+        // v1.0.61: Harmony runs our code-rewriting methods again whenever any mod patches the same method. Code they don't know may switch a speed-up off,
+        // but an error would take the other mod's patch down (bugcheck R10). The engine's own frame code is the exception (KeptDrawing). Last: it switches things off.
+        int rewriters = 0;
+        foreach (var m in typeof(Patches).Assembly.GetTypes().Where(x => !x.ContainsGenericParameters).SelectMany(x => x.GetMethods(F | BindingFlags.DeclaredOnly))
+            .Where(m => m.Name.EndsWith("Transpiler") && m.ReturnType == typeof(IEnumerable<CodeInstruction>) && !m.DeclaringType.FullName.Contains("KeptDrawing") && !m.DeclaringType.FullName.Contains("DrawOrder")))
+        {
+            rewriters++;
+            var strange = new List<CodeInstruction> { new CodeInstruction(System.Reflection.Emit.OpCodes.Nop), new CodeInstruction(System.Reflection.Emit.OpCodes.Ret) };
+            var il = new System.Reflection.Emit.DynamicMethod("x", null, null).GetILGenerator();
+            try
+            {
+                var args = m.GetParameters().Select(p => p.ParameterType == typeof(IEnumerable<CodeInstruction>) ? strange : p.ParameterType == typeof(System.Reflection.Emit.ILGenerator) ? il : (object)typeof(Test).GetMethod(nameof(Run))).ToArray();
+                if (((IEnumerable<CodeInstruction>)m.Invoke(null, args)).ToList().Count < 2) { bad++; Console.WriteLine($"{m.DeclaringType.Name}.{m.Name} loses code it doesn't know"); }
+            }
+            catch (Exception e) { bad++; Console.WriteLine($"{m.DeclaringType.Name}.{m.Name} fails on code it doesn't know: {e.GetBaseException().Message}"); }
+        }
+        if (rewriters < 15) { bad++; Console.WriteLine($"only {rewriters} code-rewriting methods found"); }
+        Console.WriteLine(bad == 0 ? $"starttest: {Patches.Status} with the Maximum speed preset, {rewriters} code-rewriting methods leave strange code alone, {options} of the options that are hooked in only while on, {timers} timers" : $"starttest: {bad} wrong ({Patches.Status})");
         return bad == 0 ? 0 : 1;
     }
 }

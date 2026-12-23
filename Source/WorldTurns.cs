@@ -77,11 +77,10 @@ public static class WorldTurns
     internal static IEnumerable<CodeInstruction> After(IEnumerable<CodeInstruction> code, Type ours, string field, string call, int want, string? next = null)
     {
         var list = code.ToList();
-        int n = 0;
-        for (int i = list.Count - 1; i >= 0; i--)
-            if (list[i].opcode == OpCodes.Ldfld && list[i].operand is FieldInfo f && f.Name == field && (next == null || (i + 1 < list.Count && list[i + 1].operand is MethodBase m && m.Name == next)))
-            { list.Insert(i + 1, new CodeInstruction(OpCodes.Call, AccessTools.Method(ours, call))); n++; }
-        if (n != want) throw new InvalidOperationException($"{field} is used {n} times in the loop, {want} expected");
+        var at = Enumerable.Range(0, list.Count).Where(i => list[i].opcode == OpCodes.Ldfld && list[i].operand is FieldInfo f && f.Name == field
+            && (next == null || (i + 1 < list.Count && list[i + 1].operand is MethodBase m && m.Name == next))).ToList();
+        if (at.Count != want) Log.Warning($"[BigMapPathing] {ours.Name}: the game's own loop runs ({field} is used {at.Count} times in it, {want} expected)");
+        else foreach (int i in Enumerable.Reverse(at)) list.Insert(i + 1, new CodeInstruction(OpCodes.Call, AccessTools.Method(ours, call)));
         return list;
     }
 

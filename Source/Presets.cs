@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using RimWorld;
 using Verse;
 
@@ -96,6 +98,40 @@ public static class Presets
         s.starvingScanShareHerd = bal; // v0.90 (only does something with herds on: Maximum)
         s.starvingScanShareFind = bal; // v0.91
         s.refuelWake = bal; s.refuelWakeTicks = 2500; // v0.93
+    }
+
+    /// <summary>v1.0.61 (audit of 23 Dec): what a setting does, for the tooltips of the preset buttons, so that they name everything a preset changes (starttest
+    /// checks it). {0} is the value; an empty text is said by the entry before it.</summary>
+    private static readonly (string setting, string says)[] words =
+    {
+        ("wildlifeLod", "light updates for off-screen wild animals (calm, hostile and downed ones, and lighter still while the game can't keep up)"), ("hostileLod", ""), ("lodDowned", ""), ("adaptiveLod", ""),
+        ("deepWildInterval", "slow updates of off-screen wild animals every {0} ticks"), ("deepOthers", "slow updates for off-screen visitors, traders and colony animals too"), ("deepColonyAnimals", ""),
+        ("herdLod", "herds: one leader simulated, the rest stand still (also mixed species)"), ("herdMixedSpecies", ""), ("lonerLod", "resting loners pause"), ("wanderJump", "wander trips in one jump"),
+        ("plantBatch", "wild plants grow in batches of {0}"), ("groundWeatherFactor", "ground weather on 1/{0} of the cells with {0}x the effect"),
+        ("starvingScanMemo", "starving wild animals remember and share where there was no food"), ("starvingScanShareHerd", ""), ("starvingScanShareFind", ""),
+        ("aggressiveMothball", "injured people outside the map put to sleep too"),
+        ("workSkipTicks", "work searches that found nothing remembered for {0} ticks"), ("workSkipKeyedTicks", "work searches that found nothing remembered for up to {0} ticks while nothing changed"), ("workShareTicks", "colonists share \"nothing there\" (each looks for himself every {0} ticks)"),
+        ("haulRecheckInterval", "better storage looked for every {0} ticks"), ("refuelWake", "refuelling waits until fuel appears"), ("longTripColonist", "long colonist trips planned faster (paths ~2-4% longer)"),
+        ("billStorageFirst", "bills look in storage first, search from a list and wait until ingredients appear"), ("billListSearch", ""), ("billWake", ""),
+        ("meditateCheckTicks", "the \"stop meditating\" check every {0} ticks"), ("bedCheckTicks", "the \"can I still use this bed\" check every {0} ticks"), ("moodTurns", "new moods looked for in {0} turns"),
+        ("lodPrisoners", "light updates for idle prisoners"), ("turretIdleScan", "idle turrets search less often (Combat Extended's too)"), ("ceTurretIdleBeat", ""),
+        ("fastViewRate", "things in view updated as rarely as things off-screen at speed 3 and 4"), ("offscreenFacing", "off-screen pawns don't turn to face where they're going"),
+        ("steadyFps", "steady 30 FPS with the rest of each frame going to TPS"), ("steadyFpsLowest", "down to {0} FPS while drawing is heavy (zoomed far out, big fights)"),
+        ("handsOffFps", "hands-off mode ({0} pictures a second after 20 s without mouse or keyboard)"), ("smoothCamera", "ticks step back while the camera moves (only without steady frame rate)"),
+        ("sectionsPerFrame", "at most {0} changed map sections redrawn per frame"),
+        ("keepMapPieces", "unchanged map pieces stay with the engine (new: if the map ever flickers or shows something old, switch this one off)"), ("keepCorpses", "corpses' drawing kept for up to 5 seconds"), ("keepPeopleMs", "people and animals drawn anew every {0} ms"),
+        ("barPictureMs", "colonist bar drawn every {0} ms"), ("portraitLimit", "portraits redrawn at most once a second"), ("portraitLimitSeconds", "portraits redrawn at most every {0} s"),
+        ("gizmoRefreshMs", "command buttons collected every {0} ms"), ("floatMenuRefreshMs", "right-click menu refreshed every {0} ms"), ("alertCheckMs", "alerts checked every {0} ms"),
+    };
+
+    /// <summary>Everything preset <paramref name="level"/> sets differently from the one before it, in words.</summary>
+    public static string Changes(int level)
+    {
+        var from = ValuesOn(new BigMapPathingSettings(), level - 1);
+        var to = ValuesOn(new BigMapPathingSettings(), level);
+        var changed = settingFields.Where(f => (f.FieldType.IsValueType || f.FieldType == typeof(string)) && !Equals(f.GetValue(from), f.GetValue(to))).ToDictionary(f => f.Name, f => f.GetValue(to));
+        var said = words.Where(w => w.says.Length > 0 && changed.ContainsKey(w.setting)).Select(w => string.Format(w.says, changed[w.setting]));
+        return string.Join("; ", said.Concat(changed.Keys.Where(k => !words.Any(w => w.setting == k)).Select(k => "setting " + k))) + ".";
     }
 
     private static readonly System.Reflection.FieldInfo[] settingFields = typeof(BigMapPathingSettings).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);

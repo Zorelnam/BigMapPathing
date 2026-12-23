@@ -61,6 +61,7 @@ if [ -n "$FW" ] && [ -f "$HARMONY" ]; then
     else echo "FAIL $name"; grep error "$OUT/$name.log" | head -5; tail -8 "$OUT/$name.out" 2>/dev/null; fail=1; fi
   }
   run10 pacetest "$refs -r:$HARMONY" Tests/pacetest/Test.cs Tests/pacetest/Stubs.cs Source/FrameCap.cs
+  run10 looktest "$refs -r:$HARMONY" Tests/looktest/Test.cs Tests/looktest/Stubs.cs Source/EngineCheck.cs
   if [ -f "$GAME/RimWorld.runtimeconfig.json" ]; then run10 gcedittest "$refs" Tests/gcedittest/Test.cs Tests/gcedittest/Stubs.cs Source/GcTuner.cs -- "$GAME/RimWorld.runtimeconfig.json"; fi
   if [ -f "$GAME/Assembly-CSharp.dll" ]; then run10 flagtest "$refs" Tests/flagtest/Test.cs Source/DebugBuilds.cs -- /mnt/user-data/uploads/294100 "$GAME" 3813009890; fi # Kindred's folder is left out (spec/rules.md)
   # v1.0.58: the built mod (./build.sh first) on the real game, engine and Combat Extended DLLs. Besides the DLLs the build uses, the
