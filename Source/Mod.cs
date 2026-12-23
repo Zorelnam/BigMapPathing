@@ -112,6 +112,7 @@ public class BigMapPathingSettings : ModSettings
     public bool compatSbcWorkScan = true; // v0.99.5 exact (Compatibility tab, Simple Baby Carry)
     public bool compatVmfHuntCheck = true; // v0.99.10 exact (Compatibility tab, Vehicle Map Framework)
     public bool compatVmfCamera = true; // v1.0.0 (Compatibility tab, Vehicle Map Framework): wider zoom alongside its camera patch
+    public bool compatLfsBar = false; // v1.0.60 (ADR-0098)
     public bool compatDroneStations = true; // v1.0.60 (ADR-0097) trim on Auto
     public bool compatDaRocks = true; // v0.99.0 trim; v0.99.1 on by default with Auto (player's choice, ADR-0038)
     public bool fastConnectivity = true; // v0.88
@@ -280,6 +281,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref compatCeLoadoutReuse, "compatCeLoadoutReuse", true);
         Scribe_Values.Look(ref compatDaRocks, "compatDaRocks", true);
         Scribe_Values.Look(ref compatDroneStations, "compatDroneStations", true);
+        Scribe_Values.Look(ref compatLfsBar, "compatLfsBar", false);
         Scribe_Values.Look(ref compatSbcWorkScan, "compatSbcWorkScan", true);
         Scribe_Values.Look(ref compatVmfHuntCheck, "compatVmfHuntCheck", true);
         Scribe_Values.Look(ref compatVmfCamera, "compatVmfCamera", true);
@@ -974,12 +976,12 @@ public class BigMapPathingMod : Mod
             "While something is selected, the game collects all its command buttons again for every frame: orders, weapons, abilities and what every mod adds. On the player's colony (22 Dec) one selected colonist cost about 2 ms per frame and all twenty 10 to 13 ms, a third of the frame. With this on, the buttons are kept this long. A click or a key press always gets freshly collected buttons, and so does every frame while the mouse is on a button. The rest of the time a button can look up to this old: it can turn grey, or appear, that much later. 0 = vanilla; the Maximum speed preset sets 200 ms." + ButtonRefresh.Status);
 
         Section(l, "Colonist bar (trim, experimental)");
-        s.barPictureMs = IntSlider(l, s.barPictureMs == 0 ? "Colonist bar drawn every frame (vanilla)" : $"Colonist bar drawn as a picture, redrawn every {s.barPictureMs} ms", s.barPictureMs, 0, 1000,
+        s.barPictureMs = IntSlider(l, s.barPictureMs == 0 ? "Colonist bar drawn every frame (vanilla)" : $"Colonist bar drawn as a picture, redrawn every {s.barPictureMs} ms", s.barPictureMs, 0, 700,
             "The game draws every colonist's portrait, mood bar, icons and name in the bar at the top every frame (~0.3-0.4 ms per frame on a big colony). With this on, the bar is drawn into a picture this often and the picture is shown in between. Clicks, dragging and tooltips work as usual; the bar is drawn live while the mouse is over it, and redrawn at once when the selection, the map, the screen size or the colonists change. Other changes (mood bars, icons, drafting) can show up to this late. Balanced draws it every 250 ms, Maximum every 500 ms.");
-        if (s.barPictureMs > 0 && s.barPictureMs < 100) s.barPictureMs = 100;
+        if (s.barPictureMs > 0) s.barPictureMs = Mathf.Clamp(s.barPictureMs, 100, 700); // the game reuses a portrait that nobody asked for in a second
         if (s.barPictureMs > 0 && BarPicture.Aside.Length > 0) Note(l, "Colonist bar: not active, another mod draws the colonist bar its own way (" + BarPicture.Aside + "). Nothing of its bar is changed.");
         else if (s.barPictureMs > 0 && BarPicture.Replaced) Note(l, "Colonist bar: not active, another mod draws the colonist bar instead of the game (nothing to speed up there; it does no harm).");
-        else if (s.barPictureMs > 0) Note(l, $"Colonist bar: {BarPicture.Captures:N0} redraws, {BarPicture.Shown:N0} frames shown as a picture, {BarPicture.Live:N0} frames drawn live" + (ErrorGuards.BarPicture.Active ? "" : "; turned itself off after an error: " + ErrorGuards.BarPicture.Tripped));
+        else if (s.barPictureMs > 0) Note(l, "Colonist bar: " + BarPicture.Status);
 
         Section(l, "Portraits (trim)");
         Check(l, "Limit how often each colonist's portrait is redrawn", ref s.portraitLimit,
@@ -1125,6 +1127,9 @@ public class BigMapPathingMod : Mod
 
         Section(l, "Dark Ages: Beasts and Monsters" + (Loaded("Van.Beasts") ? "  (loaded)" : "  (not loaded)"));
         CompatAuto.Row(l, s, "compatDaRocks", "Only with Dark Ages: Beasts and Monsters. A trim the player chose to have on automatically (ADR-0038). The mod's \"compacted steel\" ore rocks may hide an ironcasket beetle, so every one of them ticks every tick (test Dec 9: 539 rocks, about 0.16 ms per tick). While the beetle isn't emerging and the rock is healthy (or the beetle chance already failed), that tick does nothing, and the rock's health check also runs the moment it's damaged or mined. Such rocks are taken off the tick list and put back as soon as they're damaged into emerging, their health drops below the mod's threshold (checked every 250 ticks), or this is switched off. The difference: an emerging beetle can start a tick later. Nothing is saved. Status: " + DaRocks.Status);
+
+        Section(l, "[LFS] UI Rethemed - Colonist Portrait" + (Loaded("LazyFridayStudio.UIRethemed.ColonistPortrait") ? "  (loaded)" : "  (not loaded)"));
+        CompatAuto.Row(l, s, "compatLfsBar", "Only with [LFS] UI Rethemed - Colonist Portrait, which draws its own colonist bar in every picture: 1.1-1.4 ms with 20 colonists, half of the game's own interface (tests Dec 21-22). With this on, \"Colonist bar drawn as a picture\" (Drawing and UI tab, sets how often) works for its bar too: it is drawn at most every 250 ms, because its warnings pulse, and shown again as it was in between. It is drawn in every picture while the mouse is over it, while a mouse button is down, while something in it moves, and for two seconds after; selecting, drafting and colonists coming or going show at once. " + (s.compatLfsBar && s.barPictureMs > 0 ? "Now: " + BarPicture.Status + "." : ""));
 
         Section(l, "Project RimFactory - Drones" + (Loaded("spdskatr.projectrimfactory.drones") ? "  (loaded)" : "  (not loaded)"));
         CompatAuto.Row(l, s, "compatDroneStations", "Only with Project RimFactory's drones. A drone station looks for work by making a whole drone, letting it search and destroying it again when there was nothing: 13-30 ms per try (test Dec 22: three stations, 0.09 ms per tick, and a small stutter each time). The station waits longer after every failed try, up to 570 ticks. With this on the wait goes on growing, up to 2000 ticks (33 seconds at normal speed). When a drone finds work the shortest wait comes back, and any order of yours (a designation, a blueprint, a bill, a zone) brings back the mod's own waits. A trim: a station that found nothing for a long time can notice new work without an order, like something dropped, later than before. Needs the work search memory (Colony tab). " + DroneStations.Status + $", longer waits so far: {DroneStations.Longer:N0}.");

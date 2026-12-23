@@ -63,6 +63,9 @@ public static class CompatAuto
             Get = s => s.compatVmfHuntCheck, Set = (s, v) => s.compatVmfHuntCheck = v },
         new Entry { Id = "compatExosuitGantry", Mod = "Exosuit Framework", Label = "Work searches ask the gantries first", Needs = new[] { "Aoba.Exosuit.Framework" },
             Get = s => s.compatExosuitGantry, Set = (s, v) => s.compatExosuitGantry = v },
+        // v1.0.60 (ADR-0098): the colonist bar picture (its own setting, a trim) for a bar that isn't the game's
+        new Entry { Id = "compatLfsBar", Mod = "[LFS] UI Rethemed - Colonist Portrait", Label = "The colonist bar picture for its bar", Needs = new[] { "LazyFridayStudio.UIRethemed.ColonistPortrait" },
+            Get = s => s.compatLfsBar, Set = (s, v) => s.compatLfsBar = v },
         // v1.0.60 (ADR-0097): a trim on Auto, the player's yes to "the same idea for drone stations"
         new Entry { Id = "compatDroneStations", Mod = "Project RimFactory - Drones", Label = "Stations without work look for it less often (trim)", Needs = new[] { "spdskatr.projectrimfactory.drones", "spdskatr.projectrimfactory" },
             Get = s => s.compatDroneStations, Set = (s, v) => s.compatDroneStations = v },

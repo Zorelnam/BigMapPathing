@@ -75,7 +75,8 @@ if [ -n "$FW" ] && [ -f "$HARMONY" ]; then
     run10 xraytest "$real" Tests/xraytest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
     run10 worldtest "$real" Tests/worldtest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
     run10 worktest "$real" Tests/worktest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
-  else echo "skip starttest, patchtest, drawtest, xraytest, worldtest and worktest: they need the game's own DLL folder and Combat Extended"; fi
+    run10 bartest "$real -unsafe -r:$GAME/Waylith.dll -r:$GAME/Brutal.ImGui.dll -r:$GAME/Brutal.Core.Numerics.dll -r:$GAME/Brutal.Core.Common.dll" Tests/bartest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
+  else echo "skip starttest, patchtest, drawtest, xraytest, worldtest, worktest and bartest: they need the game's own DLL folder and Combat Extended"; fi
 else echo "skip fingertest: needs .NET 10 and 0Harmony.dll"; fi
 rm -rf "$OUT"
 exit $fail

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection.Emit;
 using HarmonyLib;
 using RimWorld;
@@ -8,40 +9,51 @@ using Verse;
 namespace BigMapPathing;
 
 /// <summary>
-/// v1.0.34 (audit K6, ADR-0071): the game's colonist bar drawn into a picture a few times a second, and that picture
-/// shown in between. Drawn live while the mouse is over the bar, while something is dragged or highlighted, and
-/// redrawn at once when the selection, the map, the screen size or the colonists change. Interface trim: other changes
-/// (mood bars, icons) show up to one interval late. Hooked in only while on (UiHooks).
-/// v1.0.38 (ADR-0074): on a picture frame the game's bar code is skipped as a whole (our prefix runs last and returns
-/// false) and only its bookkeeping is redone (reorder groups and click areas, the highlight list): so other mods'
-/// additions to the portrait drawing are in the picture instead of being drawn again on top of it. The picture is
-/// finished and shown from our finalizer, after other mods' postfixes, so what they draw after the bar is in it too.
-/// Stands aside when another mod rewrites the bar code (transpiler) or can replace a portrait or group frame (a prefix
-/// there that may skip it): such a mod draws the bar its own way.
+/// v1.0.34 (audit K6, ADR-0071): the colonist bar drawn a few times a second and shown again as it was in between. Drawn live while the mouse is
+/// over the bar, while something is dragged or highlighted, and drawn anew at once when the selection, who is drafted, the map, the screen size or
+/// the colonists change. Interface trim: other changes (mood bars, icons) show up to one interval late. Hooked in only while on (UiHooks).
+/// v1.0.60 (ADR-0098): in between, the triangles of the last drawing are shown (KeptUi) instead of a texture. A texture had to wait for the graphics
+/// card at every redraw and showed half-transparent parts paler than they are.
+///
+/// The game's own bar (ADR-0074): our prefix runs last; between two drawings the bar's code is skipped as a whole and only its bookkeeping is
+/// redone (reorder groups and click areas, the highlight list). Stands aside when another mod rewrites the bar code (transpiler) or can replace a
+/// portrait or group frame (a prefix there that may skip it): such a mod draws the bar its own way.
+/// A bar of another mod drawn from a prefix of its own (Compatibility tab, compatLfsBar): our prefix runs first and skips that one too. Its
+/// bookkeeping isn't known, so the bar is also live while a mouse button is down (what is dragged is counted by its place in the list of everything
+/// that can be dragged) and for two seconds after the last of these reasons, for its fading and folding.
 /// </summary>
 public static class BarPicture
 {
-    private static RenderTexture? rt;
-    private static RenderTexture? prevActive;
-    private static float lastDraw = -1f;
-    private static int lastSig;
+    private static readonly KeptUi kept = new();
+    private static float drawnAt = -1f, liveUntil = -1f, retryAt;
+    private static int lastSig, inPicture = -1, refused;
     public static long Captures, Shown, Live;
     private static long barCalls, ourCalls; // v1.0.36: a mod whose prefix replaces the bar (it returns false first) means ours never runs
+    private static bool theirs; // the bar is another mod's (see above)
     private static AccessTools.FieldRef<ColonistBar, List<Pawn>>? highlightRef;
     private static AccessTools.FieldRef<ColonistBar, List<int>>? groupsRef;
+    private static AccessTools.FieldRef<ColonistBar, bool>? dirtyRef;
     private static System.Func<ColonistBar, bool>? visible;
 
-    public static void Apply(Harmony h)
+    public static void Apply(Harmony h) => Apply(h, false);
+    public static void ApplyTheirs(Harmony h) => Apply(h, true);
+
+    private static void Apply(Harmony h, bool other)
     {
+        theirs = other;
+        Aside = "";
         var onGui = AccessTools.Method(typeof(ColonistBar), nameof(ColonistBar.ColonistBarOnGUI));
         CopyPins.Require("colonist bar picture", onGui); // its bookkeeping is redone here on picture frames
         highlightRef = AccessTools.FieldRefAccess<ColonistBar, List<Pawn>>("colonistsToHighlight");
         groupsRef = AccessTools.FieldRefAccess<ColonistBar, List<int>>("cachedReorderableGroups");
+        dirtyRef = AccessTools.FieldRefAccess<ColonistBar, bool>("entriesDirty");
         var vis = AccessTools.PropertyGetter(typeof(ColonistBar), "Visible");
         visible = vis == null ? null : AccessTools.MethodDelegate<System.Func<ColonistBar, bool>>(vis);
+        KeptUi.Apply(h);
         h.Patch(onGui,
-            prefix: new HarmonyMethod(typeof(BarPicture), nameof(Bar_Prefix)) { priority = Priority.Last },
-            finalizer: new HarmonyMethod(typeof(BarPicture), nameof(Bar_Finalizer)) { priority = Priority.First });
+            prefix: new HarmonyMethod(typeof(BarPicture), nameof(Bar_Prefix)) { priority = other ? int.MaxValue : Priority.Last },
+            postfix: new HarmonyMethod(typeof(BarPicture), nameof(Bar_Postfix)) { priority = int.MaxValue },
+            finalizer: new HarmonyMethod(typeof(BarPicture), nameof(Bar_Finalizer)));
         CheckOthers();
         if (!lateAdded) { lateAdded = true; LateChecks.Add("colonist bar picture", CheckOthers); }
     }
@@ -53,6 +65,7 @@ public static class BarPicture
         if (Aside.Length > 0) return;
         var why = new List<string>();
         var onGui = AccessTools.Method(typeof(ColonistBar), nameof(ColonistBar.ColonistBarOnGUI));
+        bool Other(string owner) => !owner.StartsWith("gabri.bigmappathing") && !(theirs && owner == LfsOwner);
         foreach (var m in new System.Reflection.MethodBase?[] { onGui,
                      AccessTools.Method(typeof(ColonistBarColonistDrawer), nameof(ColonistBarColonistDrawer.DrawColonist)),
                      AccessTools.Method(typeof(ColonistBarColonistDrawer), nameof(ColonistBarColonistDrawer.DrawGroupFrame)) })
@@ -61,10 +74,10 @@ public static class BarPicture
             var info = Harmony.GetPatchInfo(m);
             if (info == null) continue;
             foreach (var p in info.Transpilers)
-                if (!p.owner.StartsWith("gabri.bigmappathing")) why.Add(p.owner + " (rewrites " + m.Name + ")");
-            if (m != onGui) // a prefix on the bar call itself runs before ours, live; if it skips the bar we never run
+                if (Other(p.owner)) why.Add(p.owner + " (rewrites " + m.Name + ")");
+            if (m != onGui || theirs) // a prefix on the bar call itself runs before ours, live; if it skips the bar we never run
                 foreach (var p in info.Prefixes)
-                    if (!p.owner.StartsWith("gabri.bigmappathing") && MaySkip(p.PatchMethod)) why.Add(p.owner + " (replaces " + m.Name + ")");
+                    if (Other(p.owner) && MaySkip(p.PatchMethod)) why.Add(p.owner + " (replaces " + m.Name + ")");
         }
         if (why.Count == 0) return;
         Aside = string.Join(", ", why);
@@ -109,53 +122,64 @@ public static class BarPicture
         c.opcode == OpCodes.Stloc_2 || c.opcode == OpCodes.Ldloc_2 ? 2 : c.opcode == OpCodes.Stloc_3 || c.opcode == OpCodes.Ldloc_3 ? 3 :
         c.operand is LocalBuilder lb ? lb.LocalIndex : c.operand is int n ? n : c.operand is byte b ? b : -1;
 
-    public static void Release()
-    {
-        if (rt != null) { rt.Release(); Object.Destroy(rt); rt = null; }
-        lastDraw = -1f;
-    }
+    /// <summary>[LFS] UI Rethemed - Colonist Portrait's Harmony id (read in its v1.8.2).</summary>
+    public const string LfsOwner = "LazyFridayStudio.UIRethemed.ColonistPortrait";
+
+    public static void Release() { drawnAt = liveUntil = -1f; ourCalls = barCalls = 0; }
 
     /// <summary>Another mod draws the colonist bar instead of the game (our hook never gets a turn): nothing to do.</summary>
     public static bool Replaced => barCalls > 300 && ourCalls == 0;
 
-    // __state: 0 = nothing of ours, 1 = drawing into the picture, 2 = showing the picture
+    public static string Status => !ErrorGuards.BarPicture.Active ? "turned itself off after an error: " + ErrorGuards.BarPicture.Tripped
+        : !KeptUi.Watch.Active ? "turned itself off after an error: " + KeptUi.Watch.Tripped
+        : $"{Captures:N0} drawings kept, shown again {Shown:N0} times, drawn live {Live:N0} times" + (refused >= 20 ? "; now drawn every time: " + kept.Why : "");
+
+    // __state: 0 = nothing of ours, 1 = drawn now and kept, 2 = shown as kept
     public static bool Bar_Prefix(ColonistBar __instance, bool __runOriginal, out int __state)
     {
         __state = 0;
         ourCalls++;
         if (!__runOriginal) return false;
         int ms = BigMapPathingMod.Settings.barPictureMs;
+        if (theirs) ms = Mathf.Min(ms, 250); // its warnings pulse
         if (ms <= 0 || Aside.Length > 0 || !ErrorGuards.BarPicture.Active || Event.current.type != EventType.Repaint || visible?.Invoke(__instance) == false) return true;
         try
         {
-            if (DrawLive(__instance)) { lastDraw = -1f; Live++; return true; }
-            int sig = Signature(__instance);
             float now = Time.realtimeSinceStartup;
-            if (rt != null && rt.IsCreated() && rt.width == Screen.width && rt.height == Screen.height && sig == lastSig
-                && lastDraw >= 0f && now - lastDraw < ms / 1000f) // bugcheck: ok R2 real-time seconds, a negative age just redraws
+            if (inPicture == Time.frameCount) return true; // the bar a second time in one picture
+            inPicture = Time.frameCount;
+            if (DrawLive(__instance)) liveUntil = now + (theirs ? 2f : 0f);
+            if (now <= liveUntil || now < retryAt) { drawnAt = -1f; Live++; return true; } // bugcheck: ok R2 real time
+            if (dirtyRef!(__instance)) drawnAt = -1f; // the game or the mod asked for a fresh bar (also in every picture of a fold-out's movement)
+            int sig = Signature(__instance);
+            if (sig == lastSig && drawnAt >= 0f && now - drawnAt < ms / 1000f && kept.Show()) // bugcheck: ok R2 real time
             {
-                Bookkeeping(__instance);
-                Shown++; __state = 2;
+                __state = 2;
+                refused = 0;
+                Shown++;
+                if (!theirs) Bookkeeping(__instance);
                 return false;
             }
-            if (rt == null || rt.width != Screen.width || rt.height != Screen.height)
-            {
-                Release();
-                rt = new RenderTexture(Screen.width, Screen.height, 0, RenderTextureFormat.ARGB32) { name = "BigMapPathing colonist bar" };
-                rt.Create();
-            }
-            prevActive = RenderTexture.active;
-            RenderTexture.active = rt;
-            GL.Clear(false, true, Color.clear);
-            lastSig = sig; lastDraw = now; Captures++; __state = 1;
+            if (drawnAt >= 0f && !kept.Valid && ++refused >= 20) { retryAt = now + 5f; drawnAt = -1f; return true; } // a bar that can't be kept (or hides itself): look again later
+            lastSig = sig; drawnAt = now; Captures++; __state = 1;
+            kept.Begin();
             return true;
         }
         catch (System.Exception e)
         {
-            if (__state == 1) RenderTexture.active = prevActive;
             __state = 0;
             return ErrorGuards.BarPicture.Failed(e);
         }
+    }
+
+    // First of the postfixes: what other mods draw after the bar is drawn in every picture, as always, and isn't part of what is kept.
+    public static void Bar_Postfix(int __state) { if (__state == 1) kept.End(); }
+
+    public static System.Exception? Bar_Finalizer(int __state, System.Exception? __exception)
+    {
+        barCalls++;
+        if (__exception != null && __state == 1) { kept.End(); drawnAt = -1f; } // half a bar isn't shown again
+        return __exception;
     }
 
     // The game's bar code on a repaint, without its drawing (1.7.5041 ColonistBar.ColonistBarOnGUI, pinned by CopyPins):
@@ -179,55 +203,31 @@ public static class BarPicture
         highlightRef!(bar).Clear();
     }
 
-    // After every postfix: what other mods draw after the bar is in the picture too. On picture frames their postfixes
-    // see __runOriginal false (the bar didn't run); one that draws only when the bar ran is then shown from the picture.
-    public static System.Exception? Bar_Finalizer(int __state, System.Exception? __exception)
-    {
-        barCalls++;
-        if (__state == 0) return __exception;
-        // null means "the screen" and is the normal case. v1.0.38-v1.0.47 only put a non-null target back, so everything
-        // drawn after the bar in a redraw frame went into the picture instead of onto the screen (audit 2026-12-22, BUG-1).
-        if (__state == 1) { RenderTexture.active = prevActive; prevActive = null; }
-        if (__exception != null) { lastDraw = -1f; return __exception; }
-        try { if (rt != null) GUI.DrawTexture(new Rect(0f, 0f, UI.screenWidth, UI.screenHeight), rt, ScaleMode.StretchToFill, alphaBlend: true); }
-        catch (System.Exception e) { ErrorGuards.BarPicture.Failed(e); }
-        return __exception;
-    }
-
     // Live while the player is pointing at or dragging in the bar, or a pawn is highlighted in it
     private static bool DrawLive(ColonistBar bar)
     {
-        if (ReorderableWidget.Dragging) return true;
-        if (highlightRef != null && highlightRef(bar).Count > 0) return true;
-        var locs = bar.DrawLocs;
-        if (locs == null || locs.Count == 0) return true;
-        Vector2 size = bar.Size;
-        float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
-        for (int i = 0; i < locs.Count; i++)
-        {
-            var p = locs[i];
-            if (p.x < minX) minX = p.x; if (p.y < minY) minY = p.y;
-            if (p.x + size.x > maxX) maxX = p.x + size.x; if (p.y + size.y > maxY) maxY = p.y + size.y;
-        }
-        // labels and weapons sit below the portraits; group frames a little around them
-        var area = new Rect(minX - 12f, minY - 12f, maxX - minX + 24f, maxY - minY + size.y + 24f);
-        return Mouse.IsOver(area);
+        if (ReorderableWidget.Dragging || highlightRef!(bar).Count > 0 || kept.Under(Event.current.mousePosition, 14f)) return true;
+        if (!theirs) return false;
+        for (int b = 0; b < 3; b++) if (Input.GetMouseButton(b) || Input.GetMouseButtonDown(b) || Input.GetMouseButtonUp(b)) return true;
+        return false;
     }
 
+    // What must show at once: who is in the bar and where, who is drafted, what is selected, the map, the screen
     private static int Signature(ColonistBar bar)
     {
         unchecked
         {
-            int h = bar.DrawLocs.Count;
-            if (h > 0) { h = h * 31 + (int)bar.DrawLocs[0].x; h = h * 31 + (int)bar.DrawLocs[h % bar.DrawLocs.Count].x; }
-            h = h * 31 + Screen.width; h = h * 31 + Screen.height;
+            int h = Screen.width * 31 + Screen.height;
+            var entries = bar.Entries; // recalculated here when something changed
+            foreach (var e in entries) h = h * 31 + (e.pawn == null ? e.group : (System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(e.pawn) * 2 + (e.pawn.Drafted ? 1 : 0))); // bugcheck: ok R7 same launch only
+            foreach (var at in bar.DrawLocs) h = h * 31 + (int)at.x * 7 + (int)at.y;
             h = h * 31 + (Find.CurrentMap?.uniqueID ?? -1);
             h = h * 31 + (RimWorld.Planet.WorldRendererUtility.WorldSelected ? 1 : 0);
             var sel = Find.Selector?.SelectedObjectsListForReading;
             if (sel != null)
             {
                 h = h * 31 + sel.Count;
-                for (int i = 0; i < sel.Count && i < 8; i++) h = h * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sel[i]); // bugcheck: ok R7 same launch only
+                for (int i = 0; i < sel.Count && i < 40; i++) h = h * 31 + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(sel[i]); // bugcheck: ok R7 same launch only
             }
             return h;
         }
