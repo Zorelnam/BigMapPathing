@@ -16,6 +16,7 @@
   compare; `guard.Trip(reason)` turns only that speed-up off for the session. Sampling: every 10th call (first 30),
   then every 120th, then every 600th after 500 clean checks. `Probation` = checks owed in a row (watched mode).
   Each guard has a `StatusText` shown on the Overview tab.
+- **BigMapPathingMod.StatusLines** (Mod.cs, v1.0.62, ADR-0100): what the speed-ups did so far (looks left out, what wiped the work memory...); on the Tools tab and in every test summary.
 - **Verify.cs** (paranoid mode, Tools tab): samples 1 in N fast answers against vanilla (`Vanilla = true` re-ask);
   mismatches.csv. Its comparisons also run as self-checks at ~1 in 4096.
 - **Rewrites.cs** (ADR-0007): after all mods load, speed-ups that *replace* a method stand aside if another mod

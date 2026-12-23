@@ -7,7 +7,8 @@ Our profilers see the ~1,000 places that have a timer. The rest is only known by
 
 ## Decision
 Source/XRay.cs. Every .NET program has a diagnostics port (what the dotnet-trace tool connects to). The game connects to its own (Windows: the pipe `dotnet-diagnostic-<process id>`), asks for the sampling profiler (about 1,000 looks per second at every thread, with the whole chain of
-calls) plus memory cleaning, compiled methods, lock waits and thrown errors, and writes the answer to `xray_<time>_<label>.nettrace.gz` with a small .txt about the conditions. Its own two threads do that; nothing is hooked, nothing needs a restart. The newest 8 recordings are kept; one ends early at 1.5 GB.
+calls) plus memory cleaning, compiled methods, lock waits and thrown errors, and writes the answer to `xray_<time>_<label>.nettrace.gz` with a small .txt about the conditions. Its own two threads do that; nothing is hooked, nothing needs a restart. The newest 8 recordings are kept, with their .txt; one ends early at 1.5 GB.
+- Leaving the game ends a recording (v1.0.62): "cut short" in the .txt, the log and the message, TPS and FPS of the play before it; finished in the main menu. One that hasn't started yet waits for the next game.
 - Button "Record a minute of play" on the Tools tab; starts when the game runs.
 - Test day on the colony copy: a third session without any profilers (view as saved 60 s, zoomed all the way out 40 s, a staged fight 60 s); also as a test of its own (~8 min).
 - Reader for Claude: Tools/xrayread (Microsoft.Diagnostics.Tracing.TraceEvent): own time and time with everything called, trees and callers of a method, main thread only.

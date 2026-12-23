@@ -159,8 +159,8 @@ public static class BarPicture
     public static bool Shown(ColonistBar bar)
     {
         ourCalls++;
-        int ms = BigMapPathingMod.Settings.barPictureMs;
-        if (theirs) ms = Mathf.Min(ms, 250); // its warnings pulse
+        // theirs has warnings that pulse; and the game reuses a portrait that nobody asked for in a second (older settings files hold up to 1000)
+        int ms = Mathf.Min(BigMapPathingMod.Settings.barPictureMs, theirs ? 250 : 700);
         if (ms <= 0 || Aside.Length > 0 || !ErrorGuards.BarPicture.Active || Event.current.type != EventType.Repaint || visible?.Invoke(bar) == false) return false;
         try
         {

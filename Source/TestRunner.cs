@@ -437,6 +437,9 @@ public static class TestRunner
             }
             sb.AppendLine("  Error guard: " + ErrorGuards.Status);
             sb.AppendLine("  Mod update watch: " + ModPins.Status);
+            // v1.0.62: a memory that something wipes all the time is worth nothing, and only these numbers show it
+            sb.AppendLine().AppendLine("What the speed-ups did:");
+            try { foreach (string line in BigMapPathingMod.StatusLines()) sb.AppendLine("  " + line); } catch (Exception e) { sb.AppendLine("  " + e); }
             sb.AppendLine().AppendLine("Standing aside for other mods:");
             sb.AppendLine("  Rewrites: " + Rewrites.Status);
             sb.AppendLine("  Reservation checks: " + (ReservationIndex.AsideFor.Length > 0 ? ReservationIndex.AsideFor : "none"));

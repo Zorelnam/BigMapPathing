@@ -10,7 +10,8 @@ This repo is the memory of the project. Conversations get summarised and details
    (the "Rejected" section lists ideas we decided against and why).
 5. Before hooking any method: `python3 Tools/gen_patchmap.py`, look the method (and the data it touches) up in
    `spec/patchmap.md` and `spec/overlaps.md`. If one of our features is already there, read it and add a row to
-   overlaps.md explaining the combination, or drop the idea (ADR-0025).
+   overlaps.md explaining the combination, or drop the idea (ADR-0025). If a memory depends on the event: who fires it by
+   itself, in the game and in the active mods (ADR-0100)?
 
 ## While working
 - A new decision, a reversal, or a "no" from the player → a new ADR (`spec/adr/NNNN-title.md`, next number), and a

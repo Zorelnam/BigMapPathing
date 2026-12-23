@@ -87,6 +87,9 @@ static class Test
             string name = (string)sc.GetType().GetField("Name", F).GetValue(sc), status = (string)sc.GetType().GetField("Status", F).GetValue(sc);
             if (status.EndsWith("timers OK")) timers += int.Parse(status.Split(' ')[0]); else { bad++; Console.WriteLine(name + ": " + status); }
         }
+        // v1.0.62: what the speed-ups did, on the Tools tab and in every test summary
+        int says62 = 0; try { foreach (string line in (IEnumerable<string>)AccessTools.Method(typeof(BigMapPathingMod), "StatusLines").Invoke(null, null)) { says62++; if (Environment.GetEnvironmentVariable("SAY") != null) Console.WriteLine(line); } } catch (Exception e) { bad++; Console.WriteLine("status lines: " + e.GetBaseException()); }
+        if (says62 < 15) { bad++; Console.WriteLine($"only {says62} status lines"); }
         // v1.0.61: Harmony runs our code-rewriting methods again whenever any mod patches the same method. Code they don't know may switch a speed-up off,
         // but an error would take the other mod's patch down (bugcheck R10). The engine's own frame code is the exception (KeptDrawing). Last: it switches things off.
         int rewriters = 0;

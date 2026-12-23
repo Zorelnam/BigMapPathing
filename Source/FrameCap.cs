@@ -160,6 +160,7 @@ public static class FrameCap
         {
             EngineCheck.Frame();
             XRay.Frame(__instance);
+            WorkSkip.Frame();
             HandsOff.Frame(__instance);
             ViewRate.Frame(__instance);
             if (!On) { Restore(); return; }
@@ -302,7 +303,7 @@ public static class FrameCap
         }
     }
 
-    public static void Menu_Postfix() { if (savedTarget != int.MinValue) Restore(); }
+    public static void Menu_Postfix() { if (savedTarget != int.MinValue) Restore(); XRay.Frame(null); }
 
     private static void Restore()
     {

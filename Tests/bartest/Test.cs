@@ -283,12 +283,15 @@ static unsafe class Test
             frame++; Draw(below); Draw(onScreen); Draw(after); Draw(box); Draw(above); Same(Finish(), ours, "the picture with the bar"); pictures++;
         }
         for (int i = 0; i < 12000; i++) Picture(true);
+        // 1000 ms from an older settings file: the game reuses a portrait nobody asked for in a second, so 700 at the most
+        BigMapPathingMod.Settings.barPictureMs = 1000; limit = lfs ? 0.25f : 0.7f; oldest = 0;
         mouse = new Vector2(1500, 900); button = dragging = false; for (int i = 0; i < 100; i++) Picture(false);
         live = shown = 0; for (int i = 0; i < 3000; i++) Picture(false);
+        Ok(oldest > limit - 0.034f, $"the setting counts up to its limit: {oldest * 1000:0} ms");
         Ok(shown > 3000 * (lfs ? 0.85 : 0.92), $"calm: shown {shown} of 3000 times");
         // a bar that hides itself draws nothing: it is asked in every picture
         var hidden = new List<Shape>(); int asked = drawnBar; for (int i = 0; i < 300; i++) { frame++; clock += 0.033f; content = hidden; pass = EventType.Repaint; bar.ColonistBarOnGUI(); Draw(Shapes(3)); Finish(); }
-        Ok(drawnBar - asked >= 290, "a hidden bar is asked in every picture: " + (drawnBar - asked));
+        Ok(drawnBar - asked >= 298 - (int)(limit / 0.033f), "a hidden bar is asked in every picture: " + (drawnBar - asked));
         Ok(ErrorGuards.BarPicture.Active && KeptUi.Watch.Active, "switched itself off: " + ErrorGuards.BarPicture.Tripped + KeptUi.Watch.Tripped);
         h.UnpatchAll(h.Id); other.UnpatchAll(other.Id); mod.UnpatchAll(mod.Id); BarPicture.Release();
         return $"{(lfs ? "[LFS]'s bar" : "the game's bar")} shown {shown} of 3000 calm times, at most {oldest * 1000:0} ms old";

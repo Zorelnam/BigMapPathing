@@ -257,7 +257,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `Pawn_PathFollower.StartPath` | WanderJump (prefix) |
 | `Pawn_PathFollower.TryEnterNextPathCell` | PawnProfiler (timer) |
 | `Pawn_PathFollower.TrySetNewPathRequest` | PawnProfiler (timer) |
-| ⚠ `Pawn_PlayerSettings.set_AreaRestrictionInPawnCurrentMap` | RefuelWake (postfix), WorkSkip (postfix) |
+| ⚠ `Pawn_PlayerSettings.set_AreaRestrictionInPawnCurrentMap` | RefuelWake (postfix), RefuelWake (prefix), WorkSkip (postfix), WorkSkip (prefix) |
 | `Pawn_PsychicEntropyTracker.PsychicEntropyTrackerTickInterval` | PawnProfiler (timer) |
 | `Pawn_RecordsTracker.RecordsTickInterval` | PawnProfiler (timer) |
 | `Pawn_RelationsTracker.RelationsTrackerTickInterval` | PawnProfiler (timer) |

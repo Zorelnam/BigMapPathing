@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
 using HarmonyLib;
 using RimWorld;
+using UnityEngine;
 using Verse;
 using Verse.AI;
 
@@ -19,8 +22,12 @@ namespace BigMapPathing;
 /// whole session, for every colonist again and again (60-74% of all search time). While the last three different colonists who looked found
 /// nothing within the last N ticks, a colonist whose own look found nothing too lets that stand, for up to workShareTicks since his own look.
 /// He keeps looking for himself where he found work within the last day (a bill only he may do, work only he has the skill for); a job found
-/// by anyone and every order make all of them look again. Never shared: emergencies, doctoring, childcare, prisoners. Also since v1.0.60 a kind of work
-/// that is turned down before the search ("no such machine here", up to 2 ms for some mods) is remembered like one that was searched.
+/// by anyone and every order end it until three have looked in vain again. Never shared: emergencies, doctoring, childcare, prisoners. Also since v1.0.60
+/// a kind of work that is turned down before the search ("no such machine here", up to 2 ms for some mods) is remembered like one that was searched.
+/// v1.0.62 (audit of v1.0.61): only when saying no took time. The quick ones ("the roof area is empty", "nothing is damaged", "he is no mechanitor",
+/// "he has no gun") cost 1 us per job search all together, often say more about the colonist than about the map, and held new work back for nothing.
+/// Roof, snow, pollution and allowed areas count as orders. And after any click or key press nobody relies on what the others found before it.
+/// Project RimFactory's drones no longer count as an order once a second: on the player's colony nothing of all this had ever lasted longer than that.
 /// </summary>
 public static class WorkSkip
 {
@@ -53,8 +60,11 @@ public static class WorkSkip
     private const int Day = 60000;
     private static readonly Dictionary<long, Looks> nothing = new(); // bugcheck: ok R1 map id and giver, cleared with `until`
     private static readonly Dictionary<long, int> foundAt = new(); // bugcheck: ok R1 cleared when another game is loaded
-    [ThreadStatic] private static List<WorkGiver>? refused;
+    [ThreadStatic] private static List<WorkGiver>? refused; // turned down before the search, and that took time
     [ThreadStatic] private static WorkGiver? skipping;
+    [ThreadStatic] private static long askedAt;
+    private static long dear = Stopwatch.Frequency / 100000; // 10 us; on the player's colony the quick refusals take 0.2-5 us, the others 18-2,000. The test sets its own
+    private static bool touched;
     public static long SharedSkipped;
 
     private static AccessTools.FieldRef<List<Thing>, int>? listVersion;
@@ -73,6 +83,7 @@ public static class WorkSkip
     public static void Sync()
     {
         bool want = BigMapPathingMod.Settings.workSkipTicks > 0;
+        if (!want || !BigMapPathingMod.Settings.compatDroneStations) DroneStations.Order(); // v1.0.62: the long waits end with the option
         if (want == (harmony != null)) return;
         if (!want)
         {
@@ -102,11 +113,10 @@ public static class WorkSkip
             postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Issue_Postfix)),
             finalizer: new HarmonyMethod(typeof(WorkSkip), nameof(Issue_Finalizer)));
         // Player orders (designations, blueprints, bills) should be picked up right away: forget everything.
-        var clear = new HarmonyMethod(typeof(WorkSkip), nameof(Clear_Postfix));
-        h.Patch(AccessTools.Method(typeof(DesignationManager), nameof(DesignationManager.AddDesignation)), postfix: clear);
-        h.Patch(AccessTools.DeclaredMethod(typeof(Blueprint), nameof(Blueprint.SpawnSetup)), postfix: clear);
-        h.Patch(AccessTools.Method(typeof(BillStack), nameof(BillStack.AddBill)), postfix: clear);
-        h.Patch(AccessTools.Method(typeof(ResearchManager), nameof(ResearchManager.SetCurrentProject)), postfix: clear); // v1.0.60
+        h.Patch(AccessTools.Method(typeof(DesignationManager), nameof(DesignationManager.AddDesignation)), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Designation_Postfix)));
+        h.Patch(AccessTools.DeclaredMethod(typeof(Blueprint), nameof(Blueprint.SpawnSetup)), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Blueprint_Postfix)));
+        h.Patch(AccessTools.Method(typeof(BillStack), nameof(BillStack.AddBill)), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Bill_Postfix)));
+        h.Patch(AccessTools.Method(typeof(ResearchManager), nameof(ResearchManager.SetCurrentProject)), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Research_Postfix))); // v1.0.60
         // v0.61: forbidding, zones and areas also change what work exists
         try
         {
@@ -114,14 +124,15 @@ public static class WorkSkip
             // (CompForbiddable.PostSplitOff), almost always without a change, and forbidding can only remove work.
             h.Patch(AccessTools.Method(typeof(ForbidUtility), nameof(ForbidUtility.SetForbidden), new[] { typeof(Thing), typeof(bool), typeof(bool) }),
                 prefix: new HarmonyMethod(typeof(WorkSkip), nameof(Forbid_Prefix)), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Forbid_Postfix)));
-            h.Patch(AccessTools.Method(typeof(Zone), nameof(Zone.AddCell)), postfix: clear);
-            h.Patch(AccessTools.Method(typeof(Zone), nameof(Zone.RemoveCell)), postfix: clear);
+            h.Patch(AccessTools.Method(typeof(Zone), nameof(Zone.AddCell)), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Zone_Postfix)));
+            h.Patch(AccessTools.Method(typeof(Zone), nameof(Zone.RemoveCell)), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Zone_Postfix)));
             // v1.0.23 (audit C1-15): Area.Set (virtual, the real body) instead of the one-line indexer the JIT may inline
-            h.Patch(AccessTools.Method(typeof(Area), "Set", new[] { typeof(IntVec3), typeof(bool) }), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(ClearKeyed_Postfix)));
+            h.Patch(AccessTools.Method(typeof(Area), "Set", new[] { typeof(IntVec3), typeof(bool) }), prefix: new HarmonyMethod(typeof(WorkSkip), nameof(Area_Prefix)), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Area_Postfix)));
             // v1.0.23 (audit C1-13): a pawn's allowed area, and edits to existing bills, change what work it can do
-            h.Patch(AccessTools.PropertySetter(typeof(Pawn_PlayerSettings), nameof(Pawn_PlayerSettings.AreaRestrictionInPawnCurrentMap)), postfix: clear);
+            h.Patch(AccessTools.PropertySetter(typeof(Pawn_PlayerSettings), nameof(Pawn_PlayerSettings.AreaRestrictionInPawnCurrentMap)),
+                prefix: new HarmonyMethod(typeof(WorkSkip), nameof(Allowed_Prefix)), postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Allowed_Postfix)));
             var billConfig = AccessTools.Method(typeof(Dialog_BillConfig), nameof(Dialog_BillConfig.DoWindowContents));
-            if (billConfig != null) h.Patch(billConfig, postfix: clear);
+            if (billConfig != null) h.Patch(billConfig, postfix: new HarmonyMethod(typeof(WorkSkip), nameof(Bill_Postfix)));
             listVersion = AccessTools.FieldRefAccess<List<Thing>, int>("_version");
         }
         catch (Exception e) { Log.Warning($"[BigMapPathing] Work search memory: \"nothing changed\" part off ({e.Message})"); listVersion = null; }
@@ -130,10 +141,54 @@ public static class WorkSkip
             postfix: new HarmonyMethod(typeof(WorkSkip), nameof(CanUse_Postfix)));
     }
 
+    // ---------------- orders ----------------
+    // Counted by what they were, for the settings window and the test summary: an "order" that comes by itself all the time leaves nothing of the memory, and nobody
+    // notices. That happened twice: every split stack was "allowed" again (until v1.0.25), and drones got their area again (until v1.0.62).
+    private static readonly string[] orderNames = { "designations", "blueprints", "bills", "research", "things allowed", "zones", "painted areas", "colonists' areas" };
+    private static readonly int[] orders = new int[orderNames.Length];
+
+    private static void Order(int kind)
+    {
+        DroneStations.Order(); keyed.Clear(); nothing.Clear();
+        if (until.Count > 0) { until.Clear(); orders[kind]++; }
+    }
+
+    public static string Counts => $"{Skipped + SharedSkipped + KeyedSkipped:N0} looks left out ({Skipped:N0} soon after his own, {SharedSkipped:N0} after three others', {KeyedSkipped:N0} at an unchanged list), {Remembered:N0} looks for nothing; "
+        + $"all forgotten {orders.Sum():N0} times" + string.Concat(orderNames.Select((n, i) => orders[i] == 0 ? "" : $", {n} {orders[i]:N0}"));
+
+    public static void Designation_Postfix() => Order(0);
+    public static void Blueprint_Postfix() => Order(1);
+    public static void Bill_Postfix() => Order(2);
+    public static void Research_Postfix() => Order(3);
+    public static void Zone_Postfix() => Order(5);
+
+    /// <summary>A colonist gets another allowed area. Only then: Project RimFactory gives every drone its station's area once a second, and to each drone a station makes
+    /// to look for work, so with drones on the map nothing was ever remembered for longer than a second.</summary>
+    internal static bool NewArea(Pawn_PlayerSettings his, Pawn pawn, Area? area) => pawn.IsColonist && !ReferenceEquals(area, his.AreaRestrictionInPawnCurrentMap);
+    public static void Allowed_Prefix(Pawn_PlayerSettings __instance, Pawn ___pawn, Area value, out bool __state) => __state = NewArea(__instance, ___pawn, value);
+    public static void Allowed_Postfix(bool __state) { if (__state) Order(7); }
+
     public static void Forbid_Prefix(Thing t, bool value, out bool __state) =>
         __state = !value && (until.Count > 0 || keyed.Count > 0) && t is ThingWithComps twc && twc.GetComp<CompForbiddable>() is { Forbidden: true };
 
-    public static void Forbid_Postfix(bool __state) { if (__state) Clear_Postfix(); }
+    public static void Forbid_Postfix(bool __state) { if (__state) Order(4); }
+
+    // v1.0.62: a cell switched on is new work, as in a zone. Not in the home area, which grows by itself with every building
+    public static void Area_Prefix(Area __instance, IntVec3 c, bool val, out bool __state) =>
+        __state = val && __instance is Area_BuildRoof or Area_NoRoof or Area_SnowOrSandClear or Area_PollutionClear or Area_Allowed && !__instance[c];
+
+    public static void Area_Postfix(bool __state) { if (__state) Order(6); else if (keyed.Count > 0) keyed.Clear(); }
+
+    /// <summary>Once per frame, before its ticks (FrameCap). Whatever a click or a key press was, it may have made work for somebody that nobody else can see (a new
+    /// attachment for one gun, a bill for one colonist): from here on three others have to look in vain again. In the frame of the click and in the next one, because the
+    /// interface acts after the ticks. With a click per second the sharing still saves 45% of the looks instead of 55% (Tests/worktest).</summary>
+    public static void Frame()
+    {
+        if (BigMapPathingMod.Settings.workShareTicks <= 0) return;
+        bool now = Input.anyKeyDown || Input.GetMouseButtonUp(0) || Input.GetMouseButtonUp(1);
+        if (now || touched) nothing.Clear();
+        touched = now;
+    }
 
     /// <summary>v1.0.23 (audit C1-6/A5): an exception inside the search can't leave the search state set.</summary>
     public static Exception? Issue_Finalizer(Exception? __exception)
@@ -198,7 +253,7 @@ public static class WorkSkip
             if (BigMapPathingMod.Settings.workSkipKeyedTicks > 0 && SourceList(g, pawn) is List<Thing> l)
                 keyed[Key(pawn, g)] = new Keyed { tick = now, list = l, version = listVersion!(l) };
         }
-        // v1.0.60: turned down before the search. Not when the colonist himself can't do it at the moment (that says nothing about the map).
+        // v1.0.60: turned down before the search, after some work (v1.0.62). Not when the colonist himself can't do it at the moment (that says nothing about the map).
         foreach (var g in refused!) if (Kind(g) == Shared && g.MissingRequiredCapacity(pawn) == null) Nothing(pawn, g, now);
         if (producer != null && BigMapPathingMod.Settings.workShareTicks > 0)
         {
@@ -254,6 +309,7 @@ public static class WorkSkip
                 skipping = giver;
                 return false;
             }
+            askedAt = Stopwatch.GetTimestamp();
             return true;
         }
         catch (System.Exception e) { return ErrorGuards.WorkSkip.Failed(e); } // v1.0.33 (K5): an error in our code switches it off; the game's code runs
@@ -279,16 +335,14 @@ public static class WorkSkip
         return pawn.Map.listerThings.ThingsMatching(req);
     }
 
-    public static void ClearKeyed_Postfix() { if (keyed.Count > 0) keyed.Clear(); }
-
     public static void CanUse_Postfix(Pawn pawn, WorkGiver giver, bool __result)
     {
         bool ours = ReferenceEquals(skipping, giver);
-        skipping = null;
+        long asked = askedAt;
+        skipping = null; askedAt = 0;
         if (searchingPawn != pawn || ours) return;
-        if (__result) evaluated!.Add(giver); else refused!.Add(giver);
+        if (__result) evaluated!.Add(giver);
+        else if (asked != 0 && Stopwatch.GetTimestamp() - asked >= dear) refused!.Add(giver); // 0: another mod said no before it was our turn
     }
 
-    public static void Clear_Postfix() { DroneStations.Order(); keyed.Clear(); nothing.Clear(); if (until.Count > 0) { until.Clear(); Clears++; } }
-    public static long Clears;
 }

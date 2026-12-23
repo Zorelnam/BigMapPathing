@@ -45,7 +45,7 @@ public static class RefuelWake
     private static Thing? searching;   // the building whose CanRefuel is running (main thread)
     private static bool foundNone;     // its fuel search came back empty
     public static long Slept, Woken, TimedOut, Skipped;
-    public static int SleepingNow => sleeping.Count;
+    public static string Counts => $"{sleeping.Count:N0} buildings waiting now, {Slept:N0} times put to wait, {Skipped:N0} checks skipped, {Woken:N0} woken by fuel or changes, {TimedOut:N0} by the wait";
 
     public static void Apply(Harmony h)
     {
@@ -62,7 +62,7 @@ public static class RefuelWake
         try { h.Patch(AccessTools.Method(typeof(ForbidUtility), nameof(ForbidUtility.SetForbidden), new[] { typeof(Thing), typeof(bool), typeof(bool) }), prefix: new HarmonyMethod(typeof(RefuelWake), nameof(Forbid_Prefix)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(Forbid_Postfix))); } catch (Exception e) { Missing("unforbidding", e); }
         try { h.Patch(AccessTools.Method(typeof(Zone), nameof(Zone.AddCell)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(WakeAll_Postfix))); } catch (Exception e) { Missing("zone changes", e); }
         try { h.Patch(AccessTools.Method(typeof(Zone), nameof(Zone.RemoveCell)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(WakeAll_Postfix))); } catch (Exception e) { Missing("zone changes", e); }
-        try { h.Patch(AccessTools.PropertySetter(typeof(Pawn_PlayerSettings), nameof(Pawn_PlayerSettings.AreaRestrictionInPawnCurrentMap)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(WakeAll_Postfix))); } catch (Exception e) { Missing("allowed-area changes", e); }
+        try { h.Patch(AccessTools.PropertySetter(typeof(Pawn_PlayerSettings), nameof(Pawn_PlayerSettings.AreaRestrictionInPawnCurrentMap)), prefix: new HarmonyMethod(typeof(RefuelWake), nameof(Allowed_Prefix)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(Allowed_Postfix))); } catch (Exception e) { Missing("allowed-area changes", e); }
         // v1.0.23 (audit C1-15): Area.Set (virtual, the real body) instead of the one-line indexer the JIT may inline
         try { h.Patch(AccessTools.Method(typeof(Area), "Set", new[] { typeof(IntVec3), typeof(bool) }), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(AreaSet_Postfix))); } catch (Exception e) { Missing("allowed-area painting", e); }
         try { h.Patch(AccessTools.Method(typeof(Selector), nameof(Selector.Select)), postfix: new HarmonyMethod(typeof(RefuelWake), nameof(Select_Postfix))); } catch (Exception e) { Missing("selecting a building", e); }
@@ -188,6 +188,10 @@ public static class RefuelWake
     }
 
     public static void WakeAll_Postfix() { if (sleeping.Count != 0) WakeAll(); }
+
+    // v1.0.62: a colonist gets another area (drones get theirs again once a second, see WorkSkip.NewArea)
+    public static void Allowed_Prefix(Pawn_PlayerSettings __instance, Pawn ___pawn, Area value, out bool __state) => __state = sleeping.Count != 0 && WorkSkip.NewArea(__instance, ___pawn, value);
+    public static void Allowed_Postfix(bool __state) { if (__state) WakeAll(); }
 
     // an allowed area was painted (who can reach what may have changed); the home area and others don't matter
     public static void AreaSet_Postfix(Area __instance) { if (sleeping.Count != 0 && __instance is Area_Allowed) WakeAll(); }

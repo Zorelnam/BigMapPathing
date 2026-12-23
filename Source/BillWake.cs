@@ -31,7 +31,7 @@ public static class BillWake
     private static bool defsDirty;
     private static Game? game;
     public static long Slept, Woken, TimedOut;
-    public static int SleepingNow => sleeping.Count;
+    public static string Counts => $"asleep now {sleeping.Count:N0}, slept {Slept:N0}, woken by ingredients {Woken:N0}, timed out {TimedOut:N0}";
     private static AccessTools.FieldRef<Dialog_BillConfig, Bill>? dialogBill;
 
     private static bool On => BigMapPathingMod.Settings.billWake;

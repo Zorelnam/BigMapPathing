@@ -16,7 +16,7 @@ Source/WorldTurns.cs. The game's loops stay; behind the field they walk stands a
 Another mod that hooks the per-tick method of a faction, a place or an ideology switches that part off (looked at again at game start). CopyPins watches the methods whose "does nothing in between" was read.
 
 ## Consequences
-- Goodwill drift can come up to 14 ticks later or earlier in 50 days; an animal put into a caravan-like place starts ticking up to 14 ticks later.
+- Goodwill drift can come up to 14 ticks later or earlier in 50 days; an animal put into a caravan-like place starts ticking up to 14 ticks later. The option's tooltip and Vanilla-safe's say so (v1.0.62).
 - Tests/worldtest: 12 made-up worlds through the game's own loops both ways, 7 million updates at the same tick with the same count, saves equal.
 - Estimate 4-5% of a quiet tick, not measured in the game yet.
 

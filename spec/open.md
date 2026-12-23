@@ -1,33 +1,37 @@
 # Open items (update every release)
 
-_Last updated: 2026-12-23, v1.0.61 (on main, not a release; tested outside the game only, like v1.0.60). Published last: v1.0.59 (2026-12-22, tag at de98fed). Only what is still open lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
+_Last updated: 2026-12-23, v1.0.62 (on main, not a release; tested outside the game only). The player played v1.0.61 for 50 minutes on 23 Dec (Maximum speed): no error of ours in the log. Published last: v1.0.59 (2026-12-22, tag at de98fed). Only what is still open lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
 
 ## Waiting for the player
-1. **Test day on v1.0.61** ("Where the time goes on your own colony", three sessions now, ~34 min), after pressing "Maximum speed" once. First by eye, a few minutes:
+1. **Test day on v1.0.62** ("Where the time goes on your own colony", three sessions now, ~34 min); "Maximum speed" is pressed already (23 Dec, 11:23), v1.0.62 has no new setting. First by eye, a few minutes:
+   - v1.0.62: the work memory really works now, for the first time on this colony. Do colonists go at once for a roof order, a bill, a new gun attachment? Do dropped things and dirt stay longer than you like? (then a smaller number for "Colonists share", Colony tab)
    - v1.0.60: do people walk as smoothly as before; do arms, weapons, auras look right at 10 steps a second; does anybody blink, lag behind or show twice (also carried, in bed, in the water, in tents, on vehicles). Does the colonist bar look and react as before (hover, fold out, drag, draft).
    - v1.0.59, still unseen: rain, night, long play, zoomed far out: does anything flicker, lie on top of the wrong thing or go missing (map, shadows, corpses). If all is well, `keepMapPieces` becomes a normal exact speed-up (every preset); what stood against it on 1000x1000 maps is fixed (v1.0.61).
    Everything can be switched off at once: "People and animals", "Corpses", "Colonist bar" on the Drawing and UI tab. Then read:
+   - test_*.txt, **first of all "What the speed-ups did"** (new in v1.0.62): looks left out against looks for nothing (estimate: half and half), what wiped the work memory how often (nobody clicks during a test, so nearly nothing should; more than one reset per 2,500 ticks means something else fires by itself),
+     the drone stations' longer waits (0 so far), people and bar shown again.
    - test_*.txt (new in v1.0.61): "Memory cleanups during the test" (how many, ms each; before: 70-117 ms) and "Bodies on the map" (what keeps them from the game's one small picture).
    - Player.log: "Unchanged map pieces stay with the engine: on, N kinds of map layer" (or why it is off); stand-asides of "The world takes turns"; "Colonist bar: not kept".
    - speed.csv: TPS at the same game ticks as 22 Dec 18:43 (quiet 392 TPS, 2.10 ms per tick; estimate for v1.0.60: 1.8-1.85); `keptPieces`, `drawCalls`, `afterTicksMs` (zoomed all the way out 27 ms before; estimate 11).
    - profile_frame.csv: `RenderPawnAt` calls per frame (should be about a third) and what `drawn: Human` costs now; the `engine:` rows, "kept pieces put in the list", "corpses shown again".
    - profile_ui.csv: ColonistBarOnGUI per frame (1.1-1.4 ms before; estimate 0.2-0.3).
    - profile_world.csv: WorldPawnsTick, FactionTick, WorldObjectsHolderTick, ideologies (0.20-0.23 ms together before; estimate 0.10-0.13).
-   - work_givers.csv: looks and time per kind (estimate: half the search time); settings page, "because others found nothing".
+   - work_givers.csv: looks and time per kind (estimate: half the search time); how much of what is left are the drones' own looks.
    - xray_*.nettrace.gz (session 3): does the recording work on Windows, how much slower is the game meanwhile; then `xrayread` for the three open questions: the rest of a mood update, a walked cell, other mods' patches.
 2. **Engine settings test** (tests menu, dev mode, about an hour, unattended): the only fair numbers for the optimizer switch, the server collector and ViewRate on the player's colony, the start time
    with each collector, and in its last session **what the other mods' own code costs** (mod_cost.csv; last measured on 7 Dec with other mods on the 1000x1000 map: about 1.2 ms per tick, the timers' own cost included; the largest was Dubs Bad Hygiene's
    map component, 0.17). The next speed-ups are most likely to be found in that list. Then also: RimDark's rank component 20 us per tick, Isekai's rare tick 20 us; still in the mod list, not measured since.
 3. **"Pawns held in containers" self-check tripped once** (v1.0.53, 22 Dec 13:22:57, 5 → 6 held pawns, after 276 checks; asked by a RimFactory
    drone being made, seconds after Kindred deaths that failed half-way). First trip since v1.0.13. It switched itself off for the session, as
-   designed. Not seen in the test days of v1.0.57 and v1.0.58. v1.0.61 closes three gaps that give exactly such a difference (audit of 23 Dec, finding 5; a death that is stopped half-way fits best). If it shows up again: the message names the pawn and its container (v1.0.54).
-4. **The memory button once more** (Tools tab, "Shorter cleanups: add the line that was missing", then a restart of the game): his file has the two lines of v1.0.56-1.0.60. Optional, small.
+   designed. Not seen in the test days of v1.0.57 and v1.0.58. v1.0.61 closes three gaps that give exactly such a difference (audit of 23 Dec, finding 5; a death that is stopped half-way fits best). Since v1.0.62 the check forgives nothing, so silence now means that the gap is closed. If it shows up again: the message names the pawn and its container (v1.0.54).
+4. **The memory button's third line** is in his file (pressed 23 Dec, 11:23); it counts from the next start of the game. Compare the cleanups: 70-125 ms each before.
 5. The PC's memory speed, power plan and "memory integrity" (one read-only command, given to the player on 22 Dec): simulation speed depends on them.
 
 ## Offered on 2026-12-23
 All five were built in v1.0.60 (ADR-0095 to 0099).
 
-Small, on the shelf: RimFactory drones with light updates (0.1-0.17 ms per tick while 17-31 of them are out), a walking pawn's speed kept for 30 ticks (~1%), the tick list sorted by kind for the processor's caches (0-5%, a guess), portraits every 5 s instead of 2 (~0.6%).
+Small, on the shelf: RimFactory's drones could use the work memory too (they look for work with the game's own search after every job; up to a third of the looks at hauling kinds; decide with the next work_givers.csv); people drawn anew less often the further out the view is (0.1 s near, 0.25 s far; the review's idea of 23 Dec,
+at most 0.08 ms per frame: about 6 living pawns in view when zoomed all the way out); RimFactory drones with light updates (0.1-0.17 ms per tick while 17-31 of them are out), a walking pawn's speed kept for 30 ticks (~1%), the tick list sorted by kind for the processor's caches (0-5%, a guess), portraits every 5 s instead of 2 (~0.6%).
 
 ## Ideas, not built (numbers in findings.md)
 - **What is left of zoomed-out drawing** (after v1.0.59): things drawn fresh that aren't corpses (3.9 ms per frame), the interface (2.5). Living pawns far out could be drawn as small pictures: Facial Animation Performance Patch has an option for that ("farZoomCache", off); a tip for the player, not ours.

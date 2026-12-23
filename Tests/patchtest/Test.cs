@@ -289,21 +289,22 @@ static class Test
     // ---------------- pawns held in containers ----------------
     sealed class Box : Thing, IThingHolder, IThingHolderEvents<Thing>
     {
-        public readonly ThingOwner<Thing> inner; public bool asks;
+        public readonly ThingOwner<Thing> inner; public Action told;
         public Box() { inner = new ThingOwner<Thing>(this); }
         public ThingOwner GetDirectlyHeldThings() => inner;
         public void GetChildHolders(List<IThingHolder> o) => ThingOwnerUtility.AppendThingHoldersFromThings(o, inner);
-        public void Notify_ItemAdded(Thing t) { if (asks) Ask(false); } // a container that reacts to what comes in, and asks
-        public void Notify_ItemRemoved(Thing t) { if (asks) Ask(false); }
+        public void Notify_ItemAdded(Thing t) => told?.Invoke(); // a container that reacts to what comes in
+        public void Notify_ItemRemoved(Thing t) => told?.Invoke();
     }
-    static readonly List<Thing> spawnedHolders = new List<Thing>(); static MapPawns mapPawns; static bool failing, askInside; static int asked, wrongInside;
+    static readonly List<Thing> spawnedHolders = new List<Thing>(); static MapPawns mapPawns; static bool failing, askBefore, askAfter; static int asked;
     public static bool Holders(ref List<Thing> __result) { __result = spawnedHolders; return false; }
-    public static bool SpawnIt(Thing __instance) { if (askInside) Ask(true); spawnedHolders.Add(__instance); if (failing) throw new InvalidOperationException("half-way"); return false; }
-    public static bool DeSpawnIt(Thing __instance) { if (askInside) Ask(true); spawnedHolders.Remove(__instance); if (failing) throw new InvalidOperationException("half-way"); return false; }
+    // questions from inside a change, before and after it happens
+    public static bool SpawnIt(Thing __instance) { if (askBefore) Ask(); spawnedHolders.Add(__instance); if (askAfter) Ask(); if (failing) throw new InvalidOperationException("half-way"); return false; }
+    public static bool DeSpawnIt(Thing __instance) { if (askBefore) Ask(); spawnedHolders.Remove(__instance); if (askAfter) Ask(); if (failing) throw new InvalidOperationException("half-way"); return false; }
     public static bool Never(ref bool __result) { __result = false; return false; }
     public static bool Nothing() => false;
     static void Life(Pawn p, string state) => Set(p.health, "healthState", Enum.Parse(AccessTools.Field(typeof(Pawn_HealthTracker), "healthState").FieldType, state));
-    public static bool Back(Pawn_HealthTracker __instance, Pawn ___pawn) { if (askInside) Ask(true); Life(___pawn, "Mobile"); return false; }
+    public static bool Back(Pawn_HealthTracker __instance, Pawn ___pawn) { if (askBefore) Ask(); Life(___pawn, "Mobile"); if (askAfter) Ask(); return false; }
     static List<Pawn> Walk()
     {
         var res = new List<Pawn>(); var stack = new Stack<IThingHolder>(); // as the game does it
@@ -314,7 +315,7 @@ static class Test
         }
         res.RemoveAll(p => p.Dead); return res;
     }
-    static void Ask(bool exact) { asked++; bool same = mapPawns.AllPawnsUnspawned.SequenceEqual(Walk()); if (exact) Ok(same, "pawns in containers: another list than a walk finds"); else if (!same) wrongInside++; }
+    static void Ask() { asked++; Ok(mapPawns.AllPawnsUnspawned.SequenceEqual(Walk()), "pawns in containers: another list than a walk finds"); }
 
     static string Held(Harmony h, Harmony mod)
     {
@@ -328,12 +329,12 @@ static class Test
         Set(typeof(HeldPawnsCache), "holderByDef", new sbyte[] { -1, -1, 1, 1 });
         var rnd = new System.Random(5); int number = 0; var kind = Raw<PawnKindDef>();
         Pawn NewPawn() { var p = Raw<Pawn>(); p.def = human; p.thingIDNumber = ++number; p.stackCount = 1; p.health = Raw<Pawn_HealthTracker>(); Set(p.health, "pawn", p); p.health.hediffSet = Raw<HediffSet>(); p.health.hediffSet.hediffs = new List<Hediff>(); p.kindDef = kind; Set(p, "mapIndexOrState", (sbyte)-1); Life(p, "Mobile"); return p; }
-        var boxes = Enumerable.Range(0, 12).Select(i => new Box { def = boxDef, thingIDNumber = 1000 + i, stackCount = 1, asks = i % 4 == 0 }).ToList(); var pawns = Enumerable.Range(0, 60).Select(_ => NewPawn()).ToList();
+        var boxes = Enumerable.Range(0, 12).Select(i => new Box { def = boxDef, thingIDNumber = 1000 + i, stackCount = 1 }).ToList(); var pawns = Enumerable.Range(0, 60).Select(_ => NewPawn()).ToList();
         var bodies = new List<Corpse>();
         void Try(Action a) { try { a(); } catch (InvalidOperationException e) when (e.Message == "half-way") { } }
         for (int round = 0; round < 60000 && bad == 0; round++)
         {
-            failing = rnd.Next(8) == 0; askInside = rnd.Next(4) == 0;
+            failing = rnd.Next(8) == 0; askBefore = rnd.Next(4) == 0; askAfter = rnd.Next(4) == 0;
             var box = boxes[rnd.Next(12)]; var pawn = pawns[rnd.Next(60)];
             switch (rnd.Next(12))
             {
@@ -348,14 +349,17 @@ static class Test
                 case 11: if (bodies.Count > 0) { var body = bodies[rnd.Next(bodies.Count)]; bodies.Remove(body); if (rnd.Next(2) == 0) body.InnerPawn.health.Notify_Resurrected(); body.InnerPawn = null; body.holdingOwner?.Remove(body); if (spawnedHolders.Contains(body)) Try(() => body.DeSpawn()); } break;
                 case 8: { var list = mapPawns.AllPawnsUnspawned; if (rnd.Next(3) == 0) list.Clear(); break; } // somebody spoils the list he was given
             }
-            for (int n = rnd.Next(4); n > 0; n--) Ask(true);
+            for (int n = rnd.Next(4); n > 0; n--) Ask();
             Ok(HeldPawnsCache.Guard.Active, "pawns in containers: the self-check tripped: " + HeldPawnsCache.Guard.Tripped);
         }
         Ok(HeldPawnsCache.Reused > asked * 0.3, $"pawns in containers: {HeldPawnsCache.Reused} of {asked} walks saved");
-        // a change nobody could have seen is still found out
-        failing = askInside = false; Ask(true);
-        var secret = NewPawn(); var open = boxes.First(b => spawnedHolders.Contains(b)); ((List<Thing>)AccessTools.Field(typeof(ThingOwner<Thing>), "innerList").GetValue(open.inner)).Add(secret);
-        for (int i = 0; i < 100000 && HeldPawnsCache.Guard.Active; i++) _ = mapPawns.AllPawnsUnspawned; Ok(!HeldPawnsCache.Guard.Active, "pawns in containers: a change behind its back is noticed"); HeldPawnsCache.Guard.Tripped = "";
-        return $"pawns in containers right {asked:N0} times, {HeldPawnsCache.Reused:N0} from the last walk ({wrongInside} questions from inside a change got the list of before)";
+        // a change nobody could have seen is still found out, also when others are counted all the time
+        failing = askBefore = askAfter = false; Ask();
+        void Noticed(string what, Action once) { int i = 0; for (; i < 100000 && HeldPawnsCache.Guard.Active; i++) once(); Ok(!HeldPawnsCache.Guard.Active, "pawns in containers: noticed, " + what); Ok(i > 0, "pawns in containers: was active, " + what); HeldPawnsCache.Guard.Tripped = ""; Ok(HeldPawnsCache.Guard.Active, "pawns in containers: active again"); }
+        var secret = NewPawn(); var open = boxes.First(b => spawnedHolders.Contains(b)); var list0 = (List<Thing>)AccessTools.Field(typeof(ThingOwner<Thing>), "innerList").GetValue(open.inner);
+        Noticed("a change behind its back", () => { list0.Add(secret); _ = mapPawns.AllPawnsUnspawned; HeldPawnsCache.Changed(); list0.Remove(secret); _ = mapPawns.AllPawnsUnspawned; });
+        // a container that asks while it is told about a pawn, before the game's own part that counts it (no mod known does): switched off rather than wrong
+        open.told = () => _ = mapPawns.AllPawnsUnspawned; Noticed("a question before the count", () => { open.inner.TryAdd(secret, false); _ = mapPawns.AllPawnsUnspawned; open.inner.Remove(secret); _ = mapPawns.AllPawnsUnspawned; });
+        return $"pawns in containers right {asked:N0} times, {HeldPawnsCache.Reused:N0} from the last walk";
     }
 }

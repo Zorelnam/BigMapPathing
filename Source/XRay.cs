@@ -32,7 +32,7 @@ public static class XRay
         public string Label = "", File = "", Result = "";
         public int Seconds;
         public volatile int Phase;              // 0 waiting for the game to run, 1 starting, 2 recording, 3 the names of all methods, 4 done
-        public volatile bool Failed;
+        public volatile bool Failed, Cut;       // Cut: the game was left before the time was up
         public long Bytes;
         public readonly ManualResetEventSlim StopNow = new(false);
         // counted on the main thread while it records
@@ -71,25 +71,32 @@ public static class XRay
         return true;
     }
 
-    /// <summary>Once per frame (FrameCap), main thread.</summary>
-    public static void Frame(TickManager tm)
+    /// <summary>From GameReset: what comes now is the menu or a loading screen, not play. One that hasn't started yet still waits for a game to run.</summary>
+    public static void GameLeft()
+    {
+        if (work is { Phase: 1 or 2 } w) { w.Cut = true; w.StopNow.Set(); }
+    }
+
+    /// <summary>Once per frame, main thread (FrameCap). In the main menu without a game, so that a recording is finished there too.</summary>
+    public static void Frame(TickManager? tm)
     {
         if (work is not { } w) return;
         try { Step(w, tm); }
         catch (Exception e) { work = null; last = "stopped: " + e.Message; Log.Warning("[BigMapPathing] X-ray stopped: " + e); }
     }
 
-    private static void Step(Work w, TickManager tm)
+    private static void Step(Work w, TickManager? tm)
     {
         switch (w.Phase)
         {
             case 0:
-                if (tm.Paused || LongEventHandler.AnyEventNowOrWaiting) return;
+                if (tm == null || tm.Paused || LongEventHandler.AnyEventNowOrWaiting) return;
                 w.Phase = 1;
                 new Thread(() => Record(w)) { IsBackground = true, Name = "BigMapPathing X-ray" }.Start();
                 Messages.Message($"Big Map Pathing: X-ray, recording {w.Seconds} seconds of play. The game runs slower meanwhile.", MessageTypeDefOf.SilentInput, false);
                 return;
             case 2:
+                if (tm == null || w.Cut) return;
                 if (w.Frames++ == 0) { w.Tick0 = tm.TicksGame; w.From = Stopwatch.GetTimestamp(); w.Conditions = Conditions(); }
                 w.Tick1 = tm.TicksGame; w.To = Stopwatch.GetTimestamp();
                 return;
@@ -99,6 +106,8 @@ public static class XRay
                 return;
         }
     }
+
+    private static string Note(string recording) => recording.Replace(".nettrace.gz", ".txt");
 
     private static string Conditions()
     {
@@ -117,12 +126,13 @@ public static class XRay
             Messages.Message("Big Map Pathing: the X-ray didn't work: " + w.Result, MessageTypeDefOf.RejectInput, false);
             return;
         }
-        string line = string.Format(CultureInfo.InvariantCulture, "\"{0}\", {1:F0} s, {2:F0} TPS, {3:F1} FPS, {4}", w.Label, s, (w.Tick1 - w.Tick0) / s, w.Frames / s, w.Conditions);
-        try { File.WriteAllText(w.File.Replace(".nettrace.gz", ".txt"), $"Big Map Pathing v{BigMapPathingMod.ModVersion}, {DateTime.Now:yyyy-MM-dd HH:mm:ss}\n{line}\n{w.Result}\n"); }
+        string cut = w.Cut ? ", cut short because the game was left" : "";
+        string line = string.Format(CultureInfo.InvariantCulture, "\"{0}\", {1:F0} s{5}, {2:F0} TPS, {3:F1} FPS, {4}", w.Label, s, (w.Tick1 - w.Tick0) / s, w.Frames / s, w.Conditions, cut);
+        try { File.WriteAllText(Note(w.File), $"Big Map Pathing v{BigMapPathingMod.ModVersion}, {DateTime.Now:yyyy-MM-dd HH:mm:ss}\n{line}\n{w.Result}\n"); }
         catch (Exception e) { Log.Warning("[BigMapPathing] X-ray: " + e.Message); }
         last = "done: " + line + "; " + w.Result;
         Log.Message("[BigMapPathing] X-ray " + last);
-        Messages.Message("Big Map Pathing: X-ray done. Tell Claude \"data ready\".", MessageTypeDefOf.TaskCompletion, false);
+        Messages.Message($"Big Map Pathing: X-ray done{cut}. Tell Claude \"data ready\".", MessageTypeDefOf.TaskCompletion, false);
     }
 
     // ---------------- its own threads from here on: no game objects ----------------
@@ -131,7 +141,7 @@ public static class XRay
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(w.File)!);
-            foreach (var old in new DirectoryInfo(Path.GetDirectoryName(w.File)!).GetFiles("xray_*.nettrace.gz").OrderByDescending(f => f.Name).Skip(Keep - 1)) old.Delete();
+            foreach (var old in new DirectoryInfo(Path.GetDirectoryName(w.File)!).GetFiles("xray_*.nettrace.gz").OrderByDescending(f => f.Name).Skip(Keep - 1)) { old.Delete(); File.Delete(Note(old.FullName)); }
             using var session = Connect();
             Ask(session, 3, Wishes());
             byte[] id = Answer(session, 8);

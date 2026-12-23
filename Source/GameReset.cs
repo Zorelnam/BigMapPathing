@@ -99,6 +99,7 @@ public static class GameReset
     {
         KeptDrawing.Clear(); // v1.0.59
         WorldTurns.Forget(); KeptPeople.Clear(); // v1.0.60
+        XRay.GameLeft(); // v1.0.62
         try { EngineCheck.GameLeft(); } catch (Exception e) { Log.Warning("[BigMapPathing] Engine check: " + e.Message); } // v1.0.61
         try { CalmAB.GameLeft(); } catch (Exception e) { Log.Warning("[BigMapPathing] Calm A/B: " + e.Message); } // v1.0.34: puts your settings back
         foreach (var fi in resolved)

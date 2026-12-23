@@ -13,7 +13,7 @@ come out paler, which a bar like [LFS]'s is full of.
 - **[LFS]'s bar** (`compatLfsBar`): that mod draws from a prefix and then lets the game's code run. Only its own drawing method (`BarDrawer.OnGUI`, 598 of the 600 us) is kept; the game's code and everybody's hooks run in every picture. At most 250 ms old (its warnings pulse); live while the mouse is over it, while a mouse button is
   down, while something in it moves, and 2 s after.
 - Both: selecting, drafting, colonists coming and going, another map or screen size, and every time the game or a mod asks for a fresh list of colonists (the list's own change counter): drawn anew at once.
-- Kept at most 700 ms: a portrait nobody asks for in a second is given to somebody else by the game.
+- Kept at most 700 ms, whatever the settings file says (v1.0.62; the slider went to 1000 until v1.0.59): a portrait nobody asks for in a second is given to somebody else by the game.
 
 ## Consequences
 - Nothing of the other mod's code is copied; it draws its own bar, only less often. An update that renames the method switches this off, with a line in the log.
