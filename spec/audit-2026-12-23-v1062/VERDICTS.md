@@ -33,6 +33,8 @@ The game's `WorkGivers.xml` has the order the review took from the wiki: finish 
 So a single wall took almost twice as long, a building of several materials 8 to 26% longer and in the worst case 1.7 times, a row of walls 6 to 7%. The review's own model says the same with other assumptions (1.5 to 3 times, and 3 to 25%). With the fix every run ends on the same tick as without the memory.
 My first version of this test said three times as long for a single wall on Maximum. That was the test: its list of frames didn't change when a frame appeared, as the game's does, so the longer memory went on. Corrected before anything was built on it.
 
+**In the game** (v1.0.63, 23 Dec, 15:44): "yup, the builder fix works, just tested it" (player); the log of that short run has no error of ours.
+
 **Who had it:** on this colony v1.0.62 only (before, drones and split stacks wiped the memory all the time). Without RimFactory's drones everybody with Balanced or Maximum speed since v1.0.25, so v1.0.44, v1.0.54, v1.0.59 and v1.0.62 as published.
 
 **How the event is known:** the game takes a carrier off its list of people on the way (`EnrouteManager.ReleaseFor`) whenever material goes into something that waits for it, and `Blueprint.TryReplaceWithSolidThing` turns a blueprint into a frame (also one that costs nothing). Both only happen when somebody builds; no active mod calls them by itself.

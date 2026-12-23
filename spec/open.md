@@ -1,9 +1,9 @@
 # Open items (update every release)
 
-_Last updated: 2026-12-23, v1.0.64 (v1.0.63's fixes from the audit of v1.0.62, and the longer work memory removed), not played yet. v1.0.62 is published (14:35, tag at 9394d54, the zip identical to the prepared one); he had played it for 17 minutes (quiet, no error of ours, "almost 600 TPS"), and v1.0.61 for 90 minutes the same morning: "everything looks the same as before". No test day yet for v1.0.59 to v1.0.64. Only what is still open lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
+_Last updated: 2026-12-23, v1.0.64: release prepared (zip and notes sent to the player), he publishes. It is v1.0.63 (fixes from the audit of v1.0.62) without the longer work memory. v1.0.63 ran for 75 seconds on his colony without errors: "the builder fix works"; v1.0.64 itself hasn't run in the game yet. v1.0.62 is published (14:35, tag at 9394d54, the zip identical to the prepared one); he had played it for 17 minutes (quiet, no error of ours, "almost 600 TPS"), and v1.0.61 for 90 minutes the same morning: "everything looks the same as before". No test day yet for v1.0.59 to v1.0.64. Only what is still open lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
 
 ## Waiting for the player
-**First: pull v1.0.64, start the game, let one builder make one wall:** he should finish it right after bringing the material. Then, when he wants it, **a release of v1.0.64**: with the published v1.0.62 a single wall takes almost twice as long on Balanced and Maximum speed (as with every version since v1.0.25 on colonies without RimFactory's drones). Until then a workaround for others: "Work search memory" on the Colony tab to 0.
+**First: pull v1.0.64, start the game once and load the colony, then publish it on GitHub.** Then check the tag, the zip and the notes, and note it here (releases table). It is worth it: with the published v1.0.62 a single wall takes almost twice as long on Balanced and Maximum speed (as with every version since v1.0.25 on colonies without RimFactory's drones). Until then a workaround for others: "Work search memory" on the Colony tab to 0.
 
 1. **Test day on v1.0.64** ("Where the time goes on your own colony", three sessions now, ~34 min); "Maximum speed" is pressed already (23 Dec, 11:23), v1.0.63 and v1.0.64 have no new setting. First by eye, a few minutes: the work memory really works since v1.0.62, for the first time on this colony.
    Do colonists go at once for a roof order, a bill, a new gun attachment, something new a stockpile takes, a pod to load? Does a stove or tent near the greenhouse stay empty although fuel is lying around? Do dropped things and dirt stay longer than he likes? (then a smaller number for "Colonists share", Colony tab). How v1.0.58 to v1.0.60 look is settled (23 Dec). Should anything ever blink, lag behind, show twice or go missing:
@@ -86,8 +86,8 @@ PathHeatmap, RateLog, finished profilers (stat look-ups, plants), herds / wander
 ## Releases
 | Version | State |
 |---|---|
-| v1.0.64 | On main (2026-12-23): the longer work memory removed (ADR-0102), otherwise v1.0.63. Tested outside the game only |
-| v1.0.63 | On main (2026-12-23), no release: fixes from the audit of v1.0.62 (building, refuelling per area, settings as orders). Tested outside the game only |
+| v1.0.64 | On main (2026-12-23): the longer work memory removed (ADR-0102), otherwise v1.0.63. Release prepared, everything since v1.0.62; not started in the game yet |
+| v1.0.63 | On main (2026-12-23), no release: fixes from the audit of v1.0.62 (building, refuelling per area, settings as orders). Played for 75 seconds on 23 Dec, no error of ours, the building fix seen to work |
 | v1.0.62 | Published 2026-12-23, 14:35 (tag at 9394d54; the zip on GitHub is identical to the prepared one, the text word for word). Fixes from the audit of v1.0.61 and the work memory that drones wiped. Played 17 minutes before that without errors, 522 TPS over 27 s (read from the save). **Known fault: single buildings are finished late (fixed since v1.0.63)** |
 | v1.0.61 | On main (2026-12-23): fixes from the audit of v1.0.59. Played 90 minutes on 23 Dec with Maximum speed: no error of ours, looks as before, best stretches 430-505 TPS (read from the save); no test day, no release |
 | v1.0.60 | On main (2026-12-23), no release; ran as part of v1.0.61 |

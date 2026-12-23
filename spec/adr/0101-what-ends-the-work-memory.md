@@ -19,7 +19,7 @@ What is remembered **about building sites** (kinds of work that go through the g
 Any other click or key press still ends only the sharing (ADR-0097).
 
 ## Consequences
-- A building is finished as soon as without the memory (`worktest`: seven projects, 60 runs each, with Balanced and with Maximum speed, all finished on the same tick; the test fails with v1.0.62).
+- A building is finished as soon as without the memory (`worktest`: seven projects, 60 runs each, with Balanced and with Maximum speed, all finished on the same tick; the test fails with v1.0.62). Seen in the game on 23 Dec: "the builder fix works" (player).
 - While the player works in windows, colonists look as often as the game would. Per search, with 20 people: 55 kinds without the memory, 8 with it while nothing changes, 16 with a setting changed every 1,000 ticks.
 - Work that comes by itself is still noticed up to 600 ticks late by a colonist who has just looked: something dropped, dirty or damaged, an empty turret, new material, a cell just harvested. The tooltip says so.
 - **Another pair like building** (a kind that comes earlier and gets its work from a later one) would have the same fault. The 153 kinds of the game and its expansions have no other strong one; think of it when a mod adds some.
