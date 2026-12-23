@@ -42,7 +42,7 @@ def main(paths):
             if seconds >= SHORTEST:
                 parts.append(((b[0] - a[0]) / seconds, seconds, (b[2] - a[2]) / seconds, a[0]))
                 a = b
-        if len(parts) < 10:
+        if len(parts) < 5:
             continue
         parts.sort(reverse=True)
         ticks, total = sum(p[0] * p[1] for p in parts), sum(p[1] for p in parts)

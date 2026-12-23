@@ -17,7 +17,7 @@ Windows place the threads doesn't. A file with the two lines of v1.0.56-1.0.60 i
 
 ## Consequences
 Counts from the next start; a game update or Steam's file check undoes it (the page says so). 1-2 GB more memory. Expected a couple of percent and fewer small hiccups: an estimate
-until the engine settings test (ADR-0090) has run. What the third line gives isn't measured: his cleanups stop the game for 70-117 ms each, one every 25-40 s, so it can only make small hiccups shorter (well under 1% TPS).
+until the engine settings test (ADR-0090) has run. What the third line gives isn't measured in a test day (first look on 23 Dec, v1.0.62: 129 ms per cleanup in the first 120 s, 125 without it): his cleanups stop the game for 70-117 ms each, one every 25-40 s, so it can only make small hiccups shorter (well under 1% TPS).
 Every test report says how many cleanups there were and how long each took (v1.0.61). The keys were checked in the player's coreclr.dll and on a standard .NET 10.
 
 ## References

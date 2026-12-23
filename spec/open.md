@@ -1,8 +1,10 @@
 # Open items (update every release)
 
-_Last updated: 2026-12-23, v1.0.62 (on main, not a release; tested outside the game only). The player played v1.0.61 for 90 minutes on 23 Dec (Maximum speed; three gravship landings, two pocket maps, raids): no error of ours in the log, nothing switched itself off, "everything looks the same as before", 400 TPS on average and peaks of 500 at top speed. v1.0.62 is in his mod folder since 12:51, first start still to come. Published last: v1.0.59 (2026-12-22, tag at de98fed). Only what is still open lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
+_Last updated: 2026-12-23, v1.0.62: release prepared (zip and notes sent to the player), he publishes. He played it for 17 minutes (14:05-14:25, quiet): no error of ours, "almost 600 TPS"; and v1.0.61 for 90 minutes the same morning (three gravship landings, two pocket maps, raids): "everything looks the same as before". No test day yet for v1.0.59 to v1.0.62. Published last: v1.0.59 (2026-12-22, tag at de98fed). Only what is still open lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
 
 ## Waiting for the player
+**First: he publishes v1.0.62 on GitHub.** Then check the tag, the zip and the notes, and note it here (releases table).
+
 1. **Test day on v1.0.62** ("Where the time goes on your own colony", three sessions now, ~34 min); "Maximum speed" is pressed already (23 Dec, 11:23), v1.0.62 has no new setting. First by eye, a few minutes: the work memory really works now, for the first time on this colony.
    Do colonists go at once for a roof order, a bill, a new gun attachment? Do dropped things and dirt stay longer than he likes? (then a smaller number for "Colonists share", Colony tab). How v1.0.58 to v1.0.60 look is settled (23 Dec). Should anything ever blink, lag behind, show twice or go missing:
    "People and animals", "Corpses", "Unchanged map pieces" and "Colonist bar" on the Drawing and UI tab can each be switched off at once. Then read:
@@ -22,7 +24,7 @@ _Last updated: 2026-12-23, v1.0.62 (on main, not a release; tested outside the g
 3. **"Pawns held in containers" self-check tripped once** (v1.0.53, 22 Dec 13:22:57, 5 → 6 held pawns, after 276 checks; asked by a RimFactory
    drone being made, seconds after Kindred deaths that failed half-way). First trip since v1.0.13. It switched itself off for the session, as
    designed. Not seen in the test days of v1.0.57 and v1.0.58. v1.0.61 closes three gaps that give exactly such a difference (audit of 23 Dec, finding 5; a death that is stopped half-way fits best). Since v1.0.62 the check forgives nothing, so silence now means that the gap is closed. If it shows up again: the message names the pawn and its container (v1.0.54).
-4. **The memory button's third line** is in his file (pressed 23 Dec, 11:23); it counts from the next start of the game. Compare the cleanups: 70-125 ms each before.
+4. **The memory button's third line** is active since 23 Dec, 14:05. First look: 129 ms per cleanup in the first 120 s, 125 before, so no shorter. "Memory cleanups during the test" of the test day decides; if it is the same there, say so in the tooltip and in ADR-0087.
 5. The PC's memory speed, power plan and "memory integrity" (one read-only command, given to the player on 22 Dec): simulation speed depends on them.
 
 ## Decided, for the next version
@@ -87,7 +89,7 @@ PathHeatmap, RateLog, finished profilers (stat look-ups, plants), herds / wander
 ## Releases
 | Version | State |
 |---|---|
-| v1.0.62 | On main (2026-12-23): fixes from the audit of v1.0.61 and the work memory that drones wiped; tested outside the game only, no release |
+| v1.0.62 | On main (2026-12-23): fixes from the audit of v1.0.61 and the work memory that drones wiped. Played 17 minutes on 23 Dec without errors, 522 TPS over 27 s (read from the save); release prepared, everything since v1.0.59 |
 | v1.0.61 | On main (2026-12-23): fixes from the audit of v1.0.59. Played 90 minutes on 23 Dec with Maximum speed: no error of ours, looks as before, best stretches 430-505 TPS (read from the save); no test day, no release |
 | v1.0.60 | On main (2026-12-23), no release; ran as part of v1.0.61 |
 | v1.0.59 | Published 2026-12-22 (tag at de98fed; the zip on GitHub is identical to the prepared one), played ~2 minutes without errors |
