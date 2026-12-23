@@ -34,30 +34,29 @@
 - `python3 Tools/gen_patchmap.py`: regenerates `spec/patchmap.md`.
 - `python3 Tools/bugcheck.py`: static bug finder, rules R1-R10 (`--list` explains them; Docs/bug-finder.md).
 - `python3 Tools/gen_settings.py`: regenerates `spec/settings.md`.
+- `python3 Tools/doccheck.py` (v1.0.61): documentation that went stale by itself: versions, number of bug rules, source files, tests, tools, settings, decisions and write-ups that no page names, names that are gone from the code, broken links. Runs with `Tools/run_tests.sh`.
 - IL tools (fallback; ILSpy is available since 2026-12-19, see "Decompiling mod DLLs" below): `Tools/dis.py <dll> "Type::Method"` (type = short name),
   `Tools/listtypes.py <dll> <regex>`, `Tools/members.py <dll> Type[,Type]`, `Tools/params.py`; a copy with
   `callers.py` (who calls X) lives in `/home/claude/tools`. Python package: dnfile + dncil.
-- `Tests/`: offline equivalence tests (pathfinding `equivtest`, list removal, gas grid `gastest`, spawned removal).
-  The gas test compiles `Tests/gastest/Test.cs` with `Source/GasScan.cs` using csc with .NET 8 refs and `-nostdlib`.
+- `Tests/`: one folder per test program. `equivtest` (path search), `conntest` (path-cost connectivity) and `spawntest` (spawned-thing removal) only compare a copy written inside the test, so `run_tests.sh` leaves them out.
+- `Tools/experiments/debugflag`: the experiment behind the optimizer switch (ADR-0085).
 - `Tools/ModChecker`: a separate tool (released as ModChecker v1.0 by the player).
 
 ## Release procedure (what "deploy" means)
-1. Code → `./build.sh` → `python3 Tools/bugcheck.py` clean → `python3 Tools/gen_settings.py` if settings changed.
+1. Code → `./build.sh` → `python3 Tools/bugcheck.py` clean → `Tools/run_tests.sh` passing (~2 minutes: in the background, or it hits the 2-minute limit of a command)
+   → `python3 Tools/gen_settings.py` and `python3 Tools/gen_patchmap.py` (new ⚠ rows explained in overlaps.md).
 2. Bump `ModVersion` in `Source/Mod.cs` and `<modVersion>` in `About/About.xml`; CHANGELOG entry (newest on top);
    About.xml description is a current summary, not a version list.
-3. Copy DLL, About.xml, CHANGELOG to `/mnt/user-data/outputs/bmp/...` and write them into the mod folder on the
-   player's PC (device commit; stage the three files first and pass their mtimes). First check the player isn't mid-test (Logs
-   times). The folder is a git checkout and the player
-   pulls it with GitHub Desktop (reflog, 22 Dec): **push to main is the real delivery**. A DLL copied in without a push is undone by the next
-   pull (v1.0.54 was, 22 Dec 13:10). The log line "vX loaded" says what ran. If the DLL is locked, ask the player to close the game.
-4. `git commit` (attribution lines), push with the full URL, make the backup (see Backups above), copy it to the
-   backup folder on D:.
-5. Update `spec/` (features, open items, ADRs) and the project docs.
-6. Releases/tags: only prepared (zip + notes); the player publishes.
+3. Update `spec/` (features, open items, ADRs, findings) → `python3 Tools/doccheck.py` clean.
+4. `git commit` (attribution lines) and push to main with the full URL: **the push is the delivery.** The player's mod folder is a git checkout that he pulls with GitHub
+   Desktop. Don't copy files into it: a DLL copied in without a push is undone by the next pull (v1.0.54 was, 22 Dec 13:10). The log line "vX loaded" says what ran. If his pull fails because the game holds the DLL, ask him to close the game.
+5. Backup (see Backups above): make it, test a restore, copy it to the backup folder on D:.
+6. Project docs in the claude.ai project: a short write-up of what was new, and `claude/spec-index.md` (a copy of rules, decisions and open items). Name new write-ups in findings.md.
+7. Releases/tags: only prepared (zip + notes), when the player has seen the version work; the player publishes.
 
 ## Runtime facts that shape the code
-- Waylith / .NET 10 CoreCLR, server GC with 8 heaps, SustainedLowLatency (see ADR-0009, project doc
-  `claude/gc-and-allocations.md`).
+- Waylith / .NET 10 CoreCLR, SustainedLowLatency. By itself the game starts with the workstation garbage collector (one thread, 8 MB steps); the player's game runs the server collector with 8
+  heaps since our button set it on 22 Dec (ADR-0087), the test days did before (RimWorld Loading Optimizer passes it on). History: project doc `claude/gc-and-allocations.md`.
 - `__originalMethod` costs ~96 B per call on this runtime → profilers pass ids (Stubs.cs, bug rule R5).
 - `string.GetHashCode()` is randomized per launch (R7).
 - JIT can inline tiny methods (field-read getters) into callers, so a Harmony patch on such a getter is not a

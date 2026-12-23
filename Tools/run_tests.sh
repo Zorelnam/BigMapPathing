@@ -81,4 +81,5 @@ if [ -n "$FW" ] && [ -f "$HARMONY" ]; then
   else echo "skip starttest, patchtest, drawtest, xraytest, worldtest, worktest, peopletest and bartest: they need the game's own DLL folder and Combat Extended"; fi
 else echo "skip fingertest: needs .NET 10 and 0Harmony.dll"; fi
 rm -rf "$OUT"
+python3 Tools/doccheck.py || fail=1 # v1.0.61: documentation that went stale by itself
 exit $fail

@@ -15,7 +15,7 @@ Read in this order at the start of every session (CLAUDE.md says the same):
 | [environment.md](environment.md) | Paths, tools, build and release procedure, runtime facts | paths or procedure change |
 | [plan-*.md](plan-fast-lookups.md) | Plans waiting for the player's go | a plan is made or done |
 | [open-history.md](open-history.md) | Open items as they stood up to v1.0.51 (history) | never |
-| [audit-*/](audit-2026-12-22/) | Reviews by other Claude sessions, with our verdict on every item (TRACKER.md, VERDICTS*.md) | a review comes in |
+| [audit-*/](audit-2026-12-23/) | Reviews by other Claude sessions, with our verdict on every item (TRACKER.md, VERDICTS*.md) | a review comes in |
 | [findings.md](findings.md) | Short list of measurements and game-code facts; index of the long project docs | new measurements |
 
 **Things worth remembering** (one line each, details in the ADR):
@@ -39,10 +39,14 @@ Read in this order at the start of every session (CLAUDE.md says the same):
 - 2026-12-22: check older profiles before building an idea from a review; most measured far below the 0.05 ms/tick bar.
 - 2026-12-22: backups made from a shallow clone looked fine and did not restore. Test a restore (environment.md, Backups).
 
-Newest long write-up: `claude/reviews-and-fixes-2026-12-22.md` (v1.0.35-v1.0.51).
+- 2026-12-22: two things no profiler shows made the player's game slower than our test days: another garbage collector (ADR-0087) and mods published as Debug
+  builds, which .NET never optimizes (ADR-0085). Look at the runtime's own numbers, not only at the game's.
+- 2026-12-23: after writing a hook, test the test: change one line of the hook at a time and see that a test fails. It found most of the faults of v1.0.60 before the first use.
+- 2026-12-23: the audit of v1.0.59 was right on all eleven points (spec/audit-2026-12-23/). Two patterns to remember are in architecture.md, Safety frameworks: count a
+  change after it happened, and code that rewrites code never throws.
 
 Long write-ups (profiling sessions, reviews, other mods' ideas) live in the claude.ai project "Rimworld modding
-project" as `claude/*.md`; findings.md lists them. CHANGELOG.md has every version's details.
+project" as `claude/*.md`; findings.md lists them ("Long write-ups", newest first). CHANGELOG.md has every version's details.
 
 Built 2026-12-08 at v0.84 from the changelog, the project docs, the code and the session history. Anything marked
 "unmeasured" or "pending" is exactly that.

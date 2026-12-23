@@ -46,6 +46,8 @@ rule names where it came from. If a rule seems to conflict with a request, ask.
 - **No multithreading** (player, 2026-12-22): splitting the simulation over several cores is out of scope, too complex and too much work.
 - **No clean-up of existing code for its own sake** (ADR-0051); remove code only with a measured gain or the player's go.
 - **Don't edit README.md** (the player keeps it).
+- **Documentation is part of every change** (player, asked again and again, last on 2026-12-23: "remember to update our documentation"): a change isn't finished before CLAUDE.md, spec/, the
+  changelog and the claude.ai project docs say what is true now. Look for leftovers (`Tools/doccheck.py`, then read the pages the change touches), don't assume.
 
 ## Commit
 - Push with `git push https://github.com/Zorelnam/BigMapPathing.git HEAD` (the repo moved).

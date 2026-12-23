@@ -208,11 +208,10 @@ hitch catcher (hitchMs; with it at startup GatherProbe also times path-cost upke
 - Herds: `herdMaxSize`, `herdWakeRange` (and `herdRadius`, `herdMixedSpecies`).
 - Camera: `markersReplacePawns`, `markerZoom`, `markerSize`, `labelHideZoom`.
 - Portraits: `portraitLimitSeconds`.
-- Colonist bar groups: `colonyRowCollapsed`, `barMiniPct`, `barMiniRows`, `barMiniWeaponPct`, `barIconWeaponPct`,
-  `barBoxSpacing`, `barBoxPad`, `barMiniGap`, `barShowWeapons`, `barMoodColors`, `barGroupOutline`.
 - Tidy screen: `tidyOn`, `tidyRevealKey`, `tidyRevealZoomedIn`, `tidyHideColonists`, `tidyHideColonyAnimals`,
   `tidyHidePrisoners`, `tidyHideHostiles`, `tidyHideVisitors`, `tidyHideItemLabels`, `tidyHideBedLabels`,
-  `tidyHidePowerIcons`, `tidyHideFuelIcons`, `tidyHideForbiddenIcons`.
+  `tidyHidePowerIcons`, `tidyHideFuelIcons`, `tidyHideForbiddenIcons`, `tidyHiddenCats` (resource list).
+- Alerts: `disabledAlerts` (single alerts switched off).
 - Speed readout: `speedReadout`, `speedReadoutCorner`, `speedReadoutX`, `speedReadoutY`.
 - Profilers and logs (all off): `writeStats`, `writeSpeed`, `profilePlants`, `profilePawns` (+ `profileDetail`,
   `detailTarget`), `profileMap`, `profileStats`, `profileWorld`, `profileThings`, `profileSpikes`, `profileFrame`,

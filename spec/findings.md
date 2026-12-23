@@ -1,5 +1,19 @@
 # Key findings (short; long versions in the claude.ai project docs)
 
+## Long write-ups (claude.ai project "Rimworld modding project", newest first)
+- **Now:** `claude/spec-index.md` (copy of rules, decisions, open items), `claude/audit-v1059-fixes-2026-12-23.md` (v1.0.61), `claude/built-v1060-2026-12-23.md`, `claude/big-ideas-2026-12-23.md` (its numbers).
+- **Test days on the player's colony:** `claude/endgame-run-2026-12-22-v1058.md`, `claude/endgame-run-2026-12-22-v1057.md`, `claude/endgame-run-2026-12-16-v1017.md`, `claude/endgame-run-2026-12-16-v1013.md`, `claude/endgame-run-2026-12-16.md`, `claude/endgame-run-2026-12-15.md`; before that on 1000x1000:
+  `claude/testday-2026-12-09.md`, `claude/next-round-2026-12-10.md`, `claude/experiment-plan-2026-12-08.md`, `claude/findings-2026-12-07-v061-test.md`.
+- **Ideas and their ranking:** `claude/big-ideas-2026-12-22.md` (v1.0.56, v1.0.57), `claude/perf-ideas-ranking-2026-12-15.md`, `claude/plan-fast-lookups.md` (not built), `claude/world-pawns-plan.md`.
+- **Reviews and audits:** `claude/own-audit-2026-12-22.md` (v1.0.52-v1.0.55), `claude/reviews-and-fixes-2026-12-22.md` (v1.0.35-v1.0.51), `claude/audit-suggestions-built-2026-12-21.md`, `claude/audit-2026-12-19-verification.md`, `claude/review-2026-12-11-full.md`, `claude/review-2026-12-10-full.md`,
+  `claude/review-2026-12-10.md`, `claude/review-2026-12-08.md` (and `-fourth`, `-fifth`, `-sixth`), `claude/second-review-2026-12-07.md`, `claude/final-review-2026-12-07.md`, `claude/code-review-2026-12-07.md`.
+- **Memory:** `claude/gc-and-allocations.md` (the garbage collector from v0.30 to v1.0.61), `claude/gc-test-2026-12-08.md`, `claude/oom-2026-12-10.md`.
+- **Freezes and stutters:** `claude/freezes-2026-12-07.md`, `claude/stutters-2026-12-08.md`, `claude/stutters-2026-12-08-part7.md`.
+- **Single areas:** `claude/pathfinding-findings.md`, `claude/plant-profiling.md`, `claude/pawn-profiling.md`, `claude/mapgen-2026-12-06.md`, `claude/bills-2026-12-06.md`, `claude/ui-profile-2026-12-06.md`, `claude/ce-integration.md`.
+- **Other mods:** `claude/mod-updates-2026-12-19.md`, `claude/new-perf-mods-2026-12-15.md`, `claude/seven-mods-2026-12-09.md`, `claude/levels-mods-2026-12-09.md`, `claude/rimturbo-ideas.md`, `claude/missilegirl-ideas.md`, `claude/hrwo-ideas.md`, `claude/wowgag-ideas-2026-12-08.md`,
+  `claude/fasterraidloading-ideas-2026-12-08.md`, `claude/other-performance-mods.md`.
+- History only: `claude/roadmap.md`, `claude/bigmappathing-v0.1.md`.
+
 ## The test setup
 - 1000×1000 maps (glacier, rainforest), ~96-100 mods incl. Combat Extended (+ the CE Performance Patch), Dubs Bad
   Hygiene, Rimefeller, Vanilla Expanded, Odyssey. ~1000 wild animals, ~310k plants, ~1.4 M listed things.
@@ -545,9 +559,6 @@ ce-integration, world-pawns-plan, roadmap, bigmappathing-v0.1, stutters-2026-12-
   virtual. Colony mechs: CompOverseerSubject.CompTick calls CanGoFeral (Spawned, Awake, IsColonyMechRequiringMechanitor)
   twice every tick per mech. PathFinder builds a PathGridDoorsBlockedJob per path request (every door, cost provider
   and pawn) on worker threads, with lists gathered once per tick (EnsureDoorsPawnsCached).
-- Long versions of the 2026-12-21 work: claude/audit-2026-12-19-verification.md (the audit, v1.0.23-v1.0.34) and
-  claude/audit-suggestions-built-2026-12-21.md (the player's picks, v1.0.33-v1.0.34); claude/spec-index.md mirrors
-  rules, ADRs and open items at v1.0.34.
 - 2026-12-21 10:02-10:27 v1.0.34 run (player's colony, profilers off): no error or self-check trip from our code; the
   error guard stayed silent. K4 confirmed: the 09:17 log stood aside on 5 reservation methods for Vehicle Map Framework
   ("its prefix runs after ours"); now none. K8: a mod adds Beauty/BeautyOutdoors parts (StatPart_BeautyByAge,
