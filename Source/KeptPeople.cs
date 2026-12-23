@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection.Emit;
 using HarmonyLib;
 using RimWorld;
 using UnityEngine;
@@ -21,20 +22,21 @@ namespace BigMapPathing;
 /// always: whoever is selected (aim lines and circles), being hit (the red flash), roped or in an animation; a pawn that isn't on the map itself
 /// (carried, flying, in a container), dead bodies (KeptDrawing), and everybody while the markers stand for them.
 /// What an effect moves by "the time since the last picture" (auras of mods) keeps its speed: a new drawing gets the time of the pictures left out too.
+/// The check sits at the top of the game's method, so every other mod's hook on it runs in every picture and sees that the method ran.
 /// The turns are spread by pawn number: at 30 pictures a second a third of them is drawn anew in each picture.
 /// </summary>
 public static class KeptPeople
 {
-    internal struct Kept { public MeshDrawCommand call; public int from, properties; }
-    public sealed class State // public: it goes from hook to hook through the game's own method
+    private struct Kept { public MeshDrawCommand call; public int from, properties; }
+    private sealed class State
     {
-        internal Kept[] calls = new Kept[16];
-        internal DrawProperty[] properties = new DrawProperty[16];
-        internal int count, propertyCount, drawnIn, decidedIn = -1; // the last two are pictures
-        internal bool keeps, again;
-        internal Vector3 at, now, silhouette; // where it was drawn, where it is in this picture
-        internal Rot4 facing; internal PawnPosture posture; internal bool aiming;
-        internal float leftOut; // seconds of the pictures it wasn't drawn anew in
+        public Kept[] calls = new Kept[16];
+        public DrawProperty[] properties = new DrawProperty[16];
+        public int count, propertyCount, drawnIn, decidedIn = -1; // the last two are pictures
+        public bool keeps, again;
+        public Vector3 at, now, silhouette; // where it was drawn, where it is in this picture
+        public Rot4 facing; public PawnPosture posture; public bool aiming;
+        public float leftOut; // seconds of the pictures it wasn't drawn anew in
     }
 
     private static BigMapPathingSettings S => BigMapPathingMod.Settings;
@@ -45,6 +47,7 @@ public static class KeptPeople
     private static readonly List<Pawn> old = new(); // bugcheck: ok R8 emptied after each use
     private static AccessTools.FieldRef<PawnRenderer, Vector3> silhouette = null!;
     private static AccessTools.FieldRef<UnityTimeState, float> step = null!; // Time.deltaTime
+    private static Pawn? drawing; // the one the game is drawing into our list right now // bugcheck: ok R8 null between drawings
     private static IDisposable? capture;
     private static float stepWas;
     private static int picture = -1, every = 3, cleaned;
@@ -59,8 +62,8 @@ public static class KeptPeople
         silhouette = AccessTools.FieldRefAccess<PawnRenderer, Vector3>("silhouettePos");
         step = AccessTools.FieldRefAccess<UnityTimeState, float>("<DeltaTime>k__BackingField");
         h.Patch(AccessTools.Method(typeof(Pawn), nameof(Pawn.DynamicDrawPhaseAt)),
-            prefix: new HarmonyMethod(typeof(KeptPeople), nameof(Draw_Prefix)) { priority = Priority.Last }, // what other mods draw before and after the pawn stays in every picture
-            postfix: new HarmonyMethod(typeof(KeptPeople), nameof(Draw_Postfix)) { priority = Priority.First },
+            transpiler: new HarmonyMethod(typeof(KeptPeople), nameof(Draw_Transpiler)) { priority = Priority.Last },
+            postfix: new HarmonyMethod(typeof(KeptPeople), nameof(Draw_Postfix)) { priority = int.MaxValue }, // what other mods draw before and after the pawn stays in every picture
             finalizer: new HarmonyMethod(typeof(KeptPeople), nameof(Draw_Finalizer)));
         h.Patch(AccessTools.Method(typeof(PawnRenderer), nameof(PawnRenderer.SetAllGraphicsDirty)), postfix: new HarmonyMethod(typeof(KeptPeople), nameof(Look_Postfix)));
         h.Patch(AccessTools.Method(typeof(GlobalTextureAtlasManager), nameof(GlobalTextureAtlasManager.TryMarkPawnFrameSetDirty)), postfix: new HarmonyMethod(typeof(KeptPeople), nameof(Picture_Postfix)));
@@ -72,61 +75,72 @@ public static class KeptPeople
     public static void Picture_Postfix(Pawn pawn) => Changed(pawn);
     private static void Changed(Pawn p) { if (UnityData.IsInMainThread && states.TryGetValue(p, out var s)) s.keeps = false; }
 
-    public static bool Draw_Prefix(Pawn __instance, DrawPhase phase, Vector3 drawLoc, bool __runOriginal, out State? __state)
+    /// <summary>At the top of the game's method: if (Skip(this, phase, drawLoc)) return;</summary>
+    public static IEnumerable<CodeInstruction> Draw_Transpiler(IEnumerable<CodeInstruction> code, ILGenerator il)
     {
-        __state = null;
-        if (!__runOriginal) return false;
-        if (!Watch.Active) return true;
+        var list = code.ToList();
+        var go = il.DefineLabel();
+        list[0].labels.Add(go);
+        list.InsertRange(0, new[] { new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Ldarg_1), new CodeInstruction(OpCodes.Ldarg_2),
+            new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(KeptPeople), nameof(Skip))), new CodeInstruction(OpCodes.Brfalse, go), new CodeInstruction(OpCodes.Ret) });
+        return list;
+    }
+
+    /// <summary>True: this step isn't needed, the last drawing is shown. False: the game goes on (and what it draws is kept, while `drawing` is set).</summary>
+    public static bool Skip(Pawn pawn, DrawPhase phase, Vector3 drawLoc)
+    {
+        if (!Watch.Active) return false;
         State? s;
-        if (phase == DrawPhase.ParallelPreDraw) return !(states.TryGetValue(__instance, out s) && s.again && s.decidedIn == Time.frameCount && s.now == drawLoc); // worker threads: only reads
-        if (!__instance.Spawned || !UnityData.IsInMainThread) return true;
+        if (phase == DrawPhase.ParallelPreDraw) return states.TryGetValue(pawn, out s) && s.again && s.decidedIn == Time.frameCount && s.now == drawLoc; // worker threads: only reads
+        if (!pawn.Spawned || !UnityData.IsInMainThread) return false;
         try
         {
             if (picture != Time.frameCount) NewPicture();
-            if (!states.TryGetValue(__instance, out s)) { if (phase != DrawPhase.Draw) return true; states[__instance] = s = new State(); }
+            if (!states.TryGetValue(pawn, out s)) { if (phase != DrawPhase.Draw) return false; states[pawn] = s = new State(); }
             if (s.decidedIn != picture)
             {
                 s.decidedIn = picture; s.now = drawLoc;
-                s.again = s.keeps && picture - s.drawnIn < every && (picture + __instance.thingIDNumber) % every != 0 && Unchanged(__instance, s);
+                s.again = s.keeps && picture - s.drawnIn < every && (picture + pawn.thingIDNumber) % every != 0 && Unchanged(pawn, s);
             }
             if (s.again && s.now == drawLoc)
             {
-                if (phase == DrawPhase.Draw) Show(__instance, s, drawLoc);
-                return false;
+                if (phase == DrawPhase.Draw) Show(pawn, s, drawLoc);
+                return true;
             }
-            if (phase != DrawPhase.Draw || s.again || s.drawnIn == picture) return true; // drawn at a second place too, perhaps with another look: left to the game
-            if (every <= 1 || MeshDrawSubmission.IsCapturing || !Plain(__instance.GetType()) || Busy(__instance)) { s.keeps = false; s.leftOut = 0f; return true; } // the kept drawing is no longer the last one
+            if (phase != DrawPhase.Draw || s.again || s.drawnIn == picture) return false; // drawn at a second place too, perhaps with another look: left to the game
+            if (every <= 1 || MeshDrawSubmission.IsCapturing || !Plain(pawn.GetType()) || Busy(pawn)) { s.keeps = false; s.leftOut = 0f; return false; } // the kept drawing is no longer the last one
         }
-        catch (Exception e) { return Watch.Failed(e); }
+        catch (Exception e) { Watch.Failed(e); return false; }
         noted.Clear();
         ref float dt = ref step(UnityRuntime.Current!.Time);
         stepWas = dt; dt += s.leftOut; s.leftOut = 0f;
+        drawing = pawn;
         capture = MeshDrawSubmission.BeginCapture(noted); // the game draws it now, into our list
-        __state = s;
-        return true;
+        return false;
     }
 
-    public static void Draw_Postfix(Pawn __instance, Vector3 drawLoc, State? __state)
+    public static void Draw_Postfix(Pawn __instance, Vector3 drawLoc)
     {
-        if (__state == null || capture == null) return;
+        if (!ReferenceEquals(drawing, __instance)) return;
         bool whole = MeshDrawSubmission.IsCapturing; // else a picture was taken half-way (its small picture, an animation of a mod) and the rest went straight into the frame
         End();
-        try { Keep(__instance, __state, drawLoc, whole); }
-        catch (Exception e) { __state.keeps = false; Watch.Failed(e); }
+        var s = states[__instance];
+        try { Keep(__instance, s, drawLoc, whole); }
+        catch (Exception e) { s.keeps = false; Watch.Failed(e); }
         foreach (var c in noted) MeshDrawSubmission.Enqueue(in c);
     }
 
-    public static Exception? Draw_Finalizer(State? __state, Exception? __exception)
+    public static Exception? Draw_Finalizer(Pawn __instance, Exception? __exception)
     {
-        if (__exception != null && __state != null && capture != null) // an error half-way: what was drawn shows, as in the game
+        if (__exception != null && ReferenceEquals(drawing, __instance)) // an error half-way: what was drawn shows, as in the game
         {
-            End(); __state.keeps = false;
+            End(); states[__instance].keeps = false;
             foreach (var c in noted) MeshDrawSubmission.Enqueue(in c);
         }
         return __exception;
     }
 
-    private static void End() { capture!.Dispose(); capture = null; step(UnityRuntime.Current!.Time) = stepWas; }
+    private static void End() { drawing = null; capture!.Dispose(); capture = null; step(UnityRuntime.Current!.Time) = stepWas; }
 
     private static void NewPicture()
     {

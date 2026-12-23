@@ -3,8 +3,10 @@
 //  1. KeptUi alone: thousands of random pictures, each drawn twice, once with the piece drawn, once with it shown as kept. What the render
 //     thread gets must be the same triangles, textures, clip rectangles and order. Textures that get another handle, are thrown away, letters that
 //     move, draws with a material, lists too long for 16-bit corners.
-//  2. BarPicture on the game's ColonistBar.ColonistBarOnGUI with a bar like [LFS]'s (a prefix that draws and skips the game's), and with the
-//     game's own: when it must be drawn, how old it may be, what still runs. Args: folders to load DLLs from.
+//  2. BarPicture on the game's own ColonistBar.ColonistBarOnGUI, with the game's bar and with one like [LFS]'s (drawn from a prefix that then lets
+//     the game's code run, which draws no portraits): when it must be drawn, how old it may be, what still runs: the bar's bookkeeping and two
+//     hooks of another mod, one that always draws something and one that only does when the bar's code ran.
+//  3. The installed [LFS] Colonist Portrait has the method that is hooked, and calls it from its hook on the bar. Args: folders to load DLLs from.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -42,6 +44,8 @@ static class Program
     }
     [MethodImpl(MethodImplOptions.NoInlining)] static int Go() => Test.Run();
 }
+
+namespace UIRethemed.ColonistPortrait { internal static class BarDrawer { [MethodImpl(MethodImplOptions.NoInlining)] public static void OnGUI(ColonistBar bar) => Test.Theirs(); } } // named as in that mod, whose method is far too long to be inlined
 
 static unsafe class Test
 {
@@ -201,7 +205,7 @@ static unsafe class Test
 
     // ---------------- the bar ----------------
     static EventType pass; static Vector2 mouse; static bool button, dragging, world; static ColonistBar bar; static List<ColonistBar.Entry> entries; static List<Vector2> locs; static readonly List<object> selected = new List<object>();
-    static int drawnBar, otherBefore, otherAfter, passes, groups; static List<Shape> content; static bool replacing;
+    static int drawnBar, otherAfter, groups; static List<Shape> content; static bool replacing;
     public static bool Frame(ref int __result) { __result = frame; return false; }
     public static bool Clock(ref float __result) { __result = clock; return false; }
     public static bool Kind(ref EventType __result) { __result = pass; return false; }
@@ -212,7 +216,7 @@ static unsafe class Test
     public static bool False(ref bool __result) { __result = false; return false; }
     public static bool Dragging(ref bool __result) { __result = dragging; return false; }
     public static bool World(ref bool __result) { __result = world; return false; }
-    public static bool Entries(ColonistBar __instance, ref List<ColonistBar.Entry> __result) { Set(__instance, "entriesDirty", false); __result = entries; return false; }
+    public static bool Entries(ColonistBar __instance, ref List<ColonistBar.Entry> __result) { if ((bool)Get(__instance, "entriesDirty")) { Set(__instance, "entriesDirty", false); var all = entries.ToArray(); entries.Clear(); entries.AddRange(all); } __result = entries; return false; } // like the game's, which fills its list again
     public static bool Locs(ref List<Vector2> __result) { __result = locs; return false; }
     public static bool NoMap(ref Map __result) { __result = null; return false; }
     public static bool Chosen(ref List<object> __result) { __result = selected; return false; }
@@ -220,31 +224,27 @@ static unsafe class Test
     public static bool Size1080(ref int __result) { __result = 1080; return false; }
     public static bool NewGroup(ref int __result) { groups++; __result = groups; return false; }
     public static bool Clicks() { groups += 100; return false; }
-    // [LFS]'s bar: draws in a prefix, skips the game's
-    public static bool Theirs() { Bar(); return false; }
+    // [LFS]'s bar: drawn from a prefix, then the game's code runs
+    public static bool Their_Prefix(ColonistBar __instance) { UIRethemed.ColonistPortrait.BarDrawer.OnGUI(__instance); return true; }
+    public static void Theirs() { if (pass == EventType.Repaint) { drawnBar++; Draw(content); } }
+    // a portrait: the first one draws what the whole bar looks like
+    public static bool Portrait(Pawn colonist) { if (!replacing && ReferenceEquals(colonist, entries[0].pawn)) { drawnBar++; Draw(content); } return false; }
     public static void After() { otherAfter++; if (pass == EventType.Repaint) Draw(after); }
-    static List<Shape> after = new List<Shape>();
-    public static void Bar()
-    {
-        if (pass != EventType.Repaint) { passes++; return; }
-        drawnBar++; Draw(content);
-        if (!replacing) foreach (var e in entries) { ReorderableWidget.NewGroup(null, ReorderableDirection.Horizontal, default, 0f, null); bar.drawer.HandleClicks(default, e.pawn, 0, out _); }
-        ((List<Pawn>)Get(bar, "colonistsToHighlight")).Clear();
-    }
-    public static IEnumerable<CodeInstruction> GamesBar(IEnumerable<CodeInstruction> _) => new[] { new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(Test), nameof(Bar))), new CodeInstruction(OpCodes.Ret) };
+    public static void AfterIfRan(bool __runOriginal) { if (pass == EventType.Repaint && __runOriginal) Draw(box); }
+    static List<Shape> after = new List<Shape>(), box = new List<Shape>();
 
     static string Bars(bool lfs)
     {
-        replacing = lfs; frame += 10; var h = new Harmony(lfs ? BarPicture.LfsOwner : "gabri.bigmappathing.game"); var other = new Harmony("another.mod"); var mod = new Harmony("gabri.bigmappathing.bar" + lfs);
+        replacing = lfs; frame += 10; var h = new Harmony("theirs"); var other = new Harmony("another.mod"); var mod = new Harmony("gabri.bigmappathing.bar" + lfs);
         var gui = AccessTools.Method(typeof(ColonistBar), "ColonistBarOnGUI");
-        if (lfs) h.Patch(gui, prefix: new HarmonyMethod(typeof(Test), nameof(Theirs)) { priority = 800 }); else h.Patch(gui, transpiler: new HarmonyMethod(typeof(Test), nameof(GamesBar)));
-        other.Patch(gui, postfix: new HarmonyMethod(typeof(Test), nameof(After)));
+        if (lfs) h.Patch(gui, prefix: new HarmonyMethod(typeof(Test), nameof(Their_Prefix)) { priority = 800 });
+        other.Patch(gui, postfix: new HarmonyMethod(typeof(Test), nameof(After))); other.Patch(gui, postfix: new HarmonyMethod(typeof(Test), nameof(AfterIfRan)));
         BigMapPathingMod.Settings.barPictureMs = 500;
         if (lfs) BarPicture.ApplyTheirs(mod); else BarPicture.Apply(mod);
         Ok(BarPicture.Aside == "", "stands aside: " + BarPicture.Aside);
-        bar = Raw<ColonistBar>(); bar.drawer = Raw<ColonistBarColonistDrawer>(); var highlight = new List<Pawn>(); Set(bar, "colonistsToHighlight", highlight); Set(bar, "cachedReorderableGroups", new List<int>(new int[40]));
-        var pawns = Enumerable.Range(1, 12).Select(i => { var p = Raw<Pawn>(); p.thingIDNumber = i; return p; }).ToList();
-        entries = pawns.Take(9).Select(p => new ColonistBar.Entry(p, null, 0)).ToList(); locs = entries.Select((_, i) => new Vector2(400 + 50 * i, 20)).ToList();
+        bar = Raw<ColonistBar>(); bar.drawer = Raw<ColonistBarColonistDrawer>(); var highlight = new List<Pawn>(); Set(bar, "colonistsToHighlight", highlight); Set(bar, "cachedReorderableGroups", new List<int>(new int[40])); void Places() { locs = entries.Select((_, i) => new Vector2(400 + 50 * i, 20)).ToList(); Set(bar, "cachedDrawLocs", locs); }
+        var kind = Raw<ThingDef>(); kind.defName = "Human"; kind.category = ThingCategory.Pawn; var pawns = Enumerable.Range(1, 12).Select(i => { var p = Raw<Pawn>(); p.thingIDNumber = i; p.def = kind; return p; }).ToList();
+        entries = pawns.Take(9).Select(p => new ColonistBar.Entry(p, null, 0)).ToList(); Places();
         int live = 0, shown = 0; float lastDrawn = -9, lastReason = -9, oldest = 0; List<Shape> onScreen = null; float limit = lfs ? 0.25f : 0.5f;
         mouse = new Vector2(1500, 900); button = dragging = world = false; selected.Clear();
         void Picture(bool busy)
@@ -260,27 +260,27 @@ static unsafe class Test
                 if (rnd.Next(100) == 0) { selected.Clear(); for (int i = rnd.Next(4); i > 0; i--) selected.Add(pawns[rnd.Next(12)]); }
                 if (rnd.Next(150) == 0) { var p = pawns[rnd.Next(9)]; p.thingIDNumber = -p.thingIDNumber; if (entries.Any(e => e.pawn == p)) mustDraw = true; }
                 if (rnd.Next(200) == 0) { Set(bar, "entriesDirty", true); mustDraw = true; }
-                if (rnd.Next(300) == 0) { entries = pawns.OrderBy(_ => rnd.Next()).Take(7 + rnd.Next(5)).Select(p => new ColonistBar.Entry(p, null, 0)).ToList(); locs = entries.Select((_, i) => new Vector2(400 + 50 * i, 20)).ToList(); Set(bar, "entriesDirty", true); mustDraw = true; }
+                if (rnd.Next(300) == 0) { entries = pawns.OrderBy(_ => rnd.Next()).Take(7 + rnd.Next(5)).Select(p => new ColonistBar.Entry(p, null, 0)).ToList(); Places(); Set(bar, "entriesDirty", true); mustDraw = true; }
                 if (rnd.Next(300) == 0) { world = !world; mustDraw = true; }
                 if (rnd.Next(300) == 0) { highlight.Add(pawns[0]); mustDraw = true; }
                 if (rnd.Next(400) == 0) letters->TexID = (ImTextureID)(nint)(6000 + frame);
-                if (rnd.Next(10) == 0) { pass = rnd.Next(2) == 0 ? EventType.MouseDown : EventType.KeyDown; int was = passes, wasAfter = otherAfter; bar.ColonistBarOnGUI(); Ok(passes == was + 1 && otherAfter == wasAfter + 1, "clicks and keys reach the bar"); }
+                if (rnd.Next(10) == 0) { pass = rnd.Next(2) == 0 ? EventType.MouseDown : EventType.KeyDown; int wasAfter = otherAfter; groups = 0; bar.ColonistBarOnGUI(); Ok(groups == entries.Count * 100 && otherAfter == wasAfter + 1, "clicks and keys reach the bar"); }
             }
             string sel = string.Join(",", selected.Select(o => ((Pawn)o).thingIDNumber)); if (sel != lastSel) { mustDraw = true; lastSel = sel; }
-            var below = Shapes(10); var above = Shapes(10); after = Shapes(3); int drawn = drawnBar, afters = otherAfter; groups = 0;
+            var below = Shapes(10); var above = Shapes(10); after = Shapes(3); box = Shapes(2); int drawn = drawnBar, afters = otherAfter; groups = 0;
             pass = EventType.Layout; bar.ColonistBarOnGUI(); pass = EventType.Repaint;
             Draw(below); bar.ColonistBarOnGUI(); Draw(above);
             var ours = Finish(); bool now = drawnBar > drawn; Ok(otherAfter == afters + 2, "another mod's postfix runs in every pass");
             if (now) { onScreen = content; lastDrawn = clock; live++; } else shown++;
             Ok(highlight.Count == 0, "the highlight list is emptied in every picture");
-            if (!lfs) Ok(groups == entries.Count * 100 + (now ? entries.Count : 1), $"the bar's bookkeeping: {groups} for {entries.Count}, drawn {now}");
+            Ok(groups == entries.Count * 100 + 1, $"the bar's bookkeeping: {groups} for {entries.Count}, drawn {now}"); Ok(((List<int>)Get(bar, "cachedReorderableGroups")).Take(entries.Count).All(g => g == 1), "the bar's groups");
             bool over = mouse.y < 100, reason = over || dragging || (lfs && button);
             if (reason) lastReason = clock;
             if (reason && onScreen != null && pictures > 0) Ok(now, "live under the mouse, while dragging" + (lfs ? " and while a button is down" : ""));
             if (lfs && clock - lastReason < 1.99f) Ok(now, "live for two seconds after");
             if (mustDraw) Ok(now, "drawn at once after a change");
             oldest = Math.Max(oldest, clock - lastDrawn); Ok(clock - lastDrawn < limit + 0.0001f, "older than the limit");
-            frame++; Draw(below); Draw(onScreen); Draw(after); Draw(above); Same(Finish(), ours, "the picture with the bar"); pictures++;
+            frame++; Draw(below); Draw(onScreen); Draw(after); Draw(box); Draw(above); Same(Finish(), ours, "the picture with the bar"); pictures++;
         }
         for (int i = 0; i < 12000; i++) Picture(true);
         mouse = new Vector2(1500, 900); button = dragging = false; for (int i = 0; i < 100; i++) Picture(false);
@@ -295,6 +295,19 @@ static unsafe class Test
     }
     static int pictures; static string lastSel = "";
 
+    static string Installed()
+    {
+        const string dll = "/mnt/user-data/uploads/294100/3847790828/Versions/1.7/Assemblies/UIRethemedColonistPortrait.dll";
+        if (!File.Exists(dll)) return "[LFS]'s DLL not at hand";
+        var a = AssemblyLoadContext.Default.LoadFromAssemblyPath(dll);
+        var draw = a.GetType("UIRethemed.ColonistPortrait.BarDrawer", true).GetMethod("OnGUI", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(ColonistBar) }, null);
+        var hook = a.GetType("UIRethemed.ColonistPortrait.Patch_ColonistBar_ColonistBarOnGUI", true).GetMethod("Prefix", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+        Ok(draw != null && draw.ReturnType == typeof(void), "[LFS]'s drawing method is not there"); if (draw == null) return "";
+        var il = hook.GetMethodBody().GetILAsByteArray(); bool calls = false; for (int i = 0; i + 4 < il.Length; i++) calls |= il[i] == 0x28 && BitConverter.ToInt32(il, i + 1) == draw.MetadataToken;
+        Ok(calls, "[LFS]'s hook on the bar doesn't call it"); Ok(draw.GetMethodBody().GetILAsByteArray().Length > 200, "[LFS]'s drawing method could be inlined");
+        return "the installed [LFS] has the method";
+    }
+
     public static int Run()
     {
         var h = new Harmony("test");
@@ -303,6 +316,8 @@ static unsafe class Test
         P(AccessTools.PropertyGetter(typeof(Event), "type"), nameof(Kind)); P(AccessTools.PropertyGetter(typeof(Event), "mousePosition"), nameof(MouseAt)); Event.current = new Event();
         foreach (var m in new[] { "GetMouseButton", "GetMouseButtonDown", "GetMouseButtonUp" }) P(AccessTools.Method(typeof(Input), m), nameof(Button));
         P(AccessTools.PropertyGetter(typeof(ColonistBar), "Visible"), nameof(Yes)); P(AccessTools.PropertyGetter(typeof(ColonistBar), "Entries"), nameof(Entries)); P(AccessTools.PropertyGetter(typeof(ColonistBar), "DrawLocs"), nameof(Locs));
+        P(AccessTools.PropertyGetter(typeof(ColonistBar), "ShowGroupFrames"), nameof(False)); P(AccessTools.PropertyGetter(typeof(Prefs), "ShowWeaponsUnderPortraitMode"), nameof(No));
+        new Harmony("gabri.bigmappathing.portraits").Patch(AccessTools.Method(typeof(ColonistBarColonistDrawer), "DrawColonist"), prefix: new HarmonyMethod(typeof(Test), nameof(Portrait)));
         P(AccessTools.PropertyGetter(typeof(ColonistBar), "Size"), nameof(No)); P(AccessTools.PropertyGetter(typeof(ColonistBar), "SpaceBetweenColonistsHorizontal"), nameof(No));
         P(AccessTools.PropertyGetter(typeof(ReorderableWidget), "Dragging"), nameof(Dragging)); P(AccessTools.PropertyGetter(typeof(RimWorld.Planet.WorldRendererUtility), "WorldSelected"), nameof(World));
         P(AccessTools.PropertyGetter(typeof(Find), "CurrentMap"), nameof(NoMap)); var selector = Raw<Selector>(); P(AccessTools.PropertyGetter(typeof(Selector), "SelectedObjectsListForReading"), nameof(Chosen)); theSelector = selector; P(AccessTools.PropertyGetter(typeof(Find), "Selector"), nameof(TheSelector));
@@ -312,8 +327,8 @@ static unsafe class Test
         Engine();
         KeptUi.Apply(new Harmony("gabri.bigmappathing.pieces"));
         string pieces = Pieces(); new Harmony("x").UnpatchAll("gabri.bigmappathing.pieces");
-        string theirs = Bars(true), game = Bars(false);
-        Console.WriteLine(bad == 0 ? $"bartest: {pieces}; {theirs}; {game}" : $"bartest: {bad} wrong");
+        string theirs = Bars(true), game = Bars(false), installed = Installed();
+        Console.WriteLine(bad == 0 ? $"bartest: {pieces}; {theirs}; {game}; {installed}" : $"bartest: {bad} wrong");
         return bad == 0 ? 0 : 1;
     }
     static Selector theSelector; public static bool TheSelector(ref Selector __result) { __result = theSelector; return false; }

@@ -21,6 +21,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `AttackTargetFinder.GetShootingTargetScore` | CombatProfiler (timer) |
 | `AttackTargetsCache.GetPotentialTargetsFor` | CombatProfiler (timer) |
 | ⚠ `Autosaver.AutosaverTick` | AutosaveRealTime (prefix), CalmAB (prefix), TestRunner (prefix) |
+| `BarDrawer.OnGUI` | BarPicture (finalizer), BarPicture (prefix) |
 | `BeautyDrawer.BeautyDrawerOnGUI` | UiProfiler (timer) |
 | `BeautyUtility.AverageBeautyPerceptible` | ColonyFast (prefix) |
 | `BillStack.AddBill` | WorkSkip (postfix) |
@@ -49,7 +50,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `CastPositionFinder.EvaluateCell` | CombatProfiler (timer), HuntCheckFast (postfix), HuntCheckFast (prefix) |
 | `CastPositionFinder.TryFindCastPosition` | CombatProfiler (timer) |
 | `CellFinder.TryFindRandomReachableCellNearPosition` | NearCellFast (prefix) |
-| `ColonistBar.ColonistBarOnGUI` | BarPicture (finalizer), BarPicture (postfix), BarPicture (prefix), UiProfiler (timer) |
+| `ColonistBar.ColonistBarOnGUI` | BarPicture (finalizer), BarPicture (postfix), BarPicture (transpiler), UiProfiler (timer) |
 | `ColonistBarColonistDrawer.DrawColonist` | UiProfiler (timer) |
 | `CompAmmoUser.get_CurAmmoProjectile` | CeFast (postfix), CeFast (prefix), CombatProfiler (timer) |
 | `CompAmmoUser.get_SelectedAmmoProjectile` | CeFast (postfix), CeFast (prefix) |
@@ -208,7 +209,7 @@ features hook the same method (fine when intended; check the order/priority and 
 | `PathGridDoorsBlockedJob.Execute` | MapProfiler (finalizer), MapProfiler (prefix) |
 | `Pawn.DeSpawn` | HerdLod (prefix) |
 | `Pawn.DrawGUIOverlay` | ScreenTidy (prefix) |
-| ⚠ `Pawn.DynamicDrawPhaseAt` | CameraFeatures (prefix), KeptPeople (finalizer), KeptPeople (postfix), KeptPeople (prefix) |
+| ⚠ `Pawn.DynamicDrawPhaseAt` | CameraFeatures (prefix), KeptPeople (finalizer), KeptPeople (postfix), KeptPeople (transpiler) |
 | `Pawn.get_UpdateRateTicks` | WorldTrims (postfix) |
 | `Pawn.Kill` | PawnListReuse (postfix) |
 | `Pawn.Tick` | PawnProfiler (finalizer), PawnProfiler (prefix), PawnProfiler (timer), WildlifeLod (prefix) |
@@ -443,7 +444,7 @@ features hook the same method (fine when intended; check the order/priority and 
 - **AllocBias**: `CalibThing.RunTimer`, `ThingProfiler.CompFin`, `ThingProfiler.CompPre`
 - **ApparelFast**: `PawnApparelGenerator.GenerateWorkingPossibleApparelSetFor`
 - **AutosaveRealTime**: `Autosaver.AutosaverTick`
-- **BarPicture**: `ColonistBar.ColonistBarOnGUI`
+- **BarPicture**: `BarDrawer.OnGUI`, `ColonistBar.ColonistBarOnGUI`
 - **BedCheck**: `Toils_Bed.BedNoLongerUsable`
 - **BigMapPathingMod**: `Game.FinalizeInit`
 - **BillPrecheck**: `WorkGiver_DoBill.JobOnThing`, `WorkGiver_DoBill.ShouldSkip`

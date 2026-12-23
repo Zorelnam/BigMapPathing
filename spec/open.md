@@ -1,15 +1,19 @@
 # Open items (update every release)
 
-_Last updated: 2026-12-23, v1.0.59 (published on GitHub 2026-12-22, checked: tag at de98fed, the zip is identical to the prepared one; played for a few minutes on 22 Dec 20:56-20:59, picture looks right, no errors; the last test day ran on v1.0.58). Only what is still open
-lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
+_Last updated: 2026-12-23, v1.0.60 (on main, not a release; tested outside the game only). Published last: v1.0.59 (2026-12-22, tag at de98fed). Only what is still open lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
 
 ## Waiting for the player
-1. **Test day on v1.0.59.** The player looked at it for a few minutes and says it works (22 Dec 20:59; log: kept drawing on, 68 kinds of layer, no error); rain, night and long play are still unseen. By eye, zoomed in, far out, while panning, building, in rain and at night: does anything flicker, lie on top of the wrong thing or go missing (map, shadows, corpses)?
-   Both can be switched off at once on the Drawing and UI tab. Then a test day with a few minutes zoomed all the way out. Read:
-   - Player.log: "Unchanged map pieces stay with the engine: on, N kinds of map layer" (or why it is off).
-   - speed.csv: `keptPieces` and `drawCalls`; `afterTicksMs` zoomed all the way out (27 ms before; estimate 11), FPS and TPS there.
-   - profile_frame.csv: the `engine:` rows, "kept pieces put in the list" with "materials refreshed" and "made again" (many made again = their data changes for every frame), "corpses shown again" and "of a changing kind"; the new `draw calls it made` rows say what is left to draw.
-   - If all is well: `keepMapPieces` becomes a normal exact speed-up (on by default, in every preset).
+1. **Test day on v1.0.60** ("Where the time goes on your own colony", three sessions now, ~34 min), after pressing "Maximum speed" once. First by eye, a few minutes:
+   - v1.0.60: do people walk as smoothly as before; do arms, weapons, auras look right at 10 steps a second; does anybody blink, lag behind or show twice (also carried, in bed, in the water, in tents, on vehicles). Does the colonist bar look and react as before (hover, fold out, drag, draft).
+   - v1.0.59, still unseen: rain, night, long play, zoomed far out: does anything flicker, lie on top of the wrong thing or go missing (map, shadows, corpses). If all is well, `keepMapPieces` becomes a normal exact speed-up (every preset).
+   Everything can be switched off at once: "People and animals", "Corpses", "Colonist bar" on the Drawing and UI tab. Then read:
+   - Player.log: "Unchanged map pieces stay with the engine: on, N kinds of map layer" (or why it is off); stand-asides of "The world takes turns"; "Colonist bar: not kept".
+   - speed.csv: TPS at the same game ticks as 22 Dec 18:43 (quiet 392 TPS, 2.10 ms per tick; estimate for v1.0.60: 1.8-1.85); `keptPieces`, `drawCalls`, `afterTicksMs` (zoomed all the way out 27 ms before; estimate 11).
+   - profile_frame.csv: `RenderPawnAt` calls per frame (should be about a third) and what `drawn: Human` costs now; the `engine:` rows, "kept pieces put in the list", "corpses shown again".
+   - profile_ui.csv: ColonistBarOnGUI per frame (1.1-1.4 ms before; estimate 0.2-0.3).
+   - profile_world.csv: WorldPawnsTick, FactionTick, WorldObjectsHolderTick, ideologies (0.20-0.23 ms together before; estimate 0.10-0.13).
+   - work_givers.csv: looks and time per kind (estimate: half the search time); settings page, "because others found nothing".
+   - xray_*.nettrace.gz (session 3): does the recording work on Windows, how much slower is the game meanwhile; then `xrayread` for the three open questions: the rest of a mood update, a walked cell, other mods' patches.
 2. **Engine settings test** (tests menu, dev mode, about an hour, unattended): the only fair numbers for the optimizer switch, the server collector and ViewRate on the player's colony, the start time
    with each collector, and in its last session **what the other mods' own code costs** (mod_cost.csv; last measured on 7 Dec with other mods on the 1000x1000 map: about 1.2 ms per tick, the timers' own cost included; the largest was Dubs Bad Hygiene's
    map component, 0.17). The next speed-ups are most likely to be found in that list. Then also: RimDark's rank component 20 us per tick, Isekai's rare tick 20 us; still in the mod list, not measured since.
@@ -18,25 +22,18 @@ lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything ol
    designed. Cause not known, so nothing changed but the message: v1.0.54 names the pawn and its container. Not seen in the test days of v1.0.57 and v1.0.58. Fix when it shows up again.
 4. The PC's memory speed, power plan and "memory integrity" (one read-only command, given to the player on 22 Dec): simulation speed depends on them.
 
-## Offered to the player on 2026-12-23, waiting for his choice (numbers in findings.md, 2026-12-23)
-1. **People drawn anew only in every third picture** (trim): in between their last draw calls are handed over again, moved along with them (MeshDrawSubmission.BeginCapture / Enqueue, as for corpses in ADR-0094). At once anew when they turn, change their look, or start or end aiming. Estimate: a crowd like 22 Dec 17:22 +30% TPS, normal view +2-3%.
-2. **The longer an answer stays the same, the less often it is asked** (trim): work searches share "nothing there" between colonists (three in a row stand for all, for 600 ticks; every order resets it, as WorkSkip does); then beds of sleepers, moods that aren't there, RimFactory's drone stations. Estimate 8-10% of a quiet tick.
-3. **The world outside the map takes turns** (as good as exact): factions every 15 ticks with their timer moved by 15, places without map and goods likewise, the walk over the dead every 250 ticks, ideologies skipped as a list. Estimate 4-5% of a quiet tick.
-4. **[LFS]'s colonist bar as a picture**, or the game's bar with our picture: ADR-0075 was decided on a wrong number of mine. Estimate +3-4% TPS.
-5. **A recording of everything** ("X-ray"): a button that lets .NET's own sampling profiler record a minute of play, read here afterwards. No TPS by itself; shows what no timer of ours covers (380 of the 885 us of a mood update, 136 us per cell a colonist walks, other mods' patches).
+## Offered on 2026-12-23
+All five were built in v1.0.60 (ADR-0095 to 0099).
 
 Small, on the shelf: RimFactory drones with light updates (0.1-0.17 ms per tick while 17-31 of them are out), a walking pawn's speed kept for 30 ticks (~1%), the tick list sorted by kind for the processor's caches (0-5%, a guess), portraits every 5 s instead of 2 (~0.6%).
 
 ## Ideas, not built (numbers in findings.md)
 - **What is left of zoomed-out drawing** (after v1.0.59): things drawn fresh that aren't corpses (3.9 ms per frame), the interface (2.5). Living pawns far out could be drawn as small pictures: Facial Animation Performance Patch has an option for that ("farZoomCache", off); a tip for the player, not ours.
-- **Sleeping colonists** ask "can I still use this bed?" on every tick: 6.6 us of the 19 us per sleeper. Asked every 15 ticks (trim, like the meditation check): ~1.6% on average.
 - **Small pawn pictures** make the main thread wait for the graphics card, one by one (engine). A possible cause of hitches when many pawns change their look at once while zoomed out; not measured.
 - **Meditation:** two stats worked out for every tick of it, 35 of its 67 us. A trim (keep them for 15 ticks) is ~1% of a tick with two people meditating.
-- **RimFactory drone stations** make and destroy a pawn for every try without work (0.075 ms per tick). Report to the author, or ask the station's own work list first.
-- **Interface drawn 10 times a second while the mouse rests** (asked the player twice, no answer; ADR-0093 takes the biggest part of it, so better left; experiment; estimate +5-7% TPS at 30 FPS): the engine hands the interface over as one list of triangles
-  (ImGuiRenderFeature.CaptureFrame -> ImGuiDrawSnapshot). Keep the last list and use it again in the frames between; draw only the map labels live (own ImguiDispatch).
-  Textures in a reused list must be kept alive each frame (ImGuiVulkanRenderer.TryGetTexRef) and a destroyed one must force a live frame. Can't be tested outside the game; a mistake
-  shows as a wrong picture or a graphics crash.
+- **RimFactory drone stations** make and destroy a pawn for every try without work; since v1.0.60 they try less often. Worth telling the author: ask the station's own work list first.
+- **More of the interface kept as triangles** (KeptUi, ADR-0098, could keep any piece of it): next largest are the command buttons (0.6-0.9 ms per frame with one colonist selected) and, if the bar works in play, the alerts and the resource list. Needs the same care: live under the mouse, anew after clicks. The whole interface at once (asked twice, no answer)
+  stays out: too many pieces that must stay live.
 - **Tell the authors** of the 16 mods to publish a Release build, and Ludeon that the runtime could ignore the mark for mods: helps everybody.
 - Self-running option tests overnight (on top of the calm A/B test). Exact parking of things that provably do nothing (~1,250 cheap calls,
   0.31 ms/tick on 16 Dec at most; about 5% realistic).
@@ -46,8 +43,6 @@ Small, on the shelf: RimFactory drones with light updates (0.1-0.17 ms per tick 
   and JobGiver_TakeAndEquip.TryGiveJob (NEW-4).
 - **Exosuit shortcut: a gantry that does have work.** In the test days no gantry ever had a job, so "one has work: the game searches as before" is unseen in play.
 - **After a big fight:** `ReloadTurrets` in work_givers.csv (NEW-1). Build only if scans often take several ms.
-- **Colonist bar as a picture** without [LFS] Colonist Portrait or [LTO] Colony Groups: look at it once. v1.0.48 fixed its
-  flicker; nobody has seen it working since v1.0.38. The published v1.0.44 still has the flicker.
 - **See in play:** alert arrows steady (Balanced), animals amble normally off-screen, anima grass grows normally. From v1.0.58, no word from the player yet: idle turrets answer a raid as before, plants sway as before, command buttons feel the same, the steps to 20 FPS don't disturb.
 - **Panning feels uneven?** Then measure map sections being redrawn twice (22 Dec audit, SPEED-C).
 - **Mining a lot?** Turn on Diagnostics and read regionRebuildMsPerTick in diag.csv (NEW-3).
@@ -65,11 +60,8 @@ Small, on the shelf: RimFactory drones with light updates (0.1-0.17 ms per tick 
 - **CE update:** stage the new CombatExtended.dll, rebuild, run Tools/run_tests.sh (savetrimtest). CE's flash grid and danger grid
   checks refuse to patch, with a warning, when CE's save methods change.
 
-## Next version
-- About.xml, line 40, still says "wind and ground weather in coarser steps"; the wind part is gone since v1.0.58.
-
 ## Known problems, not ours or not worth it
-- Kindred's patch on pawn drawing (36 us per pawn drawn, 7 ms per frame with 200 in view): the player can tell the author.
+- Kindred's patch on pawn drawing (36 us per pawn drawn, 7 ms per frame with 200 in view): the player can tell the author. With v1.0.60 people are drawn a third as often, so it costs a third.
 - Project RimFactory drones that can't reach their station: hundreds of "Vanilla Pathing Failed" warnings per session (station at
   276,0,155 on 22 Dec). The player can free the path or remove the station.
 - Breaking News game component: 0.4-0.6 s now and then (ADR-0049).
@@ -84,6 +76,7 @@ PathHeatmap, RateLog, finished profilers (stat look-ups, plants), herds / wander
 ## Releases
 | Version | State |
 |---|---|
+| v1.0.60 | On main (2026-12-23), tested outside the game only, no release |
 | v1.0.59 | Published 2026-12-22 (tag at de98fed; the zip on GitHub is identical to the prepared one), played ~2 minutes without errors |
 | v1.0.58 | On main, ran in the test day of 22 Dec 18:43 (two sessions, no errors), no release |
 | v1.0.55-v1.0.57 | On main, ran in the test day of 22 Dec 17:06 (two sessions, no errors), no release |

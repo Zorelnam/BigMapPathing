@@ -59,7 +59,7 @@ static class Test
     public sealed class Vehicle : Pawn { protected override void DrawAt(Vector3 at, bool flip = false) => Emit(this, at, 0); }
     sealed class Man
     {
-        public Pawn p; public float x, z, vx, vz, up; public int number, parts; public bool visible, breaks, throws, mirrored, many; public Vector3 At => new Vector3(x, 5f + number * 0.001f + up, z); public int drawn = -99; public double time;
+        public Pawn p; public float x, z, vx, vz, up; public int number, parts; public bool visible, breaks, throws, mirrored, many; public Man carries; public Vector3 At => new Vector3(x, 5f + number * 0.001f + up, z); public float Y => At.y + (number % 9 == 4 ? 2f : 0f); public int drawn = -99; public double time;
     }
     static readonly List<Man> men = new List<Man>(); static readonly Dictionary<Pawn, Man> of = new Dictionary<Pawn, Man>();
     static readonly EngineMesh[] meshes = new EngineMesh[8]; static readonly EngineMaterial[] looks = new EngineMaterial[8]; const int Stamp = 7, Whose = 8;
@@ -82,6 +82,7 @@ static class Test
         {
             Emit(p, drawLoc, i);
             if (man.breaks && i == 1) using (MeshDrawSubmission.BeginCapture(new List<MeshDrawCommand>())) { } // its small picture is made half-way
+            if (man.carries != null && i == 2) man.carries.p.DynamicDrawPhaseAt(DrawPhase.Draw, drawLoc + new Vector3(0, 0, 0.5f));
             if (man.throws && i == 2) throw new InvalidOperationException("an error while drawing");
         }
         AccessTools.Field(typeof(PawnRenderer), "silhouettePos").SetValue(__instance, drawLoc);
@@ -89,7 +90,8 @@ static class Test
     }
     public static bool Parts(Pawn __instance, Vector3 drawLoc) { of[__instance].time += Time.deltaTime; Emit(__instance, drawLoc, 0); return false; } // an aura that moves by the time since the last picture
     static readonly ThingDef kind = Raw<ThingDef>();
-    static int before, after; public static void Before() => Interlocked.Increment(ref before); public static void After() => Interlocked.Increment(ref after);
+    static int before, after; public static void Before() => Interlocked.Increment(ref before); public static void After(Pawn __instance, DrawPhase phase, Vector3 drawLoc, bool __runOriginal) { Interlocked.Increment(ref after); if (!__runOriginal) Interlocked.Increment(ref notRun); if (phase == DrawPhase.Draw && of[__instance].number == 5) Emit(__instance, drawLoc, 50); } // draws something of its own behind number 5
+    static int notRun; public static void Lift(Pawn __instance, ref Vector3 drawLoc) { if (of[__instance].number % 9 == 4) drawLoc.y += 2f; } // as a mod does that draws people over its tents
 
     static Man New(int number, bool vehicle = false)
     {
@@ -124,12 +126,13 @@ static class Test
                 ref readonly var c = ref s.Commands[at]; var ps = s.PropertyArena.GetProperties(c.PropertyRange); int whose = Int(ps, Whose), part = whose % 100, drawn = Int(ps, Stamp);
                 Ok(whose / 100 == m.number, "a draw call out of its place"); Ok(seen.Add(part) && (part == i || m.breaks), "a part twice or out of order");
                 if (stamp < 0) stamp = drawn; Ok(stamp == drawn, "parts of two drawings in one pawn"); Ok(ps.Length == (part % 2 == 0 ? 2 : 3), "its properties");
-                var w = m.At; Ok(Math.Abs(c.Matrix.M14 - (w.x + part * 0.125f)) < 0.001f && Math.Abs(c.Matrix.M24 - (w.y + part * 0.0625f)) < 0.001f && Math.Abs(c.Matrix.M34 - (w.z - part * 0.25f)) < 0.001f && c.Matrix.M11 == part + 1, "a part not where the pawn is");
+                var w = m.At; Ok(Math.Abs(c.Matrix.M14 - (w.x + part * 0.125f)) < 0.001f && Math.Abs(c.Matrix.M24 - (m.Y + part * 0.0625f)) < 0.001f && Math.Abs(c.Matrix.M34 - (w.z - part * 0.25f)) < 0.001f && c.Matrix.M11 == part + 1, "a part not where the pawn is");
                 Ok(ReferenceEquals(c.Mesh, meshes[part % 8]) && ReferenceEquals(c.Material, looks[(part + m.number) % 8]) && c.SubmeshIndex == part % 2 && c.RenderQueueOverride == part && c.Layer == 3, "mesh, material, layer");
             }
+            if (m.number == 5 && !m.throws) { Ok(at < s.CommandCount && Int(s.PropertyArena.GetProperties(s.Commands[at].PropertyRange), Whose) == 550 && Int(s.PropertyArena.GetProperties(s.Commands[at].PropertyRange), Stamp) == frame, "what another mod's hook draws: in every picture, once"); at++; }
             if (stamp == frame) { fresh++; m.drawn = frame; } else Ok(stamp == m.drawn, "shows a drawing that isn't the last one");
             Ok(frame - stamp < limit, $"a drawing {frame - stamp} pictures old"); if (anew.Contains(m)) Ok(stamp == frame, "not drawn anew after a change");
-            var outline = m.p.Drawer.renderer.SilhouettePos; if (!m.throws) Ok((outline - m.At).magnitude < 0.001f, "the outline isn't where the pawn is");
+            var outline = m.p.Drawer.renderer.SilhouettePos; if (!m.throws) Ok((outline - m.At.WithY(m.Y)).magnitude < 0.001f, "the outline isn't where the pawn is");
             Ok(ensured.Contains(m.p) == (stamp == frame), "prepared although shown again, or drawn unprepared");
         }
         Ok(at == s.CommandCount, $"{s.CommandCount - at} draw calls too many"); Ok(prepared == fresh, $"{prepared} prepared by the workers, {fresh} drawn");
@@ -171,6 +174,7 @@ static class Test
         }
         foreach (System.Collections.DictionaryEntry e in (System.Collections.IDictionary)AccessTools.Field(typeof(KeptPeople), "states").GetValue(null)) Ok(((Array)AccessTools.Field(e.Value.GetType(), "properties").GetValue(e.Value)).Length <= 64, "the buffers grow without end");
         foreach (var m in men.Where(m => !(m.p is Vehicle))) Ok(Math.Abs(m.time - 990 * dt) < 2.5 * dt, $"effects that go by time: {m.time:0.00} s instead of {990 * dt:0.00}");
+        Ok(notRun == 0, $"another mod's hook is told {notRun} times that the pawn wasn't drawn");
         Ok(KeptPeople.Watch.Active, "switched itself off: " + KeptPeople.Watch.Tripped);
         Ok(again > all * 0.62 && worst <= 90 / 3 + 9, $"calm: {again} of {all} shown again, at most {worst} of 90 drawn anew in one picture");
         return $"a crowd of 90: {(double)again / all:P0} shown again, always at the pawn's place; at most {worst} drawn anew in one picture; {watch.Elapsed.TotalMicroseconds / 990 / 90:0.0} us per pawn and picture with the test's drawing";
@@ -189,6 +193,14 @@ static class Test
             var s = MeshDrawSubmission.CaptureSnapshot(); Ok(s.CommandCount == m.parts * 2, "two places: " + s.CommandCount); Ok(Math.Abs(s.Commands[0].Matrix.M14 - m.x) < 0.001f && s.Commands[0].Matrix.M11 == 1 && s.Commands[m.parts].Matrix.M11 == 41 && Int(s.PropertyArena.GetProperties(s.Commands[m.parts].PropertyRange), Stamp) == frame, "the second place is drawn");
         }
         Ok(again == 6, $"the first place is shown again {again} of 9 times");
+        // carrying somebody, who is drawn in the middle of the carrier's drawing
+        var child = men[8]; Set(child.p, "mapIndexOrState", (sbyte)-1); m.carries = child; KeptPeople.Look_Postfix(m.p); int both = 0;
+        for (int i = 0; i < 9; i++)
+        {
+            m.x += 0.5f; var s = Picture(out _); Ok(s.CommandCount == m.parts + child.parts, $"carrying: {s.CommandCount} draw calls instead of {m.parts + child.parts}"); int stamp = Int(s.PropertyArena.GetProperties(s.Commands[0].PropertyRange), Stamp); if (stamp != frame) both++;
+            for (int c = 0; c < s.CommandCount; c++) { var ps = s.PropertyArena.GetProperties(s.Commands[c].PropertyRange); int whose = Int(ps, Whose), part = whose % 100; Ok(Int(ps, Stamp) == stamp, "carrier and carried from two drawings"); Ok(Math.Abs(s.Commands[c].Matrix.M14 - (m.x + part * 0.125f)) < 0.001f, "carried along"); Ok(c < 3 ? whose / 100 == 4 : c < 3 + child.parts ? whose / 100 == 8 : whose / 100 == 4, "the carried one's place in the order"); }
+        }
+        Ok(both is 5 or 6, $"carrying: shown again {both} of 9 times"); m.carries = null; Set(child.p, "mapIndexOrState", (sbyte)0); KeptPeople.Look_Postfix(m.p);
         // selected for one picture now and then: the drawing kept before that is out of date
         for (int i = 0; i < 40; i++) { bool sel = i % 4 == 1 || i % 7 == 2; if (sel) selected.Add(m.p); else selected.Clear(); m.drawn = i == 0 ? frame : m.drawn; var s = Picture(out var order); if (i == 0) { m.drawn = Int(s.PropertyArena.GetProperties(s.Commands[0].PropertyRange), Stamp); continue; } Look(s, order, one, 3, out _); }
         selected.Clear();
@@ -215,7 +227,7 @@ static class Test
         Set(typeof(UnityData), "mainThreadId", Thread.CurrentThread.ManagedThreadId); BigMapPathingMod.Settings = new BigMapPathingSettings { keepPeopleMs = 100 };
         kind.size = IntVec2.One; var game = Raw<Game>(); game.tickManager = Raw<TickManager>(); Set(game, "maps", new List<Map> { Raw<Map>() }); Set(typeof(Current), "gameInt", game);
         for (int i = 0; i < 8; i++) { meshes[i] = Raw<EngineMesh>(); looks[i] = Raw<EngineMaterial>(); }
-        var draw = AccessTools.Method(typeof(Pawn), nameof(Pawn.DynamicDrawPhaseAt)); other.Patch(draw, prefix: new HarmonyMethod(typeof(Test), nameof(Before)), postfix: new HarmonyMethod(typeof(Test), nameof(After)));
+        var draw = AccessTools.Method(typeof(Pawn), nameof(Pawn.DynamicDrawPhaseAt)); other.Patch(draw, prefix: new HarmonyMethod(typeof(Test), nameof(Before)), postfix: new HarmonyMethod(typeof(Test), nameof(After))); other.Patch(draw, prefix: new HarmonyMethod(typeof(Test), nameof(Lift)));
         KeptPeople.Apply(new Harmony("gabri.bigmappathing.t"));
         string crowd = Crowd(); Others();
         Ok(KeptPeople.Watch.Active, "switched itself off: " + KeptPeople.Watch.Tripped);
