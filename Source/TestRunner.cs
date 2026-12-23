@@ -29,7 +29,7 @@ namespace BigMapPathing;
 /// </summary>
 public static class TestRunner
 {
-    public enum Kind { None, Arrivals, BattleFirst, BattleRepeat, Freezes, Lab }
+    public enum Kind { None, Arrivals, BattleFirst, BattleRepeat, Freezes, Lab, XRay }
     private sealed class Step { public float at; public string name = ""; public Action act = null!; public bool done; }
 
     private static Kind running = Kind.None;
@@ -37,7 +37,7 @@ public static class TestRunner
     private static readonly List<Step> steps = new();
     private static TimeSpeed speed = TimeSpeed.Superfast;
     private static string stepNow = "", lastResult = "";
-    private static float nextSpeedCheck;
+    private static float nextSpeedCheck, notBefore;
     private static bool hooked, holdAutosave, waitingForSave, holdPaused;
     private static Map? map;
     private static Game? game;
@@ -57,6 +57,7 @@ public static class TestRunner
         Kind.BattleRepeat => "Battle test (repeat)",
         Kind.Freezes => "Freezes test",
         Kind.Lab => "Engine settings test",
+        Kind.XRay => "X-ray",
         _ => "",
     };
 
@@ -86,7 +87,7 @@ public static class TestRunner
         startReal = Time.realtimeSinceStartup;
         holdAutosave = false;
         waitingForSave = false;
-        nextSpeedCheck = 0f; stepNow = ""; // v1.0.30 (audit G5): the previous test's values kept speed enforcement off
+        nextSpeedCheck = notBefore = 0f; stepNow = ""; // v1.0.30 (audit G5): the previous test's values kept speed enforcement off
         try { StartSteps(k); }
         catch (Exception e)
         {
@@ -102,7 +103,7 @@ public static class TestRunner
         Mark("start", $"preset now: {preset} (expected: {PresetFor(k)}); map {map.Size.x}x{map.Size.z}; tick {Find.TickManager.TicksGame}");
         MemoryWatch.TestStarted();
         notes.AppendLine("Memory at the start: " + MemoryWatch.Line()); // v0.99.10
-        if (preset != PresetFor(k)) notes.AppendLine($"Note: the profiler preset was \"{preset}\", not \"{PresetFor(k)}\" (press that ready-made test and restart for the full data).");
+        if (preset != PresetFor(k) && k != Kind.XRay) notes.AppendLine($"Note: the profiler preset was \"{preset}\", not \"{PresetFor(k)}\" (press that ready-made test and restart for the full data).");
         switch (k)
         {
             case Kind.Arrivals:
@@ -130,6 +131,23 @@ public static class TestRunner
                 holdAutosave = true;
                 endAfter = 900f; // it ends by ticks (EngineLab.Done); this is for a session that can't get there
                 EngineLab.Begin(TestDay.LabPass);
+                break;
+            case Kind.XRay:
+                // v1.0.60 (ADR-0095): no profilers, so speed.csv shows the plain speed too. A recording holds the next step back until it is written.
+                speed = TimeSpeed.Superfast;
+                holdAutosave = true;
+                endAfter = 900f; // it ends with its last step
+                var cam = Find.CameraDriver;
+                Vector3 at = cam.MapPosition.ToVector3Shifted();
+                float size = cam.RootSize;
+                void Look(Vector3 where, float zoom) { cam.PanToMapLocAndSize(where, zoom); notBefore = Elapsed + 8f; } // the map around the new view is built first
+                Add(60f, "recording the view as saved", () => XRay.Arm("as saved", 60));
+                Add(61f, "zoomed all the way out", () => Look(map!.Center.ToVector3Shifted(), cam.config.sizeRange.max));
+                Add(62f, "recording zoomed out", () => XRay.Arm("zoomed out", 40));
+                Add(63f, "a fight", () => { Battle(); Look((FightAt.IsValid ? FightAt : map!.Center).ToVector3Shifted(), Mathf.Min(35f, cam.config.sizeRange.max)); });
+                Add(64f, "recording the fight", () => XRay.Arm("fight", 60));
+                Add(65f, "back to the view as saved", () => { Look(at, size); });
+                Add(66f, "done", () => Stop("done"));
                 break;
             case Kind.BattleFirst:
             case Kind.BattleRepeat:
@@ -196,6 +214,7 @@ public static class TestRunner
                 foreach (var st in steps)
                 {
                     if (st.done || t < st.at) continue;
+                    if (t < notBefore || (running == Kind.XRay && XRay.Busy)) break; // v1.0.60
                     if (waitingForSave && st.name != "save as BMP-battle") break; // nothing before the save is written
                     st.done = true;
                     stepNow = st.name;
@@ -257,9 +276,12 @@ public static class TestRunner
     }
 
     // ---------------- the battle ----------------
+    private static IntVec3 FightAt = IntVec3.Invalid;
+
     private static void Battle()
     {
         var m = map!;
+        FightAt = IntVec3.Invalid;
         Rand.PushState(Seed);
         try
         {
@@ -269,6 +291,7 @@ public static class TestRunner
             // v0.96.1: the repeat uses the first run's spots (written next to the other test files)
             IntVec3 savedCenter = IntVec3.Invalid;
             if (running == Kind.BattleRepeat && TryReadSetup(out var a0, out var c0) && a0.InBounds(m)) { anchor = a0; savedCenter = c0; } // v1.0.30 (audit G15): bounds
+            FightAt = anchor;
             var tp = TraverseParms.For(TraverseMode.PassDoors);
 
             // defenders: an armed pawn kind (the game's mercenary gunner, or any humanlike kind that carries guns)

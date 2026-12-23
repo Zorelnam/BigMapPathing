@@ -71,7 +71,11 @@ if [ -n "$FW" ] && [ -f "$HARMONY" ]; then
     run10 patchtest "$real" Tests/patchtest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
     # v1.0.59: a made-up map handed to the engine's own code with and without kept drawing
     run10 drawtest "$real -r:$GAME/Waylith.dll -r:$GAME/Brutal.Vulkan.dll -r:$GAME/Brutal.Vulkan.Abstractions.dll -r:$GAME/Brutal.Vulkan.Vma.dll" Tests/drawtest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
-  else echo "skip starttest, patchtest and drawtest: they need the game's own DLL folder and Combat Extended"; fi
+    # v1.0.60: the X-ray recorder records this test itself
+    run10 xraytest "$real" Tests/xraytest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
+    run10 worldtest "$real" Tests/worldtest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
+    run10 worktest "$real" Tests/worktest/Test.cs -- 1.7/Assemblies "$CEDIR" "$(dirname "$HARMONY")" "$GAME"
+  else echo "skip starttest, patchtest, drawtest, xraytest, worldtest and worktest: they need the game's own DLL folder and Combat Extended"; fi
 else echo "skip fingertest: needs .NET 10 and 0Harmony.dll"; fi
 rm -rf "$OUT"
 exit $fail

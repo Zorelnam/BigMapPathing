@@ -57,7 +57,7 @@ public static class GameReset
         // 2026-12-19 audit (A5, F19, G10): more statics that kept the left game alive until next used
         (typeof(WorkSkip), "keyed"), (typeof(WorkSkip), "until"), (typeof(IdeoTrims), "live"), 
         (typeof(SlowPathLog), "slow"), (typeof(LowerOrderMemo), "spawner"), (typeof(ReservationIndex), "lastRm"), (typeof(ReservationIndex), "lastIx"), (typeof(WorkScanFilter), "suckleMap"), (typeof(WorkScanFilter), "suckleList"), (typeof(ColonyFast), "lastCellsMap"), (typeof(ColonyFast), "lastCells"),
-        (typeof(Beats), "stretched"), (typeof(WorldTrims), "lastPawn"), // v1.0.27
+        (typeof(DroneStations), "slow"), (typeof(Beats), "stretched"), (typeof(WorldTrims), "lastPawn"), // v1.0.27
     };
 
     private static readonly List<FieldInfo> resolved = new();
@@ -91,13 +91,14 @@ public static class GameReset
         T("bill wake", BillWake.ForgetMap); T("bill search", BillScan.ForgetMap); T("graphics warm-up", PawnPrewarm.ForgetMap);
         T("work memory", WorkSkip.ForgetMap); T("labels", OverlayFast.ForgetMap); T("drawing", DrawFast.ForgetMap);
         T("wildlife", WildlifeLod.ForgetMap); T("near things", NearThings.ForgetMap); T("reservations", ReservationIndex.ForgetMap); T("cell caches", ColonyFast.ForgetMap); T("beat catch-up", Beats.ForgetMap);
-        T("building question", _ => SmallFast.ForgetBuildings()); T("kept drawing", KeptDrawing.ForgetMap);
+        T("building question", _ => SmallFast.ForgetBuildings()); T("kept drawing", KeptDrawing.ForgetMap); T("drone stations", DroneStations.ForgetMap);
         MapsForgotten++;
     }
 
     public static void Postfix()
     {
         KeptDrawing.Clear(); // v1.0.59
+        WorldTurns.Forget(); // v1.0.60
         try { CalmAB.GameLeft(); } catch (Exception e) { Log.Warning("[BigMapPathing] Calm A/B: " + e.Message); } // v1.0.34: puts your settings back
         foreach (var fi in resolved)
         {

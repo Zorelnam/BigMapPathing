@@ -65,8 +65,10 @@ public static class UiHooks
         Trim("snow", "Skip full snow", () => S.skipFullSnow, WinterTrims.Apply);
         Trim("flecks", "Off-screen particles", () => S.skipOffscreenFlecks, WinterTrims.ApplyFlecks);
         Trim("ideo", "Idle ideologies", () => S.idleIdeoSkip, IdeoTrims.Apply);
+        Add("worldturns", "The world outside the map takes turns", () => S.worldTurns, WorldTurns.Apply, WorldTurns.Off); // v1.0.60 (ADR-0096)
         Trim("viewrate", "Things in view at the off-screen update rate at speed 3 and 4", () => S.fastViewRate, ViewRate.Apply);
         Trim("meditate", "Meditation stop check every N ticks", () => S.meditateCheckTicks > 1, MeditateTrim.Apply, () => MeditateTrim.Status = "not hooked (off)");
+        Trim("bedcheck", "Sleepers' bed check every N ticks", () => S.bedCheckTicks > 1, BedCheck.Apply); // v1.0.60 (ADR-0097)
         Sync();
     }
 

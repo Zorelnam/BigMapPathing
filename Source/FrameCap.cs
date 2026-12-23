@@ -159,6 +159,7 @@ public static class FrameCap
         try
         {
             EngineCheck.Frame();
+            XRay.Frame(__instance);
             HandsOff.Frame(__instance);
             ViewRate.Frame(__instance);
             if (!On) { Restore(); return; }

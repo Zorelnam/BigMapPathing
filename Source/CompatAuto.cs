@@ -63,6 +63,9 @@ public static class CompatAuto
             Get = s => s.compatVmfHuntCheck, Set = (s, v) => s.compatVmfHuntCheck = v },
         new Entry { Id = "compatExosuitGantry", Mod = "Exosuit Framework", Label = "Work searches ask the gantries first", Needs = new[] { "Aoba.Exosuit.Framework" },
             Get = s => s.compatExosuitGantry, Set = (s, v) => s.compatExosuitGantry = v },
+        // v1.0.60 (ADR-0097): a trim on Auto, the player's yes to "the same idea for drone stations"
+        new Entry { Id = "compatDroneStations", Mod = "Project RimFactory - Drones", Label = "Stations without work look for it less often (trim)", Needs = new[] { "spdskatr.projectrimfactory.drones", "spdskatr.projectrimfactory" },
+            Get = s => s.compatDroneStations, Set = (s, v) => s.compatDroneStations = v },
         // v0.99.1: a trim, but on Auto at the player's request (ADR-0038)
         new Entry { Id = "compatDaRocks", Mod = "Dark Ages: Beasts and Monsters", Label = "Ore rocks that may hide a beetle off the tick list while quiet (trim)", Needs = new[] { "Van.Beasts" },
             Get = s => s.compatDaRocks, Set = (s, v) => s.compatDaRocks = v },

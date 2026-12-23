@@ -539,6 +539,7 @@ public static class ColonyFast
     private static AccessTools.FieldRef<SituationalThoughtHandler, List<Thought_Situational>> cachedThoughtsRef = null!;
     private static Func<SituationalThoughtHandler, ThoughtDef, Thought_Situational> tryCreate = null!;
     private static readonly HashSet<ThoughtDef> haveDefs = new();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SituationalThoughtHandler, System.Runtime.CompilerServices.StrongBox<int>> moodTurn = new();
     private static int moodDepth; // v0.35.4: a nested call (a thought check updating another pawn) runs vanilla
 
     /// <summary>Vanilla UpdateAllMoodThoughts with a set lookup instead of rescanning the thought list for every situational thought def.</summary>
@@ -554,13 +555,18 @@ public static class ColonyFast
 
     private static void MoodFast(SituationalThoughtHandler __instance)
     {
+        // v1.0.60 (ADR-0097) trim: kinds of thoughts the pawn doesn't have are looked at in turns, a part of them in every update. All of them when
+        // the game asked for a fresh start (a new pawn, a change of traits, hediffs or ideology).
+        int turns = Math.Max(1, S.moodTurns), turn = thoughtsDirtyRef(__instance) ? -1 : (int)((uint)moodTurn.GetOrCreateValue(__instance).Value++ % (uint)turns);
         thoughtsDirtyRef(__instance) = false;
         var cached = cachedThoughtsRef(__instance);
         foreach (Thought_Situational th in cached) th.RecalculateState();
         haveDefs.Clear();
         for (int i = 0; i < cached.Count; i++) haveDefs.Add(cached[i].def);
-        foreach (ThoughtDef def in ThoughtUtility.situationalNonSocialThoughtDefs)
+        var defs = ThoughtUtility.situationalNonSocialThoughtDefs;
+        for (int i = turn < 0 ? 0 : turn; i < defs.Count; i += turn < 0 ? 1 : turns)
         {
+            ThoughtDef def = defs[i];
             if (haveDefs.Contains(def)) continue;
             Thought_Situational created = tryCreate(__instance, def);
             if (created != null) { cached.Add(created); haveDefs.Add(def); }

@@ -60,7 +60,7 @@ public static class Presets
         s.earlyMothball = true;
         s.optimizeDebugMods = true; // v1.0.56 (ADR-0085)
         s.fastDeepDrill = s.fastRepairList = s.fastFireStart = s.fastQuestPick = s.fastConnectivity = s.fastStarvingScan = s.fastStarvingNearest = s.fastStarvingDiet = s.fastFuelSearch = s.fastReqApparel = s.fastPawnListGen = true; // v0.84 (Compatibility-tab patches: their own Auto mode, v0.87)
-        s.smallPathBuffers = s.fastHuntCheck = s.workScanFilter = s.fastItemAccess = s.fastMerge = s.fastHeldPawns = s.fastMoodTotal = s.fastWealthPrices = s.fastWind = s.fastHaveBuilding = s.fastDrawOrder = true; // v1.0.22 exact speed-ups added after the list above
+        s.smallPathBuffers = s.fastHuntCheck = s.workScanFilter = s.fastItemAccess = s.fastMerge = s.fastHeldPawns = s.fastMoodTotal = s.fastWealthPrices = s.fastWind = s.fastHaveBuilding = s.fastDrawOrder = s.worldTurns = s.fastDrugCheck = true; // v1.0.22 exact speed-ups added after the list above
 
         bool bal = level >= 1, max = level >= 2;
         s.wildlifeLod = bal; s.lodInterval = 4; s.lodMoving = true; s.hostileLod = bal; s.lodDowned = bal; s.adaptiveLod = bal;
@@ -69,6 +69,7 @@ public static class Presets
         s.workSkipTicks = bal ? 600 : 0;
         s.haulRecheckInterval = bal ? 4 : 1;
         s.meditateCheckTicks = max ? 30 : 1; // v1.0.43 (ADR-0078) trim, Maximum speed only
+        s.bedCheckTicks = max ? 15 : 1; s.moodTurns = max ? 3 : 1; // v1.0.60 (ADR-0097) trims, Maximum speed only
         s.longTripColonist = bal;
         s.alertCheckMs = bal ? 250 : 0;
         s.floatMenuRefreshMs = max ? 500 : 0; // v1.0.21 right-click menu limit (player: in Maximum speed)
@@ -80,6 +81,7 @@ public static class Presets
         s.billStorageFirst = s.billListSearch = s.billWake = s.deepOthers = s.deepColonyAnimals = s.aggressiveMothball = max;
         // v0.65: newer tools
         s.workSkipKeyedTicks = max ? 1500 : 0;      // longer work memory while nothing changed
+        s.workShareTicks = max ? 2500 : 0;          // v1.0.60 (ADR-0097): colonists share "nothing there"
         s.portraitLimit = bal; s.portraitLimitSeconds = max ? 2 : 1;
         s.smoothCamera = bal;                       // ticks step back while the camera moves (only without steady frame rate)
         s.steadyFps = max; s.steadyFpsTarget = 30;   // hold 30 FPS, the rest of each frame goes to TPS

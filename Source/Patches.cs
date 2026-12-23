@@ -138,6 +138,7 @@ public static class Patches
         Try("Out-of-memory recorder", _ => MemoryWatch.Start()); // v0.99.10
         Try("Small path buffers", harmony => PathBuffers.Apply(harmony)); // v0.99.11
         Try("Dark Ages rocks", harmony => DaRocks.Apply(harmony));
+        Try("RimFactory drone stations", DroneStations.Apply); // v1.0.60 (ADR-0097)
         Try("Turret search trims", harmony => TurretIdle.Apply(harmony));
         Try("Combat Extended stage 1", harmony => CeCompat.Apply(harmony));
         System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(SelfChecks).TypeHandle);

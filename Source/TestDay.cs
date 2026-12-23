@@ -39,7 +39,7 @@ public static class TestDay
         lab && i == Freezes ? EngineLab.Title(LabPass)
         : round && i == Freezes ? (roundPass == 0 ? $"round, session 1: where the time goes + drawing (Wildlife LOD {(lodFirst ? "on" : "off")})" : $"round, session 2: the same with Wildlife LOD {(lodFirst ? "off" : "on")}")
         : round && i == BattleFirst ? "round, session 3: CE battle"
-        : endgame && i == Freezes ? (roundPass == 0 ? "your colony, session 1: where the time goes (Low TPS profilers)" : "your colony, session 2: colonist tick parts, drawing and interface")
+        : endgame && i == Freezes ? (roundPass == 0 ? "your colony, session 1: where the time goes (Low TPS profilers)" : roundPass == 1 ? "your colony, session 2: colonist tick parts, drawing and interface" : "your colony: X-ray as saved, zoomed out and in a staged fight")
         : tpsOnly && i == Freezes ? "where the time goes (10 min at Superfast, Low TPS profilers)" : StepNames[i];
     private const float CountdownSeconds = 10f, StartDelaySeconds = 8f;
 
@@ -109,7 +109,8 @@ public static class TestDay
         {
             new FloatMenuOption("Next round: drawing, world pawns, wildlife, CE battle (three sessions, ~40 min)", ConfirmRound),
             new FloatMenuOption("Where the time goes (one 10-minute session, ~13-18 min)", ConfirmTps),
-            new FloatMenuOption("Where the time goes on your own colony (copy \"" + EndgameSave + "\", two sessions, ~26 min)", ConfirmEndgame),
+            new FloatMenuOption("Where the time goes on your own colony (copy \"" + EndgameSave + "\", three sessions, ~34 min)", ConfirmEndgame),
+            new FloatMenuOption("X-ray of your own colony (copy \"" + EndgameSave + "\", one session, ~8 min)", ConfirmXRay),
             new FloatMenuOption($"Engine settings test on your own colony (copy \"{EndgameSave}\", {EngineLab.Sessions} short sessions, ~{EngineLab.Minutes} min)", ConfirmLab),
             new FloatMenuOption("Choose the colony to copy as \"" + EndgameSave + "\"", ChooseEndgameSave),
             new FloatMenuOption("CE battle tests only (two battles, ~15-20 min)", ConfirmCe),
@@ -213,13 +214,24 @@ public static class TestDay
     {
         if (!File.Exists(GenFilePaths.FilePathForSavedGame(EndgameSave))) { ChooseEndgameSave(); return; }
         Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
-            "Big Map Pathing: where the time goes on your own colony (two sessions, about 26 minutes, unattended).\n\n" +
-            "Loads \"" + EndgameSave + "\" (the copy, never your own save) twice and plays 10 minutes at Superfast each time: first with the profilers that break down each game tick, " +
-            "then with timers inside the colonists' ticks and on drawing and the interface. " +
+            "Big Map Pathing: where the time goes on your own colony (three sessions, about 34 minutes, unattended).\n\n" +
+            "Loads \"" + EndgameSave + "\" (the copy, never your own save) three times. Twice it plays 10 minutes at Superfast: first with the profilers that break down each game tick, " +
+            "then with timers inside the colonists' ticks and on drawing and the interface. The third time without any of them: it records X-rays of the view as saved, zoomed all the way out, and of a staged fight (nothing of it is saved). " +
             "Autosaves are held; the save timing is taken by saving once as \"" + EndgameSaveTest + "\".\n\n" +
             "At the end your Big Map Pathing settings and your mod list are put back exactly as they are now.\n" +
             "Every start shows a 10 second countdown with a Cancel button.\n\nStart now?",
             () => Begin(false, true, endgameRun: true), destructive: false, title: "Where the time goes: your colony"));
+    }
+
+    private static void ConfirmXRay()
+    {
+        if (!File.Exists(GenFilePaths.FilePathForSavedGame(EndgameSave))) { ChooseEndgameSave(); return; }
+        Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(
+            "Big Map Pathing: X-ray of your own colony (one session, about 8 minutes, unattended).\n\n" +
+            "Loads \"" + EndgameSave + "\" (the copy, never your own save) without any profilers and records everything the game and all mods do: a minute of the view as saved, 40 seconds zoomed all the way out, and a minute of a staged fight. Nothing is saved.\n\n" +
+            "At the end your Big Map Pathing settings and your mod list are put back exactly as they are now.\n" +
+            "Every start shows a 10 second countdown with a Cancel button.\n\nStart now?",
+            () => Begin(false, true, endgameRun: true, xrayOnly: true), destructive: false, title: "X-ray of your colony"));
     }
 
     private static void ConfirmLab()
@@ -246,7 +258,7 @@ public static class TestDay
             () => Begin(false, true), destructive: false, title: "Where the time goes"));
     }
 
-    private static void Begin(bool onlyCe, bool onlyTps = false, bool onlyBuild = false, bool nextRound = false, bool endgameRun = false, bool labTest = false)
+    private static void Begin(bool onlyCe, bool onlyTps = false, bool onlyBuild = false, bool nextRound = false, bool endgameRun = false, bool labTest = false, bool xrayOnly = false)
     {
         try
         {
@@ -262,12 +274,13 @@ public static class TestDay
             }
             File.AppendAllText(ResultsPath, $"\n=== Test day started {DateTime.Now:yyyy-MM-dd HH:mm:ss}, Big Map Pathing v{BigMapPathingMod.ModVersion} ===\n");
             lodFirst = DateTime.Now.DayOfYear % 2 == 1;
-            ceppOff = false; done = false; ceOnly = onlyCe; tpsOnly = onlyTps; buildOnly = onlyBuild; round = nextRound; roundPass = 0; endgame = endgameRun;
+            ceppOff = false; done = false; ceOnly = onlyCe; tpsOnly = onlyTps; buildOnly = onlyBuild; round = nextRound; roundPass = xrayOnly ? 2 : 0; endgame = endgameRun;
             lab = labTest; LabPass = 0; labFailed = ""; LabRun = DateTime.Now.ToString("yyyyMMdd-HHmmss");
             if (nextRound) Result("next round: drawing + world pawns, Wildlife LOD " + (lodFirst ? "on/off" : "off/on") + ", CE battle");
             if (onlyBuild) Result("rebuild the test base only");
             if (onlyCe) Result("CE battle tests only");
             if (labTest) Result($"engine settings test on \"{EndgameSave}\", run {LabRun}, {EngineLab.Sessions} sessions");
+            else if (xrayOnly) Result($"X-ray of \"{EndgameSave}\"");
             else if (onlyTps) Result(endgameRun ? $"where the time goes on \"{EndgameSave}\" (Low TPS profilers, 10 min)" : "where the time goes (Low TPS profilers, 10 min)");
             bool have = File.Exists(GenFilePaths.FilePathForSavedGame(ColonySave));
             Prepare(endgameRun ? Freezes : !have || onlyBuild ? Build : onlyCe ? BattleFirst : onlyTps || nextRound ? Freezes : Build);
@@ -335,7 +348,14 @@ public static class TestDay
         if (next < Done)
         {
             if (lab && next == Freezes) EngineLab.ApplySettings(S, LabPass); // written by the next line
-            ProfilerPresets.Apply(S, lab ? 0 : (tpsOnly || round) && next == Freezes ? 3 : StepPreset[next]); // 0 = off, 3 = Low TPS
+            bool xray = endgame && !lab && next == Freezes && roundPass == 2; // v1.0.60 (ADR-0095)
+            ProfilerPresets.Apply(S, lab || xray ? 0 : (tpsOnly || round) && next == Freezes ? 3 : StepPreset[next]); // 0 = off, 3 = Low TPS
+            if (xray)
+            {
+                S.writeSpeed = true;
+                S.Write();
+                Result("your colony, X-ray session: no profilers, only the speed log");
+            }
             if (endgame && next == Freezes && roundPass == 1)
             {
                 // v1.0.5: session 2 on the colony copy: what the colonists' ticks are made of (detail timers on
@@ -586,7 +606,7 @@ public static class TestDay
             if (step >= Freezes && step < Done && !testStarted && !TestRunner.Running)
             {
                 testStarted = true;
-                TestRunner.Start(step switch { Freezes when lab => TestRunner.Kind.Lab, Freezes => TestRunner.Kind.Freezes, Arrivals => TestRunner.Kind.Arrivals, BattleFirst => TestRunner.Kind.BattleFirst, _ => TestRunner.Kind.BattleRepeat });
+                TestRunner.Start(step switch { Freezes when lab => TestRunner.Kind.Lab, Freezes when endgame && roundPass == 2 => TestRunner.Kind.XRay, Freezes => TestRunner.Kind.Freezes, Arrivals => TestRunner.Kind.Arrivals, BattleFirst => TestRunner.Kind.BattleFirst, _ => TestRunner.Kind.BattleRepeat });
             }
             if (endgame && !lab && step == Freezes && roundPass == 1 && testStarted) MenuTest(now - readyAt); // v1.0.18
         }
@@ -721,7 +741,7 @@ public static class TestDay
             return;
         }
         if (lab) { NextLab(); restartPending = true; return; }
-        if ((round || endgame) && step == Freezes && roundPass == 0) { roundPass = 1; Prepare(Freezes); restartPending = true; return; } // v0.99.12, v1.0.5
+        if ((round || endgame) && step == Freezes && roundPass < (endgame ? 2 : 1)) { roundPass++; Prepare(Freezes); restartPending = true; return; } // v0.99.12, v1.0.5, v1.0.60
         Prepare(step + 1);
         restartPending = true;
     }

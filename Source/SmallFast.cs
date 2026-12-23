@@ -26,16 +26,21 @@ namespace BigMapPathing;
 ///  - "Does the colony have a building of this kind?" (v1.0.58, ADR-0091): the game walks every building of the colony for each
 ///    answer (15 us on the player's colony, asked by mods twice per tick; the build menu asks it many times per frame). The answer is
 ///    kept until a building is added to or taken from that list, which the list itself counts.
+///  - "Should I put drugs in my pocket?" (v1.0.60): every colonist choosing a job asks for every drug in his policy whether he may take it, and each
+///    answer walks the whole policy again (113 us with this mod list's drugs, 1% of a quiet tick). With nothing in the policy to carry, no drug
+///    can pass, so that is looked at first.
 /// </summary>
 public static class SmallFast
 {
     private static BigMapPathingSettings S => BigMapPathingMod.Settings;
-    public static long DrillShort, RepairSkips, FireSkips, HaveReused;
-    public static bool DrillAside, RepairAside, FireAside, HaveAside;
+    public static long DrillShort, RepairSkips, FireSkips, HaveReused, DrugSkips;
+    public static bool DrillAside, RepairAside, FireAside, HaveAside, DrugAside;
     public static readonly Guard DrillGuard = Std("Deep drill check", () => S.fastDeepDrill, () => DrillAside);
     public static readonly Guard RepairGuard = Std("Repair list update", () => S.fastRepairList, () => RepairAside);
     public static readonly Guard FireGuard = Std("No fire start where a fire burns", () => S.fastFireStart, () => FireAside);
     public static readonly Guard HaveGuard = Std("Does the colony have this building", () => S.fastHaveBuilding, () => HaveAside);
+
+    public static readonly Guard DrugGuard = Std("Drugs to carry: is there any in the policy", () => S.fastDrugCheck, () => DrugAside);
 
     private static Guard Std(string name, Func<bool> setting, Func<bool> aside)
     {
@@ -89,6 +94,10 @@ public static class SmallFast
         if (have == null || haveOthers.Count > 0) { HaveAside = true; notes.Add("does the colony have this building (" + string.Join(", ", haveOthers) + ")"); }
         else h.Patch(have, prefix: new HarmonyMethod(typeof(SmallFast), nameof(Have_Prefix)) { priority = Priority.First }, postfix: new HarmonyMethod(typeof(SmallFast), nameof(Have_Postfix)) { priority = Priority.Last });
 
+        var drugOthers = Others(DrugPriority).Concat(Others(DrugAllowed)).Distinct().ToList();
+        if (DrugPriority == null || DrugAllowed == null || drugOthers.Count > 0) { DrugAside = true; notes.Add("drugs to carry (" + string.Join(", ", drugOthers) + ")"); }
+        else h.Patch(DrugPriority, prefix: new HarmonyMethod(typeof(SmallFast), nameof(Drugs_Prefix)) { priority = Priority.First });
+
         if (notes.Count > 0) Log.Message("[BigMapPathing] Small exact speed-ups standing aside because other mods patch the same code: " + string.Join("; ", notes));
         LateChecks.Add("small exact speed-ups", Late); // v0.94.4: again at game start, for mods that patch from startup classes
     }
@@ -120,6 +129,11 @@ public static class SmallFast
         {
             var o = Others(AccessTools.Method(typeof(ListerBuildings), nameof(ListerBuildings.ColonistsHaveBuilding), new[] { typeof(ThingDef) }));
             if (o.Count > 0) { HaveAside = true; notes.Add("does the colony have this building (" + string.Join(", ", o) + ")"); }
+        }
+        if (!DrugAside)
+        {
+            var o = Others(DrugPriority).Concat(Others(DrugAllowed)).Distinct().ToList();
+            if (o.Count > 0) { DrugAside = true; notes.Add("drugs to carry (" + string.Join(", ", o) + ")"); }
         }
         if (notes.Count > 0) Log.Message("[BigMapPathing] Small exact speed-ups standing aside (seen at game start) because other mods patch the same code: " + string.Join("; ", notes));
     }
@@ -222,6 +236,29 @@ public static class SmallFast
             return false;
         }
         catch { return true; }
+    }
+
+    // ---------------- drugs to carry ----------------
+    private static System.Reflection.MethodInfo? DrugPriority => AccessTools.DeclaredMethod(typeof(JobGiver_MoveDrugsToInventory), nameof(JobGiver_MoveDrugsToInventory.GetPriority));
+    private static System.Reflection.MethodInfo? DrugAllowed => AccessTools.Method(typeof(Pawn_DrugPolicyTracker), nameof(Pawn_DrugPolicyTracker.AllowedToTakeToInventory));
+
+    /// <summary>The game's answer needs one drug that is to be carried and isn't taken on a schedule; without one it is 0.</summary>
+    public static bool Drugs_Prefix(Pawn pawn, ref float __result, bool __runOriginal)
+    {
+        if (!__runOriginal || !S.fastDrugCheck || DrugAside || !DrugGuard.Active) return true;
+        try
+        {
+            var policy = pawn.drugs?.CurrentPolicy;
+            if (policy == null) return true;
+            for (int i = 0; i < policy.Count; i++) { var e = policy[i]; if (e.takeToInventory > 0 && !e.allowScheduled) return true; }
+            if (DrugGuard.Due())
+                for (int i = 0; i < policy.Count; i++)
+                    if (pawn.drugs!.AllowedToTakeToInventory(policy[i].drug)) { DrugGuard.Trip($"{pawn} may carry {policy[i].drug}"); return true; }
+            DrugSkips++;
+            __result = 0f;
+            return false;
+        }
+        catch (Exception e) { DrugGuard.Failed(e); return true; }
     }
 
     // ---------------- does the colony have a building of this kind? ----------------

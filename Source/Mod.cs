@@ -49,6 +49,7 @@ public class BigMapPathingSettings : ModSettings
     public int corpseCleanupDays = 0;
     public bool aggressiveMothball = false;
     public bool earlyMothball = true;
+    public bool worldTurns = true; // v1.0.60 (ADR-0096) factions, places on the world map and the dead take turns
     public bool prewarmPawnGraphics = true;
     public int superfastMultiplier = 6;
     public int ultrafastMultiplier = 15;
@@ -100,6 +101,7 @@ public class BigMapPathingSettings : ModSettings
     public bool fastDeepDrill = true, fastRepairList = true, fastFireStart = true, fastQuestPick = true;
     public bool fastItemAccess = true; // v0.96.1
     public bool fastHaveBuilding = true; // v1.0.58 (ADR-0091)
+    public bool fastDrugCheck = true; // v1.0.60
     public bool workScanFilter = true; // v0.99.0
     public bool fastHuntCheck = true; // v0.99.7
     public bool fastMerge = true; // v1.0.5 stack merging: partial-stack list first (exact)
@@ -110,6 +112,7 @@ public class BigMapPathingSettings : ModSettings
     public bool compatSbcWorkScan = true; // v0.99.5 exact (Compatibility tab, Simple Baby Carry)
     public bool compatVmfHuntCheck = true; // v0.99.10 exact (Compatibility tab, Vehicle Map Framework)
     public bool compatVmfCamera = true; // v1.0.0 (Compatibility tab, Vehicle Map Framework): wider zoom alongside its camera patch
+    public bool compatDroneStations = true; // v1.0.60 (ADR-0097) trim on Auto
     public bool compatDaRocks = true; // v0.99.0 trim; v0.99.1 on by default with Auto (player's choice, ADR-0038)
     public bool fastConnectivity = true; // v0.88
     public bool fastStarvingScan = true, starvingScanMemo = false; public int starvingScanMemoTicks = 2500; // v0.89
@@ -128,6 +131,8 @@ public class BigMapPathingSettings : ModSettings
     public bool profileWorkGivers = false; // v0.61
     public bool modCost = false; // v0.61
     public int workSkipKeyedTicks = 0; // v0.61
+    public int workShareTicks = 0; // v1.0.60 (ADR-0097): colonists share "nothing there"
+    public int bedCheckTicks = 1, moodTurns = 1; // v1.0.60 (ADR-0097)
     public bool billFastFail = true, billWake = false; // v0.55
     public bool profileMapGen = false; // v0.54
     public bool skipFullSnow = true;
@@ -209,6 +214,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastGas, "fastGas", true);
         Scribe_Values.Look(ref aggressiveMothball, "aggressiveMothball", false);
         Scribe_Values.Look(ref earlyMothball, "earlyMothball", true);
+        Scribe_Values.Look(ref worldTurns, "worldTurns", true);
         Scribe_Values.Look(ref prewarmPawnGraphics, "prewarmPawnGraphics", true);
         Scribe_Values.Look(ref superfastMultiplier, "superfastMultiplier", 6);
         Scribe_Values.Look(ref ultrafastMultiplier, "ultrafastMultiplier", 15);
@@ -264,6 +270,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastQuestPick, "fastQuestPick", true);
         Scribe_Values.Look(ref fastItemAccess, "fastItemAccess", true);
         Scribe_Values.Look(ref fastHaveBuilding, "fastHaveBuilding", true);
+        Scribe_Values.Look(ref fastDrugCheck, "fastDrugCheck", true);
         Scribe_Values.Look(ref workScanFilter, "workScanFilter", true);
         Scribe_Values.Look(ref fastHuntCheck, "fastHuntCheck", true);
         Scribe_Values.Look(ref fastMerge, "fastMerge", true);
@@ -272,6 +279,7 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref fastHeldPawns, "fastHeldPawns", true);
         Scribe_Values.Look(ref compatCeLoadoutReuse, "compatCeLoadoutReuse", true);
         Scribe_Values.Look(ref compatDaRocks, "compatDaRocks", true);
+        Scribe_Values.Look(ref compatDroneStations, "compatDroneStations", true);
         Scribe_Values.Look(ref compatSbcWorkScan, "compatSbcWorkScan", true);
         Scribe_Values.Look(ref compatVmfHuntCheck, "compatVmfHuntCheck", true);
         Scribe_Values.Look(ref compatVmfCamera, "compatVmfCamera", true);
@@ -307,6 +315,9 @@ public class BigMapPathingSettings : ModSettings
         Scribe_Values.Look(ref profileWorkGivers, "profileWorkGivers", false);
         Scribe_Values.Look(ref modCost, "modCost", false);
         Scribe_Values.Look(ref workSkipKeyedTicks, "workSkipKeyedTicks", 0);
+        Scribe_Values.Look(ref workShareTicks, "workShareTicks", 0);
+        Scribe_Values.Look(ref bedCheckTicks, "bedCheckTicks", 1);
+        Scribe_Values.Look(ref moodTurns, "moodTurns", 1);
         Scribe_Values.Look(ref billFastFail, "billFastFail", true);
         Scribe_Values.Look(ref billWake, "billWake", false);
         Scribe_Values.Look(ref profileMapGen, "profileMapGen", false);
@@ -748,6 +759,8 @@ public class BigMapPathingMod : Mod
             "Spreading fires, burning things and incendiary fuel keep trying to start fires in cells that already burn; the game checks how flammable everything in the cell is before seeing the fire and giving up. A cell with a fire in it is answered \"no\" at once. Same result. Status: " + SmallFast.FireGuard.StatusText!() + $", {SmallFast.FireSkips:N0} skipped");
         Check(l, "\"Does the colony have this building?\" remembered", ref s.fastHaveBuilding,
             "Mods ask this on every tick and the build menu many times per frame, and the game walked every building of the colony for each answer. The answer is kept until a building is added or removed. Same answer; checks itself now and then. Status: " + SmallFast.HaveGuard.StatusText!() + $", {SmallFast.HaveReused:N0} reused");
+        Check(l, "Drugs to carry: look first whether the policy has any", ref s.fastDrugCheck,
+            "Every colonist choosing a job asks for each drug in his drug policy whether he should put some in his pocket, and for each of them the game walks the whole policy again: 0.1 ms per question with many drug mods. When the policy has nothing to carry, the answer is no for all of them, so that is looked at first. Same answer; checks itself now and then. Status: " + SmallFast.DrugGuard.StatusText!() + $", {SmallFast.DrugSkips:N0} skipped");
         Check(l, "Path-cost upkeep: no table wipe per changed cell", ref s.fastConnectivity,
             "Before path searches run, the game updates its path data for every cell that changed since the last update. That only happens on ticks with path requests, so on a quiet big map thousands of changed cells pile up (snow is enough). For each one the connectivity part wiped a lookup table sized for 160,000 cells (~20 us each): 0.2-0.45 s stalls every few seconds in snow (Dec 8). Now each changed cell's block is recomputed with the game's own function and a cell already done in this update is skipped. Same path data. Status: " + ConnectivityFast.Guard.StatusText!() + $", {ConnectivityFast.Updates:N0} updates, {ConnectivityFast.Cells:N0} cells, {ConnectivityFast.Skipped:N0} repeats skipped");
         Check(l, "Starving wild animals' food search: edible-now check first", ref s.fastStarvingScan,
@@ -805,8 +818,15 @@ public class BigMapPathingMod : Mod
         if (s.workSkipTicks > 0)
             s.workSkipKeyedTicks = IntSlider(l, s.workSkipKeyedTicks == 0 ? "    Longer memory while nothing changed: off" : $"    Longer memory while nothing changed: up to {s.workSkipKeyedTicks} ticks", s.workSkipKeyedTicks, 0, 5000,
                 "For kinds of work whose candidates come straight from one of the game's lists of things (frames, blueprints, corpses, plants...), a kind that found nothing stays skipped while that list hasn't changed at all (nothing added or removed), up to this long. Orders, forbidding, zones and areas reset it. Changes to things already on the list (materials delivered to a frame, a reservation released) are noticed when the time is up. 0 = off. Skipped so far: " + WorkSkip.KeyedSkipped.ToString("N0"));
+        if (s.workSkipTicks > 0)
+            s.workShareTicks = IntSlider(l, s.workShareTicks <= s.workSkipTicks ? "    Colonists share \"nothing there\": off" : $"    Colonists share \"nothing there\": each looks for himself every {s.workShareTicks} ticks", s.workShareTicks, 0, 10000,
+                "Many kinds of work find nothing for hours, for every colonist again and again: on your colony 24-29 of the 40 dearest kinds found nothing in a whole test and took 60-74% of all search time. With this on, a kind that found nothing for a colonist stays skipped as long as the last three different colonists who looked in the last " + s.workSkipTicks + " ticks found nothing either. Each colonist still looks for himself at least this often, and always as before for a kind of work he did within the last day (a bill or a build only he may or can do). A job found by anyone and every order make all of them look again. Firefighting, doctoring, childcare and prisoners are never shared. Brand-new work without an order (something dropped, something dirty) can be noticed up to about " + s.workSkipTicks + " ticks later. 0 = off. Skipped so far: " + WorkSkip.SharedSkipped.ToString("N0"));
         s.haulRecheckInterval = IntSlider(l, s.haulRecheckInterval <= 1 ? "Better-storage re-check: every tick (vanilla)" : $"Better-storage re-check: every {s.haulRecheckInterval} ticks", s.haulRecheckInterval, 1, 15,
             "Every tick the game re-checks 4 stockpile cells and 4 storage buildings: for each item there, it searches all your storage for a better place (~0.11 ms per tick measured). This only matters when a better spot opens up for an item that's already stored; new, dropped, unforbidden or haul-designated items are still noticed immediately. 1 = vanilla.");
+        s.bedCheckTicks = IntSlider(l, s.bedCheckTicks <= 1 ? "Sleepers' \"can I still use this bed\" check: every tick (vanilla)" : $"Sleepers' \"can I still use this bed\" check: every {s.bedCheckTicks} ticks (trim)", s.bedCheckTicks, 1, 60,
+            "Trim, changes timing slightly. Somebody asleep asks on every tick whether the bed can still be used (its owner, prisoner or medical, forbidden, on fire, vacuum): a third of what a sleeping colonist costs. With this above 1 the question comes every N ticks, so a sleeper leaves a bed you gave to someone else, or one that burns, up to N ticks later (60 ticks = 1 game second). A bed that is gone is noticed at once. 1 = vanilla. Checks skipped: " + BedCheck.Skipped.ToString("N0"));
+        s.moodTurns = IntSlider(l, s.moodTurns <= 1 ? "New moods: every kind looked for in every update (vanilla)" : $"New moods: a kind the pawn doesn't have is looked for in every {s.moodTurns}{(s.moodTurns == 2 ? "nd" : s.moodTurns == 3 ? "rd" : "th")} update (trim)", s.moodTurns, 1, 5,
+            "Trim, changes timing slightly. Every 150 ticks each colonist's mood is worked out by going through every kind of thought that depends on the situation (naked, in the dark, hungry, in pain... hundreds with many mods), most of which the colonist never has. With this above 1 only a part of those he doesn't have is looked at each time, in turns: a thought he has not had since the game was loaded can come up to " + (150 * (s.moodTurns - 1)).ToString("N0") + " ticks later. Thoughts he has or had are worked out in every update as before. 1 = vanilla. Needs \"Fast mood thought update\".");
         s.meditateCheckTicks = IntSlider(l, s.meditateCheckTicks <= 1 ? "Meditation stop check: every tick (vanilla)" : $"Meditation stop check: every {s.meditateCheckTicks} ticks (trim)", s.meditateCheckTicks, 1, 60,
             "Trim, changes timing slightly. Every tick each meditating colonist checks whether to stop: too tired or hungry, or the spot is no longer safe (toxic fallout, haze, dangerous temperature, vacuum). Working out the safe temperature range is about half the cost of meditating (~0.05 ms per meditator per tick measured on your colony). With this above 1 the check runs every N ticks, so a meditator may notice danger, hunger or tiredness up to N ticks later (60 ticks = 1 game second). Psyfocus, joy and learning are unchanged. 1 = vanilla. " + MeditateTrim.Status + ", checks skipped: " + MeditateTrim.Skipped.ToString("N0"));
         Check(l, "Bills wake up when ingredients appear", ref s.billWake,
@@ -891,6 +911,10 @@ public class BigMapPathingMod : Mod
         if (s.thinExistingPlants)
             s.thinPerTick = IntSlider(l, $"    Thinning speed: {s.thinPerTick} plants per tick", s.thinPerTick, 1, 20);
         Note(l, $"Thinning: {WorldTrims.ThinStatus}. Removed so far: {WorldTrims.PlantsThinned:N0}" + (s.plantEdgeFirst ? $" (working {WorldTrims.ThinRing} cells in from the edge)" : ""));
+
+        Section(l, "The world outside the map (exact)");
+        Check(l, "Factions, places on the world map and the dead take turns", ref s.worldTurns,
+            "Every tick the game visits every faction, every place on the world map and everybody dead in the world, although nearly all of them have nothing to do: on a big end-game colony 79 factions, 256 places and 565 dead, about 8% of a quiet tick. With this on, a place is visited when its own update is due (every 15 ticks, at the same tick and with the same result as before), a faction every 15 ticks (its one counter, 50 days until its goodwill drifts, moves by 15), and the list of the dead, which is only checked for errors, every 250 ticks. Your own faction, factions holding people or with a predator after somebody, caravans, shuttles, quest sites and everything while the world map is open are visited every tick as before. " + (s.worldTurns ? "Now: " + WorldTurns.Status + "." : ""));
 
         Section(l, "World pawns (trim)");
         Check(l, "Put idle world pawns to sleep right after big arrivals", ref s.earlyMothball,
@@ -1102,6 +1126,9 @@ public class BigMapPathingMod : Mod
         Section(l, "Dark Ages: Beasts and Monsters" + (Loaded("Van.Beasts") ? "  (loaded)" : "  (not loaded)"));
         CompatAuto.Row(l, s, "compatDaRocks", "Only with Dark Ages: Beasts and Monsters. A trim the player chose to have on automatically (ADR-0038). The mod's \"compacted steel\" ore rocks may hide an ironcasket beetle, so every one of them ticks every tick (test Dec 9: 539 rocks, about 0.16 ms per tick). While the beetle isn't emerging and the rock is healthy (or the beetle chance already failed), that tick does nothing, and the rock's health check also runs the moment it's damaged or mined. Such rocks are taken off the tick list and put back as soon as they're damaged into emerging, their health drops below the mod's threshold (checked every 250 ticks), or this is switched off. The difference: an emerging beetle can start a tick later. Nothing is saved. Status: " + DaRocks.Status);
 
+        Section(l, "Project RimFactory - Drones" + (Loaded("spdskatr.projectrimfactory.drones") ? "  (loaded)" : "  (not loaded)"));
+        CompatAuto.Row(l, s, "compatDroneStations", "Only with Project RimFactory's drones. A drone station looks for work by making a whole drone, letting it search and destroying it again when there was nothing: 13-30 ms per try (test Dec 22: three stations, 0.09 ms per tick, and a small stutter each time). The station waits longer after every failed try, up to 570 ticks. With this on the wait goes on growing, up to 2000 ticks (33 seconds at normal speed). When a drone finds work the shortest wait comes back, and any order of yours (a designation, a blueprint, a bill, a zone) brings back the mod's own waits. A trim: a station that found nothing for a long time can notice new work without an order, like something dropped, later than before. Needs the work search memory (Colony tab). " + DroneStations.Status + $", longer waits so far: {DroneStations.Longer:N0}.");
+
         Section(l, "Dubs Bad Hygiene" + (Loaded("dubwise.dubsbadhygiene") ? "  (loaded)" : "  (not loaded)"));
         CompatAuto.Row(l, s, "compatDbhSewage", "Dubs Bad Hygiene visits ~600 map cells per tick (on 1000x1000) and, for each, makes a small helper object before checking whether the cell has any sewage; with none, it just sets the cell to 0. That's several MB of garbage per second at high speed, which makes the game's memory cleanups (the long freezes) come sooner. The same check now runs first without the object. Same result. Status: " + DbhCompat.Status + $", {DbhCompat.Skipped:N0} empty cells handled");
 
@@ -1134,7 +1161,7 @@ public class BigMapPathingMod : Mod
         Note(l, $"Wild plants: {PlantBatch.Batched:N0} batched updates, {PlantBatch.Skipped:N0} skipped");
         Note(l, $"Alert batches skipped: {UiTrims.AlertBatchesSkipped:N0}");
         Note(l, $"Bills: things held in containers listed {BillScan.HeldWalks:N0} times, reused {BillScan.HeldReused:N0} times in the same tick; storage first {BillScan.Searches:N0} ({BillScan.QuickFails:N0} not in storage, {BillScan.OutsideSearches:N0} outside searches, {BillScan.OutsideWaits:N0} waits); list search {BillScan.ListHits:N0} found, {BillScan.ListNone:N0} answered \"nothing usable\" without the game's full search ({BillScan.ListNoneChecks:N0} checked against it{(BillScan.ListNoneBroken.Length > 0 ? ", OFF: " + BillScan.ListNoneBroken : "")}); game\'s full search used: {BillScan.GamePathSummary()}; fail-fast {BillScan.MapChecks:N0} checks, {BillScan.MapQuickFails:N0} failed without a map search, self-checks {BillScan.SelfChecks:N0}{(BillScan.FailFastBroken.Length > 0 ? " (OFF this session: " + BillScan.FailFastBroken + ")" : "")}{(BillScan.StepAsideReason.Length > 0 ? " [" + BillScan.StepAsideReason + "]" : "")}; asleep now {BillWake.SleepingNow:N0}, slept {BillWake.Slept:N0}, woken by ingredients {BillWake.Woken:N0}, timed out {BillWake.TimedOut:N0}");
-        Note(l, $"Work searches: {WorkSkip.Skipped:N0} work types skipped, {WorkSkip.Remembered:N0} remembered, reset by orders {WorkSkip.Clears:N0} times");
+        Note(l, $"Work searches: {WorkSkip.Skipped:N0} work types skipped, {WorkSkip.SharedSkipped:N0} because others found nothing, {WorkSkip.Remembered:N0} remembered, reset by orders {WorkSkip.Clears:N0} times");
         Note(l, $"Reservations answered fast: {ReservationIndex.FastAnswers:N0}. Region moves skipped: {ColonyFast.RegionMovesSkipped:N0}. Beauty cached/computed: {ColonyFast.BeautyHits:N0}/{ColonyFast.BeautyMisses:N0}. Full storage cells skipped: {ColonyFast.StoreHits:N0}. Work candidates rejected early: {ColonyFast.WorkPrechecksRejected:N0}. Text cached/measured: {TextCache.Hits:N0}/{TextCache.Misses:N0}");
         Note(l, $"Spawned-thing removals: {FastSpawnedRemove.FastRemovals:N0} ({FastSpawnedRemove.UnorderedRemovals:N0} instant). List removals: {FastListRemove.FastHits:N0}, index rebuilds: {FastListRemove.Rebuilds:N0}");
         Note(l, $"Ice: {FastIce.Ticks:N0} ticks, {FastIce.Visits:N0} cells, {FastIce.WarmSkips:N0} skipped. Gas: {(FastGas.Owner.Length > 0 ? "handled by " + FastGas.Owner + ", " : "")}{FastGas.Ticks:N0} ticks, {FastGas.Visits:N0} cells");
@@ -1211,6 +1238,9 @@ public class BigMapPathingMod : Mod
             s.testRaidPoints = IntSlider(l, $"        Battle test: raid of {s.testRaidPoints} points", s.testRaidPoints, 500, 20000, "Raid strength. Default 5,000.") / 100 * 100;
             s.testBattleSeconds = IntSlider(l, $"        Battle test: {s.testBattleSeconds} s of fighting", s.testBattleSeconds, 60, 900, "Real seconds at normal speed after the spawn. Default 300.");
         }
+        // v1.0.60 (ADR-0095)
+        if (l.ButtonText(XRay.Busy ? "X-ray: " + XRay.Status : "Record a minute of play (X-ray)") && !XRay.Busy) XRay.Arm("play", 60);
+        Note(l, "    X-ray: records everything the game, the engine and every mod do for a minute, with .NET's own profiler. Nothing has to be switched on before and no restart is needed: press it, close this window and play on; it starts when the game runs. Best in a moment that feels slow, like a raid. The game runs slower while it records. Send the xray_ files to Claude." + (XRay.Status.Length > 0 && !XRay.Busy ? " Last one: " + XRay.Status : ""));
         if (l.ButtonText("Turn off all logging and profilers"))
         {
             s.writeStats = s.writeSpeed = s.profilePlants = s.profilePawns = s.profileMap = s.profileStats = s.profileWorld = false;

@@ -14,6 +14,13 @@ namespace BigMapPathing;
 /// for N ticks and skipped in the pawn's next searches. The giver that produced the job, and
 /// emergency work (firefighting, doctoring, rescue) are never skipped.
 /// Effect: a colonist may notice brand-new work of a kind it just found none of up to N ticks later.
+///
+/// v1.0.60 (ADR-0097): colonists share "nothing there" (workShareTicks, Maximum speed). Of the 40 dearest kinds of work 24-29 found nothing in a
+/// whole session, for every colonist again and again (60-74% of all search time). While the last three different colonists who looked found
+/// nothing within the last N ticks, a colonist whose own look found nothing too lets that stand, for up to workShareTicks since his own look.
+/// He keeps looking for himself where he found work within the last day (a bill only he may do, work only he has the skill for); a job found
+/// by anyone and every order make all of them look again. Never shared: emergencies, doctoring, childcare, prisoners. Also since v1.0.60 a kind of work
+/// that is turned down before the search ("no such machine here", up to 2 ms for some mods) is remembered like one that was searched.
 /// </summary>
 public static class WorkSkip
 {
@@ -27,7 +34,7 @@ public static class WorkSkip
     // workSkipKeyedTicks. Orders, forbidding, zones and areas reset it like the normal memory.
     private struct Keyed { public int tick; public List<Thing> list; public int version; }
     private static readonly Dictionary<long, Keyed> keyed = new(); // bugcheck: ok R1 cleared with `until`
-    internal static void ForgetMap(Map map) { keyed.Clear(); until.Clear(); lastMapOf.Clear(); } // v1.0.23 (audit C1-7): `keyed` holds the map's lister lists
+    internal static void ForgetMap(Map map) { keyed.Clear(); until.Clear(); lastMapOf.Clear(); nothing.Clear(); foundAt.Clear(); } // v1.0.23 (audit C1-7): `keyed` holds the map's lister lists
     private static readonly Dictionary<WorkGiverDef, bool> listFed = new(); // bugcheck: ok R1 one entry per def
     private static readonly Dictionary<int, int> lastMapOf = new(); // bugcheck: ok R1 pawn id -> map id, ints only, cleared with `until`
     private static readonly List<long> forgetBuf = new();
@@ -40,6 +47,16 @@ public static class WorkSkip
         foreach (var k in keyed.Keys) if (k >= lo && k < hi) forgetBuf.Add(k);
         foreach (var k in forgetBuf) { until.Remove(k); keyed.Remove(k); }
     }
+    // v1.0.60: when a kind of work was last looked for in vain on a map (the last three looks), and when a colonist last found work of a kind.
+    // Three looks within workSkipTicks are three different colonists: nobody looks for a kind twice in that time.
+    private struct Looks { public int first, second, third; }
+    private const int Day = 60000;
+    private static readonly Dictionary<long, Looks> nothing = new(); // bugcheck: ok R1 map id and giver, cleared with `until`
+    private static readonly Dictionary<long, int> foundAt = new(); // bugcheck: ok R1 cleared when another game is loaded
+    [ThreadStatic] private static List<WorkGiver>? refused;
+    [ThreadStatic] private static WorkGiver? skipping;
+    public static long SharedSkipped;
+
     private static AccessTools.FieldRef<List<Thing>, int>? listVersion;
     public static long KeyedSkipped;
 
@@ -60,7 +77,7 @@ public static class WorkSkip
         if (!want)
         {
             try { harmony!.UnpatchAll(Id); } catch (Exception e) { Log.Warning($"[BigMapPathing] Work search memory: unpatch failed: {e.Message}"); }
-            harmony = null; until.Clear(); keyed.Clear(); Status = "off";
+            harmony = null; until.Clear(); keyed.Clear(); nothing.Clear(); foundAt.Clear(); Status = "off";
             return;
         }
         var h = harmony = new Harmony(Id);
@@ -89,6 +106,7 @@ public static class WorkSkip
         h.Patch(AccessTools.Method(typeof(DesignationManager), nameof(DesignationManager.AddDesignation)), postfix: clear);
         h.Patch(AccessTools.DeclaredMethod(typeof(Blueprint), nameof(Blueprint.SpawnSetup)), postfix: clear);
         h.Patch(AccessTools.Method(typeof(BillStack), nameof(BillStack.AddBill)), postfix: clear);
+        h.Patch(AccessTools.Method(typeof(ResearchManager), nameof(ResearchManager.SetCurrentProject)), postfix: clear); // v1.0.60
         // v0.61: forbidding, zones and areas also change what work exists
         try
         {
@@ -120,7 +138,7 @@ public static class WorkSkip
     /// <summary>v1.0.23 (audit C1-6/A5): an exception inside the search can't leave the search state set.</summary>
     public static Exception? Issue_Finalizer(Exception? __exception)
     {
-        if (__exception != null) { searchingPawn = null; evaluated?.Clear(); }
+        if (__exception != null) { searchingPawn = null; evaluated?.Clear(); refused?.Clear(); }
         return __exception;
     }
 
@@ -129,27 +147,30 @@ public static class WorkSkip
 
     // v1.0.23 (audit C1-10): worked out once per def (defs don't change), ordinal compare; it was a culture-sensitive
     // StartsWith ~100 times per work search
-    private static sbyte[] protectedByIndex = Array.Empty<sbyte>();
-    private static bool Protected(WorkGiver g)
+    private static byte[] kinds = Array.Empty<byte>();
+    private const byte Never = 1, Own = 2, Shared = 3; // never remembered; only for the colonist himself (somebody waits for this work); also shared
+    private static byte Kind(WorkGiver g)
     {
         int i = g.def.index;
-        if (i >= protectedByIndex.Length) Array.Resize(ref protectedByIndex, Math.Max(i + 1, DefDatabase<WorkGiverDef>.DefCount));
-        if (protectedByIndex[i] == 0)
+        if (i >= kinds.Length) Array.Resize(ref kinds, Math.Max(i + 1, DefDatabase<WorkGiverDef>.DefCount));
+        if (kinds[i] == 0)
         {
             var wt = g.def.workType;
-            bool p = g.def.emergency || wt == WorkTypeDefOf.Firefighter || wt == WorkTypeDefOf.Doctor || (wt != null && wt.defName.StartsWith("Patient", StringComparison.Ordinal));
-            protectedByIndex[i] = (sbyte)(p ? 1 : -1);
+            kinds[i] = g.def.emergency || wt == WorkTypeDefOf.Firefighter || wt == WorkTypeDefOf.Doctor || (wt != null && wt.defName.StartsWith("Patient", StringComparison.Ordinal)) ? Never
+                : wt != null && wt.defName is "Childcare" or "Warden" ? Own : Shared;
         }
-        return protectedByIndex[i] > 0;
+        return kinds[i];
     }
+    private static bool Protected(WorkGiver g) => Kind(g) == Never;
 
     public static void Issue_Prefix(JobGiver_Work __instance, Pawn pawn)
     {
-        if (!ReferenceEquals(lastGame, Current.Game)) { lastGame = Current.Game; until.Clear(); keyed.Clear(); lastMapOf.Clear(); } // bugcheck: ok R6 reset on game change, not per call
+        if (!ReferenceEquals(lastGame, Current.Game)) { lastGame = Current.Game; until.Clear(); keyed.Clear(); lastMapOf.Clear(); nothing.Clear(); foundAt.Clear(); } // bugcheck: ok R6 reset on game change, not per call
         (evaluated ??= new List<WorkGiver>()).Clear();
-        searchingPawn = Active(__instance, pawn) ? pawn : null;
+        (refused ??= new List<WorkGiver>()).Clear();
+        searchingPawn = pawn.Map != null && Active(__instance, pawn) ? pawn : null;
         // v1.0.23 (audit C1-13): a pawn that moved to another map starts with no memory there
-        if (searchingPawn != null && pawn.Map != null)
+        if (searchingPawn != null)
         {
             if (lastMapOf.TryGetValue(pawn.thingIDNumber, out int m) && m != pawn.Map.uniqueID) ForgetPawn(pawn); // bugcheck: ok R1 ints only, cleared on game change and map removal
             lastMapOf[pawn.thingIDNumber] = pawn.Map.uniqueID; // bugcheck: ok R1 ints only, cleared on game change and map removal
@@ -159,28 +180,45 @@ public static class WorkSkip
     public static void Issue_Postfix(Pawn pawn, ThinkResult __result)
     {
         var ev = evaluated;
-        if (searchingPawn != pawn || ev == null || ev.Count == 0) { searchingPawn = null; return; }
+        if (searchingPawn != pawn || ev == null || (ev.Count == 0 && refused!.Count == 0)) { searchingPawn = null; return; }
         searchingPawn = null;
         // JobGiver_Work returns from inside the loop as soon as a giver yields a job, so that giver is the
         // last one evaluated; every giver evaluated before it found nothing. With no job, none found anything.
         // v1.0.23 (audit C1-6): also never remember the giver the game wrote on the job (Job.workGiverDef): after a
         // giver's target "yielded no actual job" the game keeps that target, so the job can come from an earlier one.
-        int n = __result.Job != null ? ev.Count - 1 : ev.Count;
-        WorkGiverDef? producer = __result.Job?.workGiverDef;
-        int expire = Find.TickManager.TicksGame + BigMapPathingMod.Settings.workSkipTicks;
-        if (until.Count > 100000) { until.Clear(); keyed.Clear(); }
+        var job = __result.Job;
+        int n = job != null ? ev.Count - 1 : ev.Count, now = Find.TickManager.TicksGame;
+        WorkGiverDef? producer = job == null || ev.Count == 0 ? null : job.workGiverDef ?? ev[n].def;
+        if (until.Count > 100000) { until.Clear(); keyed.Clear(); foundAt.Clear(); }
         for (int i = 0; i < n; i++)
         {
             WorkGiver g = ev[i];
             if (Protected(g) || g.def == producer) continue;
-            long key = Key(pawn, g);
-            until[key] = expire;
-            Remembered++;
+            Nothing(pawn, g, now);
             if (BigMapPathingMod.Settings.workSkipKeyedTicks > 0 && SourceList(g, pawn) is List<Thing> l)
-                keyed[key] = new Keyed { tick = Find.TickManager.TicksGame, list = l, version = listVersion!(l) };
+                keyed[Key(pawn, g)] = new Keyed { tick = now, list = l, version = listVersion!(l) };
         }
-        ev.Clear();
+        // v1.0.60: turned down before the search. Not when the colonist himself can't do it at the moment (that says nothing about the map).
+        foreach (var g in refused!) if (Kind(g) == Shared && g.MissingRequiredCapacity(pawn) == null) Nothing(pawn, g, now);
+        if (producer != null && BigMapPathingMod.Settings.workShareTicks > 0)
+        {
+            foundAt[((long)pawn.thingIDNumber << 20) | producer.index] = now;
+            nothing.Remove(((long)pawn.Map.uniqueID << 20) | producer.index); // bugcheck: ok R1 cleared with `until`
+        }
+        ev.Clear(); refused.Clear();
     }
+
+    private static void Nothing(Pawn pawn, WorkGiver g, int now)
+    {
+        until[Key(pawn, g)] = now + BigMapPathingMod.Settings.workSkipTicks;
+        Remembered++;
+        if (BigMapPathingMod.Settings.workShareTicks <= 0 || Kind(g) != Shared) return;
+        long k = MapKey(pawn, g);
+        nothing.TryGetValue(k, out var looks);
+        nothing[k] = new Looks { first = looks.second, second = looks.third, third = now };
+    }
+
+    private static long MapKey(Pawn pawn, WorkGiver g) => ((long)pawn.Map.uniqueID << 20) | g.def.index; // bugcheck: ok R1 cleared with `until`
 
     public static bool CanUse_Prefix(Pawn pawn, WorkGiver giver, ref bool __result, bool __runOriginal)
     {
@@ -188,19 +226,32 @@ public static class WorkSkip
         if (searchingPawn != pawn || !ErrorGuards.WorkSkip.Active || Protected(giver)) return true;
         try
         {
-            int now = Find.TickManager.TicksGame;
-            if (until.TryGetValue(Key(pawn, giver), out int t) && now < t && t - now <= BigMapPathingMod.Settings.workSkipTicks)
+            int now = Find.TickManager.TicksGame, own = BigMapPathingMod.Settings.workSkipTicks;
+            long key = Key(pawn, giver);
+            bool looked = until.TryGetValue(key, out int t);
+            if (looked && now < t && t - now <= own)
             {
                 __result = false;
                 Skipped++;
+                skipping = giver;
+                return false;
+            }
+            int share = BigMapPathingMod.Settings.workShareTicks;
+            if (looked && share > 0 && now - t + own < share && Kind(giver) == Shared && nothing.TryGetValue(MapKey(pawn, giver), out var looks) && looks.first > 0 && now - looks.first < own // bugcheck: ok R2 cleared when another game is loaded
+                && !(foundAt.TryGetValue(key, out int found) && now - found < Day)) // bugcheck: ok R2 cleared when another game is loaded
+            {
+                __result = false;
+                SharedSkipped++;
+                skipping = giver;
                 return false;
             }
             int max = BigMapPathingMod.Settings.workSkipKeyedTicks;
-            if (max > 0 && keyed.TryGetValue(Key(pawn, giver), out var k) && now - k.tick >= 0 && now - k.tick < max // bugcheck: ok R2 cleared on game change, negative age rejected
+            if (max > 0 && keyed.TryGetValue(key, out var k) && now - k.tick >= 0 && now - k.tick < max // bugcheck: ok R2 cleared on game change, negative age rejected
                 && SourceList(giver, pawn) is List<Thing> l && ReferenceEquals(l, k.list) && listVersion!(l) == k.version)
             {
                 __result = false;
                 KeyedSkipped++;
+                skipping = giver;
                 return false;
             }
             return true;
@@ -232,9 +283,12 @@ public static class WorkSkip
 
     public static void CanUse_Postfix(Pawn pawn, WorkGiver giver, bool __result)
     {
-        if (__result && searchingPawn == pawn) evaluated?.Add(giver);
+        bool ours = ReferenceEquals(skipping, giver);
+        skipping = null;
+        if (searchingPawn != pawn || ours) return;
+        if (__result) evaluated!.Add(giver); else refused!.Add(giver);
     }
 
-    public static void Clear_Postfix() { keyed.Clear(); if (until.Count > 0) { until.Clear(); Clears++; } }
+    public static void Clear_Postfix() { DroneStations.Order(); keyed.Clear(); nothing.Clear(); if (until.Count > 0) { until.Clear(); Clears++; } }
     public static long Clears;
 }
