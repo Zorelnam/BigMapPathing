@@ -1,10 +1,10 @@
 # Open items (update every release)
 
-_Last updated: 2026-12-22, v1.0.59 (on GitHub main, not yet run in the game; v1.0.55 to v1.0.58 ran in the test days of 17:06 and 18:43 without errors; v1.0.54 is the published release). Only what is still open
+_Last updated: 2026-12-22, v1.0.59 (on GitHub main, release prepared for the player to publish; played for a few minutes on 22 Dec 20:56-20:59, picture looks right, no errors; v1.0.55 to v1.0.58 ran in the test days of 17:06 and 18:43 without errors; v1.0.54 is the last one known to be published). Only what is still open
 lives here; finished items go to CHANGELOG, findings.md or an ADR. Everything older, as it stood on 2026-12-22: [open-history.md](open-history.md)._
 
 ## Waiting for the player
-1. **Play v1.0.59 and look at the picture.** After pulling: press "Maximum speed" once (the two new drawing options are off in existing settings). First by eye, zoomed in, far out, while panning, building, in rain and at night: does anything flicker, lie on top of the wrong thing or go missing (map, shadows, corpses)?
+1. **Test day on v1.0.59.** The player looked at it for a few minutes and says it works (22 Dec 20:59; log: kept drawing on, 68 kinds of layer, no error); rain, night and long play are still unseen. By eye, zoomed in, far out, while panning, building, in rain and at night: does anything flicker, lie on top of the wrong thing or go missing (map, shadows, corpses)?
    Both can be switched off at once on the Drawing and UI tab. Then a test day with a few minutes zoomed all the way out. Read:
    - Player.log: "Unchanged map pieces stay with the engine: on, N kinds of map layer" (or why it is off).
    - speed.csv: `keptPieces` and `drawCalls`; `afterTicksMs` zoomed all the way out (27 ms before; estimate 11), FPS and TPS there.
@@ -72,7 +72,7 @@ PathHeatmap, RateLog, finished profilers (stat look-ups, plants), herds / wander
 ## Releases
 | Version | State |
 |---|---|
-| v1.0.59 | On main, not tested in the game, no release prepared |
+| v1.0.59 | Release prepared 2026-12-22 (zip and notes given to the player; tag goes on main), played ~2 minutes without errors |
 | v1.0.58 | On main, ran in the test day of 22 Dec 18:43 (two sessions, no errors), no release |
 | v1.0.55-v1.0.57 | On main, ran in the test day of 22 Dec 17:06 (two sessions, no errors), no release |
 | v1.0.54 | Published 2026-12-22 (tag at 34fc9ac; the zip on GitHub is identical to the prepared one). Replaces v1.0.51 and v1.0.53, never published |

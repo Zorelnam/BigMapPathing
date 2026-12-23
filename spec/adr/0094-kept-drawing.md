@@ -26,6 +26,8 @@ nothing is kept for the next 600 frames. Not used for the planet, a second map i
 - A change of a corpse's look that a mod doesn't announce shows up to ~170 frames late.
 - Cause unknown: why more and more corpses lose the game's small zoomed-out picture (one piece instead of ~24) as a session goes on. Not needed for this.
 
+- First run in the game (22 Dec 20:56, about two minutes): on, no error, "it works" (player). The gain isn't measured yet.
+
 ## Rejected
 - Joining 4x4 sections into bigger map pieces: more work (own meshes, more memory), and corpses, the larger half, would stay.
 - `MeshDrawSubmission.SubmitPersistentSource`, the engine's own door for such items: it goes through every item once more and sorts them all in every frame.
